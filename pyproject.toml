@@ -1,0 +1,18 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "arraypipe"
+dynamic = ["version"]
+description = "Pipelines for arrays: a domain-agnostic dataflow compiler and runtime over arrays with declared axes"
+authors = [{name = "Tristan Simas", email = "tristan.simas@mail.mcgill.ca"}]
+license = {text = "MIT"}
+readme = "README.md"
+requires-python = ">=3.10"
+
+[project.urls]
+Homepage = "https://github.com/OpenHCSDev/arraypipe"
+
+[tool.hatch.version]
+path = "src/arraypipe/__init__.py"

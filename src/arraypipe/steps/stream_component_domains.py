@@ -58,14 +58,14 @@ class StreamMetadataRoot:
         source: ViewerStreamSourceIdentity,
         root: Path,
     ) -> StreamMetadataRoot:
-        source.microscope_handler.metadata_handler.find_metadata_file(root)
+        source.source_handler.metadata_handler.find_metadata_file(root)
         return cls(source=source, root=root)
 
     def component_display_names(
         self,
         component: str,
     ) -> dict[str, ComponentDisplayName]:
-        values = self.source.microscope_handler.metadata_handler.get_component_values(
+        values = self.source.source_handler.metadata_handler.get_component_values(
             self.root,
             component,
         )
@@ -74,7 +74,7 @@ class StreamMetadataRoot:
         return {str(value): name for value, name in dict(values).items()}
 
     def component_values(self, component: str) -> tuple[ComponentValue, ...]:
-        values = self.source.microscope_handler.metadata_handler.get_component_values(
+        values = self.source.source_handler.metadata_handler.get_component_values(
             self.root,
             component,
         )
@@ -104,7 +104,7 @@ class StreamMetadataRootAuthority:
                 roots.append(root)
         return cls(
             source=ViewerStreamSourceIdentity(
-                microscope_handler=context.microscope_handler,
+                source_handler=context.source_handler,
                 plate_path=context.dataset_root,
             ),
             candidate_roots=tuple(roots),

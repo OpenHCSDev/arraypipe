@@ -17,6 +17,7 @@ from arraypipe.callable.callable_declarations import (
     FunctionStepExecutionScope,
     ImagePayloadConsumption,
 )
+from arraypipe.callable.completion_reuse import CompletionReuse
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.callable.object_label_execution_modes import (
     ObjectLabelInputExecutionMode,
@@ -307,6 +308,18 @@ def execution_scope(
 
     def decorator(func: F) -> F:
         vars(func)[FunctionContractAttribute.execution_scope] = scope
+        return func
+
+    return decorator
+
+
+def completion_reuse(policy: CompletionReuse) -> Callable[[F], F]:
+    """Declare whether a recorded result may stand in for running the callable again."""
+    if not isinstance(policy, CompletionReuse):
+        raise TypeError("completion_reuse requires a CompletionReuse.")
+
+    def decorator(func: F) -> F:
+        vars(func)[FunctionContractAttribute.completion_reuse] = policy
         return func
 
     return decorator

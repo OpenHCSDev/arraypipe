@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import partial
+from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
@@ -10,6 +12,7 @@ from arraypipe.artifact_store.runtime_artifact_batch import (
 )
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
+from arraypipe.callable.completion_reuse import CompletionIdentity
 from arraypipe.callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.step_execution_observation import StepExecutionObservation
@@ -106,9 +109,10 @@ def execute_dataset_scoped_steps(
                 )
                 kwargs = owner_invocation.kwargs_dict
                 batch_parameter = RuntimeArtifactBatch.require_parameter_name()
+                artifact_parameters = batch.artifact_parameter_values()
                 runtime_kwargs: dict[str, object] = {
                     batch_parameter: batch,
-                    **batch.artifact_parameter_values(),
+                    **artifact_parameters,
                 }
                 context_parameter = owner_invocation.contract.runtime_context_parameter
                 if context_parameter is not None:
@@ -140,7 +144,15 @@ def execute_dataset_scoped_steps(
                         )
                     )
                 else:
-                    result = runtime_callable(**kwargs, **runtime_kwargs)
+                    result = contract.completion_reuse.complete(
+                        identity=CompletionIdentity(
+                            function=runtime_callable,
+                            arguments=kwargs,
+                            inputs=artifact_parameters,
+                        ),
+                        record_dir=Path(resolved_output_plan.path).parent / "completions",
+                        compute=partial(runtime_callable, **kwargs, **runtime_kwargs),
+                    )
                 owner_axis_id = owner_context.require_axis_id()
                 runtime_value = RuntimeValue.normalize(
                     resolved_output_plan,

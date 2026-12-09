@@ -1,6 +1,10 @@
 """Run a two-stage pipeline whose dataset is a run directory, with no image domain.
 
-    python examples/run_directory_app/run.py
+    python examples/run_directory_app/run.py [RUN_DIR]
+
+Both steps declare ``ReuseRecordedCompletion``: run it twice on the same
+RUN_DIR and the second run skips both; edit RUN_DIR/corpus.jsonl and only
+``train_rung`` (whose input changed) runs again.
 
 ``trainapp`` declares an :class:`~arraypipe.application.Application`, a one-lane
 axis family and a run-directory dataset source; its two dataset-scoped steps
@@ -23,7 +27,8 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfi
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.steps.function_step import FunctionStep
 
-run_dir = Path(tempfile.mkdtemp(prefix="trainapp-run-"))
+run_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="trainapp-run-"))
+run_dir.mkdir(parents=True, exist_ok=True)
 steps = [FunctionStep(func=build_corpus, name="build corpus"), FunctionStep(func=train_rung, name="train rung")]
 config = PipelineConfig(dataset_source=RunDirectorySource)
 orchestrator = PipelineOrchestrator(run_dir, pipeline_config=config)

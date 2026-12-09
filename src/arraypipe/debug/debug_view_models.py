@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import json
 from abc import ABC, abstractmethod
-from dataclasses import dataclass, fields
-from typing import ClassVar, Generic, TypeVar
+from dataclasses import Field, dataclass, fields
+from typing import ClassVar, Generic, Protocol, TypeVar
 
 _SectionRenderT = TypeVar("_SectionRenderT")
 
@@ -212,12 +212,18 @@ class ReportedEmptySection:
         return f"No {cls.empty_subject} was reported."
 
 
+class DataclassRecord(Protocol):
+    """A dataclass instance: what `fields` reads a table row's cells from."""
+
+    __dataclass_fields__: ClassVar[dict[str, Field[object]]]
+
+
 class DebugViewTableProjectionDeclarationBase(KeyedAutoRegistry, registry_key="name"):
     """One debug table over a record type; ``name`` is its wire spelling."""
 
     name: ClassVar[str | None] = None
-    value_type: ClassVar[type]
-    record_type: ClassVar[type | None] = None
+    value_type: ClassVar[type[DataclassRecord]]
+    record_type: ClassVar[type[DataclassRecord] | None] = None
     supports_artifact_actions: ClassVar[bool] = False
 
     @classmethod
@@ -228,21 +234,21 @@ class DebugViewTableProjectionDeclarationBase(KeyedAutoRegistry, registry_key="n
             columns=columns,
             rows=tuple(
                 tuple(
-                    debug_view_cell_text(getattr(cls.table_record(value), column))
-                    for column in columns
+                    debug_view_cell_text(getattr(record, declared.name))
+                    for declared in fields(record)
                 )
-                for value in values
+                for record in map(cls.table_record, values)
             ),
             projection=cls.name,
             empty_message=cls.empty_message(),
         )
 
     @classmethod
-    def table_record(cls, value: object) -> object:
+    def table_record(cls, value: object) -> DataclassRecord:
         return cls.require_value(value)
 
     @classmethod
-    def require_value(cls, value: object) -> object:
+    def require_value(cls, value: object) -> DataclassRecord:
         if not isinstance(value, cls.value_type):
             raise TypeError(
                 f"{cls.__name__} requires {cls.value_type.__name__}, "

@@ -292,7 +292,16 @@ Order: untie the shared pins (application, function-catalog client), then move t
   - Part 1 is done (OpenHCS #1569). The projection family is in place; `CellProfilerRecipeProjection` lives in `openhcs/agent/cellprofiler_recipe_knowledge.py`; 98 knowledge-service observations are byte-identical before and after.
   - Part 2a is done (OpenHCS #1572). The packaging closure follows declared projections, and the recipe manifest types are a dependency-free OpenHCS module. The release knowledge build's 90 files are byte-identical.
   - Part 2b is done (arraypipe#66 / `v0.38.0`, OpenHCS #1574). `Application.knowledge_layout` declares a stdlib-only `KnowledgeLayout`, and `OpenHCSKnowledgeLayout` adds the recipe closure. The generic schema is the kernel's, and `knowledge_manifest.py` is deleted. The build, the runtime closure, the knowledge service and the MCP surface are byte-identical; 461 kernel modules import with only `ModelTraining` active.
-  - Part 2c (next): NRA relocates `knowledge_base_search`, `knowledge_base_documents`, `knowledge_document_projection` and `knowledge_base_service` to `arraypipe.agent.services`. The last product strings (`"Native OpenHCS Examples"`, the `openhcs_get_knowledge_document` hint) read the active application.
+  - Part 2c is done (arraypipe#68 / `v0.39.0`, OpenHCS #1575). The four knowledge service modules are the kernel's. 98 observations and the MCP surface are byte-identical, and 465 kernel modules import with only `ModelTraining` active. **Step 4c is complete.**
+- 4d, server, bootstrap and capability registry (next). Measured on OpenHCS `#1575`:
+  - `openhcs.mcp.server` imports `openhcs.agent.capabilities`, `viewer_capabilities` and `ui_connection` (170 transitive modules).
+  - `openhcs.mcp.context` lists 13 services by import (plate inspection/streaming/selection, synthetic plate, UI bridge, viewer window/endpoint discovery, architecture projection, function catalog, LLM context, pipeline authoring, artifact plan inspection, object-state field help) plus `pyqt_gui.config`.
+  - `openhcs.mcp.bootstrap` imports only `openhcs.agent.capabilities` (68 transitive), with 11 downstream users including the desktop installers and the MCPB package.
+  - Order:
+    1. Split `capabilities.py` by service group, so the kernel group (registry, session, runtime server, function catalog, config, pipeline authoring, knowledge, execution session) imports no OpenHCS module.
+    2. The service context's OpenHCS members move onto `OpenHCSAgentContext` (step 3's `cached_property` services).
+    3. Server and bootstrap move.
+    4. trainapp gets a server with the kernel's capabilities only.
   - Follow-up: `benchmark/contracts/comparison_manifest.py` keeps a second, drifted `ComparisonManifestPathResolver`. Unifying it changes benchmark path semantics, so it needs its own change.
   - Part 2 measurements, from OpenHCS `#1569`:
     - `knowledge_manifest_schema.py` is loaded by file path from `scripts/build_mcp_knowledge_assets.py:24` before OpenHCS is installed, so it must stay dependency-free.

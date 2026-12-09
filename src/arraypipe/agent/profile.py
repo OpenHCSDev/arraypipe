@@ -7,6 +7,7 @@ from typing import ClassVar
 
 from arraypipe.application import Application
 from arraypipe.registry import KeyedAutoRegistry
+from arraypipe.session.session import Session
 
 
 class AgentProfile(KeyedAutoRegistry, registry_key="application"):
@@ -23,6 +24,9 @@ class AgentProfile(KeyedAutoRegistry, registry_key="application"):
 
     local_domain_guidance: ClassVar[str] = ""
     """Domain operating guidance appended to the local server instructions."""
+
+    session_type: ClassVar[type[Session]] = Session
+    """The session class an agent server's session tools act on."""
 
     @classmethod
     def active(cls) -> type[AgentProfile]:

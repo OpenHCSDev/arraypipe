@@ -605,11 +605,17 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         return False
 
     @classmethod
+    def primary_plane_types(cls) -> tuple[type[ArtifactType], ...]:
+        """The registered primary-plane artifact types: one for an image domain, none otherwise."""
+        return tuple(
+            member for member in cls.__registry__.values() if member.handle_is_image_payload()
+        )
+
+    @classmethod
     def default_primary_plane_type(cls) -> type[ArtifactType]:
         """Return the registered primary-plane artifact type for the active domain."""
-        for member in cls.__registry__.values():
-            if member.handle_is_image_payload():
-                return member
+        for member in cls.primary_plane_types():
+            return member
         raise LookupError("No primary-plane ArtifactType is registered.")
 
     @classmethod

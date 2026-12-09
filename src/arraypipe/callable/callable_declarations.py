@@ -11,6 +11,7 @@ from threading import Lock
 from types import ModuleType
 from typing import Any, ClassVar
 
+from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.payload.aligned_image_payload import compose_aligned_image_payload
 from metaclass_registry.caches import IdentityBoundProcessCache
@@ -124,7 +125,7 @@ class FunctionStepExecutionScope(ABC):
         """Return whether one compiled context owns this invocation's outputs."""
 
     @abstractmethod
-    def canonical_return_count(self, outputs: Sequence[object], image_artifact_type: type) -> int:
+    def canonical_return_count(self, outputs: Sequence[object]) -> int:
         """Return how many leading return slots participate in canonical main-flow outputs."""
 
     @abstractmethod
@@ -159,10 +160,11 @@ class AxisExecutionScope(FunctionStepExecutionScope):
         del metadata_writer
         return True
 
-    def canonical_return_count(self, outputs: Sequence[object], image_artifact_type: type) -> int:
+    def canonical_return_count(self, outputs: Sequence[object]) -> int:
         if not outputs or not outputs[0].participates_in_main_flow:
             return 0
         canonical_count = 1
+        image_artifact_type = ArtifactType.default_primary_plane_type()
         if outputs[0].artifact_type is image_artifact_type:
             for spec in outputs[1:]:
                 if (
@@ -186,8 +188,7 @@ class DatasetExecutionScope(FunctionStepExecutionScope):
     def context_owns_outputs(self, *, metadata_writer: bool) -> bool:
         return metadata_writer
 
-    def canonical_return_count(self, outputs: Sequence[object], image_artifact_type: type) -> int:
-        del image_artifact_type
+    def canonical_return_count(self, outputs: Sequence[object]) -> int:
         return min(1, len(outputs))
 
     def registry_processing_contract_for(self, fallback_contract: object) -> object | None:

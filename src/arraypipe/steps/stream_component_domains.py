@@ -105,7 +105,7 @@ class StreamMetadataRootAuthority:
         return cls(
             source=ViewerStreamSourceIdentity(
                 source_handler=context.source_handler,
-                plate_path=context.dataset_root,
+                dataset_root=context.dataset_root,
             ),
             candidate_roots=tuple(roots),
         )

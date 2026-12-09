@@ -17,9 +17,9 @@ dependencies = [
     "formbridge>=0.2.2",
     "metaclass-registry>=0.5.2",
     "objectstate>=5.0.3",
-    "polystore>=0.6.5",
+    "polystore>=0.6.6",
     "pycodify>=0.2.1",
-    "python-introspect>=0.4.2",
+    "python-introspect>=0.4.4",
     "pyzmq>=26.0.0",
     "zmqruntime>=0.6.8",
 ]

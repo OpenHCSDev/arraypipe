@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.util.jsonable import Jsonable
+from python_introspect import JsonDecodable
 
 
 ComponentFilterMapping = Mapping[str, Sequence[str] | str]
@@ -14,7 +15,7 @@ ComponentFilterMapping = Mapping[str, Sequence[str] | str]
 
 
 @dataclass(frozen=True, slots=True)
-class ComponentFilters(Jsonable):
+class ComponentFilters(JsonDecodable, Jsonable):
     """Accepted values per axis.
 
     A record matches when, for every filtered axis, its metadata holds one of
@@ -38,8 +39,8 @@ class ComponentFilters(Jsonable):
             raise ValueError(f"component_filters give no values for axes {empty}.")
 
     @classmethod
-    def from_mapping(cls, mapping: ComponentFilterMapping | None) -> ComponentFilters:
-        """Read the boundary spelling; a single string is one accepted value."""
+    def from_jsonable(cls, mapping: ComponentFilterMapping | None) -> ComponentFilters:
+        """Read the JSON spelling ``to_jsonable`` writes; a single string is one accepted value."""
 
         if not mapping:
             return cls()
@@ -63,7 +64,7 @@ class ComponentFilters(Jsonable):
             if not separator or not name or not value:
                 raise ValueError(f"Expected axis=value, received {assignment!r}.")
             accepted.setdefault(name, []).append(value)
-        return cls.from_mapping(accepted)
+        return cls.from_jsonable(accepted)
 
     def as_mapping(self) -> dict[str, list[str]]:
         return {name: list(values) for name, values in self.by_axis}

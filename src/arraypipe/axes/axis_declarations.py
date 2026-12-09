@@ -12,14 +12,13 @@ MCP), spelled by ``Axis.name`` and decoded by ``AxisFamily.named``.
 from __future__ import annotations
 
 
-import importlib
-import os
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar, TypeGuard
 
 from arraypipe.util.jsonable import JsonableTypeMeta
+from arraypipe.util.process_declaration import ProcessDeclaration
 from metaclass_registry import AutoRegisterMeta
 
 
@@ -552,23 +551,22 @@ def is_grouping_declaration(value: object) -> TypeGuard[type[GroupingDeclaration
 
 
 ACTIVE_FAMILY_VARIABLE = "ARRAYPIPE_AXIS_FAMILY"
-"""Environment variable carrying the active family's ``family_name`` to children."""
+"""Environment variable carrying the active family's declaration name to children."""
 
 
 class AxisFamilyNotActive(RuntimeError):
     """The kernel was used before a domain activated its axis family."""
 
 
-class AxisFamily(metaclass=AxisDeclarationMeta):
+class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
     """A domain's declared axes, in declaration order.
 
     Subclasses declare their axes as nested :class:`Axis` subclasses. Role
     cardinalities are checked when the family is declared.
     """
 
-    family_name: ClassVar[str | None] = None
-    """Boundary spelling (``module:qualname``) a child process decodes with
-    :meth:`from_family_name` to serve the same domain."""
+    activation_variable = ACTIVE_FAMILY_VARIABLE
+    not_active_error = AxisFamilyNotActive
     axes: ClassVar[tuple[type[Axis], ...]] = ()
     config_modules: ClassVar[tuple[str, ...]] = ()
     """Modules declaring this domain's global-config sections.
@@ -590,8 +588,6 @@ class AxisFamily(metaclass=AxisDeclarationMeta):
     undeclared axes and k trailing spatial axes, named by the spatial domain
     of rank k.
     """
-
-    _active: ClassVar[type[AxisFamily] | None] = None
 
     @classmethod
     def _validate_declaration(cls) -> None:
@@ -635,62 +631,10 @@ class AxisFamily(metaclass=AxisDeclarationMeta):
                 raise TypeError(f"Axis {axis.__qualname__} already belongs to a family.")
             axis.family = cls
         cls.axes = declared
-        cls.family_name = f"{cls.__module__}:{cls.__qualname__}"
 
 
     def __new__(cls, *args: object, **kwargs: object):
         raise TypeError(f"{cls.__qualname__} is a family declaration, not a value type.")
-
-    # -- activation ---------------------------------------------------------
-
-    @classmethod
-    def activate(cls) -> None:
-        """Make this family the active family of this process and its children.
-
-        Child processes (execution servers, spawned workers, viewers) inherit
-        the family through the environment, as they inherit ``sys.path``.
-        """
-
-        if cls is AxisFamily:
-            raise TypeError("Activate a declared family, not the AxisFamily base.")
-        AxisFamily._active = cls
-        os.environ[ACTIVE_FAMILY_VARIABLE] = cls.family_name
-
-    @classmethod
-    def activate_entry_point(cls) -> None:
-        """Activate the family this process inherited, else this entry point's.
-
-        A domain's entry point calls this before the kernel is imported. A
-        process the user starts has no parent family and takes the entry
-        point's; a child the kernel spawns serves its parent's domain.
-        """
-
-        inherited = os.environ.get(ACTIVE_FAMILY_VARIABLE)
-        (cls if inherited is None else AxisFamily.from_family_name(inherited)).activate()
-
-    @staticmethod
-    def from_family_name(family_name: str) -> type[AxisFamily]:
-        """The family ``family_name`` spells, importing its declaring module."""
-
-        module_name, _, qualname = family_name.partition(":")
-        family: object = importlib.import_module(module_name)
-        for part in qualname.split("."):
-            family = getattr(family, part)
-        if not (isinstance(family, type) and issubclass(family, AxisFamily)):
-            raise TypeError(f"{family_name!r} does not name an axis family.")
-        return family
-
-    @staticmethod
-    def active() -> type[AxisFamily]:
-        """Return the process's active family."""
-
-        family = AxisFamily._active
-        if family is None:
-            raise AxisFamilyNotActive(
-                "No axis family is active; the domain entry point must call "
-                "<Family>.activate() before the kernel is used."
-            )
-        return family
 
     # -- queries ------------------------------------------------------------
 

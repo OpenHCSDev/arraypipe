@@ -82,7 +82,9 @@ class PayloadDigest:
     """Content digest of one payload: a file reference digests the file's bytes.
 
     A file reference whose file is gone digests as missing, so a result that
-    named it no longer matches the digest recorded when it existed.
+    named it no longer matches the digest recorded when it existed. A tuple,
+    list or mapping digests each member the same way, so a stage returning
+    several files (a checkpoint and its receipt) covers every file's bytes.
     """
 
     @staticmethod
@@ -95,6 +97,17 @@ class PayloadDigest:
     def update(hasher, payload: object) -> None:
         if isinstance(payload, Path):
             PayloadDigest._update_path(hasher, payload)
+            return
+        if isinstance(payload, (tuple, list)):
+            hasher.update(f"{type(payload).__qualname__}[{len(payload)}]".encode())
+            for member in payload:
+                PayloadDigest.update(hasher, member)
+            return
+        if isinstance(payload, Mapping):
+            hasher.update(f"{type(payload).__qualname__}[{len(payload)}]".encode())
+            for key in sorted(payload, key=repr):
+                hasher.update(pickle.dumps(key))
+                PayloadDigest.update(hasher, payload[key])
             return
         hasher.update(pickle.dumps(payload))
 

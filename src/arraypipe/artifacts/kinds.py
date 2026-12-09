@@ -27,6 +27,9 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimeSliceProjectableValue,
     owned_runtime_value,
 )
+from arraypipe.payload.runtime_projection_source_identity import (
+    preserve_declared_image_payload_axis,
+)
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.pipeline.annotation_checks import annotation_accepts_runtime_type
 
@@ -365,18 +368,6 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         return False
 
     @classmethod
-    def _preserve_declared_output_axis(
-        cls,
-        plane_projector: RuntimePlaneAxisProjector,
-        output_value: object,
-        *,
-        source_payload: object,
-    ) -> RuntimePlaneOutputProjection | None:
-        """Domain hook to preserve declared payload axes from a projector."""
-        del plane_projector, output_value, source_payload
-        return None
-
-    @classmethod
     def contextualize_projected_output(
         cls,
         source_payload: object,
@@ -386,7 +377,7 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
     ) -> object:
         """Resolve plane projection only after the artifact strategy is selected."""
         output_value = owned_runtime_value(output_value)
-        plane_projection = cls._preserve_declared_output_axis(
+        plane_projection = preserve_declared_image_payload_axis(
             plane_projector,
             output_value,
             source_payload=source_payload,

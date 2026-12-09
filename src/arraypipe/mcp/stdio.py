@@ -1,4 +1,4 @@
-"""Process-level channel ownership for the OpenHCS MCP stdio transport."""
+"""Process-level channel ownership for an application's MCP stdio transport."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ class McpStdioTransport:
     """Reserve protocol channels and isolate application standard I/O.
 
     MCP stdio assigns stdout exclusively to JSON-RPC. Libraries imported by an
-    OpenHCS capability may write through either ``sys.stdout`` or file
+    application capability may write through either ``sys.stdout`` or file
     descriptor 1, including from background work that outlives the initiating
     call. The transport therefore owns the process channel for its entire
     lifetime rather than asking individual services to redirect output.

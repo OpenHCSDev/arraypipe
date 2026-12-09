@@ -1,4 +1,4 @@
-"""Typed exceptions for agent-facing OpenHCS service failures."""
+"""Typed exceptions for an application's agent-facing service failures."""
 
 from __future__ import annotations
 

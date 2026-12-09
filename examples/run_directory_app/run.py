@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import trainapp  # activates TrainApp and the ModelTraining axis family
 from arraypipe.model_training.run_directory import ModelRunSource
-from trainapp.stages.text_model import build_corpus, train_rung
+from trainapp.stages.text_model import BuildCorpus, TrainRung
 
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
@@ -31,7 +31,7 @@ from arraypipe.steps.function_step import FunctionStep
 
 run_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="trainapp-run-"))
 run_dir.mkdir(parents=True, exist_ok=True)
-steps = [FunctionStep(func=build_corpus, name="build corpus"), FunctionStep(func=train_rung, name="train rung")]
+steps = [FunctionStep(func=BuildCorpus.step, name="build corpus"), FunctionStep(func=TrainRung.step, name="train rung")]
 config = PipelineConfig(dataset_source=ModelRunSource)
 orchestrator = PipelineOrchestrator(run_dir, pipeline_config=config)
 orchestrator.initialize()

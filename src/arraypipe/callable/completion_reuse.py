@@ -32,6 +32,11 @@ class CompletionIdentity:
         declared = inspect.unwrap(self.function)
         hasher.update(f"{declared.__module__}.{declared.__qualname__}".encode())
         hasher.update(inspect.getsource(declared).encode())
+        # A closure's behaviour includes what it captured (a class-declared stage's step
+        # captures its stage class), so the captured values join the identity.
+        for name, value in sorted(inspect.getclosurevars(declared).nonlocals.items()):
+            hasher.update(name.encode())
+            ArgumentDigest.update(hasher, value)
         for name in sorted(self.arguments):
             hasher.update(name.encode())
             ArgumentDigest.update(hasher, self.arguments[name])

@@ -156,6 +156,11 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         )
 
     @classmethod
+    def resolve_for_binding(cls) -> type[ArtifactType]:
+        """Return the concrete artifact type used when bound as a declaration default."""
+        return cls
+
+    @classmethod
     def coerce(cls, artifact_type: ArtifactTypeValue) -> type[ArtifactType]:
         """Return the registered artifact type for a class or wire value."""
         if isinstance(artifact_type, str):
@@ -164,7 +169,7 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
             except KeyError as exc:
                 raise ValueError(f"Unknown artifact type {artifact_type!r}.") from exc
         if isinstance(artifact_type, type) and issubclass(artifact_type, cls):
-            return artifact_type
+            return artifact_type.resolve_for_binding()
         raise TypeError(
             "Artifact type must be an ArtifactType class or registered value, "
             f"got {type(artifact_type).__name__}."
@@ -609,6 +614,14 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         return False
 
     @classmethod
+    def default_primary_plane_type(cls) -> type[ArtifactType]:
+        """Return the registered primary-plane artifact type for the active domain."""
+        for member in cls.__registry__.values():
+            if member.handle_is_image_payload():
+                return member
+        raise LookupError("No primary-plane ArtifactType is registered.")
+
+    @classmethod
     def handle_record_measurement_tables(
         cls, artifact_batch: Any, spec: Any, dialect: Any
     ):
@@ -726,3 +739,11 @@ class SpecialArtifactType(ArtifactType):
     """Generic artifact type for explicit side-channel payloads."""
 
     value = "special"
+
+
+class DefaultPrimaryPlaneArtifactType(ArtifactType):
+    """Sentinel selecting the active domain's registered primary-plane ArtifactType."""
+
+    @classmethod
+    def resolve_for_binding(cls) -> type[ArtifactType]:
+        return ArtifactType.default_primary_plane_type()

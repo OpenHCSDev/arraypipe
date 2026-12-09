@@ -12,6 +12,7 @@ class FunctionContractAttribute:
     artifact_outputs: ClassVar[str] = "__artifact_outputs__"
     processing_contract: ClassVar[str] = "__processing_contract__"
     execution_scope: ClassVar[str] = "__arraypipe_execution_scope__"
+    completion_reuse: ClassVar[str] = "__arraypipe_completion_reuse__"
     raw_processing_function: ClassVar[str] = "__arraypipe_raw_processing_function__"
     canonical_signature: ClassVar[str] = "__arraypipe_canonical_signature__"
     raw_runtime_signature: ClassVar[str] = "__arraypipe_raw_runtime_signature__"

@@ -38,6 +38,7 @@ from arraypipe.callable.callable_request_binding import (
     PayloadAxisTransition,
     signature_context_parameter,
 )
+from arraypipe.callable.completion_reuse import CompletionReuse, RecomputeEveryRun
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.callable.variable_component_stack_requirement import VariableComponentStackRequirement
 from arraypipe.payload.aligned_image_execution_modes import ImagePayloadExecutionMode
@@ -115,6 +116,10 @@ class CallableDeclaration:
     execution_scope: FunctionStepExecutionScope = declared(
         FunctionContractAttribute.execution_scope,
         DeclaredMember(FunctionStepExecutionScope, default=AxisExecutionScope()),
+    )
+    completion_reuse: CompletionReuse = declared(
+        FunctionContractAttribute.completion_reuse,
+        DeclaredMember(CompletionReuse, default=RecomputeEveryRun()),
     )
     processing_contract: type[ProcessingContractBase] | None = declared(
         FunctionContractAttribute.processing_contract,

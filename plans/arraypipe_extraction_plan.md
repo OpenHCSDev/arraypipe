@@ -78,7 +78,7 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.source.{source_metadata, source_metadata_filters, source_metadata_records}` (`MetadataSource`/`SourceFilterSubject`/`SourceFilterMatchType` folded onto `KeyedAutoRegistry`, `shorthand_clause`)
 - Leave microscopy-specific modules in `openhcs/` (`plate/*`, `object_labels/*`, `measurements/*`, `roi_*`, `openhcs_metadata_document`, `synthetic_plate_generation`, `image_mask_domain`, `source_tile_geometry`).
 
-### Layer 3 — Session Events, Spatial Domains, Plane Provenance, Generic Measurements & Runtime/XDG/Constants Foundations (11 modules, ~2,480 lines -> 67 modules / ~12,400 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#3`, `v0.3.0`)**
+### Layer 3 — Session Events, Spatial Domains, Plane Provenance, Generic Measurements & Runtime/XDG/Constants Foundations (11 modules, ~2,501 lines -> 67 modules / ~12,410 lines total) — **MERGED (`OpenHCSDev/arraypipe#3`, `e267ee9`, `v0.3.0`)**
 - `arraypipe.constants` (`DEFAULT_BACKEND`, `REQUIRES_DISK_*`, `READ_BACKEND`, `WRITE_BACKEND`)
 - `arraypipe.util.{import_authority, xdg_paths}` (`RuntimeImportAuthority`/`ImportRootEndpoint` parameterized by `package_name`; `XdgAppPaths(app_name)`)
 - `arraypipe.execution.session_events` (domain-agnostic `SessionEvent` / `SessionEventObserver` family)
@@ -86,9 +86,18 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.source.{source_spatial_domain, source_spatial_domain_adapters}` (`SourceSpatialDomain` 2D/3D/unplaced hierarchy + `SourceSpatialDomainAdapter` ABC)
 - `arraypipe.measurements.{measurement_declarations, measurement_row_qualifiers, measurement_feature_relations}` (generic row qualifiers, feature declarations, object-feature relations)
 
-### Layer 4 — Pass 91 Generic Core Modules, Generic Callable Registry & `ArtifactType` Base Split (~25 modules)
-- Scoop Pass 91's newly core-resident generic modules (`zmq_config`, `viewer_contract_types`, `viewer_component_{coordinates,metadata}`, generic `viewer_display`, `process_environment`) plus `core/callable/` registry (`unified_registry`, `custom_function_runtime`, `catalog_eligibility`, `catalog_declarations`, `registry_service`, `function_reference`, `function_step_transport`).
-- Split generic `ArtifactType` base out of `openhcs/core/artifacts/kinds.py` (leaving `ImageArtifactType`, `ObjectLabelsArtifactType`, `MeasurementsArtifactType`, `RelationshipsArtifactType`, `SpatialGridArtifactType`, `SpatialGraphArtifactType` in `openhcs`), unlocking generic `core/artifacts/{plans,relations,specs,main_flow_specs}`, `core/debug/` (`3,045L`), and `core/materialization/`.
+### Layer 4 — Pass 91 Viewer/Env/ZMQ Primitives, Measurement Dialects, Group Scopes & Source Matching (17 modules, ~5,257 lines -> 84 modules / ~17,670 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#4`, `v0.4.0`)**
+- `arraypipe.util.process_environment` (`ProcessEnvironment` + `BOOL_*`/`parse_bool_string`)
+- `arraypipe.config.zmq_config` (`CheckoutZMQConfig(ExecutionTransportConfig)` parameterized by `socket_root_env`/`socket_root_dir_name`/`import_authority`)
+- `arraypipe.execution.viewer_contract_types`
+- `arraypipe.axes.{viewer_component_coordinates, viewer_component_metadata, viewer_display, component_group_scope}`
+- `arraypipe.measurements.{measurement_dialect, runtime_spatial_graph_elements, spatial_grid_schema}`
+- `arraypipe.equivalence.measurement_name_parts`
+- `arraypipe.source.{source_location_schemes, source_matching, source_plane_alignment, source_selectors, imported_metadata_table}`
+- `arraypipe.dataset_sources.metadata_component_values`
+
+### Layer 5 — `ArtifactType` Base Split, Generic Artifacts/Debug/Materialization & Generic Callable Registry (~35 modules)
+- Split generic `ArtifactType` base out of `openhcs/core/artifacts/kinds.py` (`MicroscopyArtifactType(ArtifactType)` stays in `openhcs`), plus `payloads.py` and `runtime_tabular_values.py`, unlocking generic `core/artifacts/{plans,relations,specs,main_flow_specs}`, `core/debug/` (`3,045L`), `core/callable/` registry (`~3,600L`), and `core/materialization/`.
 
 ### Layer 5 — Dataflow Compiler, Steps, Pipeline, Context, Orchestrator & Debug (~60 modules)
 - Once `runtime.viewer` and `runtime.zmq.zmq_config` leaks sit behind generic viewer-sink and transport-config ABCs:

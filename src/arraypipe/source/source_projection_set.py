@@ -197,7 +197,7 @@ class SourceProjectionMetadataSerializer:
     SOURCE_METADATA_FIELD: ClassVar[str] = "source_metadata"
     SOURCE_PROJECTION_FIELD: ClassVar[str] = "source_projection"
     IMAGE_METADATA_FIELD: ClassVar[str] = "image_metadata"
-    MICROSCOPE_HANDLER_NAME_FIELD: ClassVar[str] = "microscope_handler_name"
+    SOURCE_HANDLER_NAME_FIELD: ClassVar[str] = "microscope_handler_name"
     SOURCE_FILENAME_PARSER_NAME_FIELD: ClassVar[str] = "source_filename_parser_name"
     GRID_DIMENSIONS_FIELD: ClassVar[str] = "grid_dimensions"
     PIXEL_SIZE_FIELD: ClassVar[str] = "pixel_size"
@@ -230,7 +230,7 @@ class SourceProjectionMetadataSerializer:
             projection_paths = self.projection_paths(projection_set)
         execution_anchors = projection_set.execution_anchor_projections
         metadata: dict[str, Any] = {
-            self.MICROSCOPE_HANDLER_NAME_FIELD: microscope_handler_name,
+            self.SOURCE_HANDLER_NAME_FIELD: microscope_handler_name,
             self.SOURCE_FILENAME_PARSER_NAME_FIELD: source_filename_parser_name,
             self.GRID_DIMENSIONS_FIELD: list(grid_dimensions),
             self.PIXEL_SIZE_FIELD: pixel_size,

@@ -722,7 +722,7 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
         return cls.axis_when_stacked()
 
     @classmethod
-    def tiff_container_axes(cls) -> list[str] | None:
+    def file_container_axes(cls) -> list[str] | None:
         return list("QYX")
 
     @classmethod
@@ -830,7 +830,7 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
         )
 
     @classmethod
-    def project_cellprofiler_main_flow_output(
+    def project_main_flow_output(
         cls,
         output_image: Any,
         input_image: Any,
@@ -870,7 +870,7 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
         return metadata.for_leading_source_plane(slice_index)
 
     @classmethod
-    def napari_layout_role(cls, role_enum: Any, *, has_channel_axis: bool) -> Any:
+    def viewer_layout_role(cls, role_enum: Any, *, has_channel_axis: bool) -> Any:
         return role_enum.COLOR_STACK if has_channel_axis else role_enum.SCALAR_STACK
 
     @classmethod
@@ -1600,7 +1600,7 @@ class NoPlaneAxis(RuntimePlaneAxis):
         return cls.axis_when_stacked()
 
     @classmethod
-    def tiff_container_axes(cls) -> list[str] | None:
+    def file_container_axes(cls) -> list[str] | None:
         return None
 
     @classmethod
@@ -1675,7 +1675,7 @@ class NoPlaneAxis(RuntimePlaneAxis):
         del projection, input_shape
 
     @classmethod
-    def project_cellprofiler_main_flow_output(
+    def project_main_flow_output(
         cls,
         output_image: Any,
         input_image: Any,
@@ -1697,7 +1697,7 @@ class NoPlaneAxis(RuntimePlaneAxis):
         return metadata
 
     @classmethod
-    def napari_layout_role(cls, role_enum: Any, *, has_channel_axis: bool) -> Any:
+    def viewer_layout_role(cls, role_enum: Any, *, has_channel_axis: bool) -> Any:
         return role_enum.COLOR_PLANE if has_channel_axis else role_enum.SCALAR_PLANE
 
     @classmethod

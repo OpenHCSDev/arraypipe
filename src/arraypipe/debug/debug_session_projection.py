@@ -31,7 +31,7 @@ from arraypipe.execution.manager_execution_state import ManagerExecutionState
 class DebugSessionTargetState:
     """Current dataset/pipeline target state required by debug controls."""
 
-    current_plate_scope_id: str
+    current_dataset_scope_id: str
     pipeline_scope_id: str
     initialized: bool
     compiled: bool
@@ -78,7 +78,7 @@ class DebugSessionProjectionContext:
                 return snapshot
         return None
 
-    def matches_no_plate(self) -> bool:
+    def matches_no_dataset(self) -> bool:
         return self.target is None
 
     def matches_needs_initialization(self) -> bool:
@@ -213,14 +213,14 @@ class DebugSessionPhase(KeyedAutoRegistry, registry_key="name"):
         return False
 
 
-class NoPlateDebugSessionPhase(DebugSessionPhase):
-    name = "no_plate"
+class NoDatasetDebugSessionPhase(DebugSessionPhase):
+    name = "no_dataset"
     title = "No Dataset"
     detail = "Select a dataset to debug."
 
     @classmethod
     def matches(cls, context: DebugSessionProjectionContext) -> bool:
-        return context.matches_no_plate()
+        return context.matches_no_dataset()
 
 
 class NeedsInitializationDebugSessionPhase(DebugSessionPhase):

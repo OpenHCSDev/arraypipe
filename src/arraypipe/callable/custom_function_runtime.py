@@ -2,7 +2,7 @@
 
 Lives beside ``unified_registry`` so registry discovery and service lifecycle
 can coordinate with custom-function declarations without importing the
-``openhcs.processing.custom_functions`` authoring package.
+``arraypipe.callable.custom_functions`` authoring package.
 """
 from __future__ import annotations
 

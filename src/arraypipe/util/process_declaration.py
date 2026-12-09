@@ -68,14 +68,25 @@ class ProcessDeclaration:
         return member
 
     @classmethod
+    def inherit(cls) -> None:
+        """Activate the member this process inherited from its parent, if any.
+
+        The kernel package calls this before any kernel module loads, so the
+        member's declaring module (and the application package it imports) never
+        loads halfway through a kernel module that reads the active member.
+        """
+
+        base = cls.declaring_base()
+        if base.__dict__.get("_active") is None and base.activation_variable in os.environ:
+            base.from_declaration_name(os.environ[base.activation_variable]).activate()
+
+    @classmethod
     def active(cls) -> type:
         """The process's active member."""
 
         base = cls.declaring_base()
+        base.inherit()
         member = base.__dict__.get("_active")
-        if member is None and base.activation_variable in os.environ:
-            member = base.from_declaration_name(os.environ[base.activation_variable])
-            member.activate()
         if member is None:
             raise base.not_active_error(
                 f"No {base.__qualname__} is active; the entry point must call "

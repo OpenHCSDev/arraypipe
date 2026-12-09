@@ -29,12 +29,16 @@ class Application(ProcessDeclaration):
 
     name: ClassVar[str]
     """Directory and namespace name under the XDG roots."""
+    display_name: ClassVar[str]
+    """The name people read, e.g. in catalog messages."""
     version: ClassVar[str]
     """The running release, which endpoints compare before exchanging requests."""
     zmq_config: ClassVar[CheckoutZMQConfig]
     """The application's execution transport configuration."""
     function_library_package: ClassVar[str]
     """Package whose modules declare the application's function-library registries."""
+    native_function_package: ClassVar[str]
+    """Package whose modules declare the application's own callables, cataloged under :attr:`name`."""
     function_registry_module: ClassVar[str]
     """Module exporting ``get_function``, through which rendered sources look up registry callables."""
     execution_launcher_module: ClassVar[str]

@@ -196,3 +196,15 @@ Measured on personal-model `7fc43ac3` and arraypipe `v0.15.0`.
 6. **Remote executor.** A TCP transport plus artifact sync. Pod provisioning stays personal-model's.
 
 Proof of adoption: `PersonalModel(Application)` runs a real two-stage personal-model pipeline (data build, then a short training rung) on the kernel, resumes after interruption, and skips the completed stage.
+
+**Progress (2026-12-09).**
+| Gap | Release | What happened |
+|---|---|---|
+| 1. Image-free runs | arraypipe `#30` / `v0.16.0`, OpenHCS `#1538` | The implicit first-step input is the dataset's primary planes (`pipeline_input_artifacts()`), and a domain with no planes has none. The run-directory source and the one-lane axis family needed no new kernel classes (`examples/run_directory_app`, ~60 lines). |
+| Source roles | arraypipe `#31` / `v0.16.1`, OpenHCS `#1539` | A registered source declares exactly one role, wherever it sits in the bases. `DatasetSource` no longer defaults to `FormatSpecificSource`. |
+| 2. File artifacts | arraypipe `#32` / `v0.16.2`, OpenHCS `#1540` | No new artifact kind was needed: a `Path` passes between steps as a value. Fixed: a dataset-scoped callable's `@artifact_inputs` parameters were validated but never bound. |
+| 3. Resume | arraypipe `#34` / `v0.17.0`, OpenHCS `#1541` | `@completion_reuse(ReuseRecordedCompletion())`: the result is recorded under `results/completions/`, keyed by the callable's source, its kwargs and its input contents. A rerun skips finished steps and reruns any step whose inputs changed. |
+
+Gaps 4 and 5 no longer block adoption. A dataset-scoped callable can run personal-model's existing `StageCommand` subprocess machinery (env, logs, flight checks) as its body, and explicit artifact names express its capability lineage. Writing kernel abstractions for either before a consumer exists would duplicate personal-model's own. They return to this list only if the port shows a second consumer. Gap 6 (remote executor) stays open.
+
+The next step is the port itself: personal-model declares `PersonalModel(Application)`, its stages become dataset-scoped callables with `ReuseRecordedCompletion`, and its runner becomes `PipelineOrchestrator`. It changes code under active work in personal-model, so it starts when Tristan schedules it.

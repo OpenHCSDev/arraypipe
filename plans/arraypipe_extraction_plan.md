@@ -146,16 +146,20 @@ Result: `openhcs/core` is 175 modules / 56.8k lines, **0** depending on a micros
 | The move | OpenHCS `#1530`, arraypipe `#21` / `v0.12.0` | NRA relocates all 148 modules bottom-up in import order (571 importers): config, steps, compiler, callable registry, contexts, execution, orchestrator, memory, I/O, materialization; `openhcs/core` deleted |
 Every step was proven by real runs against a clean main: ImageMath publication (exact pixels), dual-channel cell counting through a spawned ZMQ server (output trees and `openhcs_metadata.json`), plate queries. OpenHCS is now the microscopy application on the arraypipe kernel.
 
-### Layer 10 — Execution runtime, headless authoring session & `personal-model` adoption (next)
-Measured on OpenHCS `c8e5823d2` (after the core move):
-| Package | Size | Microscopy-named deps | OpenHCS-branded identifiers | Imports outside the package |
-|---|---|---|---|---|
-| `openhcs/runtime/zmq` (execution server/client, workers, control) | 16 modules, 4.4k lines | 0 | 9 modules | `runtime.runtime_util` (5), `application.zmq_config` / `import_authority` (5), `agent.dto` / `agent.services` / `agent.exceptions` (3), `processing.custom_functions` (1) |
-| `openhcs/runtime/runtime_util` | 5 modules, 0.9k lines | 1 module | 1 module | — |
-| `openhcs/authoring` (headless session) | 27 modules, 5.7k lines | 12 seed modules | 3 modules | `runtime.zmq` (6), `agent.dto` (5), `ui.shared` (4), `application` (3) |
+### Layer 10 — Execution runtime moves into `arraypipe.runtime` — **DONE (2026-12-09)**
+| Step | PRs | What happened |
+|---|---|---|
+| Generic server | OpenHCS `#1533` | `ZMQExecutionServer` owns no catalog; `OpenHCSExecutionServer` adds the function catalog, its preparation and 13 catalog control strategies (NRA-extracted), with a typed `FunctionCatalogControlRequestContext` |
+| Application identity in strings | OpenHCS `#1534`, arraypipe `#24` / `v0.13.0` | `Application.version`, `endpoint_application()`, `function_library_package`, `function_registry_module`, `execution_launcher_module`, `environment_variable()`, `log_file_prefix()`; every behavior-changing `"openhcs..."` string in the kernel derives from the active application; `__openhcs_*` → `__arraypipe_*`; child processes inherit the activation |
+| Generic client and launcher | OpenHCS `#1535`, arraypipe `#25` / `v0.13.1` | `ZMQExecutionClient` is the kernel's; `OpenHCSExecutionClient` adds catalog control, `for_connection` and the custom-function store; `launcher.main(execution_server_type=...)`, servers own `prepare_capabilities()`, `openhcs/runtime/execution_server_main.py` is OpenHCS's entry. Fixed: callable→registry lookup depended on import order, and returned `(None, None)` for `None` |
+| The move | OpenHCS `#1536`, arraypipe `#26` / `v0.14.0` | NRA relocates `runtime/zmq` (15 modules) + `environment_provenance` / `observation_export_scope` into `arraypipe.runtime` (51 importers); `PipelineExecutionSubmission`, `ExecutionConfigBundle` |
 
-Order:
-1. **Runtime boundary.** The execution server/client must stop reaching into OpenHCS's agent layer. Its request/response DTOs and control services are the kernel's execution protocol, so they move with it. Its ZMQ configuration and import identity come from `Application.active()`, as core's already do. The custom-function hook becomes an extension point the application registers.
-2. **Move `runtime/zmq` + `runtime_util` into `arraypipe.runtime`.** Same NRA bottom-up relocation and the same real-run proofs as Layer 9b.
-3. **Authoring session.** Make it domain-free (12 microscopy seeds), then move it into `arraypipe.session`.
-4. **`personal-model`.** Declare `PersonalModel(Application)` and an axis family for its training/eval stages, and run a real multi-stage pipeline on the shared kernel.
+### Layer 11 — Authoring session moves into `arraypipe.session` — **DONE (2026-12-09)**
+OpenHCS `#1537`, arraypipe `#27` / `v0.15.0`. The session core (17 modules, ~3.6k lines) only reached OpenHCS for its ZMQ config, XDG paths, example pipeline, batch summary and `PipelineScopeIdentity`. `Session` now takes those from the kernel; `OpenHCSSession` declares `example_pipeline` and overrides `summarize_finished_batch()`. NRA relocated the core plus `PipelineScopeIdentity` (52 importers). OpenHCS keeps its agent views/operations, dataset activity, plate-manager document and result summaries. Fixed: `all_batch_terminal()` read an undeclared `member.active`, so followed executions crashed at their end and no finished events were published.
+
+Every step was proven against a clean main: ImageMath publication (720 exact pixels), dual-channel cell counting through a spawned server (output trees, metadata and every file's contents), the live function-catalog probe, and both headless MCP session journeys.
+
+Deferred: `PipelineScopeIdentity.plate_scope` → `dataset_scope`, blocked on an NRA false positive (name-blind dataclass walk) reported in `#nra`.
+
+### Layer 12 — `personal-model` adoption (next)
+Declare `PersonalModel(Application)` and an axis family for its training/eval stages, and run a real multi-stage pipeline on the shared kernel. The adoption map (personal-model orchestration concept → arraypipe owner → fit) and the kernel gaps it exposes are measured next.

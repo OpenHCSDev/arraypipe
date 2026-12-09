@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 
+import logging
 import multiprocessing.queues
 import queue
 import os
@@ -449,6 +450,13 @@ for _queue_type in (
     multiprocessing.queues.SimpleQueue,
 ):
     ProgressQueue.register(_queue_type)
+
+
+class LoggedProgressQueue(ProgressQueue):
+    """Progress for a run that nothing observes live: each event goes to the debug log."""
+
+    def put(self, event: ProgressEvent) -> None:
+        logging.getLogger(__name__).debug("progress %r", event)
 
 _progress_queue: ProgressQueue | None = None
 

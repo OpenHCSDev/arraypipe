@@ -38,25 +38,7 @@ orchestrator.initialize()
 print("initialized", run_dir)
 print(sorted(p.name for p in run_dir.iterdir()))
 
-from arraypipe.progress.types import ProgressExecutionContext, ProgressQueue, set_progress_queue
-
-
-class ListProgressQueue(ProgressQueue):
-    def __init__(self):
-        self.events = []
-
-    def put(self, event):
-        self.events.append(event)
-
-
-queue = ListProgressQueue()
-set_progress_queue(queue)
-bundle = orchestrator.compile_pipelines(steps, resolved_config=GlobalPipelineConfig(num_workers=1, use_threading=True))
-print("compiled", type(bundle).__name__)
-outcomes = orchestrator.execute_compiled_bundle(
-    bundle, max_workers=1, progress_queue=queue,
-    progress_context=ProgressExecutionContext(execution_id="trainapp-probe", subject_id=str(run_dir)),
-)
+outcomes = orchestrator.run_in_process(steps, resolved_config=GlobalPipelineConfig(num_workers=1, use_threading=True))
 print("outcomes", {k: type(v).__name__ for k, v in outcomes.items()})
 print("files", sorted(p.name for p in run_dir.iterdir()))
 print("checkpoint", (run_dir / "checkpoint.json").read_text()[:200])

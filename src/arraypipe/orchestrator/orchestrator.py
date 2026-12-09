@@ -40,7 +40,11 @@ from arraypipe.orchestrator.cancellation import ExecutionCancellationAuthority
 from arraypipe.orchestrator.execution_result import RuntimeObservationMode
 from arraypipe.pipeline.compiler import PipelineCompiler
 from arraypipe.pipeline.path_planner import PipelinePathPlanner
-from arraypipe.progress.types import ProgressExecutionContext
+from arraypipe.progress.types import (
+    LoggedProgressQueue,
+    ProgressExecutionContext,
+    set_progress_queue,
+)
 from arraypipe.source.source_binding_context import SourceBindingContext
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
@@ -725,6 +729,27 @@ class PipelineOrchestrator:
         if self._executor_resources is not None:
             return self._executor_resources.cancel_execution()
         return 0
+
+    def run_in_process(
+        self,
+        steps: List[AbstractStep],
+        *,
+        resolved_config: GlobalPipelineConfig,
+    ) -> Dict[str, ExecutionResult]:
+        """Compile ``steps`` and execute them over this dataset in this process.
+
+        For a caller that runs a pipeline directly rather than through a server:
+        progress events go to the debug log through a :class:`LoggedProgressQueue`.
+        """
+        progress_queue = LoggedProgressQueue()
+        set_progress_queue(progress_queue)
+        bundle = self.compile_pipelines(steps, resolved_config=resolved_config)
+        return self.execute_compiled_bundle(
+            bundle,
+            progress_queue=progress_queue,
+            progress_context=self.progress_context(),
+            max_workers=resolved_config.num_workers,
+        )
 
     def execute_compiled_bundle(
         self,

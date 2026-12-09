@@ -1269,7 +1269,9 @@ class SourceBindingPlaneAxis(RuntimePlaneAxis):
         projector: RuntimePlaneAxisProjector,
         source_aliases: tuple[str, ...],
     ) -> int | None:
-        return projector.source_binding_axis_plane_index(source_aliases)
+        """Bound sources are bundled inside one invocation; no projector indexes them."""
+        del projector, source_aliases
+        return None
 
     @classmethod
     def axis_size(
@@ -1277,7 +1279,9 @@ class SourceBindingPlaneAxis(RuntimePlaneAxis):
         projector: RuntimePlaneAxisProjector,
         source_aliases: tuple[str, ...],
     ) -> int | None:
-        return projector.source_binding_axis_size(source_aliases)
+        """Bound sources are bundled inside one invocation; no projector sizes them."""
+        del projector, source_aliases
+        return None
 
     @classmethod
     def prepare_batch_object_intensity_labels(
@@ -1808,18 +1812,6 @@ class RuntimePlaneAxisProjector(ABC):
 
     def runtime_slice_axis_size(self) -> int | None:
         """Return the runtime-slice axis size for the current execution scope."""
-        return None
-
-    def source_binding_axis_plane_index(
-        self, source_aliases: tuple[str, ...]
-    ) -> int | None:
-        """Return the execution-local source-binding plane index."""
-        raise NotImplementedError(
-            f"{type(self).__name__} does not provide source-binding plane projection."
-        )
-
-    def source_binding_axis_size(self, source_aliases: tuple[str, ...]) -> int | None:
-        """Return the source-binding axis size for this execution scope."""
         return None
 
     def non_slice_debug_projection(

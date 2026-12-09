@@ -14,7 +14,7 @@ from urllib.parse import quote
 from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
-from arraypipe.source.plane_address import OpenHCSPlaneAddress
+from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_binding_roles import (
     PrimaryPlaneRole,
     SourceArtifactRole,
@@ -42,7 +42,7 @@ from arraypipe.registry import KeyedAutoRegistry
 class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
     """Nominal root for typed source projections."""
 
-    address: OpenHCSPlaneAddress | None
+    address: PlaneAddress | None
     ref: SourcePixelRef
     source_alias: str | None
     artifact_kind: type[ArtifactType]
@@ -52,7 +52,7 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
     execution_scope: ClassVar[RuntimeExecutionAxisScope | None] = None
 
     @abstractmethod
-    def require_address(self, message: str) -> OpenHCSPlaneAddress:
+    def require_address(self, message: str) -> PlaneAddress:
         """Return this projection's scalar address, or raise ``ValueError(message)``."""
 
     @classmethod
@@ -122,12 +122,6 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
         return None
 
     @property
-    def requires_explicit_persisted_path(self) -> bool:
-        """Return whether a canonical filename cannot represent this projection."""
-
-        return False
-
-    @property
     def payload_composition_alias(self) -> str | None:
         """Return the alias that contributes a source-binding payload axis."""
 
@@ -169,8 +163,8 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
 
     def for_projection_normalize_projection(self) -> None:
         """Handle projection presence for _normalize_projection."""
-        if self.address is not None and (not isinstance(self.address, OpenHCSPlaneAddress)):
-            raise TypeError('Source projection address must be OpenHCSPlaneAddress.')
+        if self.address is not None and (not isinstance(self.address, PlaneAddress)):
+            raise TypeError('Source projection address must be PlaneAddress.')
         if self.address is None and (self.projection_role is not SourceArtifactRole or self.execution_scope is None):
             raise TypeError('Only a source artifact with an execution scope may omit its scalar plane address.')
         require_source_pixel_ref(
@@ -254,14 +248,14 @@ class SourcePlaneProjection(SourceMediaProjectionFields, SourceProjection):
 
     projection_role: ClassVar[type[SourceProjectionRole]] = PrimaryPlaneRole
 
-    address: OpenHCSPlaneAddress
+    address: PlaneAddress
     source_alias: str | None = None
 
     @property
     def artifact_kind(self) -> type[ArtifactType]:
         return ArtifactType.default_primary_plane_type()
 
-    def require_address(self, message: str) -> OpenHCSPlaneAddress:
+    def require_address(self, message: str) -> PlaneAddress:
         """A plane projection always carries its scalar address."""
         del message
         return self.address
@@ -312,7 +306,7 @@ class SourceArtifactProjection(SourceMediaProjectionFields, SourceProjection):
 
     projection_role: ClassVar[type[SourceProjectionRole]] = SourceArtifactRole
 
-    address: OpenHCSPlaneAddress | None
+    address: PlaneAddress | None
     source_alias: str
     artifact_kind: type[ArtifactType]
     execution_scope: RuntimeExecutionAxisScope | None = None
@@ -365,7 +359,7 @@ class SourceArtifactProjection(SourceMediaProjectionFields, SourceProjection):
     def scalar_address_for_image_metadata(
         cls,
         metadata: ImagePayloadMetadata,
-    ) -> OpenHCSPlaneAddress | None:
+    ) -> PlaneAddress | None:
         """Return a plane address only when the whole artifact is scalar."""
 
         if metadata.persists_whole_image():
@@ -373,7 +367,7 @@ class SourceArtifactProjection(SourceMediaProjectionFields, SourceProjection):
         source_metadata = metadata.source_component_metadata
         if source_metadata is None:
             return None
-        return OpenHCSPlaneAddress.from_complete_source_metadata(source_metadata)
+        return PlaneAddress.from_complete_source_metadata(source_metadata)
 
     @property
     def identity_key(self) -> tuple[object, ...]:

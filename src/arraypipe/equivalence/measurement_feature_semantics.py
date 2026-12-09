@@ -100,14 +100,6 @@ class RuntimeMeasurementFeatureSemanticProfile(MostDerivedContextStrategyMixin[R
         del key, row_identity, policy
         return True
 
-    def current_object_vector(
-        self,
-        key: RuntimeMeasurementFeatureKey,
-        label_array: object,
-    ) -> object | None:
-        """Return a current-object vector for ``key`` when this profile owns one."""
-        del key, label_array
-        return None
 
     def matches_marker(
         self,

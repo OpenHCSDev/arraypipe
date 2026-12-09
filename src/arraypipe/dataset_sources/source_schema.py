@@ -5,7 +5,7 @@ from __future__ import annotations
 from arraypipe.axes.axis_declarations import AxisFamily, GridAddressed
 from arraypipe.components.parser_metaprogramming import FilenameParseResult
 from arraypipe.dataset_sources.filename_parser import FilenameParser
-from arraypipe.source.plane_address import OpenHCSPlaneAddress
+from arraypipe.source.plane_address import PlaneAddress
 
 
 
@@ -19,10 +19,10 @@ class SourceSchemaFilenameParser(FilenameParser):
 
     @classmethod
     def can_parse(cls, filename: str) -> bool:
-        return OpenHCSPlaneAddress.from_filename(filename) is not None
+        return PlaneAddress.from_filename(filename) is not None
 
     def parse_filename(self, filename: str) -> FilenameParseResult | None:
-        parsed = OpenHCSPlaneAddress.from_filename(filename)
+        parsed = PlaneAddress.from_filename(filename)
         if parsed is None:
             return None
         return FilenameParseResult(
@@ -39,7 +39,7 @@ class SourceSchemaFilenameParser(FilenameParser):
         return str(component_value), ""
 
     def construct_filename(self, components: FilenameParseResult) -> str:
-        address = OpenHCSPlaneAddress.from_component_values(
+        address = PlaneAddress.from_component_values(
             (component, components.required_value(component))
             for component, _value in components.declared_values()
         )

@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 from typing import Any, ClassVar, Mapping, cast
 
 from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
-from arraypipe.source.plane_address import OpenHCSPlaneAddress
+from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_binding_roles import (
     PrimaryPlaneRole,
     SourceArtifactRole,
@@ -367,7 +367,7 @@ class SourceProjectionMetadataSerializer:
             raise ValueError(
                 f"Generated virtual filename is not parser-readable: {path!r}"
             )
-        parsed_address = OpenHCSPlaneAddress.from_component_values(
+        parsed_address = PlaneAddress.from_component_values(
             parsed.declared_values()
         )
         if parsed_address != address:

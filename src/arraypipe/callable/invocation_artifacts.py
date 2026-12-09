@@ -25,7 +25,7 @@ from arraypipe.pipeline.artifact_declarations import ArtifactProducer
 from arraypipe.artifacts.kinds import DefaultPrimaryPlaneArtifactType
 
 PIPELINE_INPUT_ARTIFACT = ArtifactSpec.input(
-    "__openhcs_pipeline_input", DefaultPrimaryPlaneArtifactType
+    "__arraypipe_pipeline_input", DefaultPrimaryPlaneArtifactType
 )
 
 
@@ -46,7 +46,7 @@ def unnamed_main_flow_artifact_name(
             f"{type(invocation_key).__name__}."
         )
     return (
-        f"__openhcs_main_flow_step_{step_index + 1}_"
+        f"__arraypipe_main_flow_step_{step_index + 1}_"
         f"{invocation_key.group_key}_{invocation_key.position + 1}_"
         f"{invocation_key.function_name}"
     )

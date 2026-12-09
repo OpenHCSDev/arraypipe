@@ -73,6 +73,9 @@ class ProcessDeclaration:
 
         base = cls.declaring_base()
         member = base.__dict__.get("_active")
+        if member is None and base.activation_variable in os.environ:
+            member = base.from_declaration_name(os.environ[base.activation_variable])
+            member.activate()
         if member is None:
             raise base.not_active_error(
                 f"No {base.__qualname__} is active; the entry point must call "

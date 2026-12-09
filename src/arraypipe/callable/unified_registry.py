@@ -213,7 +213,7 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
         key_attribute="_registry_name",
         skip_if_no_key=True,
         registry_name="library registry",
-        discovery_package="openhcs.processing.backends.lib_registry",
+        discovery_package=Application.active().function_library_package,
         discovery_recursive=False,
     )
 
@@ -896,7 +896,7 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     def public_projection_module(self, metadata: FunctionMetadata) -> str | None:
         """Declare the import module used for projected external callables."""
 
-        return f"openhcs.{metadata.func.__module__}"
+        return f"{Application.active().name}.{metadata.func.__module__}"
 
     # ===== FUNCTION DISCOVERY =====
     def get_modules_to_scan(self) -> List[Tuple[str, Any]]:

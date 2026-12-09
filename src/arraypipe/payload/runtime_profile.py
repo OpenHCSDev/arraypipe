@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.application import Application
+
 from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import deepcopy
@@ -16,8 +18,8 @@ from typing import ClassVar
 from arraypipe.util.process_environment import BOOL_TRUE_STRINGS
 
 
-PROFILE_RUNTIME_ENV = "OPENHCS_PROFILE_FUNCTION_RUNTIME"
-PROFILE_RUNTIME_PATH_ENV = "OPENHCS_PROFILE_FUNCTION_RUNTIME_PATH"
+PROFILE_RUNTIME_ENV = Application.active().environment_variable("PROFILE_FUNCTION_RUNTIME")
+PROFILE_RUNTIME_PATH_ENV = Application.active().environment_variable("PROFILE_FUNCTION_RUNTIME_PATH")
 RuntimeProfileFieldValue = (
     str
     | int

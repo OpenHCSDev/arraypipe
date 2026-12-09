@@ -41,8 +41,8 @@ from arraypipe.artifacts.relations import (
 class ObjectArtifactSubjectBinding:
     """Bind one artifact-local identity field to an exact object subject."""
 
-    SUBJECT_FEATURE: ClassVar[str] = "__openhcs_object_subject__"
-    SUBJECT_ID_FEATURE: ClassVar[str] = "__openhcs_object_subject_id__"
+    SUBJECT_FEATURE: ClassVar[str] = "__arraypipe_object_subject__"
+    SUBJECT_ID_FEATURE: ClassVar[str] = "__arraypipe_object_subject_id__"
 
     source: ArtifactSpecRef
     id_field: str

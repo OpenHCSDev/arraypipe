@@ -6,6 +6,8 @@ validating memory type declarations for FunctionStep instances in a pipeline.
 """
 from __future__ import annotations
 
+from arraypipe.application import Application
+
 
 import importlib
 import inspect
@@ -178,8 +180,8 @@ class FuncStepContractValidator:
         # e.g., "skan" -> "skan"
         top_level_package = module_name.split(".")[0]
 
-        # For openhcs modules, parse source code for import statements
-        if top_level_package == "openhcs":
+        # For the application's own modules, parse source code for import statements
+        if top_level_package == Application.active().name:
             # Extract import statements from the module's source code
             import_statements = extract_import_statements(func)
 

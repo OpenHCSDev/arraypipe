@@ -13,6 +13,7 @@ from arraypipe.execution.execution_state import (
 from arraypipe.execution.manager_execution_state import ManagerExecutionState
 from arraypipe.execution.orchestrator_states import OrchestratorExecFailed
 from arraypipe.execution.session_events import ErrorReported
+from arraypipe.session.session_state import SessionState
 from zmqruntime import EndpointShutdownMode
 from zmqruntime.shutdown import EndpointShutdownService
 
@@ -20,7 +21,7 @@ from zmqruntime.shutdown import EndpointShutdownService
 logger = logging.getLogger(__name__)
 
 
-class ExecutionControl:
+class ExecutionControl(SessionState):
     """Owns cancellation, failure terminalization and client teardown."""
 
     def _shutdown_service(self) -> EndpointShutdownService:

@@ -18,6 +18,7 @@ from arraypipe.debug.debug_types import DebugArtifactExportResponse
 from arraypipe.execution.session_events import StatusReported
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
 from arraypipe.session.compilation import DatasetPipelineRequest, run_blocking
+from arraypipe.session.session_state import SessionState
 from python_introspect import project_dataclass
 
 
@@ -43,7 +44,7 @@ class DebugRunRequest(DebugExecutionConfig):
         return self.execution_config.compile_cache_config_params()
 
 
-class DebugRuns:
+class DebugRuns(SessionState):
     """Owns debug compile reuse, debug submission, worker controls and export."""
 
     async def debug_compile_artifact_id(

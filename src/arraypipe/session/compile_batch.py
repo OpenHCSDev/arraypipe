@@ -25,13 +25,14 @@ from arraypipe.session.compilation import (
     wait_for_compile,
 )
 from arraypipe.session.run_requests import dataset_pipeline_request
+from arraypipe.session.session_state import SessionState
 from zmqruntime.execution import BatchSubmitWaitEngine, CallbackBatchSubmitWaitPolicy
 
 
 logger = logging.getLogger(__name__)
 
 
-class CompileBatch:
+class CompileBatch(SessionState):
     """A session's compile-only batches and compile-before-execution."""
 
     _engine: ClassVar[BatchSubmitWaitEngine[DatasetPipelineRequest]] = BatchSubmitWaitEngine()

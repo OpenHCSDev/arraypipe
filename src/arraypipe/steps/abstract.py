@@ -367,8 +367,14 @@ def _refresh_step_streaming_config_signature() -> None:
     ]
     annotations = dict(init_fn.__annotations__)
     annotations.pop("streaming_configs", None)
+    # Each registered viewer config documents the parameter it contributes, from
+    # its own docstring, so introspection of the constructor finds it documented.
+    parameter_docs: list[str] = []
     for viewer_family, streaming_config_cls in StreamingConfig.__registry__.items():
         config_key = viewer_family.config_key
+        parameter_docs.append(
+            f"            {config_key}: {inspect.getdoc(streaming_config_cls).splitlines()[0]}"
+        )
         params.append(
             inspect.Parameter(
                 config_key,
@@ -380,6 +386,7 @@ def _refresh_step_streaming_config_signature() -> None:
         annotations[config_key] = streaming_config_cls
     init_fn.__signature__ = base_sig.replace(parameters=params)
     init_fn.__annotations__ = annotations
+    init_fn.__doc__ = "\n".join((init_fn.__doc__.rstrip(), *parameter_docs, "        "))
 
 
 _refresh_step_streaming_config_signature()

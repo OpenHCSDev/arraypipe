@@ -261,5 +261,14 @@ What still pins each candidate to OpenHCS (import closure):
 - **`config`:** `services.config_declarations` imports `pyqt_gui.config.UIConfig`. The UI config becomes a config section OpenHCS registers, not a kernel import.
 - **`knowledge_base`:** documents are found from `Path(__file__)` and the OpenHCS repo root. The application declares its knowledge root and plugin manifest on `AgentProfile`.
 
-Order: untie the shared pins (application, function-catalog client), then move the services and capabilities by service group. The server, bootstrap, HTTP transport and the `OpenHCSAgentContext` split move last. Proof: OpenHCS's server lists the same 113 tools, and trainapp's server lists only the 43 kernel capabilities and compiles and runs its pipeline through them.
+Order: untie the shared pins (application, function-catalog client), then move the services and capabilities by service group.
+
+**Step 4 progress.**
+- 4a, shared pins untied: arraypipe#53 / `v0.29.0`, OpenHCS #1552. The kernel resolves the active `Application` when it is used, never at import. The function-catalog client and its DTOs are in the kernel.
+- 4b, runtime server and endpoint function catalog: arraypipe#59 / `v0.36.0`, OpenHCS #1560. Eight modules moved and 36 importers were rewritten. OpenHCS's MCP surface is byte-identical to main, and all 453 kernel modules import with only `ModelTraining` active.
+- 4c, knowledge base (next):
+  - The manifest and the Markdown/RST document parsing move.
+  - The roots `knowledge_manifest.py` derives from `Path(__file__)` become declarations on `AgentProfile`: the source-checkout root and the packaged knowledge root.
+  - `knowledge_base_documents` reads CellProfiler `.cppipe` recipes (the Official30 projection, `knowledge_base_documents.py:55-245`) through `interop.cellprofiler`. Document kinds become a family, and the CellProfiler recipe kind stays in OpenHCS as a member.
+  - `knowledge_base_service` reaches `config_reference_service`. Its closure is measured before the move. The server, bootstrap, HTTP transport and the `OpenHCSAgentContext` split move last. Proof: OpenHCS's server lists the same 113 tools, and trainapp's server lists only the 43 kernel capabilities and compiles and runs its pipeline through them.
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.application import Application
+
 import dataclasses
 import inspect
 from abc import ABC, abstractmethod
@@ -145,7 +147,7 @@ class RegistryFunctionReference(FunctionReference, RegistryFunctionReferenceCont
 
     # Rendered source spells a registry reference as a call of this export.
     registry_lookup: ClassVar[CallableImportIdentity] = CallableImportIdentity(
-        module_name="openhcs.processing.func_registry",
+        module_name=Application.active().function_registry_module,
         function_name="get_function",
     )
 

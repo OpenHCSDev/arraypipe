@@ -348,7 +348,7 @@ class RegistryService:
         command = (
             policy.python_executable(sys.executable),
             *Application.active().import_authority().current().module_process_arguments(
-                "openhcs.runtime.zmq.zmq_execution_server_launcher"
+                Application.active().execution_launcher_module
             ),
             "--prepare-capabilities",
             "--log-level",

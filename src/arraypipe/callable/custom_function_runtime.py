@@ -129,12 +129,12 @@ class CustomFunctionSourceNamespace:
 
     source: CustomFunctionSource
     bindings: dict[str, object] = field(repr=False)
-    member_prefix: ClassVar[str] = "__openhcs_member_"
+    member_prefix: ClassVar[str] = "__arraypipe_member_"
 
     @property
     def export_attribute(self) -> str:
         """Derive the revision-specific namespace address on its callable."""
-        return f"__openhcs_source_{self.source.content_sha256}"
+        return f"__arraypipe_source_{self.source.content_sha256}"
 
     def member_attribute(self, relative_qualname: str) -> str:
         """Encode one lexical name, without colliding with namespace members."""

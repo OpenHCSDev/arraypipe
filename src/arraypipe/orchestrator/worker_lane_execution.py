@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from arraypipe.application import Application
+
 import logging
 import pickle
 from dataclasses import dataclass
@@ -50,7 +52,7 @@ def _configure_worker_logging(log_file_base: str) -> None:
     root_logger.addHandler(file_handler)
     root_logger.setLevel(logging.INFO)
 
-    logging.getLogger("openhcs").setLevel(logging.INFO)
+    logging.getLogger(Application.active().name).setLevel(logging.INFO)
 
 
 @dataclass(frozen=True)

@@ -7,6 +7,8 @@ Configuration is intended to be immutable and provided as Python objects.
 """
 from __future__ import annotations
 
+from arraypipe.application import Application
+
 
 import hashlib
 import json
@@ -951,7 +953,7 @@ class PathPlanningConfig(PartitionFilterConfig):
     and viewer streaming.
     """
 
-    output_dir_suffix: Annotated[str, abbreviation("suffix")] = "_openhcs"
+    output_dir_suffix: Annotated[str, abbreviation("suffix")] = f"_{Application.active().name}"
     """Non-empty suffix appended to the input dataset name to form the output dataset root."""
 
     global_output_folder: Annotated[

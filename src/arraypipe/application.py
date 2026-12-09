@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from zmqruntime.messages import EndpointApplication
+
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.util.process_declaration import ProcessDeclaration
@@ -27,8 +29,16 @@ class Application(ProcessDeclaration):
 
     name: ClassVar[str]
     """Directory and namespace name under the XDG roots."""
+    version: ClassVar[str]
+    """The running release, which endpoints compare before exchanging requests."""
     zmq_config: ClassVar[CheckoutZMQConfig]
     """The application's execution transport configuration."""
+    function_library_package: ClassVar[str]
+    """Package whose modules declare the application's function-library registries."""
+    function_registry_module: ClassVar[str]
+    """Module exporting ``get_function``, through which rendered sources look up registry callables."""
+    execution_launcher_module: ClassVar[str]
+    """Module a child process runs to launch the execution server or prepare its capabilities."""
 
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:
@@ -41,3 +51,21 @@ class Application(ProcessDeclaration):
         """The package and import root the application's child processes start from."""
 
         return cls.zmq_config.import_authority
+
+    @classmethod
+    def endpoint_application(cls) -> EndpointApplication:
+        """The identity this application's endpoints declare and check in their handshake."""
+
+        return EndpointApplication(identifier=cls.name, version=cls.version)
+
+    @classmethod
+    def log_file_prefix(cls, role: str) -> str:
+        """Prefix of the log files one endpoint role writes, e.g. ``openhcs_zmq_server_port_``."""
+
+        return f"{cls.name}_{role}_"
+
+    @classmethod
+    def environment_variable(cls, setting: str) -> str:
+        """The environment variable carrying one setting, e.g. ``OPENHCS_LOG_LEVEL``."""
+
+        return f"{cls.name.upper()}_{setting}"

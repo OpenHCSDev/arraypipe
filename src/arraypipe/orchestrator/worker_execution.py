@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.application import Application
+
 import concurrent.futures
 import logging
 import multiprocessing
@@ -128,16 +130,17 @@ def _configure_worker_process_runtime(
 
     WorkerExecutorResources.initialize_process_signals()
 
-    worker_log_level_name = os.environ.get("OPENHCS_LOG_LEVEL", "INFO").upper()
+    log_level_variable = Application.active().environment_variable("LOG_LEVEL")
+    worker_log_level_name = os.environ.get(log_level_variable, "INFO").upper()
     worker_log_levels = logging.getLevelNamesMapping()
     if worker_log_level_name not in worker_log_levels:
-        raise ValueError(f"Unknown OPENHCS_LOG_LEVEL: {worker_log_level_name!r}")
+        raise ValueError(f"Unknown {log_level_variable}: {worker_log_level_name!r}")
     worker_log_level = worker_log_levels[worker_log_level_name]
     if not isinstance(worker_log_level, int):
-        raise ValueError(f"Unknown OPENHCS_LOG_LEVEL: {worker_log_level_name!r}")
+        raise ValueError(f"Unknown {log_level_variable}: {worker_log_level_name!r}")
 
     if not ProcessEnvironment.cpu_only_mode():
-        os.environ.pop("OPENHCS_SUBPROCESS_NO_GPU", None)
+        os.environ.pop(Application.active().environment_variable("SUBPROCESS_NO_GPU"), None)
         os.environ.pop("POLYSTORE_SUBPROCESS_NO_GPU", None)
 
     configure_native_thread_count(1)
@@ -157,7 +160,7 @@ def _configure_worker_process(
     worker_log_level = _configure_worker_process_runtime(progress_queue)
     logging.basicConfig(level=worker_log_level)
     logging.getLogger().setLevel(worker_log_level)
-    logging.getLogger("openhcs").setLevel(worker_log_level)
+    logging.getLogger(Application.active().name).setLevel(worker_log_level)
 
 
 def _configure_worker_process_with_log_file(
@@ -171,7 +174,7 @@ def _configure_worker_process_with_log_file(
     worker_log_level = _configure_worker_process_runtime(progress_queue)
     _configure_worker_logging(log_file_base)
     logging.getLogger().setLevel(worker_log_level)
-    logging.getLogger("openhcs").setLevel(worker_log_level)
+    logging.getLogger(Application.active().name).setLevel(worker_log_level)
 
 
 # =============================================================================

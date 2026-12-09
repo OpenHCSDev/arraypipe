@@ -59,7 +59,7 @@ class RuntimeBatchExecutionDomain(str, Enum):
     ARTIFACT_PARTITIONS = "artifact_partitions"
 
 
-_BATCH_EXECUTORS_ATTRIBUTE = "__openhcs_runtime_batch_executors__"
+_BATCH_EXECUTORS_ATTRIBUTE = "__arraypipe_runtime_batch_executors__"
 
 
 @dataclass(frozen=True)

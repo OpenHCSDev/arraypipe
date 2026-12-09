@@ -59,6 +59,18 @@ class SourceSelectionRole(ABC):
     """Detection order: metadata detectors (0), own detectors (1), broad stores (2)."""
 
     @classmethod
+    def source_selection_guidance(cls) -> str:
+        """Explain how an agent chooses a source of this role; roles override it."""
+
+        return (
+            "Use when this handler's parser and layout describe the dataset. Prefer a "
+            "complete source layout/export so the handler detection contract and "
+            "metadata owner can supply the available plate facts. If the parser "
+            "recognizes an intentionally incomplete export, select this handler "
+            "explicitly and expect metadata-derived fields to remain unavailable."
+        )
+
+    @classmethod
     def should_create_local_metadata(cls) -> bool:
         return True
 
@@ -306,7 +318,6 @@ class DatasetSource(
     DatasetSourceChoice,
     FilenameParserCapability,
     ViewerSourceHandlerABC,
-    FormatSpecificSource,
     metaclass=AutoRegisterMeta,
 ):
     """One registered way to open a dataset root.
@@ -346,15 +357,31 @@ class DatasetSource(
         del root, filemanager, source_bindings, has_declared_bindings
         return cls
 
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if "source_name" in vars(cls):
+            cls.source_selection_role()
+
     @classmethod
     def source_selection_role(cls) -> type[SourceSelectionRole]:
-        """This class's role: the first role mixin in its MRO."""
-        return next(
-            base
-            for base in cls.__mro__
-            if isinstance(base, type)
-            and SourceSelectionRole in base.__bases__
+        """This class's one role, wherever it sits in the base list.
+
+        A registered source declares exactly one role mixin; none or several is
+        a declaration error raised when the class is defined.
+        """
+        roles = tuple(
+            dict.fromkeys(
+                base
+                for base in cls.__mro__
+                if isinstance(base, type) and SourceSelectionRole in base.__bases__
+            )
         )
+        if len(roles) != 1:
+            raise TypeError(
+                f"Dataset source {cls.__qualname__} must declare exactly one "
+                f"SourceSelectionRole, found {[role.__name__ for role in roles]}."
+            )
+        return roles[0]
 
     @classmethod
     def detect(
@@ -442,15 +469,9 @@ class DatasetSource(
 
     @classmethod
     def source_selection_guidance(cls) -> str:
-        """Explain format-specific detection and explicit partial selection."""
+        """How an agent should choose this source: its role's guidance."""
 
-        return (
-            "Use when this handler's parser and layout describe the dataset. Prefer a "
-            "complete source layout/export so the handler detection contract and "
-            "metadata owner can supply the available plate facts. If the parser "
-            "recognizes an intentionally incomplete export, select this handler "
-            "explicitly and expect metadata-derived fields to remain unavailable."
-        )
+        return cls.source_selection_role().source_selection_guidance()
 
     # -- layout -----------------------------------------------------------------
 

@@ -86,7 +86,7 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.source.{source_spatial_domain, source_spatial_domain_adapters}` (`SourceSpatialDomain` 2D/3D/unplaced hierarchy + `SourceSpatialDomainAdapter` ABC)
 - `arraypipe.measurements.{measurement_declarations, measurement_row_qualifiers, measurement_feature_relations}` (generic row qualifiers, feature declarations, object-feature relations)
 
-### Layer 4 — Pass 91 Viewer/Env/ZMQ Primitives, Measurement Dialects, Group Scopes & Source Matching (17 modules, ~5,257 lines -> 84 modules / ~17,670 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#4`, `v0.4.0`)**
+### Layer 4 — Pass 91 Viewer/Env/ZMQ Primitives, Measurement Dialects, Group Scopes & Source Matching (17 modules, ~5,257 lines -> 84 modules / ~17,670 lines total) — **MERGED (`OpenHCSDev/arraypipe#4`, `fe3062a`, `v0.4.0`)**
 - `arraypipe.util.process_environment` (`ProcessEnvironment` + `BOOL_*`/`parse_bool_string`)
 - `arraypipe.config.zmq_config` (`CheckoutZMQConfig(ExecutionTransportConfig)` parameterized by `socket_root_env`/`socket_root_dir_name`/`import_authority`)
 - `arraypipe.execution.viewer_contract_types`
@@ -96,7 +96,13 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.source.{source_location_schemes, source_matching, source_plane_alignment, source_selectors, imported_metadata_table}`
 - `arraypipe.dataset_sources.metadata_component_values`
 
-### Layer 5 — `ArtifactType` Base Split, Generic Artifacts/Debug/Materialization & Generic Callable Registry (~35 modules)
+### Layer 5 — Pass 92 Viewer Components, Pattern Discovery Engine, Core Equivalence Engine & Profiling/Matchers (20 modules, ~4,650 lines -> 104 modules / ~22,320 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#5`, `v0.5.0`)**
+- Pass 92 additions: `arraypipe.axes.{viewer_component_ordering, viewer_component_system, viewer_component_domain, viewer_batch_payloads}`, `StreamingVisualizerProvider` + `UnconfiguredStreamingVisualizerProvider` in `arraypipe.execution.viewer_contract_types`, and `GlobalConfigSection.global_config_options` in `arraypipe.config.config_sections`.
+- Execution / profiling / matchers / spacing / cache: `arraypipe.execution.{execution_visualizer, runtime_pattern_cache}`, `arraypipe.orchestrator.worker_profiling`, `arraypipe.payload.runtime_profile`, `arraypipe.source.{source_voxel_spacing, source_matchers}` (`PathIsTif` moved to microscopy domain), `arraypipe.util.metadata_cache`.
+- Filename & pattern discovery engine: `arraypipe.components.parser_metaprogramming`, `arraypipe.dataset_sources.{filename_parser, pattern_discovery}`.
+- Domain-agnostic equivalence engine: `arraypipe.equivalence.{policy, cells, cell_numeric_equivalence, sparse_numeric_tolerances, keys, relationships}`.
+
+### Layer 6 — `ArtifactType` Base Split, Generic Artifacts/Debug/Materialization, Generic Callable Registry & `personal-model` Adoption (~35 modules)
 - Split generic `ArtifactType` base out of `openhcs/core/artifacts/kinds.py` (`MicroscopyArtifactType(ArtifactType)` stays in `openhcs`), plus `payloads.py` and `runtime_tabular_values.py`, unlocking generic `core/artifacts/{plans,relations,specs,main_flow_specs}`, `core/debug/` (`3,045L`), `core/callable/` registry (`~3,600L`), and `core/materialization/`.
 
 ### Layer 5 — Dataflow Compiler, Steps, Pipeline, Context, Orchestrator & Debug (~60 modules)

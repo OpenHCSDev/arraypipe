@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from arraypipe.source.plane_address import OpenHCSPlaneAddress
+from arraypipe.source.plane_address import PlaneAddress
 
 
 
@@ -46,5 +46,5 @@ class ExecutionAxisMaterializationRelativePathScope(MaterializationRelativePathS
     ) -> PurePosixPath:
         if context.execution_axis_count() <= 1:
             return relative_path
-        axis_token = OpenHCSPlaneAddress.component_token(context.require_axis_id())
+        axis_token = PlaneAddress.component_token(context.require_axis_id())
         return PurePosixPath(axis_token) / relative_path

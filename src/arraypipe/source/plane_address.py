@@ -14,8 +14,8 @@ from arraypipe.source.source_metadata import SourceMetadataMapping
 
 
 @dataclass(frozen=True, init=False)
-class OpenHCSPlaneAddress:
-    """Canonical OpenHCS logical address for one image plane."""
+class PlaneAddress:
+    """Canonical logical address for one image plane: one value per declared axis."""
 
     _components: AxisValues[str]
 
@@ -49,7 +49,7 @@ class OpenHCSPlaneAddress:
         self,
         component: type[Axis],
         value: object,
-    ) -> OpenHCSPlaneAddress:
+    ) -> PlaneAddress:
         """Return an address with one declared coordinate replaced."""
 
         self._components.value_for(component)
@@ -104,7 +104,7 @@ class OpenHCSPlaneAddress:
     def from_component_values(
         cls,
         component_values: Iterable[tuple[type[Axis], object]],
-    ) -> OpenHCSPlaneAddress:
+    ) -> PlaneAddress:
         """Create an address from nominal OpenHCS component values."""
 
         return cls(component_values)
@@ -113,7 +113,7 @@ class OpenHCSPlaneAddress:
     def from_complete_source_metadata(
         cls,
         metadata: SourceMetadataMapping,
-    ) -> OpenHCSPlaneAddress | None:
+    ) -> PlaneAddress | None:
         """Return one address only when every declared component is scalar."""
 
         component_values = tuple(
@@ -166,7 +166,7 @@ class OpenHCSPlaneAddress:
 class OpenHCSPlaneFilename:
     """Parsed canonical OpenHCS plane address and its file extension."""
 
-    address: OpenHCSPlaneAddress
+    address: PlaneAddress
     extension: str
 
     def __post_init__(self) -> None:

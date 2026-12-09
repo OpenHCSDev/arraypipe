@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import cast
 
 from arraypipe.axes.axis_declarations import AxisFamily, PartitionAxis, TileAxis
-from arraypipe.source.plane_address import OpenHCSPlaneAddress
+from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_candidate import (
     SourceCandidate,
     SourceDatasetIdentity,
@@ -105,14 +105,14 @@ class SourcePlaneDataset:
     def _validated_candidates(self) -> tuple[SourceCandidate, ...]:
         candidates: list[SourceCandidate] = []
         exact_planes: dict[tuple[tuple[Path, ...], str], SourceCandidate] = {}
-        addresses: dict[OpenHCSPlaneAddress, SourceCandidate] = {}
+        addresses: dict[PlaneAddress, SourceCandidate] = {}
         sample_groups: dict[object, object] = {}
         images: dict[object, object] = {}
         series: dict[object, object] = {}
         planes: dict[object, object] = {}
         for candidate in self.candidates:
             store_identity = cast(SourcePlaneStoreIdentity, candidate.store_identity)
-            address = cast(OpenHCSPlaneAddress, candidate.declared_address)
+            address = cast(PlaneAddress, candidate.declared_address)
             existing_plane = exact_planes.get(store_identity.plane_key)
             if existing_plane is not None:
                 if existing_plane.identity_key() == candidate.identity_key():

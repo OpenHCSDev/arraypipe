@@ -11,7 +11,7 @@ from typing import Mapping
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.payload.runtime_array_values import array_geometry
-from arraypipe.source.plane_address import OpenHCSPlaneAddress
+from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_matching import with_source_component_metadata
 from arraypipe.source.source_metadata import (
     SourceAxisProjection,
@@ -116,7 +116,7 @@ class SourceCandidate:
     source_axis_shape: tuple[int, ...] = ()
     source_filter_paths: tuple[str, ...] = ()
     component_labels: Mapping[str, str | None] = field(default_factory=dict)
-    declared_address: OpenHCSPlaneAddress | None = None
+    declared_address: PlaneAddress | None = None
     dataset_identity: SourceDatasetIdentity | None = None
     store_identity: SourcePlaneStoreIdentity | None = None
 
@@ -159,10 +159,10 @@ class SourceCandidate:
             )
         if self.declared_address is not None and not isinstance(
             self.declared_address,
-            OpenHCSPlaneAddress,
+            PlaneAddress,
         ):
             raise TypeError(
-                "SourceCandidate.declared_address must be OpenHCSPlaneAddress or None."
+                "SourceCandidate.declared_address must be PlaneAddress or None."
             )
         if self.dataset_identity is not None and not isinstance(
             self.dataset_identity,
@@ -195,7 +195,7 @@ class SourceCandidate:
 
     def component_labels_for_address(
         self,
-        address: OpenHCSPlaneAddress,
+        address: PlaneAddress,
     ) -> Mapping[str, str | None]:
         """Retain store labels only for coordinates preserved by projection."""
 
@@ -287,5 +287,5 @@ class SourceCandidate:
         if self.declared_address is not None and (not binding.component_identity):
             address = self.declared_address
         else:
-            address = OpenHCSPlaneAddress(((axis, axis.handle_for_candidate_source_set_projections(partition, projection_index, source_set, self, SourceAxisProjection)) for axis in AxisFamily.active().axes))
+            address = PlaneAddress(((axis, axis.handle_for_candidate_source_set_projections(partition, projection_index, source_set, self, SourceAxisProjection)) for axis in AxisFamily.active().axes))
         return address

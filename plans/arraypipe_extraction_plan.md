@@ -227,7 +227,8 @@ Measured on OpenHCS `739e7dc29` / arraypipe `v0.18.2`:
   `Application` already declares `name`, `display_name`, `environment_variable()`, `xdg_paths()` and `import_authority()`, so each of these reads the active application. No new mechanism is needed.
 
 Order:
-1. **Transports and identity.** `arraypipe.mcp` takes the transports and client registration. Every product string reads `Application.active()`, so the OpenHCS spellings stay byte-identical and trainapp gets its own.
+1. **Transports and identity.** DONE: arraypipe#41 / `v0.20.0`, OpenHCS #1546. NRA moved 8 modules and rewrote 47 importers. Every derived path, key, root, HTTP setting and error message matches main. Both MCP session journeys pass.
+1. **Transports and identity (original scope).** `arraypipe.mcp` takes the transports and client registration. Every product string reads `Application.active()`, so the OpenHCS spellings stay byte-identical and trainapp gets its own.
 2. **Capability framework.** `arraypipe.agent` takes the declarations, exposition, transport and generic DTOs. The ABI prefix and the extension entry-point group come from `Application`.
 3. **Service context.** `AgentContext` in the kernel declares the generic services. `OpenHCSAgentContext(AgentContext)` adds plate, viewer, synthetic-plate and UI-bridge services, and `Application` names its context class. This replaces the 20-parameter constructor with declared services.
 4. **Generic capabilities and the server.** The kernel keeps discovery, health, the function catalog, config drafts, pipeline drafts, knowledge, headless execution and the runtime server. OpenHCS keeps the plate, viewer, synthetic-plate, image-QA and CellProfiler capabilities as members of the kernel family, loaded from its application package. The server and bootstrap move.
@@ -235,3 +236,11 @@ Order:
    - The OpenHCS server's tool list and schemas are diffed against main: identical.
    - Both headless MCP session journeys pass.
    - trainapp starts a server, lists only kernel capabilities, compiles its two-step pipeline and runs it through MCP.
+
+**Step 2 design (measured on OpenHCS `a44f338f8`).** The framework has OpenHCS concerns built into it, so this step changes its structure as well as moving it:
+- **Capability names.** 99 declarations spell their wire name as `"openhcs_*"` or `"openhcs://*"`: 47 in `capabilities.py`, 34 in `ui_bridge_capabilities.py`, 18 in `viewer_capabilities.py`. Each becomes `name = tool_name("health_check")` / `resource_name("capabilities")`, and the helper prefixes `Application.active().name`. Registry keys and OpenHCS's wire names are unchanged. `_capability_attribute_name` strips the active application's prefix instead of a literal one. The extension entry-point group becomes `<app>.agent.capability_extensions`, and `SCHEMA_VERSION` becomes `<app>.agent.v1`.
+- **Binder.** `CapabilityMcpBinder` declares `ui_connection*` and `viewer_*` primitives. Those move to OpenHCS binder mixins that the UI-bridge and viewer invocations require; the kernel binder keeps `register_tool` / `register_resource` / `request_annotation`.
+- **Server instructions.** The text in `LocalStdioCapabilityTransportSemantics` and `HostedHttpCapabilityTransportSemantics` (microscopy, Bio-Formats, the OpenHCS GUI) is application prose. The kernel semantics keep the generic routing sentences built from capability names. The application contributes its domain paragraph.
+- **Health result.** The `openhcs_version` wire field becomes `application_version`. The dev client and its tests move in the same change.
+- **Namespace.** `capability_declarations` must not import the `agent_capabilities` namespace that covers every capability. The kernel instructions only name kernel capabilities (`health_check`, `search_capabilities`, `list_capabilities`, `get_authoring_context`, `describe_config_schema`, `search_knowledge`, `get_knowledge_document`), and those move with it.
+

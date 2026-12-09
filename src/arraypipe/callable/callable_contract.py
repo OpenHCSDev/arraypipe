@@ -57,7 +57,6 @@ from python_introspect import (
     validate_annotation_value,
 )
 
-from arraypipe.artifacts.kinds import ArtifactType
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -131,9 +130,7 @@ class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
                 f"Callable repeated return slots {self.repeated_return_slots!r} "
                 f"exceed its {len(outputs)} declared output slot(s)."
             )
-        canonical_count = self.execution_scope.canonical_return_count(
-            outputs, ArtifactType.default_primary_plane_type()
-        )
+        canonical_count = self.execution_scope.canonical_return_count(outputs)
         refs = tuple(spec.ref() for spec in outputs)
         object.__setattr__(
             self,

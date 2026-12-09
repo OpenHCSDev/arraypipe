@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
+from functools import cache
 
 from arraypipe.artifacts.plans import ArtifactInputPlan
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
@@ -22,11 +23,22 @@ from arraypipe.config.pipeline_config import (
 from arraypipe.pipeline.artifact_declarations import ArtifactProducer
 
 
-from arraypipe.artifacts.kinds import DefaultPrimaryPlaneArtifactType
+from arraypipe.artifacts.kinds import ArtifactType
 
-PIPELINE_INPUT_ARTIFACT = ArtifactSpec.input(
-    "__arraypipe_pipeline_input", DefaultPrimaryPlaneArtifactType
-)
+@cache
+def pipeline_input_artifacts() -> tuple[ArtifactSpec, ...]:
+    """The implicit main-flow input of a pipeline's first step: the dataset's primary planes.
+
+    An image domain registers one primary-plane type, so a first step reads the
+    dataset's planes. A domain without planes (a run directory, say) registers
+    none, and its first step has no implicit input. Resolved on first use, after
+    the application has registered its artifact types.
+    """
+
+    return tuple(
+        ArtifactSpec.input("__arraypipe_pipeline_input", plane_type)
+        for plane_type in ArtifactType.primary_plane_types()
+    )
 
 
 def unnamed_main_flow_artifact_name(
@@ -134,11 +146,14 @@ class ArtifactDeclarationStepContext:
                 spec for spec in declared_sources if spec.ref() in primary_source_refs
             )
             if not resolved_main_flow:
-                resolved_main_flow = ArtifactSpecCollection((PIPELINE_INPUT_ARTIFACT,))
+                resolved_main_flow = ArtifactSpecCollection(pipeline_input_artifacts())
                 return (
                     resolved_main_flow,
                     declared_sources.rebind(resolved_main_flow.specs),
-                    (ArtifactProducer(PIPELINE_INPUT_ARTIFACT, source_groups, ()),),
+                    tuple(
+                        ArtifactProducer(spec, source_groups, ())
+                        for spec in pipeline_input_artifacts()
+                    ),
                 )
             return resolved_main_flow, declared_sources, ()
 

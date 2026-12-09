@@ -52,7 +52,7 @@ from arraypipe.callable.function_patterns import (
     RuntimeParameterBinding,
 )
 from arraypipe.callable.invocation_artifacts import (
-    PIPELINE_INPUT_ARTIFACT,
+    pipeline_input_artifacts,
     ArtifactDeclarationStepContext,
 )
 from arraypipe.config.pipeline_config import EMPTY_SOURCE_BINDINGS, PathPlanningConfig
@@ -190,7 +190,7 @@ class PathPlannerExecutionGroups:
             )
         if (scope := producer.compiled_step_scope(self.planner.plans)) is not None:
             return scope
-        if producer.spec.ref() != PIPELINE_INPUT_ARTIFACT.ref():
+        if producer.spec.ref() not in {spec.ref() for spec in pipeline_input_artifacts()}:
             return ComponentGroupScope.of(
                 producer.groups, component=source_component
             )

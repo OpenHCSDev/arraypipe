@@ -162,6 +162,20 @@ class ComponentGroupScope(ABC):
     ) -> tuple[ComponentGroupKey, ...]:
         """Return the keys one observed coordinate can execute under."""
 
+    def runtime_axis_scope(
+        self,
+        axis_id: str,
+        key: SourceMetadataScalar,
+        fixed_component_values: Iterable[tuple[type[Axis], SourceMetadataScalar]] = (),
+    ) -> RuntimeExecutionAxisScope:
+        """The runtime execution scope one candidate key of this scope runs under."""
+        return RuntimeExecutionAxisScope.from_raw(
+            axis_id,
+            component=self.component,
+            value=key,
+            fixed_component_values=fixed_component_values,
+        )
+
     def contains_runtime_key(self, key: Hashable | None = None) -> bool:
         """Return whether one concrete invocation belongs to this scope."""
         return self._contains_normalized_key(
@@ -311,6 +325,12 @@ class UngroupedScope(ComponentGroupScope):
 
     def candidate_keys(self, runtime_value):
         return (None,)
+
+    def runtime_axis_scope(self, axis_id, key, fixed_component_values=()):
+        """The one default group runs unscoped, keeping only its fixed coordinates."""
+        return RuntimeExecutionAxisScope.unscoped(
+            axis_id, fixed_component_values=fixed_component_values
+        )
 
     def _contains_normalized_key(self, normalized_key):
         return normalized_key is None

@@ -70,7 +70,7 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.progress.{types, projection, execution_runtime_projection, registry, runtime_tree_nodes, runtime_tree_statuses, runtime_tree}`
 - `arraypipe.source.{common_runtime_value, source_path_identity, workspace_path_lookup}`
 
-### Layer 2 — Generic Payload Values, VFS Contracts, Execution State, Debug View Models & Source Metadata (12 modules, ~2,794 lines) — **MERGING NOW (`OpenHCSDev/arraypipe#2`)**
+### Layer 2 — Generic Payload Values, VFS Contracts, Execution State, Debug View Models & Source Metadata (12 modules, ~2,794 lines) — **MERGED (`OpenHCSDev/arraypipe#2`, `1d2ca12`, `v0.2.0`; OpenHCS cutover `#1499`, `65ff5bc75`, `-9,560` net lines, zero shims)**
 - `arraypipe.debug.debug_view_models`
 - `arraypipe.execution.{execution_state, manager_execution_state, native_threading}` (`NativeThreadConfigurer(KeyedAutoRegistry)` hook severs `cv2` so OpenHCS registers OpenCV and `personal-model` registers PyTorch cleanly)
 - `arraypipe.payload.{runtime_array_values, runtime_slice_memory, runtime_stack_cache, vfs_protocol}` (`DatasetInputFile*`/`DatasetOutputFile*`, `profile_payload_shape`)
@@ -78,14 +78,17 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.source.{source_metadata, source_metadata_filters, source_metadata_records}` (`MetadataSource`/`SourceFilterSubject`/`SourceFilterMatchType` folded onto `KeyedAutoRegistry`, `shorthand_clause`)
 - Leave microscopy-specific modules in `openhcs/` (`plate/*`, `object_labels/*`, `measurements/*`, `roi_*`, `openhcs_metadata_document`, `synthetic_plate_generation`, `image_mask_domain`, `source_tile_geometry`).
 
-### Layer 3 — Generic Callable Registry, Function Contracts & References (~20 modules)
-- Lift generic `FunctionMetadata`, `RegistryService`, `FunctionReference`, `FunctionPattern`, and callable resolution/validation from `openhcs/core/callable/` + `openhcs/processing/backends/lib_registry/` into `arraypipe.callable.*` and `arraypipe.lib_registry.*`.
-- Microscopy libraries (`skimage`, `cupy`, `pyclesperanto`, `cellprofiler`, `ashlar`, `basicpy`) register into `arraypipe`'s registry from `openhcs/processing/backends/`.
+### Layer 3 — Session Events, Spatial Domains, Plane Provenance, Generic Measurements & Runtime/XDG/Constants Foundations (11 modules, ~2,480 lines -> 67 modules / ~12,400 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#3`, `v0.3.0`)**
+- `arraypipe.constants` (`DEFAULT_BACKEND`, `REQUIRES_DISK_*`, `READ_BACKEND`, `WRITE_BACKEND`)
+- `arraypipe.util.{import_authority, xdg_paths}` (`RuntimeImportAuthority`/`ImportRootEndpoint` parameterized by `package_name`; `XdgAppPaths(app_name)`)
+- `arraypipe.execution.session_events` (domain-agnostic `SessionEvent` / `SessionEventObserver` family)
+- `arraypipe.payload.{plane_provenance, array_shapes}` (`PlaneMetadata`/`PlaneProvenance` ABCs, `normalize_array_shape`)
+- `arraypipe.source.{source_spatial_domain, source_spatial_domain_adapters}` (`SourceSpatialDomain` 2D/3D/unplaced hierarchy + `SourceSpatialDomainAdapter` ABC)
+- `arraypipe.measurements.{measurement_declarations, measurement_row_qualifiers, measurement_feature_relations}` (generic row qualifiers, feature declarations, object-feature relations)
 
-### Layer 4 — Generic Artifacts, Artifact Store, Materialization & Serialization (~30 modules)
-- Once `@openhcs` severs the 3 `AnalysisConsolidationConfig` leaks (`payloads.py`, `contracts.py`, `persistence.py`):
-- Lift generic `core/artifacts/`, `core/artifact_store/`, `core/materialization/`, and generic `serialization/` primitives into `arraypipe`.
-- OpenHCS registers microscopy artifact payload families (images, ROIs, consolidated CSV/Excel measurements) via `arraypipe` ABCs.
+### Layer 4 — Pass 91 Generic Core Modules, Generic Callable Registry & `ArtifactType` Base Split (~25 modules)
+- Scoop Pass 91's newly core-resident generic modules (`zmq_config`, `viewer_contract_types`, `viewer_component_{coordinates,metadata}`, generic `viewer_display`, `process_environment`) plus `core/callable/` registry (`unified_registry`, `custom_function_runtime`, `catalog_eligibility`, `catalog_declarations`, `registry_service`, `function_reference`, `function_step_transport`).
+- Split generic `ArtifactType` base out of `openhcs/core/artifacts/kinds.py` (leaving `ImageArtifactType`, `ObjectLabelsArtifactType`, `MeasurementsArtifactType`, `RelationshipsArtifactType`, `SpatialGridArtifactType`, `SpatialGraphArtifactType` in `openhcs`), unlocking generic `core/artifacts/{plans,relations,specs,main_flow_specs}`, `core/debug/` (`3,045L`), and `core/materialization/`.
 
 ### Layer 5 — Dataflow Compiler, Steps, Pipeline, Context, Orchestrator & Debug (~60 modules)
 - Once `runtime.viewer` and `runtime.zmq.zmq_config` leaks sit behind generic viewer-sink and transport-config ABCs:

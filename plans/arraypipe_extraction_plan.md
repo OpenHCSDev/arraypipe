@@ -208,3 +208,30 @@ Proof of adoption: `PersonalModel(Application)` runs a real two-stage personal-m
 Gaps 4 and 5 no longer block adoption. A dataset-scoped callable can run personal-model's existing `StageCommand` subprocess machinery (env, logs, flight checks) as its body, and explicit artifact names express its capability lineage. Writing kernel abstractions for either before a consumer exists would duplicate personal-model's own. They return to this list only if the port shows a second consumer. Gap 6 (remote executor) stays open.
 
 The next step is the port itself: personal-model declares `PersonalModel(Application)`, its stages become dataset-scoped callables with `ReuseRecordedCompletion`, and its runner becomes `PipelineOrchestrator`. It changes code under active work in personal-model, so it starts when Tristan schedules it.
+
+### Layer 13 — The agent capabilities and the MCP server move into the kernel (in progress, `@openhcs`)
+Goal: any `Application` gets a working MCP server. The OpenHCS server keeps exactly its tool list, and a bare application (`examples/run_directory_app/trainapp`) gets a server with only the kernel's capabilities. That bare server is the "full MCP" half of Tristan's training-domain request.
+
+Measured on OpenHCS `739e7dc29` / arraypipe `v0.18.2`:
+- `openhcs/mcp` has 68 modules (17.6k lines) and `openhcs/agent` has 93 (28.3k lines).
+- 36 of the 161 modules import an application layer directly: `runtime.viewer`, `domains.microscopy`, `interop.cellprofiler`, `pyqt_gui`, `processing`, `ui` or `demo`. Another 65 are reached only through three hubs:
+  - `agent/capabilities.py` declares every capability, microscopy included, in one module;
+  - `mcp/context.py` is one service container holding every service, and reads `pyqt_gui.config`;
+  - `mcp/dev_client_cli_models.py`.
+- 60 modules (11.7k lines) are portable today: the capability framework (`capability_declarations`, `capability_exposition`, `capability_transport`), most DTOs, the knowledge manifest, config-schema inspection, function-catalog search, skill sync, and the MCP transports (`socket`, `stdio`, `http_auth`, client registration).
+- The product identity is hard-coded in all of them:
+  - the server name `"openhcs"`, the `OPENHCS_MCP_*` / `OPENHCS_AGENT_*` environment variables, socket file names and user messages;
+  - capability ABI names (`openhcs_*` tools, `openhcs://` resources);
+  - the `openhcs.agent.capability_extensions` entry-point group.
+
+  `Application` already declares `name`, `display_name`, `environment_variable()`, `xdg_paths()` and `import_authority()`, so each of these reads the active application. No new mechanism is needed.
+
+Order:
+1. **Transports and identity.** `arraypipe.mcp` takes the transports and client registration. Every product string reads `Application.active()`, so the OpenHCS spellings stay byte-identical and trainapp gets its own.
+2. **Capability framework.** `arraypipe.agent` takes the declarations, exposition, transport and generic DTOs. The ABI prefix and the extension entry-point group come from `Application`.
+3. **Service context.** `AgentContext` in the kernel declares the generic services. `OpenHCSAgentContext(AgentContext)` adds plate, viewer, synthetic-plate and UI-bridge services, and `Application` names its context class. This replaces the 20-parameter constructor with declared services.
+4. **Generic capabilities and the server.** The kernel keeps discovery, health, the function catalog, config drafts, pipeline drafts, knowledge, headless execution and the runtime server. OpenHCS keeps the plate, viewer, synthetic-plate, image-QA and CellProfiler capabilities as members of the kernel family, loaded from its application package. The server and bootstrap move.
+5. **Proof.**
+   - The OpenHCS server's tool list and schemas are diffed against main: identical.
+   - Both headless MCP session journeys pass.
+   - trainapp starts a server, lists only kernel capabilities, compiles its two-step pipeline and runs it through MCP.

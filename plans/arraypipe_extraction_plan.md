@@ -266,9 +266,27 @@ Order: untie the shared pins (application, function-catalog client), then move t
 **Step 4 progress.**
 - 4a, shared pins untied: arraypipe#53 / `v0.29.0`, OpenHCS #1552. The kernel resolves the active `Application` when it is used, never at import. The function-catalog client and its DTOs are in the kernel.
 - 4b, runtime server and endpoint function catalog: arraypipe#59 / `v0.36.0`, OpenHCS #1560. Eight modules moved and 36 importers were rewritten. OpenHCS's MCP surface is byte-identical to main, and all 453 kernel modules import with only `ModelTraining` active.
-- 4c, knowledge base (next):
-  - The manifest and the Markdown/RST document parsing move.
-  - The roots `knowledge_manifest.py` derives from `Path(__file__)` become declarations on `AgentProfile`: the source-checkout root and the packaged knowledge root.
-  - `knowledge_base_documents` reads CellProfiler `.cppipe` recipes (the Official30 projection, `knowledge_base_documents.py:55-245`) through `interop.cellprofiler`. Document kinds become a family, and the CellProfiler recipe kind stays in OpenHCS as a member.
-  - `knowledge_base_service` reaches `config_reference_service`. Its closure is measured before the move. The server, bootstrap, HTTP transport and the `OpenHCSAgentContext` split move last. Proof: OpenHCS's server lists the same 113 tools, and trainapp's server lists only the 43 kernel capabilities and compiles and runs its pipeline through them.
+- 4c, config: arraypipe#63 / `v0.37.0`, OpenHCS #1565 and #1568.
+  - The six agent config modules are in the kernel. Their product strings resolve from the active `Application`.
+  - OpenHCS's UI config declaration registers from its agent profile, which `agent_config_declarations()` loads first.
+  - The MCP surface is identical to main, and 459 kernel modules import with only `ModelTraining` active.
+- 4c, knowledge base (next). Design, measured on OpenHCS `33fc87082`. The generic service has two OpenHCS branches:
+  - The CellProfiler recipe manifest ("official30"), ~350 lines inside `KnowledgeBaseService`:
+    - detected by parsing every document's text as a `ComparisonManifestSnapshot` (`knowledge_base_service.py:804`);
+    - stored as `official30_*` fields on `_ParsedDocument` (`:63-104`);
+    - its schema types sit in `knowledge_manifest_schema.py:121-249` (`.cppipe` paths).
+  - The native-example source index, selected by matching the document id `"openhcs_example_corpus_map"` (`:263`, `:684`).
+
+  The repair is a `KnowledgeDocumentProjection` family in the kernel. A projection supplies:
+  - the document's display lines;
+  - the source case behind a section;
+  - the search-score adjustment for a section;
+  - the content lines of a selected section.
+
+  Members:
+  - `ProseProjection` (kernel default), which expands config-reference directives.
+  - `NativeExampleSourceProjection` (kernel; generic: it indexes the Python files a document lists).
+  - `CellProfilerRecipeProjection` (OpenHCS), which carries the recipe code and the comparison-manifest types.
+
+  Each manifest document declares its projection by name (a new `projection` field, default prose), instead of text sniffing or id matching. The manifest and source roots that `knowledge_manifest.py` derives from `Path(__file__)` become `AgentProfile` declarations. The kernel then takes `knowledge_manifest`, `knowledge_manifest_schema` (generic part), `knowledge_base_search`, `knowledge_base_documents` (generic part) and `knowledge_base_service`. The server, bootstrap, HTTP transport and the `OpenHCSAgentContext` split move last. Proof: OpenHCS's server lists the same 113 tools, and trainapp's server lists only the 43 kernel capabilities and compiles and runs its pipeline through them.
 

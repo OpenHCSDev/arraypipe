@@ -38,9 +38,10 @@ class CompletionIdentity:
         return f"{declared.__module__}.{declared.__qualname__}"
 
     def digest(self) -> str:
+        """The data digest plus the source of the callable and of every declaration it was given."""
         hasher = hashlib.sha256()
+        self._update_data(hasher)
         declared = inspect.unwrap(self.function)
-        hasher.update(self.declaration.encode())
         hasher.update(inspect.getsource(declared).encode())
         # A closure's behaviour includes what it captured (a class-declared stage's step
         # captures its stage class), so the captured values join the identity.
@@ -48,15 +49,26 @@ class CompletionIdentity:
             hasher.update(name.encode())
             ArgumentDigest.update(hasher, value)
         for name in sorted(self.arguments):
+            ArgumentDigest.update_declarations(hasher, self.arguments[name])
+        return hasher.hexdigest()
+
+    def data_digest(self) -> str:
+        """The declaration's import path, the argument values and the input contents: no source."""
+        hasher = hashlib.sha256()
+        self._update_data(hasher)
+        return hasher.hexdigest()
+
+    def _update_data(self, hasher) -> None:
+        hasher.update(self.declaration.encode())
+        for name in sorted(self.arguments):
             hasher.update(name.encode())
-            ArgumentDigest.update(hasher, self.arguments[name])
+            ArgumentDigest.update_value(hasher, self.arguments[name])
         for parameter in sorted(self.inputs):
             hasher.update(parameter.encode())
             for axis_id in sorted(self.inputs[parameter]):
                 hasher.update(axis_id.encode())
                 for payload in self.inputs[parameter][axis_id]:
                     PayloadDigest.update(hasher, payload)
-        return hasher.hexdigest()
 
 
 class IdentityNeutralField:
@@ -85,7 +97,15 @@ class ArgumentDigest:
 
     @staticmethod
     def update(hasher, argument: object) -> None:
+        ArgumentDigest.update_value(hasher, argument)
+        ArgumentDigest.update_declarations(hasher, argument)
+
+    @staticmethod
+    def update_value(hasher, argument: object) -> None:
         hasher.update(pickle.dumps(ArgumentDigest._identity_value(argument)))
+
+    @staticmethod
+    def update_declarations(hasher, argument: object) -> None:
         declaration = argument if isinstance(argument, type) else type(argument)
         for klass in declaration.__mro__:
             source = ArgumentDigest._declaration_source(klass)
@@ -213,8 +233,8 @@ class RecordedCompletions:
 
     root: Path
 
-    def record(self, identity: CompletionIdentity) -> Path:
-        return self.root / identity.declaration / f"{identity.digest()}.pkl"
+    def record(self, identity: CompletionIdentity, key: str) -> Path:
+        return self.root / identity.declaration / f"{key}.pkl"
 
     def retire(self, step: Callable[..., object]) -> None:
         declared = inspect.unwrap(step)
@@ -229,8 +249,12 @@ class ReuseRecordedCompletion(CompletionReuse):
     or rewritten since it was recorded is computed again.
     """
 
+    def key(self, identity: CompletionIdentity) -> str:
+        """What a record is filed under: the full identity, source included."""
+        return identity.digest()
+
     def complete(self, *, identity, record_dir, compute):
-        record = RecordedCompletions(record_dir).record(identity)
+        record = RecordedCompletions(record_dir).record(identity, self.key(identity))
         if record.is_file():
             recorded = pickle.loads(record.read_bytes())
             if recorded.holds():
@@ -241,3 +265,17 @@ class ReuseRecordedCompletion(CompletionReuse):
         pending.write_bytes(pickle.dumps(RecordedCompletion.of(result)))
         pending.replace(record)
         return result
+
+
+@dataclass(frozen=True, slots=True)
+class ReuseWhileInputsUnchanged(ReuseRecordedCompletion):
+    """Reuse a recorded result until the step's arguments or input contents change.
+
+    For steps whose runs are too costly to repeat on a code edit, such as model
+    training: editing the step's source, or a class it was given, keeps its
+    records. Changed upstream outputs, changed arguments, deleted or rewritten
+    result files, or a retired step still run it again.
+    """
+
+    def key(self, identity: CompletionIdentity) -> str:
+        return identity.data_digest()

@@ -74,6 +74,29 @@ class SourcePlaneStoreAdapter(ABC, metaclass=AutoRegisterMeta):
         )
 
     @classmethod
+    def owned_store_roots(cls, root: Path) -> tuple[Path, ...]:
+        """Directories under ``root`` this leaf decodes whole, as one store each.
+
+        Their files are this leaf's alone: no other leaf probes them as sources.
+        """
+        del root
+        return ()
+
+    def unclaimed_source_paths(self, root: Path) -> tuple[Path, ...]:
+        """Candidate files under ``root`` that no other leaf's whole store owns."""
+        foreign_roots = tuple(
+            store_root
+            for adapter_type in SourcePlaneStoreAdapter.__registry__.values()
+            if adapter_type is not type(self)
+            for store_root in adapter_type.owned_store_roots(root)
+        )
+        return tuple(
+            path
+            for path in candidate_source_paths(root)
+            if not any(path.is_relative_to(store_root) for store_root in foreign_roots)
+        )
+
+    @classmethod
     def claims_collection(cls, root: Path) -> bool:
         """Return whether this leaf exclusively owns the submitted collection."""
         del root

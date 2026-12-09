@@ -9,10 +9,22 @@ description = "Pipelines for arrays: a domain-agnostic dataflow compiler and run
 authors = [{name = "Tristan Simas", email = "tristan.simas@mail.mcgill.ca"}]
 license = {text = "MIT"}
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "numpy>=1.26.4",
+    "arraybridge>=0.5.2",
+    "formbridge>=0.2.2",
+    "metaclass-registry>=0.5.2",
+    "polystore>=0.6.4",
+    "python-introspect>=0.4.1",
+    "zmqruntime>=0.6.8",
+]
 
 [project.urls]
 Homepage = "https://github.com/OpenHCSDev/arraypipe"
 
 [tool.hatch.version]
 path = "src/arraypipe/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/arraypipe"]

@@ -1,0 +1,1 @@
+"""ArrayPipe subpackage."""

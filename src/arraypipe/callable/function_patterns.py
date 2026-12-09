@@ -297,12 +297,11 @@ class InvocationArtifactInputEdgePlan:
             )
         self.projection.validate_storage_plan(self.storage_plan)
 
-    @classmethod
-    def for_edge_artifact_execution_requests(cls, group_refs, discovered_keys, candidate_scopes, scope) -> None:
+    def for_edge_artifact_execution_requests(self, group_refs, discovered_keys, candidate_scopes, scope) -> None:
         """Handle edge presence for FunctionStepExecutor.artifact_execution_requests."""
-        if cls.storage_plan is None or not (cls.main_flow_projection is not None or cls.spec.ref() in group_refs):
+        if self.storage_plan is None or not (self.main_flow_projection is not None or self.spec.ref() in group_refs):
             return
-        discovered_keys.extend((candidate.value_text for candidate in candidate_scopes(cls, scope)))
+        discovered_keys.extend((candidate.value_text for candidate in candidate_scopes(self, scope)))
 
     def for_edge_artifact_value(self, source_binding):
         """Handle edge presence for RuntimeInputBindingRequest.artifact_value."""

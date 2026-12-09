@@ -188,6 +188,13 @@ class RuntimeSliceProjection:
         return (value,)
 
     @classmethod
+    def map_slices(cls, value: RuntimeProjectionData, transform: Any) -> Any:
+        """Transform each separately stored member; a foreign value is one member."""
+        if isinstance(value, RuntimeSliceProjectableValue):
+            return value.map_slices(transform)
+        return transform(value)
+
+    @classmethod
     def stored_slices(cls, value: RuntimeProjectionData) -> tuple[Any, ...]:
         """Return the members a value stores separately; a foreign value is one."""
         if isinstance(value, RuntimeSliceProjectableValue):

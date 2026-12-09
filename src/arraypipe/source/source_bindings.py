@@ -8,12 +8,19 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
+import numpy as np
+from metaclass_registry import AutoRegisterMeta
+from python_introspect import FieldLabel, RegisteredClassChoices
+
+from arraypipe.artifacts.kinds import ArtifactType, DefaultPrimaryPlaneArtifactType
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, ColourAxis
 from arraypipe.payload.image_mask_domain import ImageUnitIntervalIntensityMetadata
 from arraypipe.payload.payload_axes import PayloadAxes
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
 from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata
+from arraypipe.registry import KeyedAutoRegistry
+from arraypipe.source import source_matchers
 from arraypipe.source.source_binding_roles import (
     ImagePlaneSource,
     MatchedSource,
@@ -34,13 +41,6 @@ from arraypipe.source.source_selectors import (
     SourceSelector,
     _coerce_component,
 )
-from arraypipe.registry import KeyedAutoRegistry
-from metaclass_registry import AutoRegisterMeta
-
-from arraypipe.artifacts.kinds import ArtifactType, DefaultPrimaryPlaneArtifactType
-from arraypipe.source import source_matchers
-from python_introspect import FieldLabel, RegisteredClassChoices
-
 
 SOURCE_BINDING_ALIAS_METADATA_FIELD = "source_alias"
 

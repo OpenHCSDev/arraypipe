@@ -13,7 +13,7 @@ from arraypipe.dataset_sources.source import (
 )
 from arraypipe.dataset_sources.source_schema import SourceSchemaFilenameParser
 from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandler
-from arraypipe.io.virtual_workspace_metadata_schema import FIELDS, METADATA_CONFIG
+from arraypipe.io.virtual_workspace_metadata_schema import FIELDS, workspace_metadata_config
 from arraypipe.source.source_binding_workspace import (
     SourceBindingWorkspaceProjector,
     materialize_source_binding_workspace,
@@ -174,7 +174,7 @@ class SourceBindingsSource(
         dataset_root: Path,
         filemanager: FileManager,
     ) -> tuple[Path, ...]:
-        managed_paths = METADATA_CONFIG.managed_paths(dataset_root)
+        managed_paths = workspace_metadata_config().managed_paths(dataset_root)
         return tuple(
             Path(path)
             for path in filemanager.list_files(

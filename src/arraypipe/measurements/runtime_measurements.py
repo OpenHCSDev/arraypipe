@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from arraypipe.application import Application
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -637,7 +636,7 @@ class MeasurementRowAxisField(str, Enum):
     OBJECT_NUMBER = "object_number"
     OBJECT_ID = "object_id"
     LABEL = "label"
-    OBJECT_ROW_IDENTITY = f"{Application.active().name}_object_row_identity"
+    OBJECT_ROW_IDENTITY = "arraypipe_object_row_identity"
     SOURCE_IMAGE_NAME = "source_image_name"
     BIN_INDEX = "bin_index"
     BIN_COUNT = "bin_count"

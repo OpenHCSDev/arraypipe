@@ -70,7 +70,7 @@ from zmqruntime.startup import (
 from zmqruntime.transport import TransportEndpoint
 
 from arraypipe.config.zmq_config import CheckoutZMQConfig
-from arraypipe.application import Application
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
 
 
 logger = logging.getLogger(__name__)
@@ -332,9 +332,10 @@ class ZMQExecutionClient(
         persistent: bool | None = None,
         progress_callback=None,
         transport_mode: TransportMode | None = None,
-        config: CheckoutZMQConfig = Application.active().zmq_config,
+        config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
         connection_status_callback: EndpointStartupStatusCallback | None = None,
     ):
+        config = config.resolved()
         endpoint = config.client_endpoint(
             port, host=host, transport_mode=transport_mode
         )
@@ -356,7 +357,7 @@ class ZMQExecutionClient(
         cls,
         *,
         progress_callback=None,
-        config: CheckoutZMQConfig = Application.active().zmq_config,
+        config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ) -> Iterator[ZMQExecutionClient]:
         """A connected client on a server it started at an address of its own.
 
@@ -365,6 +366,7 @@ class ZMQExecutionClient(
         server uses this instead of picking a free port.
         """
 
+        config = config.resolved()
         private_endpoint = config.transport_mode.declaration.private_endpoint
         with private_endpoint(config) as private_config:
             client = cls(

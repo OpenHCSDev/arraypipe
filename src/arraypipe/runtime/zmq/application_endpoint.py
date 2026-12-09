@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from arraypipe.application import Application
+from arraypipe.application import FromActiveApplication
 from arraypipe.util.import_authority import ImportRootEndpoint
 
 
 class ApplicationImportRootEndpoint(ImportRootEndpoint):
     """A ZMQ client or server sharing the active application's import authority."""
 
-    authority_cls = Application.active().import_authority()
+    authority_cls = FromActiveApplication(lambda application: application.import_authority())

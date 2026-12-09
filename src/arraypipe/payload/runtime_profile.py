@@ -9,7 +9,6 @@ from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass
 import logging
-import os
 import time
 from enum import Enum
 from collections.abc import Iterator, Mapping
@@ -18,8 +17,6 @@ from typing import ClassVar
 from arraypipe.util.process_environment import BOOL_TRUE_STRINGS
 
 
-PROFILE_RUNTIME_ENV = Application.active().environment_variable("PROFILE_FUNCTION_RUNTIME")
-PROFILE_RUNTIME_PATH_ENV = Application.active().environment_variable("PROFILE_FUNCTION_RUNTIME_PATH")
 RuntimeProfileFieldValue = (
     str
     | int
@@ -61,7 +58,7 @@ class RuntimeProfileLogger:
     )
 
     def __init__(self, **fields: RuntimeProfileFieldValue) -> None:
-        self.output_path = os.environ.get(PROFILE_RUNTIME_PATH_ENV)
+        self.output_path = Application.active().environment_value("PROFILE_FUNCTION_RUNTIME_PATH") or None
         self._fields = tuple(deepcopy(fields).items())
         self._records: list[
             tuple[
@@ -74,7 +71,7 @@ class RuntimeProfileLogger:
 
     @staticmethod
     def enabled() -> bool:
-        return os.environ.get(PROFILE_RUNTIME_ENV, "").lower() in BOOL_TRUE_STRINGS
+        return Application.active().environment_value("PROFILE_FUNCTION_RUNTIME").lower() in BOOL_TRUE_STRINGS
 
     @classmethod
     @contextmanager

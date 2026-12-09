@@ -953,7 +953,9 @@ class PathPlanningConfig(PartitionFilterConfig):
     and viewer streaming.
     """
 
-    output_dir_suffix: Annotated[str, abbreviation("suffix")] = f"_{Application.active().name}"
+    output_dir_suffix: Annotated[str, abbreviation("suffix")] = field(
+        default_factory=lambda: f"_{Application.active().name}"
+    )
     """Non-empty suffix appended to the input dataset name to form the output dataset root."""
 
     global_output_folder: Annotated[
@@ -1125,15 +1127,10 @@ def _config_type_namespace() -> dict[str, object]:
 
 register_namespace_provider(_config_type_namespace)
 
-from objectstate import config_context
-from objectstate.lazy_factory import resolve_lazy_configurations_for_serialization
 from arraypipe.source.source_matching import source_filters_match
 
-with config_context(PipelineConfig()):
-    EMPTY_SOURCE_BINDINGS: StepSourceBindingsConfig = (
-        resolve_lazy_configurations_for_serialization(LazyStepSourceBindingsConfig())
-    )
-    """Step source bindings resolved against the default pipeline config."""
+EMPTY_SOURCE_BINDINGS = StepSourceBindingsConfig()
+"""A step that binds no sources: every field at its declared default."""
 
 # Note: We use the framework's default MRO-based priority function.
 # More derived classes automatically get higher priority through MRO depth.

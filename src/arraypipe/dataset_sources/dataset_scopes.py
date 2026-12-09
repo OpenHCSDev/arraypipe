@@ -7,7 +7,6 @@ prepares the input workspace that initialization reads.
 """
 from __future__ import annotations
 
-from arraypipe.application import Application
 
 
 from arraypipe.dataset_sources.discovery import domain_registry_config
@@ -161,7 +160,7 @@ class PreparedWorkspaceScope(DatasetScopeKind):
     root; initialization binds the prepared root as the execution root.
     """
 
-    marker = f"#{Application.active().name}-execution-root="
+    marker = "#arraypipe-execution-root="
 
     @classmethod
     def scope_for(cls, root: Path | str, execution_root: Path | str) -> DatasetScope:

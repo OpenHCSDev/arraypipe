@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 from abc import ABC
 from dataclasses import dataclass
 from enum import Enum
@@ -255,7 +256,7 @@ class SnapshotStoreRefSnapshotStoreBackendMixin:
 class DebugSnapshotReadRequest(DebugSessionRequest, TypedWireMessage):
     """Control-channel request for reading one debug snapshot from the server."""
 
-    wire_type: ClassVar[str] = "openhcs_debug_read_snapshot"
+    wire_type: ClassVar[str] = "arraypipe_debug_read_snapshot"
 
     snapshot_id: str
     snapshot_store_ref: str
@@ -281,7 +282,7 @@ class DebugArtifactExportResponse(DebugControlResponse):
 class DebugRuntimeInspectionRequest(DebugSessionRequest, TypedWireMessage):
     """Control-channel request for a paused worker runtime inspection view."""
 
-    wire_type: ClassVar[str] = "openhcs_debug_inspect_runtime"
+    wire_type: ClassVar[str] = "arraypipe_debug_inspect_runtime"
 
 
 @dataclass(frozen=True)

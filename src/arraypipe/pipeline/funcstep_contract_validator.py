@@ -83,7 +83,7 @@ def missing_memory_type_error(func_name, step_name):
         f"   step = FunctionStep(func=cle.{func_name}, name='{step_name}')\n"
         f"\n"
         f"✅ CORRECT:\n"
-        f"   from openhcs.processing.func_registry import get_function\n"
+        f"   from {Application.active().function_registry_module} import get_function\n"
         f"   {func_name}_func = get_function('pyclesperanto:{func_name}')\n"
         f"   step = FunctionStep(func={func_name}_func, name='{step_name}')\n"
         f"\n"

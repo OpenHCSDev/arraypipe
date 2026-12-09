@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from arraypipe.application import Application
+from arraypipe.application import FromActiveApplication
 
 import dataclasses
 import inspect
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import ModuleType
-from typing import ClassVar, TypeVar
+from typing import TypeVar
 
 from arraypipe.callable.callable_contract import CallableContract
 from arraypipe.callable.callable_declaration_values import CallableDeclaration
@@ -146,9 +146,11 @@ class RegistryFunctionReference(FunctionReference, RegistryFunctionReferenceCont
     """Reference whose callable identity is owned by a function registry."""
 
     # Rendered source spells a registry reference as a call of this export.
-    registry_lookup: ClassVar[CallableImportIdentity] = CallableImportIdentity(
-        module_name=Application.active().function_registry_module,
-        function_name="get_function",
+    registry_lookup = FromActiveApplication(
+        lambda application: CallableImportIdentity(
+            module_name=application.function_registry_module,
+            function_name="get_function",
+        )
     )
 
     def __post_init__(self) -> None:

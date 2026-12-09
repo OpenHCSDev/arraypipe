@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
-from arraypipe.io.virtual_workspace_metadata_schema import METADATA_CONFIG
+from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
 from arraypipe.session.session_policies import DatasetAccess
 
 
@@ -24,7 +24,7 @@ class AgentPathDatasetAccess(DatasetAccess):
 
         try:
             dataset_root = self._path_policy.assert_writable(root)
-            for destination in METADATA_CONFIG.managed_paths(dataset_root):
+            for destination in workspace_metadata_config().managed_paths(dataset_root):
                 self._path_policy.assert_writable(destination)
                 # Atomic replacement stages temporary files next to the destination.
                 self._path_policy.assert_writable(destination.parent)

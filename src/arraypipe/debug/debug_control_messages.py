@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 import json
 import shutil
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ class DebugArtifactExportRequest(
 ):
     """Control-channel request for server-side artifact export/materialization."""
 
-    wire_type: ClassVar[str] = "openhcs_debug_export_artifact"
+    wire_type: ClassVar[str] = "arraypipe_debug_export_artifact"
 
     artifact_ref: DebugArtifactRef
     export_root: str
@@ -108,7 +109,7 @@ class DebugArtifactExportPlan:
 class DebugWorkerCommandRequest(DebugSessionRequest, TypedWireMessage):
     """Control-channel request for a persistent paused debug worker."""
 
-    wire_type: ClassVar[str] = "openhcs_debug_worker_command"
+    wire_type: ClassVar[str] = "arraypipe_debug_worker_command"
 
     command_type: type[DebugCommandType]
 

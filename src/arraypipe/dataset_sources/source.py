@@ -20,7 +20,7 @@ from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
 from arraypipe.dataset_sources.pattern_discovery import PatternDiscoveryEngine
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
-    METADATA_CONFIG,
+    workspace_metadata_config,
 )
 from arraypipe.payload.image_extensions import LOADABLE_IMAGE_EXTENSIONS
 from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
@@ -516,12 +516,12 @@ class DatasetSource(
         if (
             isinstance(registered, VirtualWorkspaceBackend)
             and absolute_source_path(registered.dataset_root) == root
-            and registered.metadata_config == METADATA_CONFIG
+            and registered.metadata_config == workspace_metadata_config()
         ):
             return
 
         backend = VirtualWorkspaceBackend(
-            dataset_root=root, metadata_config=METADATA_CONFIG
+            dataset_root=root, metadata_config=workspace_metadata_config()
         )
         filemanager.register_backend(Backend.VIRTUAL_WORKSPACE.value, backend)
         logger.info(f"Registered virtual workspace backend for {dataset_root}")

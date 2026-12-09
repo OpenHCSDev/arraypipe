@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.config.zmq_config import CheckoutZMQConfig
+
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
 from typing import ClassVar
@@ -9,7 +11,6 @@ from typing import ClassVar
 from arraypipe.config.streaming_config_declarations import ViewerFamily
 from objectstate import DataclassFieldAccess
 from python_introspect.validation import overlay_non_none_dataclass
-from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import (
     ExplicitViewerTransportConfig,
     ViewerStreamBackendKwargs,
@@ -25,7 +26,7 @@ from zmqruntime.config import TransportMode, ZMQConfig
 from zmqruntime.messages import WireMessage
 from zmqruntime.viewer_protocol import ViewerTransportEndpoint
 
-from arraypipe.application import Application
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 
 
 @dataclass(frozen=True)
@@ -129,7 +130,7 @@ class StreamingViewerRuntimeConfig:
     transport_endpoint: ViewerTransportEndpoint
     persistent: bool
     viewer_family: type[ViewerFamily]
-    transport_config: ZMQConfig = Application.active().zmq_config
+    transport_config: ZMQConfig
     display_enabled: bool = True
     scope_accent_color: str | None = None
     process_launch: ViewerProcessLaunchConfig = field(
@@ -161,7 +162,7 @@ class StreamingConfigBehaviorMixin:
 
     def viewer_runtime_config(
         self,
-        transport_config: ZMQConfig = Application.active().zmq_config,
+        transport_config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ) -> StreamingViewerRuntimeConfig:
         return StreamingViewerRuntimeConfig(
             transport_endpoint=ViewerTransportEndpoint(
@@ -169,7 +170,7 @@ class StreamingConfigBehaviorMixin:
                 host=self.host,
                 transport_mode=self.transport_mode,
             ),
-            transport_config=transport_config,
+            transport_config=transport_config.resolved(),
             persistent=self.persistent,
             display_enabled=self.enabled,
             viewer_family=self.viewer_family,
@@ -185,7 +186,7 @@ class StreamingConfigBehaviorMixin:
     def viewer_surface(
         self,
         source: ViewerStreamSourceIdentity,
-        transport_config: ZMQConfig = Application.active().zmq_config,
+        transport_config: ZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ) -> StreamingViewerSurface:
         return StreamingViewerSurface(
             runtime_config=self.viewer_runtime_config(transport_config),

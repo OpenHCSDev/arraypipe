@@ -8,7 +8,7 @@ from arraypipe.dataset_sources.filename_parser import (
     MetadataViewDocument,
     MetadataViewEntry,
 )
-from arraypipe.dataset_sources.interfaces import MetadataHandler
+from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import MetadataComponentValueSet
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 
@@ -150,7 +150,7 @@ class WorkspaceMetadata:
 
 
 def build_metadata_view_document(
-    handler: MetadataHandler,
+    handler: ImageMetadataHandler,
     dataset_root: object,
     source_handler: object,
 ) -> MetadataViewDocument:

@@ -216,6 +216,11 @@ class CallableRequestBinding:
 _PROCESSING_CONTEXT_PARAMETER_NAME = "context"
 
 
+def signature_context_parameter(signature: inspect.Signature) -> str | None:
+    """Name the parameter that receives the processing context, if the callable declares one."""
+    return _PROCESSING_CONTEXT_PARAMETER_NAME if _PROCESSING_CONTEXT_PARAMETER_NAME in signature.parameters else None
+
+
 def _validate_request_public_fields(
     request_type: type[object],
     public_fields: tuple[str, ...],

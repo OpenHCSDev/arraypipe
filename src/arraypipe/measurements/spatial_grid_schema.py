@@ -72,6 +72,20 @@ class SpatialGridOrigin(str, Enum):
     reverses_columns = AliasProperty[bool]("_reverses_columns")
 
 
+def normalize_spot_table(raw_spot_table: object) -> tuple[tuple[int, ...], ...] | None:
+    """Decode a wire spot table into integer rows, rejecting non-sequence payloads."""
+    if raw_spot_table is None:
+        return None
+    if not isinstance(raw_spot_table, Sequence) or isinstance(
+        raw_spot_table, (str, bytes, bytearray)
+    ):
+        raise TypeError(
+            "SpatialGrid.spot_table must be a sequence, "
+            f"got {type(raw_spot_table).__name__}."
+        )
+    return tuple(tuple(int(item) for item in row) for row in raw_spot_table)
+
+
 @dataclass
 class SpatialGridShapeFields:
     """Shared rectangular spatial-grid dimensions, origin, and ordering."""

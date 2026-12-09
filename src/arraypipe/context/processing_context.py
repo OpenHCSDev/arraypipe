@@ -9,6 +9,8 @@ stores, caches and debug sink of that execution only.
 """
 from __future__ import annotations
 
+from arraypipe.config.zmq_config import CheckoutZMQConfig
+
 
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -35,9 +37,8 @@ from arraypipe.source.source_workspace_projection_cache import WorkspaceSourcePr
 from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 from arraypipe.steps.function_output_identity import FunctionOutputIdentityCache
 from polystore.filemanager import FileManager
-from zmqruntime.config import ZMQConfig
 
-from arraypipe.application import Application
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 
 _RuntimeStepValue = TypeVar("_RuntimeStepValue")
 
@@ -134,7 +135,7 @@ class CompilingContext(ProcessingContext):
         tiff_config: TiffConfig | None = None,
         post_execute_hooks: tuple[PostExecuteHook, ...] = (),
         output_dataset_root: str | None = None,
-        transport_config: ZMQConfig = Application.active().zmq_config,
+        transport_config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ):
         self.step_plans = {} if step_plans is None else dict(step_plans)
         self.source_image_set_identity_policy = SourceImageSetIdentityPolicy()
@@ -150,7 +151,7 @@ class CompilingContext(ProcessingContext):
         self.tiff_config = tiff_config if tiff_config is not None else TiffConfig()
         self.post_execute_hooks = tuple(post_execute_hooks)
         self.output_dataset_root = output_dataset_root
-        self.transport_config = transport_config
+        self.transport_config = transport_config.resolved()
         self.pipeline_sequential_mode = False
         self.pipeline_sequential_combinations = None
         self.current_sequential_combination = None

@@ -31,7 +31,7 @@ import time
 import numpy as np
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
 from typing import (
@@ -41,6 +41,7 @@ from typing import (
     Dict,
     List,
     Optional,
+    cast,
     Tuple,
 )
 
@@ -206,6 +207,23 @@ class _RegistryCacheFile:
         )
 
 
+class ApplicationLibraryDiscovery(LazyDiscoveryDict):
+    """Discovers the active application's function-library package, named when first read.
+
+    The registry base is created at import, before an application may be active,
+    so its configuration names no package; discovery binds the application's.
+    """
+
+    def _has_discovery_configuration(self) -> bool:
+        config = cast(RegistryConfig, self._config)
+        package = Application.active().function_library_package
+        if config.discovery_package != package:
+            self._set_config(
+                cast(type, self._base_class), replace(config, discovery_package=package)
+            )
+        return super()._has_discovery_configuration()
+
+
 class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     """ABC for declared library registries.
 
@@ -216,11 +234,10 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     """
 
     __registry_config__ = RegistryConfig(
-        registry_dict=LazyDiscoveryDict(),
+        registry_dict=ApplicationLibraryDiscovery(),
         key_attribute="_registry_name",
         skip_if_no_key=True,
         registry_name="library registry",
-        discovery_package=Application.active().function_library_package,
         discovery_recursive=False,
     )
 

@@ -58,6 +58,10 @@ class CheckoutZMQConfig(ExecutionTransportConfig):
                 "directory (a private server takes its directory from TMPDIR)."
             )
 
+    def resolved(self) -> CheckoutZMQConfig:
+        """The config a connection uses; the active-application stand-in resolves to the application's."""
+        return self
+
     def socket_root(self) -> Path:
         declared = os.environ.get(self.socket_root_env)
         return Path(declared) if declared else self.checkout_socket_root()

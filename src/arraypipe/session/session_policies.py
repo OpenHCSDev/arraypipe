@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
-from arraypipe.io.virtual_workspace_metadata_schema import METADATA_CONFIG
+from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
 from arraypipe.session.submission import SubmittedExecution
 from zmqruntime.messages import ExecutionRecord
 
@@ -88,7 +88,7 @@ class DatasetAccess(ABC):
             _creates_files_in(directory)
             for directory in {
                 Path(root),
-                *(path.parent for path in METADATA_CONFIG.managed_paths(root)),
+                *(path.parent for path in workspace_metadata_config().managed_paths(root)),
             }
         )
 

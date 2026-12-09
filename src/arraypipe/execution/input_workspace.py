@@ -10,7 +10,7 @@ from pathlib import Path
 from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import StatusReported
-from arraypipe.io.virtual_workspace_metadata_schema import METADATA_CONFIG
+from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
 from arraypipe.source.source_binding_workspace import SourceBindingWorkspaceMaterialization
 from arraypipe.steps.function_step import FunctionStep
 from polystore.constants import Backend
@@ -143,7 +143,7 @@ def mirror_input_workspace(source_root: Path, workspace_root: Path) -> Path:
     workspace = Path(workspace_root).resolve()
     if workspace == source or workspace.is_relative_to(source):
         raise ValueError(f"A workspace may not lie inside its source: {workspace}")
-    copied = {path.name for path in METADATA_CONFIG.managed_paths(source)}
+    copied = {path.name for path in workspace_metadata_config().managed_paths(source)}
     workspace.mkdir(parents=True)
     for path in sorted(source.rglob("*")):
         target = workspace / path.relative_to(source)

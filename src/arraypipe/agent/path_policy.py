@@ -48,11 +48,6 @@ class AgentPathLocationAuthority:
         return cls.temporary_root() / f"{Application.active().name}-mcp-window-snapshots"
 
 
-DEFAULT_AGENT_WINDOW_SNAPSHOT_DIR = (
-    AgentPathLocationAuthority.default_window_snapshot_dir()
-)
-
-
 @dataclass(frozen=True, slots=True)
 class AgentPathRootSet:
     roots: tuple[Path, ...]

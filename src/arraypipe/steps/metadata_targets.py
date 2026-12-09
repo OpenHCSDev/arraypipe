@@ -11,7 +11,7 @@ from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandle
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.execution.step_plan_components import OutputDirBackendMixin
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
-from arraypipe.io.virtual_workspace_metadata_schema import METADATA_CONFIG
+from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 from arraypipe.payload.image_file_serialization import (
     ImageFileFormat,
@@ -200,7 +200,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
             )
         )
         return (metadata_writer or AtomicMetadataWriter()).publish_source_projection_metadata(
-            METADATA_CONFIG.metadata_path(self.dataset_root),
+            workspace_metadata_config().metadata_path(self.dataset_root),
             self.sub_dir,
             projection_entries,
             serializer=SourceProjectionMetadataSerializer(parser),
@@ -482,7 +482,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
                 context = compiled_contexts[context_observation.context_key]
                 for target, entries in context_observation.outputs.source_projection_entries_by_target.items():
                     produced_by_document.setdefault(
-                        METADATA_CONFIG.metadata_path(target.dataset_root), {}
+                        workspace_metadata_config().metadata_path(target.dataset_root), {}
                     ).setdefault(target, []).append(entries)
                     if target.create_workspace_metadata:
                         target_contexts.setdefault(target, context)
@@ -492,7 +492,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
         ] = {}
         for owner, context in target_contexts.items():
             targets_by_document.setdefault(
-                METADATA_CONFIG.metadata_path(owner.dataset_root), {}
+                workspace_metadata_config().metadata_path(owner.dataset_root), {}
             )[owner] = context
         for metadata_path in dict.fromkeys((*targets_by_document, *produced_by_document)):
             AtomicMetadataWriter().reconcile_completed_dataset(

@@ -167,7 +167,7 @@ SYMBOL_ID_INPUT = AgentScalarInputContract("symbol_id")
 
 def tool_name(suffix: str) -> str:
     """The wire name of one tool, under the active application's prefix."""
-    return f"{Application.active().name}_{suffix}"
+    return Application.active().qualified_name(suffix)
 
 
 def resource_name(path: str) -> str:

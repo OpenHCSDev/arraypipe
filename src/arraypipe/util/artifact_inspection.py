@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar
@@ -130,7 +131,7 @@ class CompiledArtifactInspection:
 class CompiledArtifactInspectionRequest(TypedWireMessage):
     """Control request for one retained compile artifact projection."""
 
-    wire_type: ClassVar[str] = "openhcs_artifact_read_compiled"
+    wire_type: ClassVar[str] = "arraypipe_artifact_read_compiled"
 
     compile_artifact_id: str
 

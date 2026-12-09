@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import json
+from functools import cache
 from collections.abc import Mapping, Sequence
 from arraypipe.application import Application
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 from typing import TypeAlias
@@ -15,16 +16,11 @@ from polystore.virtual_workspace import SourcePixelRef
 
 
 
-@dataclass(frozen=True)
-class WorkspaceMetadataConfig(MetadataConfig):
+@cache
+def workspace_metadata_config() -> MetadataConfig:
     """The workspace metadata file contract; the file is named for the active application."""
 
-    METADATA_FILENAME: str = field(
-        default_factory=lambda: f"{Application.active().name}_metadata.json"
-    )
-
-
-METADATA_CONFIG = WorkspaceMetadataConfig()
+    return MetadataConfig(METADATA_FILENAME=f"{Application.active().name}_metadata.json")
 
 
 class MetadataWriteError(Exception):
@@ -34,7 +30,7 @@ class MetadataWriteError(Exception):
 def get_metadata_path(dataset_root: str | Path) -> Path:
     """Return the canonical metadata path for one OpenHCS plate root."""
 
-    return METADATA_CONFIG.metadata_path(dataset_root)
+    return workspace_metadata_config().metadata_path(dataset_root)
 
 
 @dataclass(frozen=True)
@@ -45,7 +41,7 @@ class WorkspaceMetadataFields:
     the persisted contract has exactly one spelling per field.
     """
 
-    SUBDIRECTORIES: str = METADATA_CONFIG.SUBDIRECTORIES_KEY
+    SUBDIRECTORIES: str = MetadataConfig.SUBDIRECTORIES_KEY
     IMAGE_FILES: str = SourceProjectionMetadataSerializer.IMAGE_FILES_FIELD
     AVAILABLE_BACKENDS: str = (
         SourceProjectionMetadataSerializer.AVAILABLE_BACKENDS_FIELD

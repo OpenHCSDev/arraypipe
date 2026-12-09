@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
-    METADATA_CONFIG,
+    workspace_metadata_config,
     MetadataWriteError,
     WorkspaceMetadataSubdirectories,
 )
@@ -23,6 +23,7 @@ from arraypipe.source.source_projection_set import (
 )
 from arraypipe.source.source_tile_geometry import SourceTileLayout
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from polystore.metadata_writer import MetadataConfig
 from polystore.atomic import (
     LOCK_CONFIG,
     FileLockError,
@@ -36,7 +37,7 @@ from polystore.atomic import (
 class AtomicMetadataWriter:
     """Atomically update subdirectory-keyed OpenHCS metadata."""
 
-    def __init__(self, timeout: float = METADATA_CONFIG.DEFAULT_TIMEOUT):
+    def __init__(self, timeout: float = MetadataConfig.DEFAULT_TIMEOUT):
         self.timeout = timeout
         self.logger = logging.getLogger(__name__)
 
@@ -53,7 +54,7 @@ class AtomicMetadataWriter:
                         "Cannot update backends: metadata file does not exist"
                     )
                 data = json.loads(file_path.read_text(encoding="utf-8"))
-                data[METADATA_CONFIG.AVAILABLE_BACKENDS_KEY] = available_backends
+                data[workspace_metadata_config().AVAILABLE_BACKENDS_KEY] = available_backends
                 atomic_write_json(file_path, data)
         except FileLockError as exc:
             raise MetadataWriteError(f"Failed to update metadata: {exc}") from exc
@@ -65,11 +66,11 @@ class AtomicMetadataWriter:
     ) -> None:
         def update(data: dict[str, Any] | None) -> dict[str, Any]:
             data = self._ensure_subdirectories_structure(data)
-            subdirectories = data[METADATA_CONFIG.SUBDIRECTORIES_KEY]
+            subdirectories = data[workspace_metadata_config().SUBDIRECTORIES_KEY]
             for subdirectory_name, fields in subdirectory_updates.items():
                 subdirectory = subdirectories.setdefault(subdirectory_name, {})
                 for key, value in fields.items():
-                    if key == METADATA_CONFIG.AVAILABLE_BACKENDS_KEY and isinstance(
+                    if key == workspace_metadata_config().AVAILABLE_BACKENDS_KEY and isinstance(
                         value, dict
                     ):
                         subdirectory[key] = {
@@ -89,7 +90,7 @@ class AtomicMetadataWriter:
         self._execute_update(
             metadata_path,
             update,
-            {METADATA_CONFIG.SUBDIRECTORIES_KEY: {}},
+            {workspace_metadata_config().SUBDIRECTORIES_KEY: {}},
         )
 
     def replace_subdirectory_metadata(
@@ -100,7 +101,7 @@ class AtomicMetadataWriter:
     ) -> None:
         def update(data: dict[str, Any] | None) -> dict[str, Any]:
             data = self._ensure_subdirectories_structure(data)
-            data[METADATA_CONFIG.SUBDIRECTORIES_KEY][subdirectory_name] = dict(
+            data[workspace_metadata_config().SUBDIRECTORIES_KEY][subdirectory_name] = dict(
                 subdirectory_metadata
             )
             return data
@@ -108,7 +109,7 @@ class AtomicMetadataWriter:
         self._execute_update(
             metadata_path,
             update,
-            {METADATA_CONFIG.SUBDIRECTORIES_KEY: {}},
+            {workspace_metadata_config().SUBDIRECTORIES_KEY: {}},
         )
 
     def publish_source_projection_metadata(
@@ -140,7 +141,7 @@ class AtomicMetadataWriter:
         def update(data):
             nonlocal published_entries
             data = self._ensure_subdirectories_structure(data)
-            subdirectory = data[METADATA_CONFIG.SUBDIRECTORIES_KEY].setdefault(
+            subdirectory = data[workspace_metadata_config().SUBDIRECTORIES_KEY].setdefault(
                 subdirectory_name, {}
             )
             published_entries = (
@@ -189,7 +190,7 @@ class AtomicMetadataWriter:
             self._execute_update(
                 metadata_path,
                 update,
-                {METADATA_CONFIG.SUBDIRECTORIES_KEY: {}},
+                {workspace_metadata_config().SUBDIRECTORIES_KEY: {}},
             )
         else:
             update(metadata_document)
@@ -213,7 +214,7 @@ class AtomicMetadataWriter:
 
         def update(data):
             data = self._ensure_subdirectories_structure(data)
-            subdirectories = data[METADATA_CONFIG.SUBDIRECTORIES_KEY]
+            subdirectories = data[workspace_metadata_config().SUBDIRECTORIES_KEY]
             updates_by_directory: dict[str, list[VirtualWorkspaceSourceProjectionEntries]] = {}
             for target, entries in produced_entries_by_target.items():
                 updates_by_directory.setdefault(target.sub_dir, []).append(entries)
@@ -253,7 +254,7 @@ class AtomicMetadataWriter:
         self._execute_update(
             metadata_path,
             update,
-            {METADATA_CONFIG.SUBDIRECTORIES_KEY: {}},
+            {workspace_metadata_config().SUBDIRECTORIES_KEY: {}},
         )
 
     @staticmethod
@@ -291,5 +292,5 @@ class AtomicMetadataWriter:
     def _ensure_subdirectories_structure(
         data: dict[str, Any],
     ) -> dict[str, Any]:
-        data.setdefault(METADATA_CONFIG.SUBDIRECTORIES_KEY, {})
+        data.setdefault(workspace_metadata_config().SUBDIRECTORIES_KEY, {})
         return data

@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
-from arraypipe.agent.capability_transport import tool_name
 from arraypipe.agent.dto.common import FromCliFieldsAgentCliRequest
 
 from formbridge.contracts import (
@@ -88,7 +87,7 @@ class KnowledgeBaseDocumentTarget:
         metadata={
             AGENT_CLI_ARGUMENT_METADATA_KEY: CliArgument(
                 positional=True,
-                help=f"Document id from `knowledge` / {tool_name('list_knowledge_documents')}.",
+                help="Document id from `knowledge` / `list_knowledge_documents`.",
             ),
         }
     )

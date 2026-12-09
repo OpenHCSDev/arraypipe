@@ -7,8 +7,6 @@ import multiprocessing
 import os
 import sys
 import time
-from abc import ABC, abstractmethod
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
@@ -67,7 +65,7 @@ from zmqruntime.startup import EndpointStartupStatusCallback
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from objectstate.object_state import ObjectState
 from objectstate.object_state_registry import ObjectStateRegistry
-from arraypipe.application import Application
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
 
 logger = logging.getLogger(__name__)
 
@@ -129,8 +127,9 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
         host: str | None = None,
         log_file_path: str | None = None,
         transport_mode: TransportMode | None = None,
-        config: CheckoutZMQConfig = Application.active().zmq_config,
+        config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ):
+        config = config.resolved()
         super().__init__(
             port=config.default_port if port is None else port,
             host=config.server_host if host is None else host,

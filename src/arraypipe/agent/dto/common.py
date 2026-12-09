@@ -6,10 +6,9 @@ from dataclasses import dataclass
 
 from formbridge.contracts import AgentCliRequest
 
-from arraypipe.application import Application
 
 
-SCHEMA_VERSION = f"{Application.active().name}.agent.v1"
+SCHEMA_VERSION = "arraypipe.agent.v1"
 
 
 @dataclass(frozen=True, slots=True)

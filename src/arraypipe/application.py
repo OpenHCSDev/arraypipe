@@ -6,7 +6,7 @@ import importlib.metadata
 import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Callable, ClassVar, Generic, TypeVar
 
 from packaging.requirements import Requirement
 
@@ -16,6 +16,9 @@ from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.util.process_declaration import ProcessDeclaration
 from arraypipe.util.xdg_paths import XdgAppPaths
+
+
+T = TypeVar("T")
 
 
 class ApplicationNotActive(RuntimeError):
@@ -106,6 +109,12 @@ class Application(ProcessDeclaration):
         return f"{cls.name}_{role}_"
 
     @classmethod
+    def qualified_name(cls, suffix: str) -> str:
+        """A name in the application's namespace, e.g. ``openhcs_health_check``."""
+
+        return f"{cls.name}_{suffix}"
+
+    @classmethod
     def environment_variable(cls, setting: str) -> str:
         """The environment variable carrying one setting, e.g. ``OPENHCS_LOG_LEVEL``."""
 
@@ -137,3 +146,24 @@ class Application(ProcessDeclaration):
             for value in cls.environment_value(setting).split(",")
             if value.strip()
         )
+
+
+class FromActiveApplication(Generic[T]):
+    """A class attribute read from the active application when accessed, never at import."""
+
+    def __init__(self, read: Callable[[type[Application]], T]) -> None:
+        self.read = read
+
+    def __get__(self, instance: object, owner: type) -> T:
+        return self.read(Application.active())
+
+
+@dataclass(frozen=True, slots=True)
+class ActiveApplicationZMQConfig(CheckoutZMQConfig):
+    """The default transport: the active application's, resolved when a connection is made."""
+
+    def resolved(self) -> CheckoutZMQConfig:
+        return Application.active().zmq_config
+
+
+ACTIVE_APPLICATION_ZMQ_CONFIG = ActiveApplicationZMQConfig()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.application import FromActiveApplication
+
 import json
 import logging
 from abc import ABC
@@ -27,7 +29,7 @@ from arraypipe.dataset_sources.workspace_metadata_document import WorkspaceMetad
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
-    METADATA_CONFIG,
+    workspace_metadata_config,
     MetadataWriteError,
     VirtualWorkspaceMapping,
     WorkspaceMetadataSubdirectories,
@@ -67,7 +69,9 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
     located in the root of the dataset folder.
     """
 
-    METADATA_FILENAME = METADATA_CONFIG.METADATA_FILENAME
+    METADATA_FILENAME = FromActiveApplication(
+        lambda application: workspace_metadata_config().METADATA_FILENAME
+    )
 
     def __init__(self, filemanager: FileManager):
         """Bind the file owner and initialize derived metadata views."""
@@ -357,7 +361,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         result directories' source bindings; they are not decoded a second time.
         """
         dataset_root = Path(dataset_root)
-        metadata_path = METADATA_CONFIG.metadata_path(dataset_root)
+        metadata_path = workspace_metadata_config().metadata_path(dataset_root)
         if not metadata_path.is_file():
             return tuple(
                 directory.path

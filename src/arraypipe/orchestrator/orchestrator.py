@@ -47,7 +47,7 @@ from arraypipe.source.source_workspace_projection_cache import WorkspaceSourcePr
 from arraypipe.util.metadata_cache import MetadataCache
 from arraypipe.util.post_execute import PostExecuteHook
 from polystore.constants import Backend
-from arraypipe.application import Application
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from objectstate.object_state import ObjectState
 from objectstate.object_state_registry import ObjectStateRegistry
@@ -99,7 +99,7 @@ class PipelineOrchestrator:
         storage_registry: Optional[Any] = None,
         selected_pipeline_path: Union[str, Path, None] = None,
         progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
-        transport_config: CheckoutZMQConfig = Application.active().zmq_config,
+        transport_config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ):
         self._initialize_runtime_identity(
             dataset_root,
@@ -146,7 +146,7 @@ class PipelineOrchestrator:
         pipeline_config: PipelineConfig,
         selected_pipeline_path: Union[str, Path, None] = None,
         progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
-        transport_config: CheckoutZMQConfig = Application.active().zmq_config,
+        transport_config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
     ) -> PipelineOrchestrator:
         """Create fresh runtime services around an admitted compiled domain."""
         contexts = tuple(execution_bundle.runtime_contexts.values())
@@ -178,7 +178,7 @@ class PipelineOrchestrator:
         self._executor_resources = None
         self._execution_cancellation = ExecutionCancellationAuthority()
         self.execution_id = f"local::{dataset_root}"
-        self.transport_config = transport_config
+        self.transport_config = transport_config.resolved()
         self._pipeline_config = None
 
 

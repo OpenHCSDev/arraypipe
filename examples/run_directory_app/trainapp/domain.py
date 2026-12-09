@@ -29,17 +29,8 @@ class RunDirectoryMetadata(MetadataHandler):
     def find_metadata_file(self, dataset_root):
         return Path(dataset_root) / "no-image-metadata"
 
-    def get_grid_dimensions(self, dataset_root):
-        raise NotImplementedError("a run directory has no grid")
-
-    def get_pixel_size(self, dataset_root):
-        raise NotImplementedError("a run directory has no pixels")
-
     def component_value_set(self, dataset_root):
         return MetadataComponentValueSet.from_partial(())
-
-    def get_image_files(self, dataset_root, all_subdirs=False):
-        return []
 
 
 class RunDirectorySource(RunDirectoryRole, DiskOnlyDatasetSource):

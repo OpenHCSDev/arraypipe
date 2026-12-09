@@ -76,9 +76,13 @@ class GridDimensionsMetadataArtifactProvider(MetadataArtifactProvider):
     artifact_name = "grid_dimensions"
     description = "Grid dimensions (num_rows, num_cols) for position generation."
 
+    @classmethod
+    def supports_handler(cls, handler: MetadataHandler) -> bool:
+        return isinstance(handler, ImageMetadataHandler)
+
     def resolve(
         self,
-        handler: MetadataHandler,
+        handler: ImageMetadataHandler,
         dataset_root: Union[str, Path],
     ) -> tuple[int, int]:
         return handler.get_grid_dimensions(dataset_root)
@@ -90,9 +94,13 @@ class PixelSizeMetadataArtifactProvider(MetadataArtifactProvider):
     artifact_name = "pixel_size"
     description = "Pixel size in micrometers per pixel for physical-unit analysis."
 
+    @classmethod
+    def supports_handler(cls, handler: MetadataHandler) -> bool:
+        return isinstance(handler, ImageMetadataHandler)
+
     def resolve(
         self,
-        handler: MetadataHandler,
+        handler: ImageMetadataHandler,
         dataset_root: Union[str, Path],
     ) -> float:
         return handler.get_pixel_size(dataset_root)
@@ -133,14 +141,13 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         self,
         dataset_root: Union[str, Path],
     ) -> tuple[Path, ...]:
-        """Return physical source files for format-recognition diagnostics."""
+        """Return physical source files for format-recognition diagnostics.
 
-        root = Path(dataset_root)
-        return tuple(
-            path if path.is_absolute() else root / path
-            for value in self.get_image_files(dataset_root, all_subdirs=True)
-            for path in (Path(value),)
-        )
+        A dataset that is not a set of image files exposes none.
+        """
+
+        del dataset_root
+        return ()
 
     def source_diagnostics(
         self,
@@ -190,6 +197,95 @@ class MetadataHandler(ViewerMetadataHandlerABC):
             TypeError: If dataset_root is not a valid path type
             FileNotFoundError: If no metadata file is found
         """
+
+    @abstractmethod
+    def component_value_set(
+        self,
+        dataset_root: Union[str, Path],
+    ) -> MetadataComponentValueSet:
+        """Return value labels for every declared axis."""
+
+
+    def get_component_values(
+        self,
+        dataset_root: Union[str, Path],
+        component_name: str,
+    ) -> Optional[Dict[str, Optional[str]]]:
+        """Project display values at the viewer's string-keyed boundary."""
+
+        values = self.component_value_set(dataset_root)._component_values.value_for(AxisFamily.active().named(component_name))
+        return None if values is None else dict(values)
+
+    def analysis_result_directories(
+        self,
+        dataset_root: Union[str, Path],
+    ) -> tuple[AnalysisResultDirectory, ...]:
+        """Return analysis-result directories declared by this metadata source."""
+        return ()
+
+    def parse_metadata(
+        self, dataset_root: Union[str, Path]
+    ) -> Dict[str, Dict[str, Optional[str]]]:
+        """Serialize available nominal component metadata.
+
+        Args:
+            dataset_root: Path to the plate folder (str or Path)
+
+        Returns:
+            Dict mapping component names to their key→name mappings
+            Example: {"band": {"1": "primary", "2": "auxiliary"}}
+        """
+        result = {}
+        component_values = self.component_value_set(dataset_root)
+        for component, values in component_values.component_values():
+            if values:
+                result[component.name] = dict(values)
+        return result
+
+    _workspace_metadata_handler_type: ClassVar[type[MetadataHandler] | None] = None
+
+    @classmethod
+    def register_workspace_metadata_handler_type(
+        cls, handler_type: type[MetadataHandler]
+    ) -> None:
+        """Register the metadata handler class that reads OpenHCS workspace overlays."""
+        MetadataHandler._workspace_metadata_handler_type = handler_type
+
+    def workspace_metadata_handlers(
+        self,
+        dataset_root: Path,
+        filemanager,
+        cached_workspace_handler: MetadataHandler | None,
+    ) -> tuple[tuple[MetadataHandler, ...], MetadataHandler | None]:
+        """Return active metadata handlers for ``dataset_root`` plus updated overlay cache."""
+        handler_type = MetadataHandler._workspace_metadata_handler_type
+        if handler_type is None:
+            return (self,), cached_workspace_handler
+        metadata_path = dataset_root / handler_type.METADATA_FILENAME
+        if not filemanager.exists(str(metadata_path), Backend.DISK.value):
+            return (self,), cached_workspace_handler
+        workspace_handler = cached_workspace_handler
+        if workspace_handler is None:
+            workspace_handler = handler_type(filemanager)
+        workspace_handler.invalidate_metadata_cache()
+        return (self, workspace_handler), workspace_handler
+
+
+class ImageMetadataHandler(MetadataHandler):
+    """Metadata of a dataset made of image files: grid layout, pixel calibration and files."""
+
+    def physical_source_paths(
+        self,
+        dataset_root: Union[str, Path],
+    ) -> tuple[Path, ...]:
+        """Return physical source files for format-recognition diagnostics."""
+
+        root = Path(dataset_root)
+        return tuple(
+            path if path.is_absolute() else root / path
+            for value in self.get_image_files(dataset_root, all_subdirs=True)
+            for path in (Path(value),)
+        )
 
     @abstractmethod
     def get_grid_dimensions(self, dataset_root: Union[str, Path]) -> Tuple[int, int]:
@@ -275,24 +371,6 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         """
 
     @abstractmethod
-    def component_value_set(
-        self,
-        dataset_root: Union[str, Path],
-    ) -> MetadataComponentValueSet:
-        """Return value labels for every declared axis."""
-
-
-    def get_component_values(
-        self,
-        dataset_root: Union[str, Path],
-        component_name: str,
-    ) -> Optional[Dict[str, Optional[str]]]:
-        """Project display values at the viewer's string-keyed boundary."""
-
-        values = self.component_value_set(dataset_root)._component_values.value_for(AxisFamily.active().named(component_name))
-        return None if values is None else dict(values)
-
-    @abstractmethod
     def get_image_files(
         self, dataset_root: Union[str, Path], all_subdirs: bool = False
     ) -> list[str]:
@@ -303,63 +381,9 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         must not infer another source's workspace metadata layout.
         """
 
-    def analysis_result_directories(
-        self,
-        dataset_root: Union[str, Path],
-    ) -> tuple[AnalysisResultDirectory, ...]:
-        """Return analysis-result directories declared by this metadata source."""
-        return ()
 
-    def parse_metadata(
-        self, dataset_root: Union[str, Path]
-    ) -> Dict[str, Dict[str, Optional[str]]]:
-        """Serialize available nominal component metadata.
-
-        Args:
-            dataset_root: Path to the plate folder (str or Path)
-
-        Returns:
-            Dict mapping component names to their key→name mappings
-            Example: {"band": {"1": "primary", "2": "auxiliary"}}
-        """
-        result = {}
-        component_values = self.component_value_set(dataset_root)
-        for component, values in component_values.component_values():
-            if values:
-                result[component.name] = dict(values)
-        return result
-
-    _workspace_metadata_handler_type: ClassVar[type[MetadataHandler] | None] = None
-
-    @classmethod
-    def register_workspace_metadata_handler_type(
-        cls, handler_type: type[MetadataHandler]
-    ) -> None:
-        """Register the metadata handler class that reads OpenHCS workspace overlays."""
-        MetadataHandler._workspace_metadata_handler_type = handler_type
-
-    def workspace_metadata_handlers(
-        self,
-        dataset_root: Path,
-        filemanager,
-        cached_workspace_handler: MetadataHandler | None,
-    ) -> tuple[tuple[MetadataHandler, ...], MetadataHandler | None]:
-        """Return active metadata handlers for ``dataset_root`` plus updated overlay cache."""
-        handler_type = MetadataHandler._workspace_metadata_handler_type
-        if handler_type is None:
-            return (self,), cached_workspace_handler
-        metadata_path = dataset_root / handler_type.METADATA_FILENAME
-        if not filemanager.exists(str(metadata_path), Backend.DISK.value):
-            return (self,), cached_workspace_handler
-        workspace_handler = cached_workspace_handler
-        if workspace_handler is None:
-            workspace_handler = handler_type(filemanager)
-        workspace_handler.invalidate_metadata_cache()
-        return (self, workspace_handler), workspace_handler
-
-
-class GetPixelSizeMetadataHandler(MetadataHandler):
-    """Shared get_pixel_size override beneath MetadataHandler."""
+class GetPixelSizeMetadataHandler(ImageMetadataHandler):
+    """Image metadata whose scalar pixel size derives from per-source voxel spacing."""
 
     def source_voxel_spacing(self, dataset_root: Union[str, Path]) -> SourceVoxelSpacing:
         return SourceVoxelSpacing.common(self._source_voxel_spacings(dataset_root))
@@ -370,7 +394,7 @@ class GetPixelSizeMetadataHandler(MetadataHandler):
         )
 
 
-class DiskImageFileListingMetadataHandler(MetadataHandler):
+class DiskImageFileListingMetadataHandler(ImageMetadataHandler):
     """Metadata handler mixin for formats whose images are disk files under the plate root."""
 
     filemanager: FileManager

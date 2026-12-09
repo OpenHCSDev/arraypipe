@@ -10,19 +10,17 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from inspect import isabstract
 from pathlib import Path
-from typing import ClassVar, List, Optional, Tuple, Type, Union
+from typing import ClassVar, List, Optional, Type, Union
 
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
 from arraypipe.dataset_sources.pattern_discovery import PatternDiscoveryEngine
-from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
     METADATA_CONFIG,
-    get_metadata_path,
 )
 from arraypipe.payload.image_extensions import LOADABLE_IMAGE_EXTENSIONS
 from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
@@ -32,7 +30,7 @@ from objectstate.lazy_factory import replace_raw
 from polystore.exceptions import MetadataNotFoundError
 from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import ViewerSourceHandlerABC
-from polystore.virtual_workspace import SourcePixelRef, VirtualWorkspaceBackend
+from polystore.virtual_workspace import VirtualWorkspaceBackend
 from python_introspect import AnnotationChoices
 
 from polystore.constants import Backend
@@ -543,40 +541,6 @@ class DatasetSource(
     def register_source_backends(filemanager: FileManager) -> None:
         """Register direct source backends needed before workspace materialization."""
 
-    def save_virtual_workspace_metadata(
-        self,
-        dataset_root: Path,
-        workspace_mapping: Mapping[str, SourcePixelRef],
-    ) -> None:
-        """Write a virtual workspace mapping and this source's facts to metadata."""
-
-        metadata_path = get_metadata_path(dataset_root)
-        metadata_dict = {
-            FIELDS.WORKSPACE_MAPPING: {
-                virtual_path: source_ref.to_workspace_mapping()
-                for virtual_path, source_ref in workspace_mapping.items()
-            },
-            FIELDS.SOURCE_METADATA: self.metadata_handler.source_metadata_by_path(
-                dataset_root, self.parser, workspace_mapping
-            ),
-            FIELDS.AVAILABLE_BACKENDS: {
-                Backend.DISK.value: True,
-                Backend.VIRTUAL_WORKSPACE.value: True,
-            },
-            FIELDS.SOURCE_HANDLER_NAME: self.source_name,
-            FIELDS.SOURCE_FILENAME_PARSER_NAME: self.parser.__class__.__name__,
-            FIELDS.GRID_DIMENSIONS: self.metadata_handler.get_grid_dimensions(
-                dataset_root
-            ),
-            FIELDS.PIXEL_SIZE: self.metadata_handler.get_metadata_pixel_size(
-                dataset_root
-            ),
-        }
-        AtomicMetadataWriter().merge_subdirectory_metadata(
-            metadata_path, {self.root_dir: metadata_dict}
-        )
-        logger.info(f"Saved virtual workspace metadata to {metadata_path}")
-
     # -- axis values and patterns --------------------------------------------------
 
     def axis_values(
@@ -666,9 +630,6 @@ class DatasetSource(
     def find_metadata_file(self, dataset_root: Union[str, Path]) -> Path:
         return self.metadata_handler.find_metadata_file(dataset_root)
 
-    def get_grid_dimensions(self, dataset_root: Union[str, Path]) -> Tuple[int, int]:
-        return self.metadata_handler.get_grid_dimensions(dataset_root)
-
     def can_resolve_metadata_artifact(self, artifact_name: str) -> bool:
         return self.metadata_handler.can_resolve_metadata_artifact(artifact_name)
 
@@ -681,9 +642,6 @@ class DatasetSource(
             artifact_name,
             dataset_root,
         )
-
-    def get_pixel_size(self, dataset_root: Union[str, Path]) -> float:
-        return self.metadata_handler.get_pixel_size(dataset_root)
 
 
 class ProjectsDeclaredSourceBindingsDatasetSource(DatasetSource):

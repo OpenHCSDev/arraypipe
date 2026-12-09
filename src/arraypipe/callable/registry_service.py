@@ -418,14 +418,16 @@ class RegistryService:
                     return composite_key, metadata
 
         local_metadata = cls._metadata_from_declared_owner(func)
-        return None if local_metadata is None else local_metadata.composite_key, local_metadata
+        if local_metadata is None:
+            return None
+        return local_metadata.composite_key, local_metadata
 
     @staticmethod
     def _metadata_from_declared_owner(func: Callable) -> FunctionMetadata | None:
         """Project one callable from a registry's declaration-local authority."""
 
         declared = inspect.unwrap(func)
-        for registry_type in LibraryRegistryBase.loaded_registry_types():
+        for registry_type in LibraryRegistryBase.declared_registry_types():
             metadata = registry_type.metadata_for_declared_callable(func)
             if metadata is not None and inspect.unwrap(metadata.func) is declared:
                 return metadata

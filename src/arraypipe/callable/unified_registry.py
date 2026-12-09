@@ -252,10 +252,15 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     FLOAT_DTYPE: Any = np.float32  # Library-specific float32 type (np.float32, cp.float32, etc.)
 
     @classmethod
-    def loaded_registry_types(cls) -> tuple[type[LibraryRegistryBase], ...]:
-        """Return registry owners already declared in this process."""
+    def declared_registry_types(cls) -> tuple[type[LibraryRegistryBase], ...]:
+        """Return every registry the application's function-library package declares.
 
-        return tuple(dict.values(cls.__registry__))
+        Reading the registry discovers that package's registry modules (a few
+        milliseconds; no library is imported or enumerated), so the answer does
+        not depend on which modules some earlier import happened to load.
+        """
+
+        return tuple(cls.__registry__.values())
 
     @classmethod
     def supports_cpu_only(cls) -> bool:

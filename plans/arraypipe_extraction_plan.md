@@ -137,12 +137,14 @@ Every batch proven by a real pipeline run against main (ImageMath publication: e
 | `#1524`, `#1525` | `source_handler_name` across the metadata spine; dead plate readers and save kwargs; plate tooling → `openhcs/domains/microscopy/plate/` |
 Result: `openhcs/core` is 175 modules / 56.8k lines, **0** depending on a microscopy-named module (morning: 37 clean / 151 tied), and **0** importing OpenHCS outside `openhcs/core`.
 
-### Layer 9b — Move the generic core into arraypipe (next)
-`openhcs/core` no longer reaches microscopy or the rest of OpenHCS, but 36 modules use OpenHCS-branded identifiers and 141 reach them. They fall in three groups, each with one treatment:
-1. **Generic code carrying the brand in its name** → rename where it is declared (no aliases): `OpenHCSPlaneAddress` (arraypipe), `OpenHCSCallableFormatter`, `OpenHCSFunctionCatalogDeclaration`/`Module`, `DeclaredOpenHCSCanonicalLookup`, `OPENHCS` in `unified_registry`, `create_openhcs_metadata` on `CompiledStepPlan`.
-2. **Application identity** → an `Application` declaration family in arraypipe that the domain entry point activates exactly like `AxisFamily`: XDG paths (`OPENHCS_XDG_PATHS`, `get_openhcs_*_dir`), ZMQ transport identity (`OpenHCSZMQConfig`, `OPENHCS_ZMQ_CONFIG`), runtime import authority (`OpenHCSRuntimeImportAuthority`). OpenHCS declares `OpenHCS(Application)`; personal-model declares its own.
-3. **OpenHCS's persisted workspace format** (`openhcs_metadata.json`: `OpenHCSMetadata*`, `OpenHCSSubdirectoryPayload`, `OpenHCSMetadataHandler`/`Generator`/`Target`, the OpenHCS format dataset source) → stays in OpenHCS as a dataset-workspace specialization; the generic consumers (`source_workspace_projection`, `metadata_targets`, `function_outputs`, `step_execution_observation`) depend on an arraypipe `WorkspaceMetadataFormat` contract the specialization registers.
-Then one NRA relocation batch moves the freed core (config, steps, pipeline compiler, callable registry, context, execution, orchestrator) into arraypipe, proven by the same real runs.
+### Layer 9b — The generic core moves into arraypipe — **DONE (2026-12-09)**
+| Step | PRs | What happened |
+|---|---|---|
+| Generic names | OpenHCS `#1527`, arraypipe `v0.10.0` | `OpenHCSPlaneAddress` → `PlaneAddress`, `FunctionReferenceFormatter`, `FunctionCatalog*`; four dead None-only hooks deleted |
+| Application identity | OpenHCS `#1528`, arraypipe `v0.11.0` | `arraypipe.application.Application` (name, ZMQ transport, import authority) and `ProcessDeclaration`, shared with `AxisFamily`; OpenHCS declares `OpenHCS(Application)` |
+| Workspace format | OpenHCS `#1529` | `openhcs_metadata.json` is the kernel's `WorkspaceMetadata*` format; filename from `Application.active().name`; bytes on disk unchanged |
+| The move | OpenHCS `#1530`, arraypipe `#21` / `v0.12.0` | NRA relocates all 148 modules bottom-up in import order (571 importers): config, steps, compiler, callable registry, contexts, execution, orchestrator, memory, I/O, materialization; `openhcs/core` deleted |
+Every step was proven by real runs against a clean main: ImageMath publication (exact pixels), dual-channel cell counting through a spawned ZMQ server (output trees and `openhcs_metadata.json`), plate queries. OpenHCS is now the microscopy application on the arraypipe kernel.
 
 ### Layer 10 — Headless Authoring Session & `personal-model` Adoption
 - Lift domain-agnostic headless session/authoring primitives from `openhcs/authoring/session/` into `arraypipe.session`.

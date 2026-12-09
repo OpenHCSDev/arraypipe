@@ -151,7 +151,7 @@ class MeasurementImageLabelAlignmentRequest:
         return RuntimePlaneAxisValueProjection.from_projector(
             self.plane_projector,
             self.label_payload.plane_axis,
-            self.source_aliases,
+            self.source.alignment_source_aliases,
         )
 
     def with_source_projected_labels(self) -> MeasurementImageLabelAlignmentRequest:
@@ -351,6 +351,7 @@ class MeasurementImageLabelAlignmentRequest:
             aligned_image = aligned_request.image
             aligned_source = aligned_request.source
         else:
+            aligned_request = image_request
             aligned_image = self.image
             aligned_source = image_request.source.with_alignment_image(aligned_image)
         if profile_enabled:

@@ -141,12 +141,12 @@ class RuntimeArtifactInput:
                     ).value_for_plane(metadata, component)
                     if component_value is None:
                         break
-                    if not SourceAxisMetadataScope.constraint_matches_metadata(
+                    if not SourceAxisMetadataScope.component_constraint_matches_metadata(
                         metadata, component.name, component_value,
                     ):
                         break
                     existing_value = coordinates.get(component)
-                    if existing_value is not None and not SourceAxisMetadataScope.constraint_matches_metadata(
+                    if existing_value is not None and not SourceAxisMetadataScope.component_constraint_matches_metadata(
                         metadata, component.name, existing_value,
                     ):
                         break

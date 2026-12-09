@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from arraypipe.axes.axis_declarations import ColourAxis
-from arraypipe.payload.image_file_serialization import image_file_source_metadata
+from arraypipe.payload.image_file_serialization import (
+    ImageFileSourceMetadata,
+    image_file_source_metadata,
+)
 from arraypipe.payload.payload_axes import PayloadAxes
 from arraypipe.payload.runtime_image_values import (
     ImagePayload,

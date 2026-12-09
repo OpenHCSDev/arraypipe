@@ -678,7 +678,7 @@ class ObjectLabelsArtifactType(
             raise ValueError(
                 "Cannot compose grouped object labels with mixed representations."
             )
-        return cls._aggregated(values[0].name, labels)
+        return cls._aggregated(values[0].key.name, labels)
 
     @classmethod
     def normalize_slice_aligned_value(
@@ -704,12 +704,6 @@ class ObjectLabelsArtifactType(
     @classmethod
     def handle_finalize_artifact_contract_outputs(cls) -> bool:
         return True
-
-    @classmethod
-    def handle_runtime_topology_inputs(cls, value, owner) -> tuple[np.ndarray | None, ObjectLabelValue | None]:
-        if not isinstance(value, ObjectLabelValue):
-            raise TypeError(f'Crop shape {owner.value!r} requires ObjectLabelValue, got {type(value).__name__}.')
-        return (None, value)
 
     @classmethod
     def handle_runtime_value(cls, spec, edge, owner, for_parameter: bool, RuntimeCallableArgument):
@@ -962,7 +956,7 @@ class MeasurementsArtifactType(NominalPayloadKind, MeasurementBearingArtifactTyp
 
 
         return join_measurement_tables(
-            values[0].name, tuple(value.data for value in values)
+            values[0].key.name, tuple(value.data for value in values)
         )
 
     @classmethod

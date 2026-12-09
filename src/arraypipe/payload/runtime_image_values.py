@@ -30,6 +30,7 @@ from arraypipe.payload.runtime_array_values import (
 )
 from arraypipe.payload.runtime_plane_projection import (
     NO_PLANE_OUTPUT_PROJECTION,
+    as_runtime_value,
     DebugValueFactProvider,
     NoPlaneAxis,
     RuntimePlaneAxis,

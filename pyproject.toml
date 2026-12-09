@@ -29,6 +29,12 @@ dependencies = [
     "tifffile>=2025.6.11",
 ]
 
+[project.optional-dependencies]
+# The MCP transports an application's agent server runs on (arraypipe.mcp).
+mcp = [
+    "mcp>=1.28,<2",
+]
+
 [project.urls]
 Homepage = "https://github.com/OpenHCSDev/arraypipe"
 

@@ -50,7 +50,7 @@ NRA census over all 24 subpackages of `openhcs/core/` confirmed **zero** imports
 
 Every layer is strictly acyclic against all layers below it and verified with `nra` across both repos.
 
-### Layer 1 — Zero-Leak Core Kernel (44 modules, ~7,070 lines) — **EXECUTING NOW (PR #1)**
+### Layer 1 — Zero-Leak Core Kernel (44 modules, ~7,128 lines) — **MERGED (`OpenHCSDev/arraypipe#1`, `47dad80`)**
 Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, python-introspect, zmqruntime}` ONLY.
 
 - `arraypipe.registry` (`openhcs.core.registry`)
@@ -70,9 +70,12 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - `arraypipe.progress.{types, projection, execution_runtime_projection, registry, runtime_tree_nodes, runtime_tree_statuses, runtime_tree}`
 - `arraypipe.source.{common_runtime_value, source_path_identity, workspace_path_lookup}`
 
-### Layer 2 — Generic Payload Values, Sources, Group Scopes & Execution State (~25 modules)
-- After splitting `cellprofiler` hook from `runtime_array_values.py`, `Plate*` from `vfs_protocol.py`, `cv2` hook from `native_threading.py`, and `cellprofiler_shorthand_clause` from `source_metadata_filters.py`:
-- Lift `runtime_array_values`, `runtime_slice_memory`, `runtime_stack_cache`, `runtime_tabular_values`, generic `vfs_protocol`, `callable_request_binding`, `execution_state`/`manager_execution_state`/`native_threading`/`runtime_pattern_cache`, generic `source_metadata`/`source_metadata_records`/`source_metadata_filters`/`source_matching`/`source_selectors`, and `axes.component_group_scope`.
+### Layer 2 — Generic Payload Values, VFS Contracts, Execution State, Debug View Models & Source Metadata (12 modules, ~2,794 lines) — **MERGING NOW (`OpenHCSDev/arraypipe#2`)**
+- `arraypipe.debug.debug_view_models`
+- `arraypipe.execution.{execution_state, manager_execution_state, native_threading}` (`NativeThreadConfigurer(KeyedAutoRegistry)` hook severs `cv2` so OpenHCS registers OpenCV and `personal-model` registers PyTorch cleanly)
+- `arraypipe.payload.{runtime_array_values, runtime_slice_memory, runtime_stack_cache, vfs_protocol}` (`DatasetInputFile*`/`DatasetOutputFile*`, `profile_payload_shape`)
+- `arraypipe.callable.callable_request_binding`
+- `arraypipe.source.{source_metadata, source_metadata_filters, source_metadata_records}` (`MetadataSource`/`SourceFilterSubject`/`SourceFilterMatchType` folded onto `KeyedAutoRegistry`, `shorthand_clause`)
 - Leave microscopy-specific modules in `openhcs/` (`plate/*`, `object_labels/*`, `measurements/*`, `roi_*`, `openhcs_metadata_document`, `synthetic_plate_generation`, `image_mask_domain`, `source_tile_geometry`).
 
 ### Layer 3 — Generic Callable Registry, Function Contracts & References (~20 modules)

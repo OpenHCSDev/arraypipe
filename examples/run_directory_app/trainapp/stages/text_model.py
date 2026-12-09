@@ -1,4 +1,4 @@
-"""Two dataset-scoped steps that only read and write files in the run directory."""
+"""Two training stages that read and write files in the model's run directory."""
 
 from __future__ import annotations
 
@@ -6,23 +6,10 @@ import json
 from pathlib import Path
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactBatch
-from arraypipe.callable.callable_declarations import DatasetExecutionScope
-from arraypipe.callable.completion_reuse import ReuseRecordedCompletion
-from arraypipe.pipeline.function_contracts import (
-    artifact_inputs,
-    artifact_outputs,
-    completion_reuse,
-    execution_scope,
-    runtime_bound_parameters,
-    runtime_context_parameter,
-)
+from arraypipe.model_training.stage import training_stage
 
 
-@completion_reuse(ReuseRecordedCompletion())
-@execution_scope(DatasetExecutionScope())
-@runtime_bound_parameters(RuntimeArtifactBatch)
-@runtime_context_parameter("context")
-@artifact_outputs("corpus_path")
+@training_stage(outputs=("corpus_path",))
 def build_corpus(*, artifact_batch: RuntimeArtifactBatch, context, n_docs: int = 3):
     print("running build_corpus")
     run = Path(context.dataset_root)
@@ -32,16 +19,11 @@ def build_corpus(*, artifact_batch: RuntimeArtifactBatch, context, n_docs: int =
     return corpus
 
 
-@completion_reuse(ReuseRecordedCompletion())
-@execution_scope(DatasetExecutionScope())
-@runtime_bound_parameters(RuntimeArtifactBatch)
-@runtime_context_parameter("context")
-@artifact_inputs("corpus_path")
-@artifact_outputs("checkpoint_bytes")
+@training_stage(inputs=("corpus_path",), outputs=("checkpoint_bytes",))
 def train_rung(*, artifact_batch: RuntimeArtifactBatch, context, corpus_path, epochs: int = 2):
     print("running train_rung")
     run = Path(context.dataset_root)
-    (corpus,) = corpus_path["run"]
+    (corpus,) = corpus_path[run.name]
     lines = corpus.read_text().splitlines()
     vocab = sorted({w for line in lines for w in json.loads(line)["text"].split()})
     checkpoint = {"vocab": vocab, "epochs": epochs}

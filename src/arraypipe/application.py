@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import os
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import ClassVar
+
+from packaging.requirements import Requirement
 
 from zmqruntime.messages import EndpointApplication
 
@@ -15,6 +20,32 @@ from arraypipe.util.xdg_paths import XdgAppPaths
 
 class ApplicationNotActive(RuntimeError):
     """The kernel asked for application identity before an application activated."""
+
+
+class ApplicationDistribution(ABC):
+    """How an application is installed, which fixes the distributions it declares."""
+
+    @abstractmethod
+    def requirements(self) -> tuple[Requirement, ...]:
+        """The third-party distributions the application declares, with their markers."""
+
+
+@dataclass(frozen=True, slots=True)
+class InstalledDistribution(ApplicationDistribution):
+    """An application installed as the Python distribution ``name``."""
+
+    name: str
+
+    def requirements(self) -> tuple[Requirement, ...]:
+        return tuple(Requirement(value) for value in importlib.metadata.requires(self.name) or ())
+
+
+@dataclass(frozen=True, slots=True)
+class SourceCheckout(ApplicationDistribution):
+    """An application run from its source tree, declaring no third-party distributions."""
+
+    def requirements(self) -> tuple[Requirement, ...]:
+        return ()
 
 
 class Application(ProcessDeclaration):
@@ -34,6 +65,8 @@ class Application(ProcessDeclaration):
     """The name people read, e.g. in catalog messages."""
     version: ClassVar[str]
     """The running release, which endpoints compare before exchanging requests."""
+    distribution: ClassVar[ApplicationDistribution]
+    """How the application is installed; its requirements decide which optional modules are cataloged."""
     zmq_config: ClassVar[CheckoutZMQConfig]
     """The application's execution transport configuration."""
     function_library_package: ClassVar[str]

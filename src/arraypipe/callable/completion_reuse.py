@@ -45,7 +45,17 @@ class CompletionIdentity:
 
 
 class PayloadDigest:
-    """Content digest of one input payload: a file reference digests the file's bytes."""
+    """Content digest of one payload: a file reference digests the file's bytes.
+
+    A file reference whose file is gone digests as missing, so a result that
+    named it no longer matches the digest recorded when it existed.
+    """
+
+    @staticmethod
+    def of(payload: object) -> str:
+        hasher = hashlib.sha256()
+        PayloadDigest.update(hasher, payload)
+        return hasher.hexdigest()
 
     @staticmethod
     def update(hasher, payload: object) -> None:
@@ -57,6 +67,9 @@ class PayloadDigest:
     @staticmethod
     def _update_path(hasher, path: Path) -> None:
         hasher.update(str(path).encode())
+        if not path.exists():
+            hasher.update(b"\0missing")
+            return
         if path.is_dir():
             for child in sorted(path.rglob("*")):
                 if child.is_file():
@@ -64,6 +77,22 @@ class PayloadDigest:
                     hasher.update(child.read_bytes())
             return
         hasher.update(path.read_bytes())
+
+
+@dataclass(frozen=True, slots=True)
+class RecordedCompletion:
+    """A step's result, with the digest of what it referred to when it was recorded."""
+
+    result: object
+    result_digest: str
+
+    @classmethod
+    def of(cls, result: object) -> RecordedCompletion:
+        return cls(result=result, result_digest=PayloadDigest.of(result))
+
+    def holds(self) -> bool:
+        """Whether the result's files are still the ones recorded: none deleted or rewritten."""
+        return PayloadDigest.of(self.result) == self.result_digest
 
 
 class CompletionReuse(ABC):
@@ -91,15 +120,21 @@ class RecomputeEveryRun(CompletionReuse):
 
 @dataclass(frozen=True, slots=True)
 class ReuseRecordedCompletion(CompletionReuse):
-    """Skip the step when a result was recorded for the same source, arguments and input contents."""
+    """Skip the step when a result was recorded for the same source, arguments and input contents.
+
+    The record stands in only while it holds: a result whose files were deleted
+    or rewritten since it was recorded is computed again.
+    """
 
     def complete(self, *, identity, record_dir, compute):
         record = record_dir / f"{identity.digest()}.pkl"
         if record.is_file():
-            return pickle.loads(record.read_bytes())
+            recorded = pickle.loads(record.read_bytes())
+            if recorded.holds():
+                return recorded.result
         result = compute()
         record_dir.mkdir(parents=True, exist_ok=True)
         pending = record.with_suffix(".pending")
-        pending.write_bytes(pickle.dumps(result))
+        pending.write_bytes(pickle.dumps(RecordedCompletion.of(result)))
         pending.replace(record)
         return result

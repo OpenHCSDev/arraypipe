@@ -282,10 +282,10 @@ class SourceCandidate:
             )
         return candidates
 
-    def for_candidate_source_set_projections(self, binding, well, projection_index, source_set):
+    def for_candidate_source_set_projections(self, binding, partition, projection_index, source_set):
         """Handle candidate presence for SourceBindingWorkspaceProjector._source_set_projections."""
         if self.declared_address is not None and (not binding.component_identity):
             address = self.declared_address
         else:
-            address = OpenHCSPlaneAddress(((axis, axis.handle_for_candidate_source_set_projections(well, projection_index, source_set, self, SourceAxisProjection)) for axis in AxisFamily.active().axes))
+            address = OpenHCSPlaneAddress(((axis, axis.handle_for_candidate_source_set_projections(partition, projection_index, source_set, self, SourceAxisProjection)) for axis in AxisFamily.active().axes))
         return address

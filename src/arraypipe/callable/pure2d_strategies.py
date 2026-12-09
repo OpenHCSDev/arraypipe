@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from functools import lru_cache
@@ -48,7 +49,6 @@ class Pure2DRegisteredStrategyFamily(ABC):
 
     __registry__: ClassVar[Mapping[Any, type[Pure2DRegisteredStrategyFamily]]]
     value_type: ClassVar[type[Any] | None] = None
-    include_in_family: ClassVar[bool] = True
 
     @classmethod
     @abstractmethod
@@ -64,7 +64,9 @@ class Pure2DRegisteredStrategyFamily(ABC):
             for candidate_type in strategy_type.mro():
                 if candidate_type is root_type or not issubclass(candidate_type, root_type):
                     continue
-                if not candidate_type.include_in_family or candidate_type in family_types:
+                # A strategy that cannot run (it leaves an abstract method open) is
+                # never a candidate, so it can never tie with the leaf that owns a type.
+                if inspect.isabstract(candidate_type) or candidate_type in family_types:
                     continue
                 family_types.append(candidate_type)
         return tuple(family_types)
@@ -361,7 +363,6 @@ class RuntimeArrayPure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregato
     """Stack nominal runtime array payloads through their concrete array data."""
 
     value_type = None
-    include_in_family = True
 
     def supports(self, values: list[Any]) -> bool:
         return super().supports(values) or self.owns_mixed_values(values)
@@ -383,18 +384,6 @@ class RuntimeArrayPure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregato
 
     def _accepts_mixed_value(self, value: Any) -> bool:
         return isinstance(value, np.ndarray)
-
-    def aggregate_values(
-        self,
-        values: list[Any],
-        memory_type: str,
-        *,
-        plane_axis: type[RuntimePlaneAxis],
-    ) -> Any:
-        del values, memory_type, plane_axis
-        raise NotImplementedError(
-            "Concrete runtime-array aggregators must implement aggregate_values."
-        )
 
     def stack_array_slices(self, values: list[Any], memory_type: str) -> Any:
         """Stack an explicitly collected dense runtime-slice sequence."""

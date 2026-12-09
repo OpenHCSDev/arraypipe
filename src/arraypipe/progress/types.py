@@ -31,15 +31,11 @@ def as_execution_server_info(value: object) -> ExecutionServerInfo | None:
 # =============================================================================
 
 
-class ProgressStream(ABC, metaclass=AutoRegisterMeta):
+class ProgressStream(KeyedAutoRegistry, registry_key="name"):
     """A semantic progress stream; each stream is a subclass.
 
     ``name`` is the stream's spelling at the wire and UI boundary.
     """
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[ProgressStream]]] = {}
 
     name: ClassVar[str | None] = None
 

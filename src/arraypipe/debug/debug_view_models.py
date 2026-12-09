@@ -17,7 +17,7 @@ from typing import ClassVar, Generic, TypeVar
 
 _SectionRenderT = TypeVar("_SectionRenderT")
 
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 from python_introspect import JsonValue, to_jsonable
 
 
@@ -125,15 +125,11 @@ class TextDebugViewSection(DebugViewSection):
         return renderer.render_text_section(self)
 
 
-class DebugViewSectionDeclarationBase(ABC, metaclass=AutoRegisterMeta):
+class DebugViewSectionDeclarationBase(KeyedAutoRegistry, registry_key="name"):
     """One debug inspector section kind; ``name`` is its wire spelling.
 
     Sections render in registration order.
     """
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[DebugViewSectionDeclarationBase]]] = {}
 
     name: ClassVar[str | None] = None
     title_words: ClassVar[tuple[str, ...]]
@@ -216,14 +212,8 @@ class ReportedEmptySection:
         return f"No {cls.empty_subject} was reported."
 
 
-class DebugViewTableProjectionDeclarationBase(ABC, metaclass=AutoRegisterMeta):
+class DebugViewTableProjectionDeclarationBase(KeyedAutoRegistry, registry_key="name"):
     """One debug table over a record type; ``name`` is its wire spelling."""
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[
-        dict[str, type[DebugViewTableProjectionDeclarationBase]]
-    ] = {}
 
     name: ClassVar[str | None] = None
     value_type: ClassVar[type]

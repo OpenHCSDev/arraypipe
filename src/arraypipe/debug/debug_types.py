@@ -13,18 +13,14 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneAxisProjector,
     RuntimePlaneAxisValueProjection,
 )
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 from zmqruntime.messages import ResponseType, TypedWireMessage, WireView
 
 from arraypipe.artifacts.kinds import ArtifactType
 
 
-class DebugWorkerState(ABC, metaclass=AutoRegisterMeta):
+class DebugWorkerState(KeyedAutoRegistry, registry_key="name"):
     """Where one persistent debug worker stands; each state is a subclass."""
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[DebugWorkerState]]] = {}
 
     name: ClassVar[str | None] = None
     waits_at_boundary: ClassVar[bool] = False

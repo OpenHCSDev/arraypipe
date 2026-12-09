@@ -102,14 +102,22 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - Filename & pattern discovery engine: `arraypipe.components.parser_metaprogramming`, `arraypipe.dataset_sources.{filename_parser, pattern_discovery}`.
 - Domain-agnostic equivalence engine: `arraypipe.equivalence.{policy, cells, cell_numeric_equivalence, sparse_numeric_tolerances, keys, relationships}`.
 
-### Layer 6 — Runtime Plane/Slice Projection, Generic `ArtifactType` Base, `ArtifactPlan` & Full Generic Debug Engine (17 modules, ~8,925 lines -> 121 modules / ~31,200 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#6`, `v0.6.0`)**
+### Layer 6 — Runtime Plane/Slice Projection, Generic `ArtifactType` Base, `ArtifactPlan` & Full Generic Debug Engine (17 modules, ~8,925 lines -> 121 modules / ~31,200 lines total) — **MERGED (`OpenHCSDev/arraypipe#6`, `f6dc0f0`, `v0.6.0`)**
 - Polymorphic hooks: `PlaneProvenance.{stack_provenances,bundle_provenances,register_default_provenance}` (`arraypipe.payload.plane_provenance`) and `RuntimeSliceProjectableValue.{register_array_payload_wrapper,default_image_metadata}` + `owned_runtime_value`/`as_runtime_value`/`UnownedRuntimeValue` (`arraypipe.payload.runtime_plane_projection`).
 - Projection & tabular payloads: `arraypipe.payload.{runtime_plane_projection, runtime_slice_projection, runtime_tabular_values}`, `arraypipe.artifacts.payloads`.
 - Generic artifact base & plans: `arraypipe.artifacts.{kinds, plans}` (`ArtifactType`, `SpecialArtifactType`, `ArtifactTypeStrategyMatchMixin`, `NominalPayloadKind`, `SourceContextKind`, `ArtifactOutputPlan`, `ArtifactInputPlan`), `arraypipe.execution.step_plan_components`, `arraypipe.util.{artifact_key_selection, framework_device_resolver}`, `arraypipe.pipeline.framework_device_assignment`.
 - Generic debug engine (all 7 domain-agnostic modules, 3,045L): `arraypipe.debug.{debug_types, debug_runtime, debug_control_messages, debug_snapshot_stores, debug_event_sinks, debug_execution_policies, debug_session_projection}` (capability-driven `is_measurement_artifact`/`is_relationship_artifact` on `ArtifactType` replaces hardcoded microscopy class imports).
 
-### Layer 7 — Generic Config, Steps, Pipeline Compiler, Callable Registry, Orchestrator & `personal-model` Adoption
-- Once Pass 94 clears the last 4 `FijiDisplaySettings`/`NapariDisplaySettings` imports from `openhcs/core/`, extract generic `PipelineConfig`/`GlobalPipelineConfig`, `AbstractStep`, generic `core/callable/` registry, `core/orchestrator/`, and wire a real `personal-model` specialization probe on top of `arraypipe`.
+### Layer 7 — Full Generic Provenance, Plane/Mask/Aligned Payload Engine, Dataset Source Interfaces, Progress Completion & Stream Projectors (23 modules, ~9,200 lines -> 144 modules / ~40,200 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#7`, `v0.7.0`)**
+- Completes `arraypipe.progress` (`debug_projection`) — 0 progress modules left in `openhcs/core/`.
+- Generic provenance & plane addressing: `arraypipe.source.{plane_address, source_image_identity, source_plane_indexed_metadata, source_image_provenance, source_provenance_requirements, source_binding_roles}` (capability `ArtifactType.handle_is_image_payload()` removes `ImageArtifactType` dependency).
+- Generic dataset source & path scopes: `arraypipe.dataset_sources.{exceptions, interfaces, source_schema}`, `arraypipe.materialization.path_scopes`.
+- Generic array/mask/aligned stack payload engine: `arraypipe.payload.{image_mask_domain, image_quantization_numba, runtime_image_values, aligned_image_slice_context, projected_image_output, runtime_projection_source_identity, runtime_slice_alignment, aligned_image_contexts, produced_image_stacks}` (deduplicated bridge symbols onto `runtime_plane_projection` and registered `PlainImagePayload` wrapper).
+- Generic stream metadata projectors: `arraypipe.steps.{stream_component_domains, stream_payload_metadata_projector, stream_image_metadata_projector}`.
+- NRA `action_frontier` slop cleanup inside `arraypipe/src`: folded 12 `AutoRegisterMeta` families onto `KeyedAutoRegistry(registry_key="name")` (`missing_mixin` 50 -> 1) and deleted 3 zero-caller dead private functions.
+
+### Layer 8 — Generic Config, Steps, Pipeline Compiler, Callable Registry, Orchestrator & `personal-model` Adoption
+- Once Pass 93 clears the last 4 viewer-config imports + `Lazy*StreamingConfig` from `openhcs/core/`, extract generic `PipelineConfig`/`GlobalPipelineConfig`, `AbstractStep`, generic `core/callable/` registry, `core/orchestrator/`, and wire a real `personal-model` specialization on top of `arraypipe`.
 
 ### Layer 5 — Dataflow Compiler, Steps, Pipeline, Context, Orchestrator & Debug (~60 modules)
 - Once `runtime.viewer` and `runtime.zmq.zmq_config` leaks sit behind generic viewer-sink and transport-config ABCs:

@@ -29,6 +29,7 @@ from arraypipe.debug.debug_types import (
 
 _T = TypeVar("_T")
 
+from arraypipe.registry import KeyedAutoRegistry
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import dataclass_from_mapping, project_dataclass, to_jsonable
 import numpy as np
@@ -48,16 +49,12 @@ from arraypipe.payload.vfs_protocol import FileManagerLike
 from arraypipe.progress.types import ProgressExecutionContext
 
 
-class DebugCommandType(ABC, metaclass=AutoRegisterMeta):
+class DebugCommandType(KeyedAutoRegistry, registry_key="name"):
     """One user-facing debug/test-mode command; each command is a subclass.
 
     ``name`` is the command's wire spelling. A command owns what it does to a
     paused persistent worker.
     """
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[DebugCommandType]]] = {}
 
     name: ClassVar[str | None] = None
 
@@ -146,15 +143,11 @@ class StopDebugCommand(DebugCommandType):
         owner.debug_sessions.pop(scope_id, None)
 
 
-class DebugBoundary(ABC, metaclass=AutoRegisterMeta):
+class DebugBoundary(KeyedAutoRegistry, registry_key="name"):
     """Which runtime boundary a debug event reports; each boundary is a subclass.
 
     ``name`` is the boundary's wire spelling.
     """
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[DebugBoundary]]] = {}
 
     name: ClassVar[str | None] = None
     progress_status: ClassVar[type[ProgressStatus]]
@@ -267,12 +260,8 @@ class DebugPausedWorkerStatus:
         )
 
 
-class DebugReplayMode(ABC, metaclass=AutoRegisterMeta):
+class DebugReplayMode(KeyedAutoRegistry, registry_key="name"):
     """How a debug replay reuses prepared execution state; each mode is a subclass."""
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[DebugReplayMode]]] = {}
 
     name: ClassVar[str | None] = None
     retains_compile_artifact: ClassVar[bool] = True

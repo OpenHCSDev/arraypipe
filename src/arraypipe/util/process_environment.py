@@ -158,6 +158,11 @@ class ProcessEnvironment:
         # Transient array buffers otherwise repeatedly pay for huge-page setup
         # in parallel workers. Preserve an explicit NumPy startup preference.
         values.setdefault(active.numpy_hugepage_advice_key, "0")
+        # Numba caches next to each kernel's source unless told otherwise. A
+        # read-only install (an MSIX package, a system site-packages) cannot hold
+        # that cache, and on Windows tempfile retries the refused write until it
+        # hangs, so the per-user cache is the default. An explicit setting wins.
+        values.setdefault(active.numba_cache_key, str(active.current_numba_cache_path()))
 
     @classmethod
     def worker_profile_directory(

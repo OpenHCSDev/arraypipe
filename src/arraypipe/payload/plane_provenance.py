@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from typing import Self
+from typing import ClassVar, Self
 
 
 class PlaneMetadata(ABC):
@@ -42,6 +42,59 @@ class PlaneProvenance(ABC):
     """
 
     __slots__ = ()
+    _default_provenance_cls: ClassVar[type[PlaneProvenance] | None] = None
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        if not getattr(cls, "__abstractmethods__", None) and (
+            PlaneProvenance._default_provenance_cls is None
+        ):
+            PlaneProvenance._default_provenance_cls = cls
+
+    @classmethod
+    def register_default_provenance(cls, provenance_cls: type[PlaneProvenance]) -> None:
+        """Register the concrete provenance subclass used when composing empty inputs."""
+        cls._default_provenance_cls = provenance_cls
+
+    @classmethod
+    def _resolve_composition_owner(
+        cls,
+        provenances: Sequence[PlaneProvenance],
+        scalar_sources: Sequence[PlaneProvenance],
+    ) -> type[PlaneProvenance]:
+        if provenances:
+            return type(provenances[0])
+        if scalar_sources:
+            return type(scalar_sources[0])
+        if cls._default_provenance_cls is not None:
+            return cls._default_provenance_cls
+        raise RuntimeError(
+            "No concrete PlaneProvenance subclass is registered for empty composition."
+        )
+
+    @classmethod
+    def stack_provenances(
+        cls,
+        provenances: Sequence[PlaneProvenance],
+        *,
+        scalar_sources: Sequence[PlaneProvenance] = (),
+        **topology: bool,
+    ) -> PlaneProvenance:
+        """Compose provenances polymorphically through their owning subclass's ``stack``."""
+        owner = cls._resolve_composition_owner(provenances, scalar_sources)
+        return owner.stack(provenances, scalar_sources=scalar_sources, **topology)
+
+    @classmethod
+    def bundle_provenances(
+        cls,
+        provenances: Sequence[PlaneProvenance],
+        *,
+        scalar_sources: Sequence[PlaneProvenance] = (),
+        **topology: bool,
+    ) -> PlaneProvenance:
+        """Compose provenances polymorphically through their owning subclass's ``bundle``."""
+        owner = cls._resolve_composition_owner(provenances, scalar_sources)
+        return owner.bundle(provenances, scalar_sources=scalar_sources, **topology)
 
     @property
     @abstractmethod

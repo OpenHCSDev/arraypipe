@@ -227,3 +227,8 @@ class MeasurementStatistic(str, Enum):
     @classmethod
     def is_count_prefix(cls, parts: Sequence[str]) -> bool:
         return len(parts) >= 2 and parts[0] == cls.COUNT.value
+
+
+class MeasurementFeatureOwner(ABC):
+    """Nominal base for typed measurement feature owners declared on ArtifactSpec."""
+

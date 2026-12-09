@@ -852,7 +852,9 @@ class CompiledFunctionInvocation(NormalizedFunctionItem):
                 *item.contract.config_bound_parameter_names,
             ),
         )
-        public_kwargs = path_resolver.resolve_contract_paths(item.contract, user_kwargs)
+        public_kwargs = path_resolver.resolve_contract_paths(
+            item.contract, dict(user_kwargs)
+        )
         runtime_loaded_input_refs = frozenset(plan.ref() for plan in artifact_input_plans)
         validated_kwargs = item.contract.validate_public_kwargs(
             public_kwargs,

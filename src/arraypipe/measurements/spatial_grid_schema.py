@@ -124,16 +124,3 @@ class _SpatialGridWirePayload(SpatialGridShapeFields, SpatialGridSpacingFields):
             total_width=None if raw_total_width is None else float(raw_total_width),
             total_height=None if raw_total_height is None else float(raw_total_height),
         )
-
-
-def _normalize_spot_table(raw_spot_table: object) -> tuple[tuple[int, ...], ...] | None:
-    if raw_spot_table is None:
-        return None
-    if not isinstance(raw_spot_table, Sequence) or isinstance(
-        raw_spot_table, (str, bytes, bytearray)
-    ):
-        raise TypeError(
-            "SpatialGrid.spot_table must be a sequence, "
-            f"got {type(raw_spot_table).__name__}."
-        )
-    return tuple(tuple(int(item) for item in row) for row in raw_spot_table)

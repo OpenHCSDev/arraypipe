@@ -7,17 +7,13 @@ streaming performed as part of pipeline execution.
 from __future__ import annotations
 
 
-from abc import ABC
 from typing import ClassVar
 
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 
 
-class ViewerStreaming(ABC, metaclass=AutoRegisterMeta):
+class ViewerStreaming(KeyedAutoRegistry, registry_key="name"):
     """How one declared artifact reaches the configured viewers."""
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
 
     name: ClassVar[str | None] = None
     automatically_streams: ClassVar[bool]

@@ -135,10 +135,6 @@ class CallableSignature(inspect.Signature):
         return self._declared_path_parameters
 
 
-def _request_binding_type() -> type:
-    return CallableRequestBinding
-
-
 @dataclass(frozen=True)
 class CallableRequestBinding:
     """Typed declaration for public kwargs projected into a request record."""
@@ -218,11 +214,6 @@ class CallableRequestBinding:
 
 
 _PROCESSING_CONTEXT_PARAMETER_NAME = "context"
-
-
-def _signature_context_parameter(signature: inspect.Signature) -> str | None:
-    """Inject processing context into a callable that names its parameter."""
-    return _PROCESSING_CONTEXT_PARAMETER_NAME if _PROCESSING_CONTEXT_PARAMETER_NAME in signature.parameters else None
 
 
 def _validate_request_public_fields(

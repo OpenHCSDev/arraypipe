@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from abc import ABC
 from typing import ClassVar
 
 from arraypipe.registry import KeyedAutoRegistry
-from metaclass_registry import AutoRegisterMeta
 
 
 

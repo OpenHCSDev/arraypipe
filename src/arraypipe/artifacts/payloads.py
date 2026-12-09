@@ -15,16 +15,13 @@ from typing import ClassVar
 
 from arraypipe.payload.runtime_array_values import is_array_payload
 from arraypipe.payload.runtime_tabular_values import is_table_payload
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 
 
 
 
-class PayloadShape(ABC, metaclass=AutoRegisterMeta):
+class PayloadShape(KeyedAutoRegistry, registry_key="name"):
     """Generic runtime payload shape required by an artifact kind."""
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
 
     name: ClassVar[str | None] = None
 

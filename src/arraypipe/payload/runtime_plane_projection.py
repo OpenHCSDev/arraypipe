@@ -9,7 +9,7 @@ from arraybridge.devices import Device
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.payload.plane_provenance import PlaneMetadata, PlaneProvenance
 from arraypipe.payload.runtime_array_values import RuntimeArrayData, is_array_payload
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 from collections.abc import Callable, Sequence
 from typing import Any, ClassVar, cast
 from typing import Self
@@ -391,16 +391,12 @@ class RuntimeSliceIdentityProjectableValue(RuntimeSliceInvariantValue):
         return context.axis.identity_projected_value(self, context)
 
 
-class RuntimePlaneAxis(ABC, metaclass=AutoRegisterMeta):
+class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
     """What the leading plane axis of a runtime array stack counts.
 
     Each kind of axis is a subclass, used as a class; ``name`` is its spelling
     in viewer messages, saved metadata and error text.
     """
-
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[RuntimePlaneAxis]]] = {}
 
     name: ClassVar[str | None] = None
     leading_plane_dimensions: ClassVar[int] = 1

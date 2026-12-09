@@ -10,11 +10,14 @@ may be imported in any order.
 from __future__ import annotations
 
 
+from collections.abc import Mapping
 from typing import ClassVar
 
 
 class GlobalConfigSection:
     """A dataclass that becomes a field of the global pipeline config."""
+
+    global_config_options: ClassVar[Mapping[str, object]] = {}
 
     @classmethod
     def declared_sections(cls) -> tuple[type[GlobalConfigSection], ...]:

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any, Self
+
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import JsonValue, to_jsonable
 
@@ -21,6 +23,17 @@ class MappingJsonable(Jsonable):
     """Mixin for owned values whose JSON projection is ``self.to_mapping()``."""
 
     __slots__ = ()
+
+    def to_mapping(self) -> JsonValue:
+        raise NotImplementedError(
+            f"{type(self).__qualname__} must implement to_mapping()."
+        )
+
+    @classmethod
+    def from_mapping(cls, values: Any) -> Self:
+        raise NotImplementedError(
+            f"{cls.__qualname__} must implement from_mapping()."
+        )
 
     def to_jsonable(self) -> JsonValue:
         return self.to_mapping()

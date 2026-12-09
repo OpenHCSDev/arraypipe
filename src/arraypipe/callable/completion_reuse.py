@@ -14,6 +14,7 @@ import dataclasses
 import hashlib
 import inspect
 import pickle
+import shutil
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -30,10 +31,16 @@ class CompletionIdentity:
     arguments: Mapping[str, object]
     inputs: Mapping[str, Mapping[str, tuple[object, ...]]]
 
+    @property
+    def declaration(self) -> str:
+        """The step's declared callable, by import path: the directory its records live in."""
+        declared = inspect.unwrap(self.function)
+        return f"{declared.__module__}.{declared.__qualname__}"
+
     def digest(self) -> str:
         hasher = hashlib.sha256()
         declared = inspect.unwrap(self.function)
-        hasher.update(f"{declared.__module__}.{declared.__qualname__}".encode())
+        hasher.update(self.declaration.encode())
         hasher.update(inspect.getsource(declared).encode())
         # A closure's behaviour includes what it captured (a class-declared stage's step
         # captures its stage class), so the captured values join the identity.
@@ -197,6 +204,24 @@ class RecomputeEveryRun(CompletionReuse):
 
 
 @dataclass(frozen=True, slots=True)
+class RecordedCompletions:
+    """A run's recorded completions: one directory per step declaration, one record per identity.
+
+    Retiring a step clears its records, so its next run computes it again; every
+    step consuming its outputs reruns only if those outputs' bytes changed.
+    """
+
+    root: Path
+
+    def record(self, identity: CompletionIdentity) -> Path:
+        return self.root / identity.declaration / f"{identity.digest()}.pkl"
+
+    def retire(self, step: Callable[..., object]) -> None:
+        declared = inspect.unwrap(step)
+        shutil.rmtree(self.root / f"{declared.__module__}.{declared.__qualname__}", ignore_errors=True)
+
+
+@dataclass(frozen=True, slots=True)
 class ReuseRecordedCompletion(CompletionReuse):
     """Skip the step when a result was recorded for the same source, arguments and input contents.
 
@@ -205,13 +230,13 @@ class ReuseRecordedCompletion(CompletionReuse):
     """
 
     def complete(self, *, identity, record_dir, compute):
-        record = record_dir / f"{identity.digest()}.pkl"
+        record = RecordedCompletions(record_dir).record(identity)
         if record.is_file():
             recorded = pickle.loads(record.read_bytes())
             if recorded.holds():
                 return recorded.result
         result = compute()
-        record_dir.mkdir(parents=True, exist_ok=True)
+        record.parent.mkdir(parents=True, exist_ok=True)
         pending = record.with_suffix(".pending")
         pending.write_bytes(pickle.dumps(RecordedCompletion.of(result)))
         pending.replace(record)

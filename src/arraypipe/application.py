@@ -78,6 +78,9 @@ class Application(ProcessDeclaration):
     execution_launcher_module: ClassVar[str]
     """Module a child process runs to launch the execution server or prepare its capabilities."""
 
+    agent_profile_module: ClassVar[str | None] = None
+    """Module declaring the application's ``AgentProfile``; ``None`` presents the kernel's own."""
+
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:
         """XDG data, cache, config and log locations under :attr:`name`."""

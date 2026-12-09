@@ -193,7 +193,7 @@ class McpHttpResourceServerSettings:
         """Handle settings presence for register_public_http_routes."""
         if self.openai_domain_challenge_token is None:
             return
-        @server.custom_route('/.well-known/openai-apps-challenge', methods=['GET'], name='openhcs_openai_domain_challenge', include_in_schema=False)
+        @server.custom_route('/.well-known/openai-apps-challenge', methods=['GET'], name=f'{Application.active().name}_openai_domain_challenge', include_in_schema=False)
         async def openai_domain_challenge(_request):
             return PlainTextResponse(self.openai_domain_challenge_token)
 

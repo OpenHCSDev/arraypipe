@@ -146,6 +146,16 @@ Result: `openhcs/core` is 175 modules / 56.8k lines, **0** depending on a micros
 | The move | OpenHCS `#1530`, arraypipe `#21` / `v0.12.0` | NRA relocates all 148 modules bottom-up in import order (571 importers): config, steps, compiler, callable registry, contexts, execution, orchestrator, memory, I/O, materialization; `openhcs/core` deleted |
 Every step was proven by real runs against a clean main: ImageMath publication (exact pixels), dual-channel cell counting through a spawned ZMQ server (output trees and `openhcs_metadata.json`), plate queries. OpenHCS is now the microscopy application on the arraypipe kernel.
 
-### Layer 10 — Headless Authoring Session & `personal-model` Adoption
-- Lift domain-agnostic headless session/authoring primitives from `openhcs/authoring/session/` into `arraypipe.session`.
-- Wire `personal-model` to inherit `arraypipe.axes.AxisFamily`, the `Application` family, `arraypipe.registry.KeyedAutoRegistry`, `arraypipe.progress.*` and the moved pipeline/orchestrator for its multi-stage training/distillation/eval engine.
+### Layer 10 — Execution runtime, headless authoring session & `personal-model` adoption (next)
+Measured on OpenHCS `c8e5823d2` (after the core move):
+| Package | Size | Microscopy-named deps | OpenHCS-branded identifiers | Imports outside the package |
+|---|---|---|---|---|
+| `openhcs/runtime/zmq` (execution server/client, workers, control) | 16 modules, 4.4k lines | 0 | 9 modules | `runtime.runtime_util` (5), `application.zmq_config` / `import_authority` (5), `agent.dto` / `agent.services` / `agent.exceptions` (3), `processing.custom_functions` (1) |
+| `openhcs/runtime/runtime_util` | 5 modules, 0.9k lines | 1 module | 1 module | — |
+| `openhcs/authoring` (headless session) | 27 modules, 5.7k lines | 12 seed modules | 3 modules | `runtime.zmq` (6), `agent.dto` (5), `ui.shared` (4), `application` (3) |
+
+Order:
+1. **Runtime boundary.** The execution server/client must stop reaching into OpenHCS's agent layer. Its request/response DTOs and control services are the kernel's execution protocol, so they move with it. Its ZMQ configuration and import identity come from `Application.active()`, as core's already do. The custom-function hook becomes an extension point the application registers.
+2. **Move `runtime/zmq` + `runtime_util` into `arraypipe.runtime`.** Same NRA bottom-up relocation and the same real-run proofs as Layer 9b.
+3. **Authoring session.** Make it domain-free (12 microscopy seeds), then move it into `arraypipe.session`.
+4. **`personal-model`.** Declare `PersonalModel(Application)` and an axis family for its training/eval stages, and run a real multi-stage pipeline on the shared kernel.

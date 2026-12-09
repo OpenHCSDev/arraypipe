@@ -34,7 +34,7 @@ class CompletionIdentity:
         hasher.update(inspect.getsource(declared).encode())
         for name in sorted(self.arguments):
             hasher.update(name.encode())
-            hasher.update(pickle.dumps(self.arguments[name]))
+            ArgumentDigest.update(hasher, self.arguments[name])
         for parameter in sorted(self.inputs):
             hasher.update(parameter.encode())
             for axis_id in sorted(self.inputs[parameter]):
@@ -42,6 +42,35 @@ class CompletionIdentity:
                 for payload in self.inputs[parameter][axis_id]:
                     PayloadDigest.update(hasher, payload)
         return hasher.hexdigest()
+
+
+class ArgumentDigest:
+    """Digest of one argument: its pickled value and the declarations that give it behaviour.
+
+    A pickled class or instance names its class by import path only, so a step
+    that receives a declaration (a stage class, a policy object) would otherwise
+    reuse a result recorded before that declaration's code changed. The source of
+    every class in the argument's MRO that has source joins the digest.
+    """
+
+    @staticmethod
+    def update(hasher, argument: object) -> None:
+        hasher.update(pickle.dumps(argument))
+        declaration = argument if isinstance(argument, type) else type(argument)
+        for klass in declaration.__mro__:
+            source = ArgumentDigest._declaration_source(klass)
+            if source is not None:
+                hasher.update(f"{klass.__module__}.{klass.__qualname__}".encode())
+                hasher.update(source.encode())
+
+    @staticmethod
+    def _declaration_source(klass: type) -> str | None:
+        """A class's source, or None for classes declared without Python source (builtins, extensions)."""
+        if klass.__module__ == "builtins":
+            return None
+        if inspect.getsourcefile(klass) is None:
+            return None
+        return inspect.getsource(klass)
 
 
 class PayloadDigest:

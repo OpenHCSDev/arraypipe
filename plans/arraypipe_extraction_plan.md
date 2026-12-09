@@ -116,18 +116,34 @@ Dependencies: `{numpy, arraybridge, formbridge, metaclass-registry, polystore, p
 - Generic stream metadata projectors: `arraypipe.steps.{stream_component_domains, stream_payload_metadata_projector, stream_image_metadata_projector}`.
 - NRA `action_frontier` slop cleanup inside `arraypipe/src`: folded 12 `AutoRegisterMeta` families onto `KeyedAutoRegistry(registry_key="name")` (`missing_mixin` 50 -> 1) and deleted 3 zero-caller dead private functions.
 
-### Layer 8 — Generic Artifact Relations/Specs/Main-Flow Specs, Source Bindings/Projections/Candidates/Datasets & Callable Declared Fields (12 modules, ~4,400 lines -> 156 modules / ~44,600 lines total) — **MERGING NOW (`OpenHCSDev/arraypipe#8`, `v0.8.0`)**
+### Layer 8 — Generic Artifact Relations/Specs/Main-Flow Specs, Source Bindings/Projections/Candidates/Datasets & Callable Declared Fields (12 modules, ~4,400 lines -> 156 modules / ~44,600 lines total) — **MERGED (`OpenHCSDev/arraypipe#8`, `v0.8.0`; OpenHCS cutover of Layers 6-8 `#1505`, `4945c34c9`, −22,178 net lines, zero shims)**
 - Polymorphic hooks: `ArtifactType.default_primary_plane_type()` (`arraypipe.artifacts.kinds`), `MeasurementFeatureOwner` ABC (`arraypipe.measurements.measurement_declarations`), pure NumPy ITU-R BT.601 luminance replacing `skimage.color.rgb2gray` (`0.0` diff, zero `scikit-image` dependency).
 - Generic artifact declaration layer: `arraypipe.artifacts.{relations, specs, main_flow_specs}`, `arraypipe.payload.runtime_output_matching`, `arraypipe.callable.callable_declared_fields`.
 - Generic source binding & projection layer: `arraypipe.source.{source_bindings, source_binding_declarations, source_binding_plans, source_projection, source_projection_set, source_candidate, source_plane_dataset}`.
 
-### Layer 9 — Post-Pass-93 Generic Config, Steps, Pipeline Compiler, Callable Registry, Orchestrator & `personal-model` Adoption
-- Pass 93 (`28f19c396`) hit `REMAINING_CORE_OUTSIDE_IMPORTS=0` and `CORE_NAPARI_FIJI_REFS=0` across `openhcs/core/`! After cutting OpenHCS over to `arraypipe v0.8.0` (evicting ~50 modules / -22,000+ net lines -> -44,000+ cumulative), extract generic `PipelineConfig`/`GlobalPipelineConfig`, `streaming_config_*`, `AbstractStep`, generic `core/callable/` registry, `core/orchestrator/`, and wire a real `personal-model` specialization on top of `arraypipe`.
+### Layer 9a — Generic Callable Contracts, Scope Family, Projection & Debug Spine (40 modules, ~16,400 lines) — **MERGED (`OpenHCSDev/arraypipe#10`, `v0.9.0`; OpenHCS cutover `#1507`, −16,380 net lines)**
+- Followed by the domain-free naming passes `v0.9.1`–`v0.9.6` (`file_container_axes`, `NoDatasetDebugSessionPhase`, `SOURCE_HANDLER_NAME_FIELD`, `ComponentFilters` as `JsonDecodable`, `SourcePlaneProjection.require_address`, `source_handler` / `dataset_root` with PolyStore `v0.6.5`/`v0.6.6`).
 
-### Layer 5 — Dataflow Compiler, Steps, Pipeline, Context, Orchestrator & Debug (~60 modules)
-- Once `runtime.viewer` and `runtime.zmq.zmq_config` leaks sit behind generic viewer-sink and transport-config ABCs:
-- Lift `core/config/` (generic `PipelineConfig`, `GlobalPipelineConfig`, `VFSConfig`, `StepWellFilterConfig` -> `StepPartitionFilterConfig`), `core/steps/` (`AbstractStep`, `FunctionStep`), `core/pipeline/` (compiler passes, `PipelinePathPlanner`, `MemoryTypePlanner`, `StepPlan`), `core/context/`, `core/execution/`, `core/orchestrator/`, and `core/debug/`.
+### Decontaminating `openhcs/core` (2026-12-09) — **DONE: zero microscopy dependencies**
+Every batch proven by a real pipeline run against main (ImageMath publication: exact pixels; dual-channel cell counting through the ZMQ server: output trees and `openhcs_metadata.json`; plate queries on a generated plate).
+| PR | What left the generic core |
+|---|---|
+| `#1508` | `FunctionStepExecutionScope` family (`AxisExecutionScope` / `DatasetExecutionScope`) replaced the plate/axis enum |
+| `#1509`, `#1511` | domain-free names; metadata schema `DATASET_NAME`; `plate_path` → `dataset_root`; OMERO materialization backend → microscopy domain |
+| `#1513` | generic sites use arraypipe's primary-plane hook; four main breakages found by the real run (output folder ignored, `require_address`, CellProfiler `NameError`, stale `is_success`) |
+| `#1515`, `#1518` | `microscope_handler` → `source_handler`, `plate_path` → `dataset_root` across PolyStore, arraypipe and OpenHCS |
+| `#1517`, `#1523` | ImageJ ROI result files and the whole ROI materialization subsystem → `openhcs/domains/microscopy/roi/` |
+| `#1521` | ZMQ compile/submit hotfix (zmqruntime rename; compiled-bundle adoption methods) |
+| `#1524`, `#1525` | `source_handler_name` across the metadata spine; dead plate readers and save kwargs; plate tooling → `openhcs/domains/microscopy/plate/` |
+Result: `openhcs/core` is 175 modules / 56.8k lines, **0** depending on a microscopy-named module (morning: 37 clean / 151 tied), and **0** importing OpenHCS outside `openhcs/core`.
 
-### Layer 6 — Headless Authoring Session & `personal-model` Adoption
+### Layer 9b — Move the generic core into arraypipe (next)
+`openhcs/core` no longer reaches microscopy or the rest of OpenHCS, but 36 modules use OpenHCS-branded identifiers and 141 reach them. They fall in three groups, each with one treatment:
+1. **Generic code carrying the brand in its name** → rename where it is declared (no aliases): `OpenHCSPlaneAddress` (arraypipe), `OpenHCSCallableFormatter`, `OpenHCSFunctionCatalogDeclaration`/`Module`, `DeclaredOpenHCSCanonicalLookup`, `OPENHCS` in `unified_registry`, `create_openhcs_metadata` on `CompiledStepPlan`.
+2. **Application identity** → an `Application` declaration family in arraypipe that the domain entry point activates exactly like `AxisFamily`: XDG paths (`OPENHCS_XDG_PATHS`, `get_openhcs_*_dir`), ZMQ transport identity (`OpenHCSZMQConfig`, `OPENHCS_ZMQ_CONFIG`), runtime import authority (`OpenHCSRuntimeImportAuthority`). OpenHCS declares `OpenHCS(Application)`; personal-model declares its own.
+3. **OpenHCS's persisted workspace format** (`openhcs_metadata.json`: `OpenHCSMetadata*`, `OpenHCSSubdirectoryPayload`, `OpenHCSMetadataHandler`/`Generator`/`Target`, the OpenHCS format dataset source) → stays in OpenHCS as a dataset-workspace specialization; the generic consumers (`source_workspace_projection`, `metadata_targets`, `function_outputs`, `step_execution_observation`) depend on an arraypipe `WorkspaceMetadataFormat` contract the specialization registers.
+Then one NRA relocation batch moves the freed core (config, steps, pipeline compiler, callable registry, context, execution, orchestrator) into arraypipe, proven by the same real runs.
+
+### Layer 10 — Headless Authoring Session & `personal-model` Adoption
 - Lift domain-agnostic headless session/authoring primitives from `openhcs/authoring/session/` into `arraypipe.session`.
-- Wire `personal-model` to inherit `arraypipe.axes.AxisFamily`, `arraypipe.registry.KeyedAutoRegistry`, `arraypipe.constants.OrchestratorState`, `arraypipe.progress.*`, and `arraypipe.pipeline.*` for its multi-stage training/distillation/eval engine.
+- Wire `personal-model` to inherit `arraypipe.axes.AxisFamily`, the `Application` family, `arraypipe.registry.KeyedAutoRegistry`, `arraypipe.progress.*` and the moved pipeline/orchestrator for its multi-stage training/distillation/eval engine.

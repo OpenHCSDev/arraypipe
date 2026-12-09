@@ -66,6 +66,22 @@ def training_stage(
     return decorator
 
 
+class _DerivedStep:
+    """``Stage.step``: each class's step, derived on first use and kept on that class.
+
+    Deriving on first use (not at class creation) lets a family compute a
+    stage's artifacts from the whole family, which exists only after every
+    member is declared.
+    """
+
+    def __get__(self, instance: object, owner: type[TrainingStage]) -> Callable:
+        derived = vars(owner).get("_derived_step_function")
+        if derived is None:
+            derived = owner._derived_step()
+            owner._derived_step_function = derived
+        return derived
+
+
 class TrainingStage(ABC):
     """A stage declared as a class: its artifacts compose over the MRO.
 
@@ -74,21 +90,20 @@ class TrainingStage(ABC):
     capability mixin (one that consumes a router head, say) declares its
     artifact once and every stage inheriting it carries it. ``run`` is the
     stage's body: it receives the runtime context and one parameter per input
-    and returns the outputs.
+    and returns the outputs. A ``run`` taking ``**inputs`` receives every
+    declared input as a keyword.
 
     Each concrete subclass derives one :func:`training_stage` step named after
     the class (``BuildCorpus`` -> ``build_corpus``); a module of stages adopts
-    :class:`TrainingStageModule` so those steps import and catalog by name.
+    :class:`TrainingStageModule` so those steps import and catalog by name. A
+    family whose artifacts follow from the family itself (which stage feeds
+    which) overrides :meth:`step_inputs` and :meth:`step_outputs`.
     """
 
     inputs: ClassVar[tuple[str | ArtifactSpec, ...]] = ()
     outputs: ClassVar[tuple[str | ArtifactSpec, ...]] = ()
     reuse: ClassVar[CompletionReuse] = ReuseRecordedCompletion()
-    step: ClassVar[Callable]
-
-    def __init_subclass__(cls, **kwargs: object) -> None:
-        super().__init_subclass__(**kwargs)
-        cls.step = cls._derived_step()
+    step = _DerivedStep()
 
     @abstractmethod
     def run(self, context, **inputs):
@@ -106,17 +121,36 @@ class TrainingStage(ABC):
         )
 
     @classmethod
+    def step_inputs(cls) -> tuple[str | ArtifactSpec, ...]:
+        """The artifacts this stage consumes: by default ``inputs`` over the MRO."""
+        return cls.declared("inputs")
+
+    @classmethod
+    def step_outputs(cls) -> tuple[str | ArtifactSpec, ...]:
+        """The artifacts this stage produces: by default ``outputs`` over the MRO."""
+        return cls.declared("outputs")
+
+    @classmethod
     def step_name(cls) -> str:
         return re.sub(r"(?<!^)(?=[A-Z])", "_", cls.__name__).lower()
 
     @classmethod
     def _derived_step(cls) -> Callable:
         stage = cls
+        inputs, outputs = cls.step_inputs(), cls.step_outputs()
+        declared_parameters = tuple(inspect.signature(cls.run).parameters.values())[2:]
         run_parameters = tuple(
             parameter.replace(kind=inspect.Parameter.KEYWORD_ONLY)
-            for parameter in tuple(inspect.signature(cls.run).parameters.values())[2:]
+            for parameter in declared_parameters
             if parameter.kind is not inspect.Parameter.VAR_KEYWORD
         )
+        if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in declared_parameters):
+            named = {parameter.name for parameter in run_parameters}
+            run_parameters += tuple(
+                inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY)
+                for name in dict.fromkeys(_parameter_name(spec) for spec in inputs)
+                if name not in named
+            )
 
         def step(*, artifact_batch: RuntimeArtifactBatch, context, **parameters):
             del artifact_batch
@@ -137,10 +171,17 @@ class TrainingStage(ABC):
             )
         )
         return training_stage(
-            inputs=cls.declared("inputs"),
-            outputs=cls.declared("outputs"),
+            inputs=inputs,
+            outputs=outputs,
             reuse=cls.reuse,
         )(step)
+
+
+def _parameter_name(spec: str | ArtifactSpec) -> str:
+    """The keyword an input arrives under: its name, or its spec's parameter name."""
+    if isinstance(spec, str):
+        return spec
+    return spec.parameter_name or spec.name
 
 
 class TrainingStageModule(FunctionCatalogModule):

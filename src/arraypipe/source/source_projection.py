@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
+
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from types import MappingProxyType
@@ -48,6 +50,10 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
     component_labels: Mapping[str, str | None]
     image_metadata: ClassVar[ImagePayloadMetadata | None] = None
     execution_scope: ClassVar[RuntimeExecutionAxisScope | None] = None
+
+    @abstractmethod
+    def require_address(self, message: str) -> OpenHCSPlaneAddress:
+        """Return this projection's scalar address, or raise ``ValueError(message)``."""
 
     @classmethod
     def for_role(
@@ -254,6 +260,11 @@ class SourcePlaneProjection(SourceMediaProjectionFields, SourceProjection):
     @property
     def artifact_kind(self) -> type[ArtifactType]:
         return ArtifactType.default_primary_plane_type()
+
+    def require_address(self, message: str) -> OpenHCSPlaneAddress:
+        """A plane projection always carries its scalar address."""
+        del message
+        return self.address
 
     def __post_init__(self) -> None:
         _normalize_projection(self)

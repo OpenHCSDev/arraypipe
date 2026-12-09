@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import os
+import sys
 from typing import ClassVar
 
 
@@ -77,8 +78,16 @@ class ProcessDeclaration:
         """
 
         base = cls.declaring_base()
-        if base.__dict__.get("_active") is None and base.activation_variable in os.environ:
-            base.from_declaration_name(os.environ[base.activation_variable]).activate()
+        if base.__dict__.get("_active") is not None or base.activation_variable not in os.environ:
+            return
+        declaration_name = os.environ[base.activation_variable]
+        declaring_module = sys.modules.get(declaration_name.partition(":")[0])
+        if declaring_module is not None and declaring_module.__spec__._initializing:
+            # The child's first kernel import came from inside the declaring module itself
+            # (an application's launcher imports the application). Its member is not defined
+            # yet; the module activates it when it finishes loading.
+            return
+        base.from_declaration_name(declaration_name).activate()
 
     @classmethod
     def active(cls) -> type:

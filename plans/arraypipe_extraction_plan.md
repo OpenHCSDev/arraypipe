@@ -244,3 +244,22 @@ Order:
 - **Health result.** The `openhcs_version` wire field becomes `application_version`. The dev client and its tests move in the same change.
 - **Namespace.** `capability_declarations` must not import the `agent_capabilities` namespace that covers every capability. The kernel instructions only name kernel capabilities (`health_check`, `search_capabilities`, `list_capabilities`, `get_authoring_context`, `describe_config_schema`, `search_knowledge`, `get_knowledge_document`), and those move with it.
 
+**Steps 2–3 done.**
+- Step 2: arraypipe#44 / `v0.22.0`, OpenHCS #1548. The capability framework is in the kernel. `tool_name()`/`resource_name()` take the application's prefix, and `AgentProfile` supplies the domain guidance. The binder keeps only primitives every application uses.
+- Step 3: arraypipe#49 / `v0.27.0`, OpenHCS #1549. `AgentContext`: an application's services are `cached_property`s, and the session class comes from `AgentProfile.session_type`.
+
+After each step the OpenHCS server listed the same 113 tools and 3 resources as main with identical schemas, and the MCP journeys passed.
+
+**Step 4 map: capabilities by service, measured on OpenHCS `56a63dd38`.**
+- **OpenHCS keeps 70:** `ui_bridge` 30, `viewer_window` 18, plate selection/inspection/streaming 8, `viewer_endpoint_discovery` 1, `synthetic_plate_generation` 1, `benchmark_control` 6, `architecture_projection` 4 (OpenHCS architecture topics), `llm_context` 1 (OpenHCS authoring guides).
+- **Kernel candidates, 43:** `capability_registry` 4 (health, list/search capabilities), `session` 14 (add/delete/initialize/compile/run datasets, connect server, ...), `runtime_server` 9, `function_catalog` 4 + `endpoint_function_catalog` 3, `config` 4, `pipeline_authoring` 4, `knowledge_base` 4, `execution_session` 1.
+
+What still pins each candidate to OpenHCS (import closure):
+- **All of them:** `openhcs.application` (ZMQ config, import authority, log files). Replace with `Application.active()`.
+- **`function_catalog`:** reaches `interop.cellprofiler` through the in-process catalog service. The CellProfiler-specific contract summary becomes an OpenHCS extension.
+- **`endpoint_function_catalog` / `runtime_server`:** `openhcs.runtime.function_catalog_client` (`OpenHCSExecutionClient`). This client is generic and moves to `arraypipe.runtime`.
+- **`config`:** `services.config_declarations` imports `pyqt_gui.config.UIConfig`. The UI config becomes a config section OpenHCS registers, not a kernel import.
+- **`knowledge_base`:** documents are found from `Path(__file__)` and the OpenHCS repo root. The application declares its knowledge root and plugin manifest on `AgentProfile`.
+
+Order: untie the shared pins (application, function-catalog client), then move the services and capabilities by service group. The server, bootstrap, HTTP transport and the `OpenHCSAgentContext` split move last. Proof: OpenHCS's server lists the same 113 tools, and trainapp's server lists only the 43 kernel capabilities and compiles and runs its pipeline through them.
+

@@ -10,6 +10,8 @@ application's name.
 
 from __future__ import annotations
 
+from types import ModuleType
+
 import importlib
 import pkgutil
 import importlib.abc
@@ -109,7 +111,7 @@ class ApplicationFunctionRegistry(
     _registered_callable_lock = RLock()
 
     def __init__(self):
-        super().__init__(Application.active().name)
+        super().__init__()
         self.MODULES_TO_SCAN: List[str] | None = None
 
     @staticmethod
@@ -185,7 +187,8 @@ class ApplicationFunctionRegistry(
         ]
 
     # ===== ESSENTIAL ABC METHODS =====
-    def get_library_version(self) -> str:
+    @property
+    def library_version(self) -> str:
         """The application's release, which keys the catalog cache."""
         return Application.active().version
 
@@ -245,14 +248,11 @@ class ApplicationFunctionRegistry(
 
         return functions
 
-    def get_library_object(self):
-        """Return the application's native function package."""
+    @property
+    def library_object(self) -> ModuleType:
+        """The application's native function package."""
 
         return importlib.import_module(Application.active().native_function_package)
-
-    def get_display_name(self) -> str:
-        """The application's display name."""
-        return Application.active().display_name
 
     def public_projection_module(self, metadata: FunctionMetadata) -> None:
         """Native declarations already own their import modules."""
@@ -260,9 +260,10 @@ class ApplicationFunctionRegistry(
         del metadata
         return None
 
-    def get_module_patterns(self) -> List[str]:
+    @property
+    def module_patterns(self) -> tuple[str, ...]:
         """The application's package namespace."""
-        return [Application.active().name]
+        return (Application.active().name,)
 
     def _discover_functions_in_modules(
         self, modules: List[tuple[str, Any]]

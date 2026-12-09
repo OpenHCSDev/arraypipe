@@ -12,6 +12,7 @@ from packaging.requirements import Requirement
 
 from zmqruntime.messages import EndpointApplication
 
+from arraypipe.agent.knowledge_layout import KnowledgeLayout
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.util.process_declaration import ProcessDeclaration
@@ -83,6 +84,9 @@ class Application(ProcessDeclaration):
 
     agent_profile_module: ClassVar[str | None] = None
     """Module declaring the application's ``AgentProfile``; ``None`` presents the kernel's own."""
+
+    knowledge_layout: ClassVar[KnowledgeLayout | None] = None
+    """Where the application keeps the documents its agents read; ``None`` has none."""
 
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:

@@ -33,9 +33,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
 from typing import (
     Any,
     Callable,
+    ClassVar,
     Dict,
     List,
     Optional,
@@ -49,7 +51,12 @@ from arraypipe.callable.function_contract_metadata import FunctionContractAttrib
 from arraypipe.callable.library_contract_call import LibraryContractCall
 from arraypipe.callable.processing_contracts import ProcessingContract
 from arraypipe.config.pipeline_config import runtime_config_parameter
-from metaclass_registry import AutoRegisterMeta, LazyDiscoveryDict, RegistryConfig
+from metaclass_registry import (
+    AutoRegisterMeta,
+    LazyDiscoveryDict,
+    RegistryConfig,
+    import_module_preserving_root_logging,
+)
 from polystore import atomic_write_json
 
 from arraybridge.types import MemoryType
@@ -268,15 +275,11 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
 
         return cls.MEMORY_TYPE in (None, MemoryType.NUMPY.value)
 
-    def __init__(self, library_name: str):
-        """
-        Initialize registry for a specific library.
-
-        Args:
-            library_name: Name of the library (e.g., "pyclesperanto", "skimage")
-        """
-        self.library_name = library_name
-        self._cache_path = Application.active().xdg_paths().cache_file(f"{library_name}_function_metadata.json")
+    def __init__(self) -> None:
+        self.library_name = self._registry_name
+        self._cache_path = Application.active().xdg_paths().cache_file(
+            f"{self.library_name}_function_metadata.json"
+        )
         self._library_warmed = False
         self._function_metadata_cache: Optional[Dict[str, FunctionMetadata]] = None
         self._function_metadata_cache_signature: str | None = None
@@ -284,9 +287,20 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     # ===== ESSENTIAL ABC METHODS =====
 
     # ===== LIBRARY IDENTIFICATION =====
+    @property
     @abstractmethod
-    def get_library_version(self) -> str:
-        """Get library version for cache validation."""
+    def library_version(self) -> str:
+        """The catalogued library's release, which keys the catalog cache."""
+
+    @property
+    @abstractmethod
+    def library_object(self) -> Any:
+        """The package whose modules are scanned for callables."""
+
+    @property
+    @abstractmethod
+    def module_patterns(self) -> tuple[str, ...]:
+        """Module-name prefixes that identify this library's callables."""
 
     @abstractmethod
     def is_library_available(self) -> bool:
@@ -354,7 +368,7 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
         return any(
             module_name == module_pattern
             or module_name.startswith(f"{module_pattern}.")
-            for module_pattern in self.get_module_patterns()
+            for module_pattern in self.module_patterns
         )
 
     def composite_keys_for_declared_callable(
@@ -727,7 +741,7 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
             return None
 
         cached_version = _decoded_cache_data.library_version
-        current_version = self.get_library_version()
+        current_version = self.library_version
         if cached_version != current_version:
             logger.info(
                 f"{self.library_name} version changed ({cached_version} → {current_version}) - cache invalid"
@@ -850,7 +864,7 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
 
         cache_data = {
             "cache_version": self.CACHE_FORMAT_VERSION,
-            "library_version": self.get_library_version(),
+            "library_version": self.library_version,
             "discovery_signature": self.get_discovery_signature(),
             "timestamp": time.time(),
             "functions": {
@@ -888,16 +902,6 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
         """Get the memory type string value for this library."""
         return self.MEMORY_TYPE
 
-    def get_module_patterns(self) -> List[str]:
-        """Get module patterns that identify this library (can be overridden by implementations)."""
-        # Default: just the library name
-        return [self.library_name.lower()]
-
-    def get_display_name(self) -> str:
-        """Get display name for this library (can be overridden by implementations)."""
-        # Default: capitalize library name
-        return self.library_name.title()
-
     def public_projection_module(self, metadata: FunctionMetadata) -> str | None:
         """Declare the import module used for projected external callables."""
 
@@ -907,13 +911,13 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     def get_modules_to_scan(self) -> List[Tuple[str, Any]]:
         """
         Get list of (module_name, module_object) tuples to scan for functions.
-        Uses the MODULES_TO_SCAN class attribute and library object from get_library_object().
+        Uses the MODULES_TO_SCAN class attribute and the library_object package.
 
         Returns:
             List of (name, module) pairs where name is for identification
             and module is the actual module object to scan.
         """
-        library = self.get_library_object()
+        library = self.library_object
         modules = []
         for module_name in self.MODULES_TO_SCAN:
             if module_name == "":
@@ -925,9 +929,39 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
                 modules.append((module_name, module))
         return modules
 
-    @abstractmethod
-    def get_library_object(self):
-        """Get the main library object to scan for modules. Library-specific implementation."""
+
+class ImportedLibraryRegistry(LibraryRegistryBase):
+    """A registry cataloguing a third-party package that may not be installed.
+
+    A member declares which package it catalogues and the module prefixes of its
+    callables; the package object, its version and its availability follow from
+    that one import.
+    """
+
+    library_import: ClassVar[str]
+    """Dotted name of the package whose modules are scanned."""
+
+    module_patterns: ClassVar[tuple[str, ...]]
+
+    @property
+    def version_import(self) -> str:
+        """The package whose ``__version__`` keys the cache: the catalogued one."""
+        return self.library_import
+
+    @property
+    def library_object(self) -> ModuleType:
+        return import_module_preserving_root_logging(self.library_import)
+
+    @property
+    def library_version(self) -> str:
+        return import_module_preserving_root_logging(self.version_import).__version__
+
+    def is_library_available(self) -> bool:
+        try:
+            import_module_preserving_root_logging(self.library_import)
+        except ImportError:
+            return False
+        return True
 
 
 # ============================================================================

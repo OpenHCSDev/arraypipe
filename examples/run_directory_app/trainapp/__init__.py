@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from arraypipe.application import Application
+from arraypipe.application import Application, SourceCheckout
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from zmqruntime.config import NonBlankString
@@ -26,15 +26,18 @@ class TrainZMQConfig(CheckoutZMQConfig):
 
 class TrainApp(Application):
     name = "trainapp"
+    display_name = "trainapp"
     version = "0.0.1"
+    distribution = SourceCheckout()
     zmq_config = TrainZMQConfig()
     function_library_package = "trainapp.libraries"
+    native_function_package = "trainapp.stages"
     function_registry_module = "trainapp.libraries"
     execution_launcher_module = "trainapp.launcher"
 
 
 TrainApp.activate()
 
-from trainapp.domain import Run  # noqa: E402
+from arraypipe.model_training.run_directory import ModelTraining  # noqa: E402
 
-Run.activate()
+ModelTraining.activate()

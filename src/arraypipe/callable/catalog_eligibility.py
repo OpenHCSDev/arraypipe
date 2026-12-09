@@ -6,6 +6,7 @@ import importlib.metadata
 import importlib.util
 import logging
 from collections.abc import Callable, Iterator, Mapping
+import arraypipe
 from arraypipe.application import Application
 from functools import lru_cache
 from typing import Any
@@ -94,24 +95,22 @@ _REQUIRED_DISTRIBUTIONS_NAME = "REQUIRED_DISTRIBUTIONS"
 
 @lru_cache(maxsize=1)
 def _application_requirements() -> tuple[Requirement, ...]:
-    """Return the active application's installed distribution requirements.
+    """Return the distributions the active application declares.
 
     Installed metadata is fixed for the life of the process; parsing it once
     serves every module the catalog asks about.
     """
 
-    return tuple(
-        Requirement(value) for value in importlib.metadata.requires(Application.active().name) or ()
-    )
+    return Application.active().distribution.requirements()
 
 
 def _distribution_excluded_by_package_metadata(name: str) -> bool:
-    """Return whether OpenHCS's own requirement markers leave ``name`` out here.
+    """Return whether the application's own requirement markers leave ``name`` out here.
 
-    A distribution is legitimately absent only when no OpenHCS requirement for
-    it applies to this environment (markers, extras) and it is not installed.
-    A distribution OpenHCS requires here is never excluded, so its absence
-    surfaces as the module's import failure.
+    A distribution is legitimately absent only when no application requirement
+    for it applies to this environment (markers, extras) and it is not installed.
+    A distribution the application requires here is never excluded, so its
+    absence surfaces as the module's import failure.
     """
 
     canonical = canonicalize_name(name)
@@ -122,8 +121,9 @@ def _distribution_excluded_by_package_metadata(name: str) -> bool:
     )
     if not requirements:
         raise ValueError(
-            f"Distribution {name!r} is not declared by the OpenHCS package "
-            "requirements; a module cannot depend on an undeclared distribution."
+            f"Distribution {name!r} is not declared by the "
+            f"{Application.active().display_name} package requirements; a module "
+            "cannot depend on an undeclared distribution."
         )
     if any(
         marker is None or marker.evaluate({"extra": ""})
@@ -177,13 +177,16 @@ def _module_in_this_catalog(
 
     if not _module_declares_allowed_memory_type(module_name, allowed_memory_types):
         logger.debug(
-            "Skipping OpenHCS module %s - no allowed memory decorators", module_name
+            "Skipping %s module %s - its declared frameworks are not installed here",
+            Application.active().display_name,
+            module_name,
         )
         return False
     excluded = _module_distributions_excluded_by_package_metadata(module_name)
     if excluded:
         logger.info(
-            "Skipping OpenHCS module %s - package requirements exclude %s here",
+            "Skipping %s module %s - package requirements exclude %s here",
+            Application.active().display_name,
             module_name,
             ", ".join(excluded),
         )
@@ -191,9 +194,14 @@ def _module_in_this_catalog(
 
 
 def _catalog_policy_context() -> dict[str, Any]:
-    """The declaration-import policy as catalogue cache identity."""
+    """The declaration-import policy as catalogue cache identity.
+
+    The kernel's release is part of it: a release that changes which
+    declarations the catalog admits invalidates every catalog cached before it.
+    """
 
     return {
+        "kernel_version": arraypipe.__version__,
         "allowed_memory_types": sorted(_allowed_catalog_memory_types()),
         "distributions_excluded_by_package_metadata": sorted(
             {
@@ -226,7 +234,13 @@ def _source_declares_allowed_memory_type(
     origin: str,
     allowed_memory_types: frozenset[str],
 ) -> bool:
-    """Inspect loader-decoded source; content identity invalidates edited modules."""
+    """Whether the module needs only installed frameworks, from loader-decoded source.
+
+    A module that declares memory types is imported only when one of them is
+    installed. A module that declares none needs no framework: its dataset-scoped
+    declarations (training stages, whole-dataset steps) are read from its
+    contracts once it is imported. Content identity invalidates edited modules.
+    """
 
     try:
         module_ast = _parsed_source(source, origin)
@@ -242,7 +256,7 @@ def _source_declares_allowed_memory_type(
         if memory_type is not None
     }
     if not declared_memory_types:
-        return False
+        return True
     return bool(declared_memory_types & allowed_memory_types)
 
 

@@ -16,8 +16,10 @@ dependencies = [
     "arraybridge>=0.5.2",
     "formbridge>=0.2.2",
     "metaclass-registry>=0.5.2",
+    "objectstate>=5.0.3",
     "polystore>=0.6.4",
     "python-introspect>=0.4.1",
+    "pyzmq>=26.0.0",
     "zmqruntime>=0.6.8",
 ]
 

@@ -174,11 +174,10 @@ class RuntimeArtifactInput:
                             and component not in variable_components
                             and identity_policy.is_identity_component(component)
                         )
-                        scope = RuntimeExecutionAxisScope.from_raw(
+                        scope = execution_scope.runtime_axis_scope(
                             self.axis_scope.axis_id,
-                            component=execution_scope.component,
-                            value=component_key,
-                            fixed_component_values=fixed_values,
+                            component_key,
+                            fixed_values,
                         )
                         scopes.setdefault(scope, record.location.path)
         return scopes

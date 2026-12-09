@@ -162,7 +162,7 @@ class SourceProjectionSet:
         self,
         *,
         parser: Any,
-        microscope_handler_name: str,
+        source_handler_name: str,
         source_filename_parser_name: str,
         grid_dimensions: list[int],
         pixel_size: float,
@@ -179,7 +179,7 @@ class SourceProjectionSet:
         )
         return serializer.metadata_dict(
             self,
-            microscope_handler_name=microscope_handler_name,
+            source_handler_name=source_handler_name,
             source_filename_parser_name=source_filename_parser_name,
             grid_dimensions=grid_dimensions,
             pixel_size=pixel_size,
@@ -215,7 +215,7 @@ class SourceProjectionMetadataSerializer:
         self,
         projection_set: SourceProjectionSet,
         *,
-        microscope_handler_name: str,
+        source_handler_name: str,
         source_filename_parser_name: str,
         grid_dimensions: list[int],
         pixel_size: float,
@@ -230,7 +230,7 @@ class SourceProjectionMetadataSerializer:
             projection_paths = self.projection_paths(projection_set)
         execution_anchors = projection_set.execution_anchor_projections
         metadata: dict[str, Any] = {
-            self.SOURCE_HANDLER_NAME_FIELD: microscope_handler_name,
+            self.SOURCE_HANDLER_NAME_FIELD: source_handler_name,
             self.SOURCE_FILENAME_PARSER_NAME_FIELD: source_filename_parser_name,
             self.GRID_DIMENSIONS_FIELD: list(grid_dimensions),
             self.PIXEL_SIZE_FIELD: pixel_size,

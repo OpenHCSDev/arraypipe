@@ -10,6 +10,7 @@ an interruption: finished stages are skipped, unfinished ones run.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import inspect
 import pickle
@@ -17,6 +18,8 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
+from typing import ClassVar
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,24 +52,52 @@ class CompletionIdentity:
         return hasher.hexdigest()
 
 
+class IdentityNeutralField:
+    """Dataclass field metadata: the field says where a run lives, not what it computes.
+
+    A step argument that is a dataclass digests only its other fields, so moving
+    a run to another host or directory (its repository root, its interpreter,
+    its output directory) keeps its recorded completions. What such a path
+    holds reaches the identity through artifacts, which digest content.
+    """
+
+    key: ClassVar[str] = "arraypipe.identity_neutral"
+    metadata: ClassVar[Mapping[str, bool]] = MappingProxyType({key: True})
+
+
 class ArgumentDigest:
     """Digest of one argument: its pickled value and the declarations that give it behaviour.
 
     A pickled class or instance names its class by import path only, so a step
     that receives a declaration (a stage class, a policy object) would otherwise
     reuse a result recorded before that declaration's code changed. The source of
-    every class in the argument's MRO that has source joins the digest.
+    every class in the argument's MRO that has source joins the digest. A
+    dataclass instance digests its fields, leaving out those declared
+    :class:`IdentityNeutralField`.
     """
 
     @staticmethod
     def update(hasher, argument: object) -> None:
-        hasher.update(pickle.dumps(argument))
+        hasher.update(pickle.dumps(ArgumentDigest._identity_value(argument)))
         declaration = argument if isinstance(argument, type) else type(argument)
         for klass in declaration.__mro__:
             source = ArgumentDigest._declaration_source(klass)
             if source is not None:
                 hasher.update(f"{klass.__module__}.{klass.__qualname__}".encode())
                 hasher.update(source.encode())
+
+    @staticmethod
+    def _identity_value(argument: object) -> object:
+        if isinstance(argument, type) or not dataclasses.is_dataclass(argument):
+            return argument
+        return (
+            f"{type(argument).__module__}.{type(argument).__qualname__}",
+            tuple(
+                (field.name, getattr(argument, field.name))
+                for field in dataclasses.fields(argument)
+                if not field.metadata.get(IdentityNeutralField.key)
+            ),
+        )
 
     @staticmethod
     def _declaration_source(klass: type) -> str | None:

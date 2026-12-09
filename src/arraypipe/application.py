@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import ClassVar
 
 from zmqruntime.messages import EndpointApplication
@@ -73,3 +74,30 @@ class Application(ProcessDeclaration):
         """The environment variable carrying one setting, e.g. ``OPENHCS_LOG_LEVEL``."""
 
         return f"{cls.name.upper()}_{setting}"
+
+    @classmethod
+    def environment_value(cls, setting: str, default: str = "") -> str:
+        """The stripped value of one setting's environment variable, or ``default``."""
+
+        return os.environ.get(cls.environment_variable(setting), default).strip()
+
+    @classmethod
+    def required_environment_value(cls, setting: str) -> str:
+        """The value of one setting's environment variable, which must be set and non-blank."""
+
+        value = cls.environment_value(setting)
+        if not value:
+            raise ValueError(
+                f"Required environment variable is missing: {cls.environment_variable(setting)}"
+            )
+        return value
+
+    @classmethod
+    def environment_values(cls, setting: str) -> tuple[str, ...]:
+        """The comma-separated values of one setting's environment variable."""
+
+        return tuple(
+            value.strip()
+            for value in cls.environment_value(setting).split(",")
+            if value.strip()
+        )

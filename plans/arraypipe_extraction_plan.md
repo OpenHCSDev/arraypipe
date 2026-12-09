@@ -162,4 +162,37 @@ Every step was proven against a clean main: ImageMath publication (720 exact pix
 Deferred: `PipelineScopeIdentity.plate_scope` → `dataset_scope`, blocked on an NRA false positive (name-blind dataclass walk) reported in `#nra`.
 
 ### Layer 12 — `personal-model` adoption (next)
-Declare `PersonalModel(Application)` and an axis family for its training/eval stages, and run a real multi-stage pipeline on the shared kernel. The adoption map (personal-model orchestration concept → arraypipe owner → fit) and the kernel gaps it exposes are measured next.
+Measured on personal-model `7fc43ac3` and arraypipe `v0.15.0`.
+
+**How personal-model runs today.**
+- `PipelineStage` (`train_offbox/orchestration/pipeline_stages.py:982`) is a `DeclaredFamily` with 16 stages.
+- Stage order is the C3 MRO of `CanonicalPipelineOrder` (`:2404`).
+- Inputs and outputs are file paths composed by capability mixins (`:417-836`). The upstream producer is found by capability (`upstream_members`, `:1024`).
+- Stages run as subprocess commands (`StageCommand`).
+- Resume finds the first stage that is not `is_complete` (all outputs exist and the `MasteryGate` passes).
+- `ContentAddressedDiskCache` caches stage work. `tools/live_training_vm.py` handles Vast pods and warm state.
+
+| Concept | Fit on arraypipe today |
+|---|---|
+| Application identity, config layering, compile-then-run, progress events | direct: `Application`, `GlobalPipelineConfig` sections and lazy step configs, `compile_pipelines`, `progress/` |
+| Stage | needs a `CommandStep(AbstractStep)`; `FunctionStep` always runs through pattern/axis execution |
+| File-path artifacts (checkpoints, token shards, receipts) | missing: artifacts are in-memory runtime values, and materialization writes only CSV/JSON/TIFF/text/image bundles |
+| Corpora / run directory as the dataset | mismatch: `PipelineOrchestrator.initialize` needs a `DatasetSource` that resolves an image directory |
+| Resume (`is_complete`, gates), stage cache | missing: only debug-mode reuse exists |
+| Subprocess stages with env and logs | mismatch: worker lanes fan out over axis values in parallel |
+| Remote GPU (pods, artifact sync, warm state) | missing: ZMQ transport is local IPC only |
+
+**Kernel spots that still assume images.**
+- `ArtifactType.default_primary_plane_type()` (`artifacts/kinds.py:608`) raises when no image kind is registered (6 call sites).
+- `AxisExecutionScope.canonical_return_count(image_artifact_type)`.
+- The plane-oriented `payload/`, `axes/`, `source/` and `materialization/tiff_*` packages. These can stay domain packages.
+
+**Order (the most blocking gap first).**
+1. **Image-free runs.** A run-directory `DatasetSource` with no axes and one lane. The primary-plane fallback becomes optional, owned by an image-domain capability instead of the kernel.
+2. **File-backed artifact kinds.** An `ArtifactType` whose payload is a file reference, with a checkpoint writer.
+3. **Persistent completion and caching.** A step-level `is_complete` with a gate verdict, and a content-addressed skip keyed by resolved config plus input digests. This is personal-model's resume.
+4. **`CommandStep`.** Typed subprocess commands with env and logs, run on the parent with no worker lanes.
+5. **Capability-typed lineage.** A resolver for the newest upstream producer of a capability, or explicit artifact names.
+6. **Remote executor.** A TCP transport plus artifact sync. Pod provisioning stays personal-model's.
+
+Proof of adoption: `PersonalModel(Application)` runs a real two-stage personal-model pipeline (data build, then a short training rung) on the kernel, resumes after interruption, and skips the completed stage.

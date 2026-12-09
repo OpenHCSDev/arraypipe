@@ -140,6 +140,27 @@ class RuntimeArtifactBatch(RuntimeParameterDeclarationABC):
             }
         )
 
+    def artifact_parameter_values(self) -> dict[str, Mapping[str, tuple[object, ...]]]:
+        """Values for each artifact-fed parameter: every lane's payloads, by axis id.
+
+        A dataset-scoped callable spans all lanes, so a parameter bound to an
+        artifact input receives that input's payloads from every lane, keyed by
+        axis id, in declaration order across the specs bound to it.
+        """
+        by_parameter: dict[str, dict[str, list[object]]] = {}
+        for spec in self.input_specs:
+            if spec.parameter_name is None:
+                continue
+            lanes = by_parameter.setdefault(spec.parameter_name, {})
+            for axis_id, records in self.records(spec.ref()).items():
+                lanes.setdefault(axis_id, []).extend(record.data for record in records)
+        return {
+            parameter: MappingProxyType(
+                {axis_id: tuple(values) for axis_id, values in lanes.items()}
+            )
+            for parameter, lanes in by_parameter.items()
+        }
+
     def records_of_type(
         self,
         artifact_type: type[ArtifactType],

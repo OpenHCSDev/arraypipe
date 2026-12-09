@@ -106,7 +106,10 @@ def execute_dataset_scoped_steps(
                 )
                 kwargs = owner_invocation.kwargs_dict
                 batch_parameter = RuntimeArtifactBatch.require_parameter_name()
-                runtime_kwargs: dict[str, object] = {batch_parameter: batch}
+                runtime_kwargs: dict[str, object] = {
+                    batch_parameter: batch,
+                    **batch.artifact_parameter_values(),
+                }
                 context_parameter = owner_invocation.contract.runtime_context_parameter
                 if context_parameter is not None:
                     runtime_kwargs[context_parameter] = owner_context

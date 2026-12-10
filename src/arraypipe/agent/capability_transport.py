@@ -3,17 +3,18 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 from collections.abc import Callable
-from dataclasses import dataclass, fields as dataclass_fields
+from dataclasses import dataclass
+from dataclasses import fields as dataclass_fields
 from functools import cache
 from importlib.metadata import distributions
 from inspect import Parameter
 from types import UnionType
 from typing import TypeAlias, get_args, get_type_hints
 
-from arraypipe.agent.dto.config import ConfigPatch
-from arraypipe.application import Application
 from python_introspect import JsonValue
 
+from arraypipe.agent.dto.config import ConfigPatch
+from arraypipe.application import Application
 
 
 class CapabilityCliProjection(ABC):
@@ -165,14 +166,46 @@ TOPIC_ID_INPUT = AgentScalarInputContract("topic_id", default_value="pipeline_mo
 SYMBOL_ID_INPUT = AgentScalarInputContract("symbol_id")
 
 
+@dataclass(frozen=True, slots=True)
+class CapabilityWireName(ABC):
+    """A capability's name within any application; the application qualifies it on the wire."""
+
+    path: str
+
+    @abstractmethod
+    def qualified(self, application: type[Application]) -> str:
+        """The final MCP tool name or resource URI under ``application``."""
+
+    @property
+    def attribute(self) -> str:
+        """The Python attribute the capability namespace exposes it as."""
+        return self.path.replace("/", "_").replace("-", "_").replace(":", "_")
+
+
+@dataclass(frozen=True, slots=True)
+class ToolName(CapabilityWireName):
+    """A tool, named under the application's prefix (``openhcs_health_check``)."""
+
+    def qualified(self, application: type[Application]) -> str:
+        return application.qualified_name(self.path)
+
+
+@dataclass(frozen=True, slots=True)
+class ResourceName(CapabilityWireName):
+    """A resource, addressed under the application's scheme (``openhcs://capabilities``)."""
+
+    def qualified(self, application: type[Application]) -> str:
+        return f"{application.name}://{self.path}"
+
+
 def tool_name(suffix: str) -> str:
     """The wire name of one tool, under the active application's prefix."""
-    return Application.active().qualified_name(suffix)
+    return ToolName(suffix).qualified(Application.active())
 
 
 def resource_name(path: str) -> str:
     """The URI of one resource, under the active application's scheme."""
-    return f"{Application.active().name}://{path}"
+    return ResourceName(path).qualified(Application.active())
 
 
 @cache
@@ -193,13 +226,3 @@ def _load_capability_extensions() -> None:
             missing_root = (error.name or "").partition(".")[0]
             if missing_root != extension_root:
                 raise
-
-
-def _capability_attribute_name(name: str) -> str:
-    """Return a Python attribute generated from one final capability ABI name."""
-    application = Application.active().name
-    if name.startswith(f"{application}://"):
-        name = name.removeprefix(f"{application}://")
-    elif name.startswith(f"{application}_"):
-        name = name.removeprefix(f"{application}_")
-    return name.replace("/", "_").replace("-", "_").replace(":", "_")

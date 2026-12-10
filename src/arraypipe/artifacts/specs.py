@@ -71,14 +71,7 @@ class ArtifactSpec(DeclaredRelations, ArtifactOutputPublishing):
         )
         if self.measurement_feature_owner is not None:
 
-            if not self.artifact_type.is_measurement_artifact or not issubclass(
-                self.measurement_feature_owner,
-                MeasurementFeatureOwner,
-            ):
-                raise TypeError(
-                    "ArtifactSpec.measurement_feature_owner requires a "
-                    "MeasurementFeatureOwner type on a measurements artifact."
-                )
+            self.artifact_type.for_is_measurement_artifact_post_init(self)
         if self.plan_type is None:
             return
         object.__setattr__(
@@ -325,6 +318,14 @@ class ArtifactSpec(DeclaredRelations, ArtifactOutputPublishing):
 
     def handle_ref_of(self) -> ArtifactSpecRef:
         return self.ref()
+
+    def for_spec_artifact_parameter_values(self, by_parameter: dict[str, dict[str, list[object]]], owner) -> None:
+        """Handle spec presence for RuntimeArtifactBatch.artifact_parameter_values."""
+        if self.parameter_name is None:
+            return
+        lanes = by_parameter.setdefault(self.parameter_name, {})
+        for axis_id, records in owner.records(self.ref()).items():
+            lanes.setdefault(axis_id, []).extend((record.data for record in records))
 
 
 def _ref_of(source: ArtifactSpecRef | ArtifactSpec) -> ArtifactSpecRef:

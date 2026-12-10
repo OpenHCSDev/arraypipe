@@ -149,11 +149,7 @@ class RuntimeArtifactBatch(RuntimeParameterDeclarationABC):
         """
         by_parameter: dict[str, dict[str, list[object]]] = {}
         for spec in self.input_specs:
-            if spec.parameter_name is None:
-                continue
-            lanes = by_parameter.setdefault(spec.parameter_name, {})
-            for axis_id, records in self.records(spec.ref()).items():
-                lanes.setdefault(axis_id, []).extend(record.data for record in records)
+            spec.for_spec_artifact_parameter_values(by_parameter, self)
         return {
             parameter: MappingProxyType(
                 {axis_id: tuple(values) for axis_id, values in lanes.items()}

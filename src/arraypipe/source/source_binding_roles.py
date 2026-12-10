@@ -72,11 +72,7 @@ class PrimaryPlaneRole(SourceProjectionRole):
 
     @classmethod
     def check_artifact_kind(cls, artifact_kind: type[ArtifactType]) -> None:
-        if not artifact_kind.handle_is_image_payload():
-            raise ValueError(
-                "NamedSourceBinding primary-plane projections require an image "
-                f"artifact kind, got {artifact_kind.__name__}."
-            )
+        artifact_kind.check_artifact_kind()
 
     @classmethod
     def record_workspace_mapping(

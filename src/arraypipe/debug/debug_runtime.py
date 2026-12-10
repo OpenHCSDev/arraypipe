@@ -545,11 +545,11 @@ class DebugArtifactRefProjection:
 
     @property
     def measurement_refs(self) -> tuple[DebugArtifactRef, ...]:
-        return tuple(ref for ref in self.refs if ref.kind.is_measurement_artifact)
+        return tuple(_item for ref in self.refs for _item in ref.kind.for_is_measurement_artifact_measurement_refs(ref))
 
     @property
     def relationship_refs(self) -> tuple[DebugArtifactRef, ...]:
-        return tuple(ref for ref in self.refs if ref.kind.is_relationship_artifact)
+        return tuple(_item for ref in self.refs for _item in ref.kind.answer_is_relationship_artifact(ref))
 
 @dataclass(frozen=True, kw_only=True)
 class DebugBoundaryState(ABC, metaclass=AutoRegisterMeta):

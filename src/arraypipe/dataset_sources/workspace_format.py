@@ -73,6 +73,8 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
     appropriate FilenameParser based on the metadata.
     """
 
+    metadata_handler: WorkspaceMetadataHandler
+
     # Class attributes for automatic registration
     source_name = "openhcsdata"
     metadata_handler_class = WorkspaceMetadataHandler
@@ -141,9 +143,8 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
                     "OpenHCSHandler: dataset_root not set. Cannot determine and load the source filename parser."
                 )
 
-            parser_name = self.metadata_handler.get_source_filename_parser_name(
-                self.dataset_root
-            )
+            parser_name = self.metadata_handler.at(self.dataset_root).get_source_filename_parser_name(
+                )
             available_parsers = _get_available_filename_parsers()
             ParserClass = available_parsers.get(parser_name)
 
@@ -304,9 +305,8 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
             return "zarr"
 
         # 2. A declared workspace mapping means the virtual workspace serves reads.
-        subdir_metadata = self.metadata_handler.workspace_mapping_metadata(
-            self.dataset_root
-        )
+        subdir_metadata = self.metadata_handler.at(self.dataset_root).workspace_mapping_metadata(
+            )
         if subdir_metadata is not None:
             self._register_declared_workspace_backends(
                 self.dataset_root,
@@ -351,7 +351,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         logger.debug("OpenHCSHandler: dataset_root set to %s", self.dataset_root)
 
         # Determine the main subdirectory from metadata - fail-loud on errors
-        main_subdir = self.metadata_handler.determine_main_subdirectory(dataset_root)
+        main_subdir = self.metadata_handler.at(dataset_root).determine_main_subdirectory()
         input_dir = metadata_root / main_subdir
 
         # Check if workspace_mapping exists in metadata - if so, register virtual workspace backend
@@ -381,7 +381,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         self,
         dataset_root: Path,
     ) -> Mapping[str, object]:
-        metadata = self.metadata_handler.source_workspace_metadata_document(dataset_root)
+        metadata = self.metadata_handler.at(dataset_root).source_workspace_metadata_document()
         if not isinstance(metadata, Mapping):
             raise ValueError("OpenHCS source-workspace metadata must be a mapping.")
         subdirectories = metadata.get(FIELDS.SUBDIRECTORIES)
@@ -389,7 +389,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
             raise ValueError(
                 f"OpenHCS metadata missing required {FIELDS.SUBDIRECTORIES!r} mapping."
             )
-        main_subdir = self.metadata_handler.determine_main_subdirectory(dataset_root)
+        main_subdir = self.metadata_handler.at(dataset_root).determine_main_subdirectory()
         subdir_metadata = subdirectories.get(main_subdir)
         if not isinstance(subdir_metadata, Mapping):
             raise ValueError(
@@ -411,7 +411,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
                 f"{source_handler_name!r}."
             )
         source_handler_type.register_workspace_backends(
-            self.metadata_handler.source_workspace_root(dataset_root),
+            self.metadata_handler.at(dataset_root).source_workspace_root(),
             filemanager,
         )
 
@@ -420,7 +420,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         cls, dataset_root: Union[str, Path], filemanager: FileManager,
     ) -> None:
         """Register storage at its metadata root, not the selected projection child."""
-        workspace_root = WorkspaceMetadataHandler(filemanager).source_workspace_root(dataset_root)
+        workspace_root = WorkspaceMetadataHandler(filemanager).at(dataset_root).source_workspace_root()
         super().register_workspace_backends(workspace_root, filemanager)
 
     def post_workspace(
@@ -488,7 +488,7 @@ def update_metadata_for_zarr_conversion(
     if zarr_subdir:
         zarr_dir = dataset_root / zarr_subdir
         metadata_handler = WorkspaceMetadataHandler(context.filemanager)
-        metadata_document = metadata_handler.load_metadata_document(dataset_root)
+        metadata_document = metadata_handler.at(dataset_root).load_metadata_document()
         subdirectories = dict(WorkspaceMetadataSubdirectories(metadata_document).items())
         if original_subdir not in subdirectories:
             raise ValueError(
@@ -496,8 +496,8 @@ def update_metadata_for_zarr_conversion(
                 f"{original_subdir!r}."
             )
         source_dir = dataset_root / original_subdir
-        grid_dimensions = metadata_handler.get_metadata_grid_dimensions(source_dir)
-        pixel_size = metadata_handler.get_metadata_pixel_size(source_dir)
+        grid_dimensions = metadata_handler.at(source_dir).get_metadata_grid_dimensions()
+        pixel_size = metadata_handler.at(source_dir).get_metadata_pixel_size()
         source_projections = VirtualWorkspaceSourceProjectionEntries.from_subdirectory(
             subdirectories[original_subdir]
         )

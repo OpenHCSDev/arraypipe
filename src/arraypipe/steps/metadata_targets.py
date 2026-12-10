@@ -1,4 +1,5 @@
 from __future__ import annotations
+from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
@@ -386,7 +387,8 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
                         continue
                 source_metadata = metadata.source_component_metadata or {}
                 persisted_source_metadata = dict(source_metadata)
-                metadata.source_voxel_spacing.merge_into(
+                typed_metadata: ImagePayloadMetadata = metadata
+                typed_metadata.source_voxel_spacing.merge_into(
                     persisted_source_metadata, path=destination
                 )
                 projection_paths.append(
@@ -604,9 +606,9 @@ class RuntimeArtifactMetadataTarget(WorkspaceMetadataTarget):
             raise ValueError("Reconciliation requires one document and its admitted entries.")
         handler = WorkspaceMetadataHandler(context.filemanager)
         directories = (
-            handler.reconciliation_directories(self.dataset_root, self.backend)
-            if document is None else handler.reconciliation_directories_from_document(
-                self.dataset_root, self.backend, document, accepted_entries
+            handler.at(self.dataset_root).reconciliation_directories(self.backend)
+            if document is None else handler.at(self.dataset_root).reconciliation_directories_from_document(
+                self.backend, document, accepted_entries
             )
         )
         return tuple(

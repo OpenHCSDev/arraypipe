@@ -156,10 +156,10 @@ def build_metadata_view_document(
 ) -> MetadataViewDocument:
     """Build a metadata view document from a metadata handler and its source handler."""
 
-    component_values = handler.component_value_set(dataset_root)
-    grid_dims = handler.get_metadata_grid_dimensions(dataset_root)
-    pixel_size = handler.get_metadata_pixel_size(dataset_root)
-    image_files = handler.get_image_files(dataset_root)
+    component_values = handler.at(dataset_root).component_value_set()
+    grid_dims = handler.at(dataset_root).get_metadata_grid_dimensions()
+    pixel_size = handler.at(dataset_root).get_metadata_pixel_size()
+    image_files = handler.at(dataset_root).get_image_files()
 
     parser = source_handler.parser
     if parser is None:
@@ -176,7 +176,7 @@ def build_metadata_view_document(
         image_files=image_files,
         available_backends={"disk": True},
         source_diagnostics=[
-            dict(diagnostic) for diagnostic in handler.source_diagnostics(dataset_root)
+            dict(diagnostic) for diagnostic in handler.at(dataset_root).source_diagnostics()
         ]
         or None,
         main=None,

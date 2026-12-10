@@ -85,7 +85,7 @@ class GridDimensionsMetadataArtifactProvider(MetadataArtifactProvider):
         handler: ImageMetadataHandler,
         dataset_root: Union[str, Path],
     ) -> tuple[int, int]:
-        return handler.get_grid_dimensions(dataset_root)
+        return handler.at(dataset_root).get_grid_dimensions()
 
 
 class PixelSizeMetadataArtifactProvider(MetadataArtifactProvider):
@@ -103,7 +103,7 @@ class PixelSizeMetadataArtifactProvider(MetadataArtifactProvider):
         handler: ImageMetadataHandler,
         dataset_root: Union[str, Path],
     ) -> float:
-        return handler.get_pixel_size(dataset_root)
+        return handler.at(dataset_root).get_pixel_size()
 
 
 class MetadataHandler(ViewerMetadataHandlerABC):
@@ -116,13 +116,12 @@ class MetadataHandler(ViewerMetadataHandlerABC):
     or raise an exception explaining why the contract cannot be satisfied.
     """
 
-    def source_workspace_root(self, dataset_root: Union[str, Path]) -> Path:
+    def source_workspace_root(self) -> Path:
         """Return the storage anchor for this owner's workspace-relative addresses."""
-        return Path(dataset_root)
+        return Path(self.dataset_root)
 
     def source_workspace_metadata_document(
         self,
-        dataset_root: Union[str, Path],
     ) -> Mapping[str, object] | None:
         """Return source-workspace metadata for handlers that own virtual mappings."""
 
@@ -130,32 +129,26 @@ class MetadataHandler(ViewerMetadataHandlerABC):
 
     def source_dataset(
         self,
-        dataset_root: Union[str, Path],
     ) -> SourcePlaneDataset | None:
         """Return exact store-emitted source planes when the metadata owner has them."""
 
-        del dataset_root
         return None
 
     def physical_source_paths(
         self,
-        dataset_root: Union[str, Path],
     ) -> tuple[Path, ...]:
         """Return physical source files for format-recognition diagnostics.
 
         A dataset that is not a set of image files exposes none.
         """
 
-        del dataset_root
         return ()
 
     def source_diagnostics(
         self,
-        dataset_root: Union[str, Path],
     ) -> tuple[Mapping[str, object], ...]:
         """Return structured source-level diagnostics owned by this handler."""
 
-        del dataset_root
         return ()
 
     def can_resolve_metadata_artifact(self, artifact_name: str) -> bool:
@@ -183,7 +176,7 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         return provider_type().resolve(self, dataset_root)
 
     @abstractmethod
-    def find_metadata_file(self, dataset_root: Union[str, Path]) -> Path:
+    def find_metadata_file(self) -> Path:
         """
         Find the metadata file for a plate.
 
@@ -201,30 +194,27 @@ class MetadataHandler(ViewerMetadataHandlerABC):
     @abstractmethod
     def component_value_set(
         self,
-        dataset_root: Union[str, Path],
     ) -> MetadataComponentValueSet:
         """Return value labels for every declared axis."""
 
 
     def get_component_values(
         self,
-        dataset_root: Union[str, Path],
         component_name: str,
     ) -> Optional[Dict[str, Optional[str]]]:
         """Project display values at the viewer's string-keyed boundary."""
 
-        values = self.component_value_set(dataset_root)._component_values.value_for(AxisFamily.active().named(component_name))
+        values = self.component_value_set()._component_values.value_for(AxisFamily.active().named(component_name))
         return None if values is None else dict(values)
 
     def analysis_result_directories(
         self,
-        dataset_root: Union[str, Path],
     ) -> tuple[AnalysisResultDirectory, ...]:
         """Return analysis-result directories declared by this metadata source."""
         return ()
 
     def parse_metadata(
-        self, dataset_root: Union[str, Path]
+        self
     ) -> Dict[str, Dict[str, Optional[str]]]:
         """Serialize available nominal component metadata.
 
@@ -236,7 +226,7 @@ class MetadataHandler(ViewerMetadataHandlerABC):
             Example: {"band": {"1": "primary", "2": "auxiliary"}}
         """
         result = {}
-        component_values = self.component_value_set(dataset_root)
+        component_values = self.component_value_set()
         for component, values in component_values.component_values():
             if values:
                 result[component.name] = dict(values)
@@ -253,7 +243,6 @@ class MetadataHandler(ViewerMetadataHandlerABC):
 
     def workspace_metadata_handlers(
         self,
-        dataset_root: Path,
         filemanager,
         cached_workspace_handler: MetadataHandler | None,
     ) -> tuple[tuple[MetadataHandler, ...], MetadataHandler | None]:
@@ -261,7 +250,7 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         handler_type = MetadataHandler._workspace_metadata_handler_type
         if handler_type is None:
             return (self,), cached_workspace_handler
-        metadata_path = dataset_root / handler_type.METADATA_FILENAME
+        metadata_path = self.dataset_root / handler_type.METADATA_FILENAME
         if not filemanager.exists(str(metadata_path), Backend.DISK.value):
             return (self,), cached_workspace_handler
         workspace_handler = cached_workspace_handler
@@ -284,19 +273,18 @@ class ImageMetadataHandler(MetadataHandler):
 
     def physical_source_paths(
         self,
-        dataset_root: Union[str, Path],
     ) -> tuple[Path, ...]:
         """Return physical source files for format-recognition diagnostics."""
 
-        root = Path(dataset_root)
+        root = Path(self.dataset_root)
         return tuple(
             path if path.is_absolute() else root / path
-            for value in self.get_image_files(dataset_root, all_subdirs=True)
+            for value in self.get_image_files(all_subdirs=True)
             for path in (Path(value),)
         )
 
     @abstractmethod
-    def get_grid_dimensions(self, dataset_root: Union[str, Path]) -> Tuple[int, int]:
+    def get_grid_dimensions(self) -> Tuple[int, int]:
         """
         Get grid dimensions for stitching from metadata.
 
@@ -312,33 +300,36 @@ class ImageMetadataHandler(MetadataHandler):
             ValueError: If grid dimensions cannot be determined
         """
 
-    def get_metadata_grid_dimensions(self, dataset_root: Union[str, Path]) -> list[int]:
+    def get_metadata_grid_dimensions(self) -> list[int]:
         """Serialization view: an empty list preserves genuinely unknown layout.
 
         Grid-consuming artifacts must still use strict ``get_grid_dimensions``.
         Metadata presentation and ordinary output writing do not establish or
         require a rectangular acquisition layout.
         """
-        return list(self.get_grid_dimensions(dataset_root))
+        return list(self.get_grid_dimensions())
 
-    def get_metadata_pixel_size(self, dataset_root: Union[str, Path]) -> float:
+    def get_metadata_pixel_size(self) -> float:
         """Numeric serialization view, including a format's legacy unit default.
 
         This is not a request for physical calibration. Formats carrying relative
         or anisotropic source coordinates can preserve their numeric compatibility
         view without supplying the physical scalar artifact.
         """
-        return self.get_pixel_size(dataset_root)
+        return self.get_pixel_size()
 
-    def source_voxel_spacing(self, dataset_root: Union[str, Path]) -> SourceVoxelSpacing:
+    @abstractmethod
+    def _source_voxel_spacings(self) -> tuple[SourceVoxelSpacing, ...]:
+        ...
+
+    def source_voxel_spacing(self) -> SourceVoxelSpacing:
         """Project this acquisition's physical calibration into source coordinates."""
 
-        pixel_size = self.get_pixel_size(dataset_root)
+        pixel_size = self.get_pixel_size()
         return SourceVoxelSpacing((pixel_size, pixel_size))
 
     def source_metadata_by_path(
         self,
-        dataset_root: Union[str, Path],
         parser: FilenameParser,
         source_paths: Iterable[str],
     ) -> dict[str, dict[str, SourceMetadataValue]]:
@@ -348,7 +339,7 @@ class ImageMetadataHandler(MetadataHandler):
         supplies physical coordinates. Explicit source spacing takes precedence.
         """
 
-        acquisition_spacing = self.source_voxel_spacing(dataset_root)
+        acquisition_spacing = self.source_voxel_spacing()
         sources = {}
         for path in source_paths:
             parsed = parser.parse_filename(Path(path).name)
@@ -362,7 +353,7 @@ class ImageMetadataHandler(MetadataHandler):
         return sources
 
     @abstractmethod
-    def get_pixel_size(self, dataset_root: Union[str, Path]) -> float:
+    def get_pixel_size(self) -> float:
         """
         Get the pixel size from metadata.
 
@@ -380,7 +371,7 @@ class ImageMetadataHandler(MetadataHandler):
 
     @abstractmethod
     def get_image_files(
-        self, dataset_root: Union[str, Path], all_subdirs: bool = False
+        self, all_subdirs: bool = False
     ) -> list[str]:
         """
         Get image files exposed by this metadata handler.
@@ -399,12 +390,12 @@ class ImageMetadataHandler(MetadataHandler):
 class GetPixelSizeMetadataHandler(ImageMetadataHandler):
     """Image metadata whose scalar pixel size derives from per-source voxel spacing."""
 
-    def source_voxel_spacing(self, dataset_root: Union[str, Path]) -> SourceVoxelSpacing:
-        return SourceVoxelSpacing.common(self._source_voxel_spacings(dataset_root))
+    def source_voxel_spacing(self) -> SourceVoxelSpacing:
+        return SourceVoxelSpacing.common(self._source_voxel_spacings())
 
-    def get_pixel_size(self, dataset_root: Union[str, Path]) -> float:
+    def get_pixel_size(self) -> float:
         return SourceVoxelSpacing.require_physical_pixel_size(
-            self._source_voxel_spacings(dataset_root)
+            self._source_voxel_spacings()
         )
 
 
@@ -414,10 +405,10 @@ class DiskImageFileListingMetadataHandler(ImageMetadataHandler):
     filemanager: FileManager
 
     def get_image_files(
-        self, dataset_root: Union[str, Path], all_subdirs: bool = False
+        self, all_subdirs: bool = False
     ) -> list[str]:
         return list_relative_disk_image_files(
             self.filemanager,
-            dataset_root,
+            self.dataset_root,
             recursive=True,
         )

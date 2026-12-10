@@ -5,9 +5,12 @@ from __future__ import annotations
 import logging
 import threading
 from pathlib import Path
-from typing import Dict, Optional
+from typing import TYPE_CHECKING, Dict, Optional
 
 from arraypipe.axes.axis_declarations import AxisFamily
+
+if TYPE_CHECKING:
+    from arraypipe.dataset_sources.source import DatasetSource
 
 
 logger = logging.getLogger(__name__)
@@ -22,12 +25,12 @@ class MetadataCache:
         self._lock = threading.Lock()
 
     def cache_metadata(
-        self, dataset_handler, dataset_root: Path, component_keys_cache: Dict
+        self, dataset_handler: DatasetSource, dataset_root: Path, component_keys_cache: Dict
     ) -> None:
         """Cache all metadata from metadata handler."""
         with self._lock:
             # Parse all metadata once
-            metadata = dataset_handler.metadata_handler.parse_metadata(dataset_root)
+            metadata = dataset_handler.metadata_handler.at(dataset_root).parse_metadata()
             logger.info(f"🔍 METADATA_CACHE: parse_metadata returned: {metadata}")
 
             # Initialize all components with keys mapped to None
@@ -54,9 +57,8 @@ class MetadataCache:
             logger.info(f"🔍 METADATA_CACHE: Final cache state: {self._cache}")
 
             # Store metadata file mtime for invalidation
-            metadata_file = dataset_handler.metadata_handler.find_metadata_file(
-                dataset_root
-            )
+            metadata_file = dataset_handler.metadata_handler.at(dataset_root).find_metadata_file(
+                )
             if metadata_file and metadata_file.exists():
                 self._metadata_file_mtimes[metadata_file] = (
                     metadata_file.stat().st_mtime

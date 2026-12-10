@@ -88,8 +88,7 @@ class WorkspaceSourceProjections:
 
     def metadata_handlers(self) -> tuple[MetadataHandler, ...]:
         """Observe workspace eligibility live while retaining admitted providers."""
-        handlers, workspace_handler = self.metadata_handler.workspace_metadata_handlers(
-            self.dataset_root,
+        handlers, workspace_handler = self.metadata_handler.at(self.dataset_root).workspace_metadata_handlers(
             self.filemanager,
             self._workspace_metadata_handler,
         )
@@ -100,9 +99,8 @@ class WorkspaceSourceProjections:
     def metadata_documents(self) -> tuple[WorkspaceMetadataPayload, ...]:
         documents: list[WorkspaceMetadataPayload] = []
         for metadata_handler in self.metadata_handlers():
-            metadata = metadata_handler.source_workspace_metadata_document(
-                self.dataset_root
-            )
+            metadata = metadata_handler.at(self.dataset_root).source_workspace_metadata_document(
+                )
             if metadata is None:
                 continue
             if not isinstance(metadata, Mapping):
@@ -126,7 +124,7 @@ class WorkspaceSourceProjections:
     def projection_if_available(
         self, *, axis_id: str | None = None,
     ) -> VirtualWorkspaceSourceProjection | None:
-        workspace_root = self.metadata_handler.source_workspace_root(self.dataset_root)
+        workspace_root = self.metadata_handler.at(self.dataset_root).source_workspace_root()
         for metadata in self.metadata_documents():
             if self.cache is None:
                 projection = VirtualWorkspaceSourceProjection.from_workspace_metadata_if_available(

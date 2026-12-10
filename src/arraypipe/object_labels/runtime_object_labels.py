@@ -1,6 +1,7 @@
 """Nominal runtime object-label values and transformations."""
 
 from __future__ import annotations
+from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
 from arraypipe.artifacts.payloads import ArrayPayloadShape, PayloadShape
 from arraypipe.object_labels.label_declarations import (
@@ -944,8 +945,9 @@ class ObjectLabelValue(
         image: runtime_array_values.RuntimeArrayData,
     ) -> ObjectLabelValue:
         """Return this value with missing CellProfiler parent-image spacing filled."""
+        image_metadata: ImagePayloadMetadata = image.metadata
         parent_spacing = self.parent_image_source_voxel_spacing.with_missing_from(
-            image.metadata.source_voxel_spacing
+            image_metadata.source_voxel_spacing
         )
         return self.with_variants(
             self.variant_data,

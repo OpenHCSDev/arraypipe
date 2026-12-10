@@ -29,6 +29,7 @@ class SourceBindingsSource(
     DiskOnlyDatasetSource,
     ProjectsDeclaredSourceBindingsDatasetSource,
 ):
+    metadata_handler: WorkspaceMetadataHandler
     """Handler for arbitrary image folders using source-binding declarations."""
 
     source_name = "source_bindings"
@@ -119,10 +120,9 @@ class SourceBindingsSource(
         if not filemanager.exists(str(metadata_path), Backend.DISK.value):
             return False
 
-        metadata = self.metadata_handler.source_workspace_metadata_document(dataset_root)
-        workspace_metadata = self.metadata_handler.workspace_mapping_metadata(
-            dataset_root
-        )
+        metadata = self.metadata_handler.at(dataset_root).source_workspace_metadata_document()
+        workspace_metadata = self.metadata_handler.at(dataset_root).workspace_mapping_metadata(
+            )
         if workspace_metadata is None:
             return False
         if workspace_metadata.get(FIELDS.SOURCE_BINDINGS_DECLARATION_IDENTITY) != (

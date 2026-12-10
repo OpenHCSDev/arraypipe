@@ -1,4 +1,5 @@
 from __future__ import annotations
+from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
 from collections.abc import Hashable, Sequence
 from dataclasses import dataclass
@@ -311,8 +312,9 @@ class ObjectLabelSet(ObjectLabelMetadataFields, ObjectLabelValue, NamedArtifactP
             )
         spacing = payload.parent_image_source_voxel_spacing
         if parent_image_payload is not None:
+            parent_metadata: ImagePayloadMetadata = parent_image_payload.metadata
             spacing = spacing.with_missing_from(
-                parent_image_payload.metadata.source_voxel_spacing
+                parent_metadata.source_voxel_spacing
             )
         fallback_names = source_image_names
         if not fallback_names and source_image_payload is not None:

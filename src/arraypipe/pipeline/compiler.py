@@ -287,7 +287,7 @@ class PipelineCompiler:
         from polystore.metadata_writer import get_subdirectory_name
 
         workspace_metadata_handler = WorkspaceMetadataHandler(context.filemanager)
-        metadata = workspace_metadata_handler._load_metadata_dict(dataset_root)
+        metadata = workspace_metadata_handler.at(dataset_root)._load_metadata_dict()
         subdirs = metadata["subdirectories"]
         original_subdir = get_subdirectory_name(context.input_dir, dataset_root)
         uses_virtual_workspace = (

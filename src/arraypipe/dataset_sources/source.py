@@ -13,10 +13,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Sequence
 from inspect import isabstract
 from pathlib import Path
-from typing import ClassVar, List, Optional, Type, Union
+from typing import TYPE_CHECKING, ClassVar, List, Optional, Type, Union
 
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
+from arraypipe.dataset_sources.interfaces import FilenameParser, MetadataHandler
 from arraypipe.dataset_sources.pattern_discovery import PatternDiscoveryEngine
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
@@ -34,6 +35,9 @@ from polystore.virtual_workspace import VirtualWorkspaceBackend
 from python_introspect import AnnotationChoices
 
 from polystore.constants import Backend
+
+if TYPE_CHECKING:
+    from arraypipe.config.pipeline_config import SourceBindingsConfig
 
 logger = logging.getLogger(__name__)
 
@@ -158,9 +162,8 @@ class BroadStoreSource(SourceSelectionRole):
         try:
             return tuple(
                 str(path)
-                for path in selected_handler.metadata_handler.physical_source_paths(
-                    dataset_root
-                )[:max_files_to_parse]
+                for path in selected_handler.metadata_handler.at(dataset_root).physical_source_paths(
+                    )[:max_files_to_parse]
             )
         except (OSError, LookupError, RuntimeError, TypeError, ValueError):
             return ()
@@ -333,6 +336,7 @@ class DatasetSource(
 
     source_name: ClassVar[str]
     metadata_handler_class: ClassVar[Type[MetadataHandler]]
+    metadata_handler: MetadataHandler
 
     def __init__(
         self, parser: Optional[FilenameParser], metadata_handler: MetadataHandler
@@ -394,7 +398,7 @@ class DatasetSource(
         """
         del source_bindings_config
         try:
-            cls.metadata_handler_class(filemanager).find_metadata_file(dataset_root)
+            cls.metadata_handler_class(filemanager).at(dataset_root).find_metadata_file()
         except (MetadataNotFoundError, FileNotFoundError, TypeError):
             return False
         return True
@@ -628,7 +632,7 @@ class DatasetSource(
     # -- metadata -------------------------------------------------------------------
 
     def find_metadata_file(self, dataset_root: Union[str, Path]) -> Path:
-        return self.metadata_handler.find_metadata_file(dataset_root)
+        return self.metadata_handler.at(dataset_root).find_metadata_file()
 
     def can_resolve_metadata_artifact(self, artifact_name: str) -> bool:
         return self.metadata_handler.can_resolve_metadata_artifact(artifact_name)

@@ -245,10 +245,6 @@ class ObjectLabelInstanceDomains:
             }
         )
 
-    def for_name(self, object_name: str) -> tuple[ObjectInstanceKey, ...]:
-        """Return the typed object-instance domain for one object-label name."""
-        return self.domains_by_name.get(object_name, ())
-
     @staticmethod
     def _ordered_keys(
         keys: Mapping[ObjectInstanceKey, None],

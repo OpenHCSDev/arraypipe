@@ -582,10 +582,7 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         del relations
         return output
 
-    @classmethod
-    def handle_bind_parameters(cls) -> bool:
-        """Dispatch behavior for bind_parameters."""
-        return True
+    handle_bind_parameters: ClassVar[bool] = True
 
     @classmethod
     def handle_declared_measurement_input_records(
@@ -594,10 +591,7 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         """Dispatch behavior for declared_measurement_input_records."""
         del records, match_group, owner, storage_plan
 
-    @classmethod
-    def handle_finalize_artifact_contract_outputs(cls) -> bool:
-        """Dispatch behavior for finalize_artifact_contract_outputs."""
-        return False
+    handle_finalize_artifact_contract_outputs: ClassVar[bool] = False
 
     @classmethod
     def handle_is_image_payload(cls) -> bool:
@@ -640,10 +634,7 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         del spec, for_parameter, runtime_callable_argument
         return owner.artifact_value(edge)
 
-    @classmethod
-    def handle_validate_artifact_input_parameter_bindings(cls) -> bool:
-        """Dispatch behavior for validate_artifact_input_parameter_bindings."""
-        return True
+    handle_validate_artifact_input_parameter_bindings: ClassVar[bool] = True
 
     @classmethod
     def project_crop_topology_inputs(

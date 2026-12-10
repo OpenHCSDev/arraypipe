@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
@@ -46,6 +47,9 @@ from arraypipe.progress.types import (
 from arraypipe.steps.function_artifact_materialization import ArtifactMaterializationTargetPlan
 from arraypipe.steps.metadata_targets import WorkspaceMetadataTarget
 from polystore.constants import Backend
+
+from arraypipe.context.processing_context import ExecutingContext
+from arraypipe.orchestrator.worker_lane_runners import WorkerExecutorResources
 
 
 def execute_dataset_scoped_steps(

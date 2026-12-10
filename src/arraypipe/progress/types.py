@@ -40,20 +40,11 @@ class ProgressStream(KeyedAutoRegistry, registry_key="name"):
 
     name: ClassVar[str | None] = None
 
-    @classmethod
-    def handle_build_worker_children(cls) -> bool:
-        """Dispatch behavior for _build_worker_children."""
-        return False
+    handle_build_worker_children: ClassVar[bool] = False
 
-    @classmethod
-    def handle_has_compile_event(cls) -> bool:
-        """Dispatch behavior for has_compile_event."""
-        return False
+    handle_has_compile_event: ClassVar[bool] = False
 
-    @classmethod
-    def handle_is_execution(cls) -> bool:
-        """Dispatch behavior for is_execution."""
-        return False
+    handle_is_execution: ClassVar[bool] = False
 
     @classmethod
     def failed_status_label(cls, default_label: str) -> str:
@@ -64,25 +55,19 @@ class ProgressStream(KeyedAutoRegistry, registry_key="name"):
 class ExecutionProgressStream(ProgressStream):
     """A stream carrying the execution tree (as opposed to setup and compile)."""
 
-    @classmethod
-    def handle_is_execution(cls) -> bool:
-        return True
+    handle_is_execution = True
 
 
 class InitProgressStream(ProgressStream):
     name = "init"
 
-    @classmethod
-    def handle_build_worker_children(cls) -> bool:
-        return True
+    handle_build_worker_children = True
 
 
 class CompileProgressStream(ProgressStream):
     name = "compile"
 
-    @classmethod
-    def handle_has_compile_event(cls) -> bool:
-        return True
+    handle_has_compile_event = True
 
     @classmethod
     def failed_status_label(cls, default_label: str) -> str:
@@ -177,7 +162,7 @@ class ProgressPhase(ProgressLifecycleOutcome, registry_key="name"):
     @classmethod
     def is_execution(cls) -> bool:
         """Whether this phase belongs to the execution tree."""
-        return cls.stream.handle_is_execution()
+        return cls.stream.handle_is_execution
 
     @classmethod
     def ends_successfully_with(cls, status: type[ProgressStatus]) -> bool:
@@ -185,10 +170,7 @@ class ProgressPhase(ProgressLifecycleOutcome, registry_key="name"):
         del status
         return cls.is_success_terminal
 
-    @classmethod
-    def handle_for_event_state_idle_from_events(cls) -> bool:
-        """Dispatch behavior for for_event_state_idle_from_events."""
-        return False
+    handle_for_event_state_idle_from_events: ClassVar[bool] = False
 
 
 class StatusTerminatedProgressPhase:
@@ -222,9 +204,7 @@ class InitProgressPhase(InitStreamProgressPhase):
 class QueuedProgressPhase(PipelineStreamProgressPhase):
     name = "queued"
 
-    @classmethod
-    def handle_for_event_state_idle_from_events(cls) -> bool:
-        return True
+    handle_for_event_state_idle_from_events = True
 
 
 class RunningProgressPhase(PipelineStreamProgressPhase):
@@ -384,7 +364,7 @@ class ProgressEvent(ProgressScopeFields, TaskProgress):
 
     def for_event_state_idle_from_events(self) -> bool:
         """Handle event presence for _ArrayPipeProjectionAdapter.state_idle_from_events."""
-        return self.worker_assignments is not None or self.phase.handle_for_event_state_idle_from_events()
+        return self.worker_assignments is not None or self.phase.handle_for_event_state_idle_from_events
 
 
 class ProgressContextPayload(ABC, metaclass=AutoRegisterMeta):

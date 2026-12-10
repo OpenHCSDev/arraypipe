@@ -225,7 +225,7 @@ class RuntimeTreeExecutionModeContext:
     @property
     def has_compile_event(self) -> bool:
         return any(
-            event.stream.handle_has_compile_event()
+            event.stream.handle_has_compile_event
             for event in self.events
         )
 

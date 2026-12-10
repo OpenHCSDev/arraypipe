@@ -542,5 +542,3 @@ class SavedMaterializationOutputs:
 
     outputs_by_backend: Mapping[str, tuple[Output, ...]]
 
-    def outputs_for_backend(self, backend: str) -> tuple[Output, ...]:
-        return self.outputs_by_backend.get(backend, ())

@@ -213,9 +213,7 @@ class MaterializationInput:
             ),
         )
 
-    def is_sequence(self) -> bool:
-        """Whether the writer received an explicit sequence of payloads."""
-        return False
+    is_sequence: ClassVar[bool] = False
 
     @property
     def data(self) -> MaterializationValue:
@@ -252,8 +250,7 @@ class MaterializationInput:
 class IsSequenceMaterializationInput(MaterializationInput):
     """MaterializationInput subtype where is_sequence holds."""
 
-    def is_sequence(self) -> bool:
-        return True
+    is_sequence = True
 
     def slices(self) -> tuple[MaterializationValue, ...]:
         return tuple((item.data for item in self.items))

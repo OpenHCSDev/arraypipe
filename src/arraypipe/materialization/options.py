@@ -36,20 +36,14 @@ class MaterializedFilenameIdentity(KeyedAutoRegistry, registry_key="name"):
         """Dispatch behavior for image_file_emits_variable_component_planes."""
         return options.has_variable_component_plane_template()
 
-    @classmethod
-    def handle_image_file_uses_filename_source_identity(cls) -> bool:
-        """Dispatch behavior for image_file_uses_filename_source_identity."""
-        return False
+    handle_image_file_uses_filename_source_identity: ClassVar[bool] = False
 
     @classmethod
     def handle_source_identity_base_path(cls, suffix, owner) -> Path | None:
         """Dispatch behavior for source_identity_base_path."""
         return None
 
-    @classmethod
-    def handle_uses_source_identity_filename(cls) -> bool:
-        """Dispatch behavior for uses_source_identity_filename."""
-        return False
+    handle_uses_source_identity_filename: ClassVar[bool] = False
 
     @classmethod
     def handle_write_image_file(cls, options: ImageFileOptions, paths):
@@ -66,9 +60,7 @@ class NameBySourceIdentity(MaterializedFilenameIdentity):
     def handle_image_file_emits_variable_component_planes(cls, options: ImageFileOptions) -> bool:
         return True
 
-    @classmethod
-    def handle_image_file_uses_filename_source_identity(cls) -> bool:
-        return True
+    handle_image_file_uses_filename_source_identity = True
 
     @classmethod
     def handle_source_identity_base_path(cls, suffix, owner) -> Path | None:
@@ -76,9 +68,7 @@ class NameBySourceIdentity(MaterializedFilenameIdentity):
             return owner.base_path
         return super().handle_source_identity_base_path(suffix, owner)
 
-    @classmethod
-    def handle_uses_source_identity_filename(cls) -> bool:
-        return True
+    handle_uses_source_identity_filename = True
 
 
 class NameByArtifactName(MaterializedFilenameIdentity):

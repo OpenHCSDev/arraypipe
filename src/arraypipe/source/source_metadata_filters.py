@@ -62,10 +62,7 @@ class SourceFilterMatchType(KeyedAutoRegistry, registry_key="name"):
     def matches(cls, file_path: str, text: str, clause: SourceFilterClause) -> bool:
         """Whether ``file_path``, whose subject text is ``text``, matches."""
 
-    @classmethod
-    def handle_images_filters(cls) -> bool:
-        """Dispatch behavior for _images_filters."""
-        return False
+    handle_images_filters: ClassVar[bool] = False
 
 
 @dataclass(frozen=True)

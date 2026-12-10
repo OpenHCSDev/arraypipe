@@ -884,7 +884,7 @@ class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
             ):
                 continue
             if any(
-                spec.artifact_type.handle_validate_artifact_input_parameter_bindings()
+                spec.artifact_type.handle_validate_artifact_input_parameter_bindings
                 for spec in bound_specs
             ):
                 raise ValueError(

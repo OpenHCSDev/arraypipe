@@ -186,19 +186,6 @@ class RuntimeEquivalencePolicy(RuntimePolicyNonNegativeFieldValidationMixin):
                 "must be callable."
             )
 
-    def resolved_feature_numeric_tolerances(
-        self,
-    ) -> tuple[RuntimeMeasurementFeatureNumericTolerance, ...]:
-        """Return static and provider-supplied feature numeric tolerances."""
-        provider = self.feature_numeric_tolerances_provider
-        provided = () if provider is None else provider()
-        return tuple(
-            (
-                tolerance
-            )
-            for tolerance in (*self.feature_numeric_tolerances, *provided)
-        )
-
     def handle_object_measurement_feature_requires_sparse_boundary_object_count_stability(self, RuntimeEquivalencePolicy):
         """Dispatch behavior for object_measurement_feature_requires_sparse_boundary_object_count_stability."""
         return self

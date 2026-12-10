@@ -1049,7 +1049,7 @@ class MaterializedRuntimeArtifact(SavedMaterializationOutputs):
         if not target.persistent_enabled:
             return StepExecutionObservation.empty()
         backend = target.require_persistent_backend()
-        outputs = self.outputs_for_backend(backend)
+        outputs = self.outputs_by_backend.get(backend, ())
         if not outputs:
             return StepExecutionObservation.empty()
         address = RuntimeArtifactAddress.from_record(self.materialization.record)

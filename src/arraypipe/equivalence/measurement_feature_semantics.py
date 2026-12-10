@@ -190,7 +190,7 @@ class MarkerRuntimeMeasurementFeatureSemanticProfile(ValuesEquivalentRuntimeMeas
                 f"{type(self).__name__} must inherit at least one marker profile."
             )
         return all(
-            marker_type.requires_sparse_boundary_object_count_stability()
+            marker_type.requires_sparse_boundary_object_count_stability
             for marker_type in marker_types
         )
 

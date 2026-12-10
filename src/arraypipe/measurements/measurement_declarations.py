@@ -152,10 +152,7 @@ class RuntimeMeasurementFeatureSemanticMarker(ABC):
             raise ValueError(f"{cls.__name__} does not declare family_qualifier.")
         return normalize_runtime_identifier(f"{cls.family_qualifier}_{feature.value}")
 
-    @classmethod
-    def requires_sparse_boundary_object_count_stability(cls) -> bool:
-        """Return whether sparse-boundary comparison is gated by object count."""
-        return True
+    requires_sparse_boundary_object_count_stability: ClassVar[bool] = True
 
 
 class ObjectCountFeatureMarker(RuntimeMeasurementFeatureSemanticMarker):
@@ -202,10 +199,7 @@ class ObjectCalculatedFeatureMarker(RuntimeMeasurementFeatureSemanticMarker):
 
     family_qualifier = "calculated"
 
-    @classmethod
-    def requires_sparse_boundary_object_count_stability(cls) -> bool:
-        """Calculated object aggregates may gain or lose missing boundary rows."""
-        return False
+    requires_sparse_boundary_object_count_stability = False
 
 
 # ---------------------------------------------------------------------------

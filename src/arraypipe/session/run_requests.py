@@ -57,7 +57,7 @@ def dataset_pipeline_request(
         pipeline_path = orchestrator.selected_pipeline_path_or(pipeline_path)
 
     steps = FunctionStepTransportAuthority.normalize_pipeline(
-        PipelineObjectStateBinding.steps_for_plate(scope_id)
+        PipelineObjectStateBinding.steps_for_dataset(scope_id)
     )
     for step in steps:
         step.require_callable_func()

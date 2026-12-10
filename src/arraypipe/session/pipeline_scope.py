@@ -18,22 +18,22 @@ class PipelineScopeIdentity:
     """ObjectState scope for the pipeline under one dataset scope."""
 
     scope_id: str
-    plate_scope: str
+    dataset_scope: str
 
     @classmethod
-    def from_plate_scope(cls, plate_scope: str) -> PipelineScopeIdentity:
-        if not plate_scope:
+    def from_dataset_scope(cls, dataset_scope: str) -> PipelineScopeIdentity:
+        if not dataset_scope:
             raise ValueError("Pipeline scope requires a non-empty plate scope.")
         return cls(
-            scope_id=ScopeKey(plate_scope).child(PIPELINE_SCOPE_SEGMENT),
-            plate_scope=plate_scope,
+            scope_id=ScopeKey(dataset_scope).child(PIPELINE_SCOPE_SEGMENT),
+            dataset_scope=dataset_scope,
         )
 
     @classmethod
     def from_scope_id(cls, scope_id: str) -> PipelineScopeIdentity:
         if not cls.matches(scope_id):
             raise ValueError(f"Invalid pipeline scope id: {scope_id!r}")
-        return cls(scope_id=scope_id, plate_scope=ScopeKey(scope_id).parent)
+        return cls(scope_id=scope_id, dataset_scope=ScopeKey(scope_id).parent)
 
     @classmethod
     def matches(cls, scope_id: str) -> bool:

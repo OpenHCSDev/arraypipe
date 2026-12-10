@@ -23,6 +23,7 @@ from arraypipe.session.compilation import (
     pipeline_fingerprint,
     run_blocking,
 )
+from arraypipe.session.session_state import SessionState
 from zmqruntime.execution import (
     CallbackExecutionStatusPollPolicy,
     ExecutionStatusPoller,
@@ -46,7 +47,7 @@ class SubmittedExecution:
 logger = logging.getLogger(__name__)
 
 
-class ExecutionSubmission:
+class ExecutionSubmission(SessionState):
     """Submits executions, records their ids and follows their status."""
 
     _poller: ClassVar[ExecutionStatusPoller] = ExecutionStatusPoller()

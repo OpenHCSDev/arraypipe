@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-class PlateStatusPresenter:
+class DatasetStatusPresenter:
     """Render deterministic dataset status text from non-runtime orchestrator flags."""
 
     @classmethod

@@ -30,6 +30,7 @@ from arraypipe.session.progress_notifications import (
     LiveMeasurementAvailableNotification,
     RuntimeArtifactAvailableNotification,
 )
+from arraypipe.session.session_state import SessionState
 from formbridge.services.interval_snapshot_poller import (
     CallbackIntervalSnapshotPollerPolicy,
     IntervalSnapshotPoller,
@@ -55,7 +56,7 @@ def execution_server_status_text(projection: ExecutionRuntimeProjection) -> str:
     )
 
 
-class ExecutionProgress:
+class ExecutionProgress(SessionState):
     """Owns progress registration, the runtime projection and server status."""
 
     def _start_progress(self, *, interval_seconds: float) -> None:

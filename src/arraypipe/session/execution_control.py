@@ -13,6 +13,7 @@ from arraypipe.execution.execution_state import (
 from arraypipe.execution.manager_execution_state import ManagerExecutionState
 from arraypipe.execution.orchestrator_states import OrchestratorExecFailed
 from arraypipe.execution.session_events import ErrorReported
+from arraypipe.session.session_state import SessionState
 from zmqruntime import EndpointShutdownMode
 from zmqruntime.shutdown import EndpointShutdownService
 
@@ -20,7 +21,7 @@ from zmqruntime.shutdown import EndpointShutdownService
 logger = logging.getLogger(__name__)
 
 
-class ExecutionControl:
+class ExecutionControl(SessionState):
     """Owns cancellation, failure terminalization and client teardown."""
 
     def _shutdown_service(self) -> EndpointShutdownService:
@@ -46,7 +47,7 @@ class ExecutionControl:
             # the error is the stop arriving, so its datasets end cancelled.
             self.cancel_active_datasets()
         else:
-            for scope_id in tuple(session.batch.active_plates):
+            for scope_id in tuple(session.batch.active_datasets):
                 session.batch.mark_terminal(scope_id, ExecutionFailed)
                 session.set_dataset_state(scope_id, OrchestratorExecFailed)
         session.execution_state = ManagerExecutionState.IDLE
@@ -90,7 +91,7 @@ class ExecutionControl:
 
     def cancel_active_datasets(self) -> None:
         session = self
-        for scope_id in session.batch.active_plates:
+        for scope_id in session.batch.active_datasets:
             session.finish_dataset_execution(
                 ExecutionCancelled.completion_payload(
                     execution_id=session.batch.execution_id(scope_id),

@@ -265,8 +265,8 @@ class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
         """Register source at the endpoint and project ephemeral source locally."""
 
 
-        request = request.admitted(self._path_policy)
-        endpoint = self._endpoint_for_connection(request.connection)
+        admitted: CustomFunctionRegistrationRequest = request.admitted(self._path_policy)
+        endpoint = self._endpoint_for_connection(admitted.connection)
         deadline = OperationDeadline.after_milliseconds(
             endpoint.control_timeout_ms,
             operation="custom function registration",
@@ -274,20 +274,22 @@ class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
         client = self._client_for(endpoint)
         destination = client.custom_function_registration_destination(
             CustomFunctionRegistrationDestinationRequest(
-                function_name=request.function_name
+                function_name=admitted.function_name
             ),
             operation_deadline=deadline,
         )
-        destination.require_request(request)
-        if request.persist:
+        destination.require_request(admitted)
+        if admitted.persist:
             assert_writable(destination.storage_dir)
             assert_writable(destination.source_file_path)
-        request = replace(request, server_identity=destination.server_identity)
+        bound: CustomFunctionRegistrationRequest = replace(
+            admitted, server_identity=destination.server_identity
+        )
         self.invalidate()
         self._config_provider = lambda: endpoint
         # Observe the existing future once, never inline-poll a cold warmup.
         handle = FunctionCatalogPreparationHandle(
-            request.connection, destination.server_identity
+            bound.connection, destination.server_identity
         )
         state = client.function_catalog_preparation(
             FunctionCatalogPreparationStatusRequest(handle),
@@ -298,26 +300,26 @@ class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
         deadline.remaining_seconds()
         try:
             result = client.register_custom_function(
-                request, operation_deadline=deadline
+                bound, operation_deadline=deadline
             )
             if result.errors:
-                if result.observation_handle != CustomFunctionRegistrationHandle.from_request(request):
+                if result.observation_handle != CustomFunctionRegistrationHandle.from_request(bound):
                     raise ValueError("Registration error returned a different observation owner.")
                 return result
-            destination.require_result(request, result)
+            destination.require_result(bound, result)
         except FunctionCatalogEndpointUnavailableError:
             # Native admission failed before the source-bearing exchange.
             raise
         except AgentFacingErrorMixin as error:
             return CustomFunctionRegistrationResult.uncertain_from_agent_error(
-                request, error.to_agent_error()
+                bound, error.to_agent_error()
             )
         except (OSError, TimeoutError, LookupError, RuntimeError, TypeError, ValueError) as error:
-            return CustomFunctionRegistrationResult.uncertain(request, error)
-        if not request.persist:
+            return CustomFunctionRegistrationResult.uncertain(bound, error)
+        if not bound.persist:
             try:
                 CustomFunctionManager(create_storage=False).register_from_code(
-                    request.source_code,
+                    bound.source_code,
                     persist=False,
                     clear_caches=False,
                     emit_signal=False,

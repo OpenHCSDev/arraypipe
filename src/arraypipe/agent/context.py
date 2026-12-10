@@ -6,6 +6,18 @@ from functools import cached_property
 
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.agent.profile import AgentProfile
+from arraypipe.agent.services.config_service import ConfigService
+from arraypipe.agent.services.endpoint_function_catalog_service import (
+    ZMQFunctionCatalogService,
+)
+from arraypipe.agent.services.endpoint_function_catalog_state import (
+    EndpointFunctionCatalogServiceABC,
+)
+from arraypipe.agent.services.function_catalog_service_base import (
+    FunctionCatalogServiceABC,
+)
+from arraypipe.agent.services.knowledge_base_service import KnowledgeBaseService
+from arraypipe.agent.services.runtime_server_service import RuntimeServerService
 from arraypipe.agent.session_access import AgentPathDatasetAccess
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
@@ -47,3 +59,35 @@ class AgentContext:
             main_thread=self.main_thread,
             dataset_access=AgentPathDatasetAccess(self.path_policy),
         )
+
+    def execution_endpoint(self) -> CheckoutZMQConfig:
+        """The execution server the function catalog talks to, read when the catalog is built.
+
+        The session's transport by default; an application with a GUI that
+        publishes its live endpoint overrides this.
+        """
+
+        return self.session_transport_config
+
+    @cached_property
+    def endpoint_function_catalog(self) -> EndpointFunctionCatalogServiceABC:
+        """The function catalog of the execution server at ``execution_endpoint()``."""
+
+        endpoint = self.execution_endpoint()
+        return ZMQFunctionCatalogService(lambda: endpoint, path_policy=self.path_policy)
+
+    @cached_property
+    def function_catalog(self) -> FunctionCatalogServiceABC:
+        return self.endpoint_function_catalog
+
+    @cached_property
+    def config_service(self) -> ConfigService:
+        return ConfigService()
+
+    @cached_property
+    def knowledge_base_service(self) -> KnowledgeBaseService:
+        return KnowledgeBaseService()
+
+    @cached_property
+    def runtime_server_service(self) -> RuntimeServerService:
+        return RuntimeServerService(path_policy=self.path_policy)

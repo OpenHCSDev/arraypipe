@@ -2,6 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
+from abc import ABC, abstractmethod
+from argparse import ArgumentParser, Namespace
+from collections.abc import Callable, Mapping
+from dataclasses import MISSING, dataclass, field
+from dataclasses import fields as dataclass_fields
+from enum import Enum
+from inspect import Parameter
+from inspect import signature as inspect_signature
+from math import isfinite
+from typing import Any, ClassVar, Self, get_type_hints
+
+from formbridge.contracts import AGENT_PARAMETER_DESCRIPTION_METADATA_KEY
+from python_introspect import to_jsonable
+
 from arraypipe.agent.authoring_context_declarations import AuthoringContextDeclaration
 from arraypipe.agent.capability_exposition import (
     AgentCapabilityExposition,
@@ -19,7 +35,7 @@ from arraypipe.agent.capability_transport import (
     AgentResultFamilyContract,
     CapabilityCliProjection,
     CapabilityTransportSemanticsABC,
-    _capability_attribute_name,
+    CapabilityWireName,
     _contract_schema_name,
     _keyword_parameter,
     _load_capability_extensions,
@@ -27,23 +43,8 @@ from arraypipe.agent.capability_transport import (
 )
 from arraypipe.agent.profile import AgentProfile
 from arraypipe.application import Application
-
-import asyncio
-import dataclasses
-from abc import ABC, abstractmethod
-from argparse import ArgumentParser, Namespace
-from collections.abc import Callable, Mapping
-from dataclasses import MISSING, dataclass, field, fields as dataclass_fields
-from enum import Enum
-from inspect import Parameter, signature as inspect_signature
-from math import isfinite
-from typing import ClassVar, Self, get_type_hints
-
 from arraypipe.registry import KeyedAutoRegistry
 from arraypipe.util.jsonable import Jsonable, JsonableTypeMeta
-from python_introspect import to_jsonable
-
-from formbridge.contracts import AGENT_PARAMETER_DESCRIPTION_METADATA_KEY
 
 
 class CapabilityMcpBinder(ABC):
@@ -59,6 +60,10 @@ class CapabilityMcpBinder(ABC):
 
     @abstractmethod
     def register_tool(self, declaration: type[AgentCapabilityDeclaration], invocation: AgentCapabilityInvocation) -> None:
+        ...
+
+    @abstractmethod
+    def server_health(self) -> object:
         ...
 
     @abstractmethod
@@ -161,6 +166,7 @@ class LocalCapabilitySurfaceProfile(KeyedAutoRegistry, registry_key="name"):
     """Registered local MCP surface policy over declared exposition metadata."""
 
     __registry__: ClassVar[dict[str, type[LocalCapabilitySurfaceProfile]]] = {}
+    name: ClassVar[str]
     title: ClassVar[str]
     distribution_base_extras: ClassVar[tuple[str, ...]] = ("mcp",)
 
@@ -228,7 +234,7 @@ class AgentCapabilityInvocation(ABC):
     allow_stale_server: ClassVar[bool] = False
 
     @abstractmethod
-    def execute(self, context: object, *arguments: object) -> object:
+    def execute(self, context: Any, *arguments: object) -> object:
         """Run the capability against its execution context."""
 
     def tool_parameters(
@@ -297,10 +303,10 @@ class AgentCapabilityInvocation(ABC):
 class AgentServiceInvocation(AgentCapabilityInvocation):
     """Execute one method of a service resolved from the agent context."""
 
-    service: Callable[[object], object]
+    service: Callable[[Any], Any]
     method: Callable[..., object]
 
-    def execute(self, context: object, *arguments: object) -> object:
+    def execute(self, context: Any, *arguments: object) -> object:
         return self.method(self.service(context), *arguments)
 
 
@@ -519,6 +525,7 @@ class AgentCapabilitySearchRequest:
     ) -> tuple[str, ...]:
         """Project text search input directly from one canonical capability."""
 
+        assert capability.name is not None
         return (
             capability.name,
             capability.title,
@@ -569,8 +576,13 @@ class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
         return cls.as_jsonable()
 
     def __init__(cls, name, bases, namespace, **kwargs) -> None:
+        if "name" in namespace:
+            raise TypeError(
+                f"{name} declares name; a capability declares wire_name "
+                "(ToolName or ResourceName) and the active application qualifies it."
+            )
         super().__init__(name, bases, namespace, **kwargs)
-        if cls.name is None:
+        if cls.wire_name is None:
             return
         try:
             invocation = cls.invocation
@@ -591,11 +603,11 @@ class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
             set(cls.transport_availability)
         ):
             raise ValueError(
-                f"Capability {cls.name!r} must declare distinct transports."
+                f"Capability {cls.wire_name.path!r} must declare distinct transports."
             )
         if cls.mutating is not bool(cls.side_effects):
             raise ValueError(
-                f"Capability {cls.name!r} must declare side_effects exactly when "
+                f"Capability {cls.wire_name.path!r} must declare side_effects exactly when "
                 "it is mutating."
             )
         if cls.progress_heartbeat_seconds is not None and (
@@ -603,6 +615,11 @@ class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
             or cls.progress_heartbeat_seconds <= 0
         ):
             raise ValueError("progress_heartbeat_seconds must be positive and finite.")
+
+    @property
+    def name(cls) -> str | None:
+        """The final MCP tool name or resource URI, under the active application."""
+        return None if cls.wire_name is None else cls.wire_name.qualified(Application.active())
 
     @property
     def kind(cls) -> CapabilityKind:
@@ -637,7 +654,7 @@ class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
 
 class AgentCapabilityDeclaration(
     KeyedAutoRegistry,
-    registry_key="name",
+    registry_key="wire_name",
     metaclass=AgentCapabilityDeclarationMeta,
 ):
     """Registered declaration for one agent-facing capability.
@@ -646,9 +663,10 @@ class AgentCapabilityDeclaration(
     CLI read it directly. Its execution shape is the declared ``invocation``.
     """
 
+    wire_name: ClassVar[CapabilityWireName | None]
     title: ClassVar[str]
 
-    __registry__: ClassVar[dict[str, type[AgentCapabilityDeclaration]]] = {}
+    __registry__: ClassVar[dict[CapabilityWireName, type[AgentCapabilityDeclaration]]] = {}
     description: ClassVar[str]
     service: ClassVar[str]
     cli_command: ClassVar[str | None] = None
@@ -723,9 +741,15 @@ class AgentCapabilityDeclaration(
         }
 
     @classmethod
+    def matches_attribute(cls, attribute: str) -> bool:
+        """Return whether this declaration owns the given namespace attribute."""
+        return cls.wire_name is not None and cls.wire_name.attribute == attribute
+
+    @classmethod
     def compact_summary(cls) -> AgentCapabilitySummary:
         """Project task-routing metadata at the canonical capability owner."""
 
+        assert cls.name is not None
         exposition = cls.exposition
         return AgentCapabilitySummary(
             name=cls.name,
@@ -848,7 +872,7 @@ class AgentCapabilityNamespace:
     def __getattr__(self, name: str) -> type[AgentCapabilityDeclaration]:
         """Resolve one generated attribute name to its declaration."""
         for declaration in agent_capability_declarations():
-            if _capability_attribute_name(declaration.name) == name:
+            if declaration.matches_attribute(name):
                 return declaration
         raise AttributeError(
             f"Unknown {Application.active().display_name} agent capability attribute: {name}"

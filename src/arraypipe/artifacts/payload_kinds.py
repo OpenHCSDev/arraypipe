@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
+from arraypipe.measurements.measurement_declarations import MeasurementFeatureOwner
 from arraypipe.measurements.measurement_row_materialization import measurement_rows_with_source_provenance
 from arraypipe.measurements.measurement_table_joins import (
     join_measurement_tables,
@@ -523,6 +524,10 @@ class ImageArtifactType(ImagePayloadArtifactKind):
             raise ValueError(f'{owner.module_name} stack-broadcast input {spec.ref()!r} cannot align to its declared source {broadcast_source_ref!r}.')
         return cast(RuntimeCallableArgument, RuntimeSliceProjection.value_for_slice(value, RuntimePlaneAxisValueProjection.from_selected_plane(axis=RuntimeSlicePlaneAxis, plane_index=selected_indices[0], axis_size=slice_count)))
 
+    @classmethod
+    def check_artifact_kind(cls) -> None:
+        pass
+
 
 class RuntimeParameterTypesArtifactType(ArtifactType):
     """Shared runtime_parameter_types override beneath ArtifactType."""
@@ -1009,6 +1014,15 @@ class MeasurementsArtifactType(NominalPayloadKind, MeasurementBearingArtifactTyp
     def handle_declared_measurement_input_records(cls, records, match_group: bool, owner, storage_plan) -> None:
         records.extend(owner.artifact_input_records(storage_plan.name, MeasurementsArtifactType) if match_group else owner._artifact_input(storage_plan.name, MeasurementsArtifactType).all_records(owner.request.context.runtime_value_store))
 
+    @classmethod
+    def for_is_measurement_artifact_measurement_refs[T](cls, ref: T) -> tuple[T, ...]:
+        return (ref,)
+
+    @classmethod
+    def for_is_measurement_artifact_post_init(cls, owner) -> None:
+        if not issubclass(owner.measurement_feature_owner, MeasurementFeatureOwner):
+            raise TypeError('ArtifactSpec.measurement_feature_owner requires a MeasurementFeatureOwner type on a measurements artifact.')
+
 
 class ObjectLineageArtifactType(
     NominalPayloadKind,
@@ -1043,6 +1057,10 @@ class RelationshipsArtifactType(DatabaseExportableInputArtifactKind, ObjectLinea
     @classmethod
     def handle_relationship_distance_measurements_apply(cls, declarations):
         return declarations[0].projects_parent_child_measurements()
+
+    @classmethod
+    def answer_is_relationship_artifact[T](cls, ref: T) -> tuple[T, ...]:
+        return (ref,)
 
 
 class TableArtifactType(ArtifactType):

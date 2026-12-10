@@ -78,7 +78,7 @@ class GridDimensionsMetadataArtifactProvider(MetadataArtifactProvider):
 
     @classmethod
     def supports_handler(cls, handler: MetadataHandler) -> bool:
-        return isinstance(handler, ImageMetadataHandler)
+        return handler.handle_supports_handler()
 
     def resolve(
         self,
@@ -96,7 +96,7 @@ class PixelSizeMetadataArtifactProvider(MetadataArtifactProvider):
 
     @classmethod
     def supports_handler(cls, handler: MetadataHandler) -> bool:
-        return isinstance(handler, ImageMetadataHandler)
+        return handler.handle_supports_handler_for_pixel_size_metadata_artifact_provider()
 
     def resolve(
         self,
@@ -270,6 +270,14 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         workspace_handler.invalidate_metadata_cache()
         return (self, workspace_handler), workspace_handler
 
+    def handle_supports_handler(self) -> bool:
+        """Dispatch behavior for supports_handler."""
+        return False
+
+    def handle_supports_handler_for_pixel_size_metadata_artifact_provider(self) -> bool:
+        """Dispatch behavior for supports_handler."""
+        return False
+
 
 class ImageMetadataHandler(MetadataHandler):
     """Metadata of a dataset made of image files: grid layout, pixel calibration and files."""
@@ -380,6 +388,12 @@ class ImageMetadataHandler(MetadataHandler):
         Subclasses list their format's files; the base class
         must not infer another source's workspace metadata layout.
         """
+
+    def handle_supports_handler(self) -> bool:
+        return True
+
+    def handle_supports_handler_for_pixel_size_metadata_artifact_provider(self) -> bool:
+        return True
 
 
 class GetPixelSizeMetadataHandler(ImageMetadataHandler):

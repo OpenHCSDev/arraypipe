@@ -546,7 +546,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
     # -- pipelines ------------------------------------------------------------
 
     def pipeline_steps(self, scope_id: str) -> list[FunctionStep]:
-        return PipelineObjectStateBinding.steps_for_plate(scope_id)
+        return PipelineObjectStateBinding.steps_for_dataset(scope_id)
 
     @staticmethod
     def step_scope_id(scope_id: str, step: FunctionStep) -> str:
@@ -557,10 +557,10 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
 
         self.require_definition_mutation_allowed(scope_id)
         self.apply_dataset_configs({scope_id: document.pipeline_config})
-        PipelineObjectStateBinding.update_plate_steps(
+        PipelineObjectStateBinding.update_dataset_steps(
             scope_id, list(document.pipeline_steps)
         )
-        PipelineObjectStateBinding.commit_plate_state(scope_id)
+        PipelineObjectStateBinding.commit_dataset_state(scope_id)
         self.pipeline_changed(scope_id)
         self.publish(
             StatusReported(f"Pipeline updated with {len(document.pipeline_steps)} steps")
@@ -593,7 +593,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         label = f"add step {edited_step.name}"
         with ObjectStateRegistry.atomic(label):
             ScopeTokenService.transfer_token(scope_id, staged_step, edited_step)
-            PipelineObjectStateBinding.update_plate_steps(
+            PipelineObjectStateBinding.update_dataset_steps(
                 scope_id, [*self.pipeline_steps(scope_id), edited_step]
             )
             ObjectStateRegistry.record_snapshot(label, staged_scope_id)
@@ -607,7 +607,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         edited_step: FunctionStep,
     ) -> None:
         self.require_definition_mutation_allowed(scope_id)
-        PipelineObjectStateBinding.replace_plate_step(scope_id, current_step, edited_step)
+        PipelineObjectStateBinding.replace_dataset_step(scope_id, current_step, edited_step)
         self.pipeline_changed(scope_id)
         self.publish(StatusReported(f"Updated step: {edited_step.name}"))
 
@@ -615,7 +615,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         self.require_definition_mutation_allowed(scope_id)
         steps = self.pipeline_steps(scope_id)
         steps.insert(to_index, steps.pop(from_index))
-        PipelineObjectStateBinding.update_plate_steps(scope_id, steps)
+        PipelineObjectStateBinding.update_dataset_steps(scope_id, steps)
         ObjectStateRegistry.record_snapshot("reorder steps", scope_id=scope_id)
         self.pipeline_changed(scope_id)
 
@@ -632,7 +632,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
             for step in new_steps:
                 ScopeTokenService.ensure_token(scope_id, step)
             steps[index:index] = new_steps
-            PipelineObjectStateBinding.update_plate_steps(scope_id, steps)
+            PipelineObjectStateBinding.update_dataset_steps(scope_id, steps)
         self.pipeline_changed(scope_id)
 
     def delete_steps(self, scope_id: str, step_scope_ids: Iterable[str]) -> None:
@@ -644,14 +644,14 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         with ObjectStateRegistry.atomic(f"delete steps {', '.join(names)}"):
             for step_scope_id in doomed:
                 ObjectStateRegistry.unregister_scope_and_descendants(step_scope_id)
-            PipelineObjectStateBinding.update_plate_steps(scope_id, kept)
+            PipelineObjectStateBinding.update_dataset_steps(scope_id, kept)
         self.pipeline_changed(scope_id)
 
     def set_pipeline(self, scope_id: str, steps: list[FunctionStep]) -> None:
         """Replace one dataset's pipeline steps."""
 
         self.require_definition_mutation_allowed(scope_id)
-        PipelineObjectStateBinding.update_plate_steps(scope_id, list(steps))
+        PipelineObjectStateBinding.update_dataset_steps(scope_id, list(steps))
         self.pipeline_changed(scope_id)
 
     def pipeline_changed(self, scope_id: str) -> None:
@@ -692,7 +692,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         if steps is not None:
             if not steps:
                 raise RuntimeError(f"Pipeline import produced no steps for {scope_id}.")
-            PipelineObjectStateBinding.update_plate_steps(scope_id, list(steps))
+            PipelineObjectStateBinding.update_dataset_steps(scope_id, list(steps))
             self.publish(
                 StatusReported(
                     f"Imported {len(steps)} step(s) for {self.dataset_name(scope_id)}"
@@ -800,7 +800,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         self.publish(DatasetsChanged())
 
     def clear_execution_tracking(self, scope_id: str) -> None:
-        execution_id = self.batch.remove_plate(scope_id)
+        execution_id = self.batch.remove_dataset(scope_id)
         if execution_id:
             self.clear_execution_progress(execution_id)
 
@@ -946,7 +946,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
     # -- run ------------------------------------------------------------------
 
     def require_execution_allowed(self, scope_ids: Iterable[str]) -> None:
-        if self.execution_state.busy or self.batch.active_plates:
+        if self.execution_state.busy or self.batch.active_datasets:
             raise RuntimeError("An execution batch is already active.")
         for scope_id in scope_ids:
             self.require_definition_mutation_allowed(scope_id)
@@ -1297,7 +1297,7 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         return DebugSessionProjectionContext(
             target=DebugSessionTargetState(
                 current_dataset_scope_id=scope_id,
-                pipeline_scope_id=PipelineScopeIdentity.from_plate_scope(scope_id).scope_id,
+                pipeline_scope_id=PipelineScopeIdentity.from_dataset_scope(scope_id).scope_id,
                 initialized=self.is_initialized(scope_id),
                 compiled=scope_id in self.compiled,
                 terminal_status=(

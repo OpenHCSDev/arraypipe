@@ -30,7 +30,7 @@ class ExecutionBatchMember(ABC):
         """Current row activity, distinct from this member's batch outcome."""
 
     @abstractmethod
-    def active_plate_paths(self, plate_path: str) -> tuple[str, ...]:
+    def active_dataset_paths(self, plate_path: str) -> tuple[str, ...]:
         """Yield ``(plate_path,)`` when active, else ``()``."""
 
     def with_execution(self, execution_id: str) -> ExecutionBatchMember:
@@ -67,7 +67,7 @@ class ActiveExecutionBatchMember(ExecutionBatchMember):
     def current_terminal_status(self) -> type[TerminalExecutionStatus] | None:
         return None
 
-    def active_plate_paths(self, plate_path: str) -> tuple[str, ...]:
+    def active_dataset_paths(self, plate_path: str) -> tuple[str, ...]:
         return (plate_path,)
 
     def supersede(self) -> ExecutionBatchMember:
@@ -91,7 +91,7 @@ class TerminatedExecutionBatchMember(ExecutionBatchMember):
     def current_terminal_status(self) -> type[TerminalExecutionStatus] | None:
         return None if self.superseded else self.terminal_status
 
-    def active_plate_paths(self, plate_path: str) -> tuple[str, ...]:
+    def active_dataset_paths(self, plate_path: str) -> tuple[str, ...]:
         del plate_path
         return ()
 
@@ -134,16 +134,16 @@ class ExecutionBatchRuntime:
 
     def is_active(self, plate_path: str) -> bool:
         member = self._members_by_plate.get(plate_path)
-        return member is not None and bool(member.active_plate_paths(plate_path))
+        return member is not None and bool(member.active_dataset_paths(plate_path))
 
     @property
-    def active_plates(self) -> tuple[str, ...]:
+    def active_datasets(self) -> tuple[str, ...]:
         """Derive active members from batch membership and terminal outcomes."""
 
         return tuple(
             active_path
             for plate_path, member in self._members_by_plate.items()
-            for active_path in member.active_plate_paths(plate_path)
+            for active_path in member.active_dataset_paths(plate_path)
         )
 
     def terminal_status(self, plate_path: str) -> type[TerminalExecutionStatus] | None:
@@ -172,7 +172,7 @@ class ExecutionBatchRuntime:
         self._members_by_plate[plate_path] = member.without_execution()
         return member.execution_id
 
-    def remove_plate(self, plate_path: str) -> str | None:
+    def remove_dataset(self, plate_path: str) -> str | None:
         """Remove one dataset and every execution fact owned for it."""
 
         member = self._members_by_plate.pop(plate_path, None)

@@ -47,7 +47,7 @@ class ExecutionControl(SessionState):
             # the error is the stop arriving, so its datasets end cancelled.
             self.cancel_active_datasets()
         else:
-            for scope_id in tuple(session.batch.active_plates):
+            for scope_id in tuple(session.batch.active_datasets):
                 session.batch.mark_terminal(scope_id, ExecutionFailed)
                 session.set_dataset_state(scope_id, OrchestratorExecFailed)
         session.execution_state = ManagerExecutionState.IDLE
@@ -91,7 +91,7 @@ class ExecutionControl(SessionState):
 
     def cancel_active_datasets(self) -> None:
         session = self
-        for scope_id in session.batch.active_plates:
+        for scope_id in session.batch.active_datasets:
             session.finish_dataset_execution(
                 ExecutionCancelled.completion_payload(
                     execution_id=session.batch.execution_id(scope_id),

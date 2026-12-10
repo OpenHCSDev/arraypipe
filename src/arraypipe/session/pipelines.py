@@ -58,13 +58,13 @@ class PipelineObjectStateBinding:
             )
 
     @property
-    def _plate_scope(self) -> str:
+    def _dataset_scope(self) -> str:
         """Return the logical dataset scope owning this editor ObjectState."""
 
-        return PipelineScopeIdentity.from_scope_id(self.state.scope_id).plate_scope
+        return PipelineScopeIdentity.from_scope_id(self.state.scope_id).dataset_scope
 
     @classmethod
-    def _for_plate(
+    def _for_dataset(
         cls,
         plate_path: str,
         *,
@@ -75,7 +75,7 @@ class PipelineObjectStateBinding:
         if not plate_path:
             raise ValueError("Pipeline editor state requires a non-empty dataset path.")
 
-        pipeline_scope = PipelineScopeIdentity.from_plate_scope(plate_path).scope_id
+        pipeline_scope = PipelineScopeIdentity.from_dataset_scope(plate_path).scope_id
         state = ObjectStateRegistry.get_by_scope(pipeline_scope)
         if state is None:
             identity = DatasetScope.parse(plate_path)
@@ -93,23 +93,23 @@ class PipelineObjectStateBinding:
         return cls(state)
 
     @classmethod
-    def steps_for_plate(cls, plate_path: str) -> list[FunctionStep]:
+    def steps_for_dataset(cls, plate_path: str) -> list[FunctionStep]:
         """Return FunctionSteps reconstructed from one editor's child states."""
 
-        return cls._for_plate(plate_path)._steps()
+        return cls._for_dataset(plate_path)._steps()
 
     @classmethod
-    def update_plate_steps(
+    def update_dataset_steps(
         cls,
         plate_path: str,
         steps: list[FunctionStep],
     ) -> None:
         """Synchronize one dataset's authoritative complete step declaration."""
 
-        cls._for_plate(plate_path, register=False)._synchronize_steps(steps)
+        cls._for_dataset(plate_path, register=False)._synchronize_steps(steps)
 
     @classmethod
-    def replace_plate_step(
+    def replace_dataset_step(
         cls,
         plate_path: str,
         current_step: FunctionStep,
@@ -122,7 +122,7 @@ class PipelineObjectStateBinding:
             FunctionStep,
         ):
             raise TypeError("Pipeline step replacement requires FunctionStep values.")
-        binding = cls._for_plate(plate_path, register=False)
+        binding = cls._for_dataset(plate_path, register=False)
         steps = binding._steps()
         for index, step in enumerate(steps):
             if step is not current_step and not ScopeTokenService.same_object_token(
@@ -148,7 +148,7 @@ class PipelineObjectStateBinding:
 
         if not isinstance(step, FunctionStep):
             raise TypeError("A staged pipeline step must be a FunctionStep.")
-        binding = cls._for_plate(plate_path)
+        binding = cls._for_dataset(plate_path)
         ScopeTokenService.ensure_token(plate_path, step)
         scope_id = ScopeTokenService.build_scope_id(plate_path, step)
         if scope_id in binding._editor_state().step_scope_ids:
@@ -167,7 +167,7 @@ class PipelineObjectStateBinding:
     def discard_staged_step(cls, plate_path: str, scope_id: str) -> None:
         """Unregister a staged step while preserving the committed declaration."""
 
-        binding = cls._for_plate(plate_path)
+        binding = cls._for_dataset(plate_path)
         if scope_id in binding._editor_state().step_scope_ids:
             raise ValueError(f"Pipeline step {scope_id!r} is already committed.")
         ObjectStateRegistry.unregister_scope_and_descendants(
@@ -176,10 +176,10 @@ class PipelineObjectStateBinding:
         )
 
     @classmethod
-    def commit_plate_state(cls, plate_path: str) -> None:
+    def commit_dataset_state(cls, plate_path: str) -> None:
         """Advance the saved baseline for one editor's exact active state tree."""
 
-        binding = cls._for_plate(plate_path)
+        binding = cls._for_dataset(plate_path)
         active_states: list[ObjectState] = [binding.state]
         for step_scope_id in binding._editor_state().step_scope_ids:
             step_state = ObjectStateRegistry.get_by_scope(step_scope_id)
@@ -204,13 +204,13 @@ class PipelineObjectStateBinding:
             state.mark_saved()
 
     @classmethod
-    def editor_state_for_plate(
+    def editor_state_for_dataset(
         cls,
         plate_path: str,
     ) -> PipelineEditorStateRoot:
         """Return GUI-only text and child-scope state for one dataset."""
 
-        return cls._for_plate(plate_path)._editor_state()
+        return cls._for_dataset(plate_path)._editor_state()
 
     @classmethod
     def update_editor_text(
@@ -222,7 +222,7 @@ class PipelineObjectStateBinding:
     ) -> None:
         """Replace editor display text without touching executable step state."""
 
-        binding = cls._for_plate(plate_path)
+        binding = cls._for_dataset(plate_path)
         editor_state = binding._editor_state()
         binding.state.update_object_instance(
             PipelineEditorStateRoot(
@@ -233,7 +233,7 @@ class PipelineObjectStateBinding:
         )
 
     @classmethod
-    def registered_plate_steps(cls) -> dict[str, list[FunctionStep]]:
+    def registered_dataset_steps(cls) -> dict[str, list[FunctionStep]]:
         """Return visible dataset step lists from the shared ObjectState registry."""
 
         root_state = ObjectStateRegistry.get_by_scope(DATASET_LIST_SCOPE_ID)
@@ -242,7 +242,7 @@ class PipelineObjectStateBinding:
 
         result: dict[str, list[FunctionStep]] = {}
         for plate_path in dataset_scope_ids(root_state):
-            result[plate_path] = cls.steps_for_plate(plate_path)
+            result[plate_path] = cls.steps_for_dataset(plate_path)
         return result
 
     def _synchronize_steps(self, steps: list[FunctionStep]) -> None:
@@ -272,7 +272,7 @@ class PipelineObjectStateBinding:
             previous_tokens.append(token.raw)
 
         generator = ScopeTokenService.get_generator(
-            self._plate_scope,
+            self._dataset_scope,
             FunctionStep.__name__.lower(),
         )
         generator.seed_from_tokens(previous_tokens)
@@ -288,13 +288,13 @@ class PipelineObjectStateBinding:
             token_factory=generator.ensure,
         )
         for step, token in zip(steps, step_tokens):
-            ScopeTokenService.adopt_token(self._plate_scope, step, token)
+            ScopeTokenService.adopt_token(self._dataset_scope, step, token)
 
         step_scope_ids: list[str] = []
         to_register: list[ObjectState] = []
-        parent_state = ObjectStateRegistry.get_by_scope(self._plate_scope)
+        parent_state = ObjectStateRegistry.get_by_scope(self._dataset_scope)
         for step in steps:
-            scope_id = ScopeTokenService.build_scope_id(self._plate_scope, step)
+            scope_id = ScopeTokenService.build_scope_id(self._dataset_scope, step)
             step_scope_ids.append(scope_id)
             _step_state, states = self._collect_step_registration_states(
                 step=step,

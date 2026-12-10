@@ -49,7 +49,7 @@ class StepEditorScope:
     """Parsed identity for a step/function editor scope."""
 
     scope_id: str
-    plate_scope: str
+    dataset_scope: str
     step_scope_id: str
     step_token: FunctionStepScopeToken
     child_scope_id: str | None
@@ -73,7 +73,7 @@ class StepEditorScope:
         child_segments = segments[step_token_index + 1 :]
         return cls.classified(
             scope_id=scope_id,
-            plate_scope=ScopeKey.of(*segments[:step_token_index]),
+            dataset_scope=ScopeKey.of(*segments[:step_token_index]),
             step_scope_id=ScopeKey.of(*segments[: step_token_index + 1]),
             step_token=step_token,
             child_scope_id=ScopeKey.of(*child_segments) if child_segments else None,
@@ -111,11 +111,11 @@ class StepEditorScope:
         return None
 
     @classmethod
-    def classified(cls, scope_id: str, plate_scope: str, step_scope_id: str, step_token: FunctionStepScopeToken, child_scope_id: str | None) -> StepEditorScope:
+    def classified(cls, scope_id: str, dataset_scope: str, step_scope_id: str, step_token: FunctionStepScopeToken, child_scope_id: str | None) -> StepEditorScope:
         return (
-            IsFunctionScopeStepEditorScope(scope_id=scope_id, plate_scope=plate_scope, step_scope_id=step_scope_id, step_token=step_token, child_scope_id=child_scope_id)
+            IsFunctionScopeStepEditorScope(scope_id=scope_id, dataset_scope=dataset_scope, step_scope_id=step_scope_id, step_token=step_token, child_scope_id=child_scope_id)
             if child_scope_id is not None
-            else cls(scope_id=scope_id, plate_scope=plate_scope, step_scope_id=step_scope_id, step_token=step_token, child_scope_id=child_scope_id)
+            else cls(scope_id=scope_id, dataset_scope=dataset_scope, step_scope_id=step_scope_id, step_token=step_token, child_scope_id=child_scope_id)
         )
 
     @staticmethod
@@ -137,7 +137,7 @@ class StepEditorScope:
         step = self.function_step_at_scope(self.step_scope_id, ObjectStateRegistry)
         if step is not None:
             return step
-        return owner._find_step_by_scope_id(self.plate_scope, self.step_scope_id)
+        return owner._find_step_by_scope_id(self.dataset_scope, self.step_scope_id)
 
     def function_scope_parts(self) -> tuple[str, str] | None:
         """Return (step_scope_id, function_token) when this scope targets a direct function."""
@@ -167,7 +167,7 @@ class IsFunctionScopeStepEditorScope(StepEditorScope):
         step = self.function_step_at_scope(self.step_scope_id, ObjectStateRegistry)
         if step is not None:
             return step
-        return owner._find_step_by_scope_id(self.plate_scope, self.step_scope_id)
+        return owner._find_step_by_scope_id(self.dataset_scope, self.step_scope_id)
 
     def function_scope_parts(self) -> tuple[str, str] | None:
         if ScopeKey(self.child_scope_id).depth == 1:
@@ -175,6 +175,6 @@ class IsFunctionScopeStepEditorScope(StepEditorScope):
         return None
 
 
-def build_step_scope_id(plate_scope: str, step: FunctionStep) -> str:
+def build_step_scope_id(dataset_scope: str, step: FunctionStep) -> str:
     """Build the ObjectState scope for a FunctionStep under a logical dataset scope."""
-    return ScopeTokenService.build_scope_id(plate_scope, step)
+    return ScopeTokenService.build_scope_id(dataset_scope, step)

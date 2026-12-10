@@ -44,6 +44,11 @@ class AgentContext:
         self.session_transport_config = session_transport_config
         self.main_thread: MainThread = CallerThread()
 
+    @classmethod
+    def coerce_optional(cls, candidate: object) -> AgentContext | None:
+        """Return ``candidate`` when it is an AgentContext, else None (for test doubles)."""
+        return candidate if isinstance(candidate, cls) else None
+
     def bind_main_thread(self, main_thread: MainThread) -> None:
         """Where the session runs work that touches ObjectState (the MCP main thread)."""
 

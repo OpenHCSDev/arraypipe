@@ -299,6 +299,15 @@ Order: untie the shared pins (application, function-catalog client), then move t
   - `openhcs.mcp.bootstrap` imports only `openhcs.agent.capabilities` (68 transitive), with 11 downstream users including the desktop installers and the MCPB package.
   - Order:
     1. Split `capabilities.py` by service group, so the kernel group (registry, session, runtime server, function catalog, config, pipeline authoring, knowledge, execution session) imports no OpenHCS module.
+       - Measured on OpenHCS `#1579` (by AST, references followed through the base classes): 59 of `capabilities.py`'s 79 classes depend on no OpenHCS type.
+         - The kernel classes cover the surface profiles, invocations, discovery/registry, function catalog, knowledge, config, runtime server, debug, and session/status.
+         - The 20 that stay use plate, viewer, architecture, authoring-context, pipeline-DTO or session-view types.
+         - 20 lines of product wording in the kernel classes read `Application.active().display_name`, as `tool_name` already does at class creation.
+       - The kernel capabilities read 6 context services:
+         - `config_service`, `knowledge_base_service` and `runtime_server_service` are kernel types and move to the kernel `AgentContext` as they are.
+         - `function_catalog` and `endpoint_function_catalog` move behind one `AgentContext.execution_endpoint()` hook. Its kernel default is `session_transport_config`; `OpenHCSAgentContext` overrides it with the GUI's cached endpoint, read at first use as today. The hosted context keeps its in-process catalog override.
+         - `server_health` comes from the server's tool context, not `AgentContext`.
+       - Proof: the MCP surface (113 tools, 3 resources) is byte-identical, and the trainapp profile lists the kernel capabilities.
     2. The service context's OpenHCS members move onto `OpenHCSAgentContext` (step 3's `cached_property` services).
     3. Server and bootstrap move.
     4. trainapp gets a server with the kernel's capabilities only.

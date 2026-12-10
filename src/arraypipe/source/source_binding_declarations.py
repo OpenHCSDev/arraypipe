@@ -172,7 +172,7 @@ class SourceBindingDeclarationsMixin:
     def requires_pipeline_start_resolution(self) -> bool:
         """Whether any declaration resolves from the pipeline-start universe."""
         return any(
-            binding.origin.handle_requires_pipeline_start_resolution()
+            binding.origin.handle_requires_pipeline_start_resolution
             for binding in self.binding_declarations
         )
 
@@ -420,21 +420,6 @@ class SourceBindingDeclarationsMixin:
             binding.input_spec().ref()
             for spec in specs
             for binding in source_bindings(spec, frozenset())
-        )
-
-    def for_artifact_specs(
-        self,
-        specs: Iterable[ArtifactSpec],
-        available_artifacts: ArtifactSpecCollection,
-    ) -> Self:
-        """Project these declarations through exact artifact lineage."""
-
-        return replace(
-            self,
-            bindings=self.bindings_for_artifact_specs(
-                specs,
-                available_artifacts,
-            ),
         )
 
     def runtime_variable_components_for_artifact_specs(

@@ -184,15 +184,6 @@ class MeasurementAxisValueProjection:
             dtype=bool,
         )
 
-    def table_source_provenance(
-        self,
-        table: MeasurementTable,
-    ) -> SourceImageProvenance:
-        """Return source provenance after applying this table-axis projection."""
-        return self.axis.project_source_provenance(
-            table.source_provenance, self.value
-        )
-
     def value_is_present(self, value: object) -> bool:
         """Return whether an axis value declares a concrete row domain."""
         return measurement_axis_integer_value(value, self.axis) is not None

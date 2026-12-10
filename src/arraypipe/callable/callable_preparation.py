@@ -7,10 +7,7 @@ from collections.abc import Callable, Hashable, Iterable, Iterator
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
-from arraypipe.callable.callable_contract import (
-    CallableContract,
-    CallableProjection,
-)
+from arraypipe.callable.callable_contract import CallableProjection
 from arraypipe.callable.callable_declared_fields import DeclaredCallable
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.callable.processing_preparation import (
@@ -189,10 +186,6 @@ class CallablePreparation:
         for target in CallableProjection.from_callable(resolved).prepare_targets():
             CallablePreparation.from_callable(target).prepare()
         return resolved
-
-    def prepared_contract(self) -> CallableContract:
-        """The declared contract, read after this callable's targets are prepared."""
-        return self.projection.contract_of(self.prepared_callable())
 
     @classmethod
     def prepare_for_serving(

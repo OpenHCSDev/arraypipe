@@ -37,10 +37,7 @@ class InputSource(ABC, metaclass=AutoRegisterMeta):
     name: ClassVar[str | None] = None
     stage_label: ClassVar[str]
 
-    @classmethod
-    def handle_lower_module_batch(cls) -> bool:
-        """Dispatch behavior for _lower_module_batch."""
-        return False
+    handle_lower_module_batch: ClassVar[bool] = False
 
     @classmethod
     @abstractmethod
@@ -119,9 +116,7 @@ class ReadPreviousStep(InputSource):
     name = "previous"
     stage_label = "PREVIOUS_STEP"
 
-    @classmethod
-    def handle_lower_module_batch(cls) -> bool:
-        return True
+    handle_lower_module_batch = True
 
     @classmethod
     def combine_with(cls, other: type[InputSource]) -> type[InputSource]:

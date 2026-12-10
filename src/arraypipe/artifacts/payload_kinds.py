@@ -482,17 +482,13 @@ class ImageArtifactType(ImagePayloadArtifactKind):
     def handle_artifact_contract_outputs(cls, sidecar, declared) -> None:
         declared.append(sidecar)
 
-    @classmethod
-    def handle_bind_parameters(cls) -> bool:
-        return False
+    handle_bind_parameters = False
 
     @classmethod
     def handle_is_image_payload(cls) -> bool:
         return True
 
-    @classmethod
-    def handle_validate_artifact_input_parameter_bindings(cls) -> bool:
-        return False
+    handle_validate_artifact_input_parameter_bindings = False
 
     @classmethod
     def handle_runtime_value(cls, spec, edge, owner, for_parameter: bool, RuntimeCallableArgument):
@@ -701,9 +697,7 @@ class ObjectLabelsArtifactType(
     def attach_output_relations(cls, output, relations):
         return replace(output, relations=(*output.relations, *relations))
 
-    @classmethod
-    def handle_finalize_artifact_contract_outputs(cls) -> bool:
-        return True
+    handle_finalize_artifact_contract_outputs = True
 
     @classmethod
     def handle_runtime_value(cls, spec, edge, owner, for_parameter: bool, RuntimeCallableArgument):

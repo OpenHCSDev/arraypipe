@@ -352,7 +352,7 @@ class CompiledSourceUniversePlan:
         uses_pipeline_start_binding_origin = (
             source_binding_plan.has_primary_content
             and any(
-                binding.origin.handle_from_source_binding_plan()
+                binding.origin.handle_from_source_binding_plan
                 for binding in source_binding_plan.bindings
             )
         )

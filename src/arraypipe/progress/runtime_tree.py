@@ -352,7 +352,7 @@ class RuntimeTreeProjectionBuilder:
 
         worker_nodes: List[RuntimeTreeNode] = []
         execution_started = any(
-            event.stream.handle_build_worker_children() for event in events
+            event.stream.handle_build_worker_children for event in events
         )
         for worker_slot, axis_ids in sorted(assignments.items()):
             partition_nodes = [

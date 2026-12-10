@@ -39,7 +39,7 @@ def object_measurement_feature_requires_sparse_boundary_object_count_stability(
         key
     )
     if provider_marker_types and any(
-        marker_type.requires_sparse_boundary_object_count_stability()
+        marker_type.requires_sparse_boundary_object_count_stability
         for marker_type in provider_marker_types
     ):
         return True

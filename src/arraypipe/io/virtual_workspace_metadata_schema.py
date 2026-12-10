@@ -150,11 +150,8 @@ class VirtualWorkspaceMapping:
     def has_entries(self) -> bool:
         return bool(self.entries)
 
-    def source_ref_for(self, virtual_path: str) -> SourcePixelRef | None:
-        return self.entries.get(virtual_path)
-
     def require_source_ref(self, virtual_path: str) -> SourcePixelRef:
-        source_ref = self.source_ref_for(virtual_path)
+        source_ref = self.entries.get(virtual_path)
         if source_ref is None:
             raise ValueError(
                 "OpenHCS workspace metadata is missing a source mapping for "
@@ -187,5 +184,3 @@ class VirtualWorkspaceChannelLabels:
         return cls(MappingProxyType(entries))
 
 
-    def label_for(self, channel_value: SourceMetadataScalar) -> str | None:
-        return self.entries.get(str(channel_value))

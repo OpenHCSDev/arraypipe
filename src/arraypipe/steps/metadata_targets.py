@@ -347,7 +347,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
         projection_paths = []
         for saved_artifact in self.artifact_materializations:
             materialization = saved_artifact.materialization
-            for output in saved_artifact.outputs_for_backend(self.backend):
+            for output in saved_artifact.outputs_by_backend.get(self.backend, ()):
                 if not ImageFileFormat.is_image_path(output.path) or Path(
                     output.path
                 ).parent != Path(self.output_dir):
@@ -586,7 +586,7 @@ class RuntimeArtifactMetadataTarget(WorkspaceMetadataTarget):
         directories = dict.fromkeys(
             Path(output.path).parent
             for materialization in self.artifact_materializations
-            for output in materialization.outputs_for_backend(self.backend)
+            for output in materialization.outputs_by_backend.get(self.backend, ())
             if context.filemanager.exists(output.path, self.backend)
         )
         return tuple(self.for_directory(directory) for directory in directories)

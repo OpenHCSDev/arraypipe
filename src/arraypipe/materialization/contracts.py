@@ -431,7 +431,7 @@ class MaterializationSpec(ArtifactMaterializationPayload):
     def uses_source_identity_filename(self) -> bool:
         """Return whether this spec materializes files by source identity."""
         return any(
-            output_options.filename_identity.handle_uses_source_identity_filename()
+            output_options.filename_identity.handle_uses_source_identity_filename
             for output_options in self.outputs
         )
 

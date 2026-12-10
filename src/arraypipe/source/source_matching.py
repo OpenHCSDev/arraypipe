@@ -109,24 +109,6 @@ class SourceImageSetIdentityPolicy:
             if self.is_identity_component(component)
         )
 
-    @classmethod
-    def from_plane_member_fields(
-        cls,
-        fields: frozenset[str],
-    ) -> SourceImageSetIdentityPolicy:
-        """Return the exact image-plane membership declared by the step stack."""
-
-        plane_member_components: set[type[Axis]] = set()
-        for field in fields:
-            component = source_metadata_component(field)
-            if component is None:
-                raise ValueError(
-                    "Source image-set identity policy cannot resolve declared "
-                    f"plane-member field {field!r} to a source component."
-                )
-            plane_member_components.add(component)
-        return cls(frozenset(plane_member_components))
-
     def is_identity_component(self, component: type[Axis]) -> bool:
         """Whether a component identifies the image set, not a plane within it."""
         return component not in self.plane_member_components

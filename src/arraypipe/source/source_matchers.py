@@ -213,7 +213,5 @@ class PathIsImage(PathMatchType):
             return False
         return file_format.is_pixel_payload
 
-    @classmethod
-    def handle_images_filters(cls) -> bool:
-        return True
+    handle_images_filters = True
 

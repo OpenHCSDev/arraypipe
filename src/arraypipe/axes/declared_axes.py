@@ -58,11 +58,6 @@ class DeclaredAxis:
     def has_role(self, role: type[AxisRole]) -> bool:
         return any(issubclass(declared, role) for declared in self.roles)
 
-    def normalize_value(self, value: object) -> object:
-        """Read numeric text of an ordinal axis as its integer value."""
-
-        return self.value_kind.handle_normalize_value(value)
-
     @staticmethod
     def _decode_roles(value: object, context: str) -> tuple[type[AxisRole], ...]:
         if isinstance(value, str) or not isinstance(value, Sequence):
@@ -176,7 +171,7 @@ class DeclaredAxes:
         return self.named(name).label if name in self else name
 
     def normalize_value(self, name: str, value: object) -> object:
-        return self.named(name).normalize_value(value) if name in self else value
+        return self.named(name).value_kind.handle_normalize_value(value) if name in self else value
 
     def require_names(self, names: Sequence[str], *, context: str) -> None:
         undeclared = tuple(name for name in names if name not in self)

@@ -51,20 +51,14 @@ class SourceBindingOrigin(KeyedAutoRegistry, registry_key="name"):
     name: ClassVar[str | None] = None
     """Spelling in forms and on the wire."""
 
-    @classmethod
-    def handle_from_source_binding_plan(cls) -> bool:
-        """Dispatch behavior for from_source_binding_plan."""
-        return False
+    handle_from_source_binding_plan: ClassVar[bool] = False
 
     @classmethod
     def handle_requires_current_pixels(cls, owner: NamedSourceBinding) -> bool:
         """Dispatch behavior for requires_current_pixels."""
         return False
 
-    @classmethod
-    def handle_requires_pipeline_start_resolution(cls) -> bool:
-        """Dispatch behavior for requires_pipeline_start_resolution."""
-        return False
+    handle_requires_pipeline_start_resolution: ClassVar[bool] = False
 
     @classmethod
     def handle_requires_step_input_component_stack(cls, components: tuple[type[Axis], ...], owner: NamedSourceBinding) -> bool:
@@ -109,13 +103,9 @@ class FromPipelineStart(SourceBindingOrigin):
 
     name = "pipeline_start"
 
-    @classmethod
-    def handle_from_source_binding_plan(cls) -> bool:
-        return True
+    handle_from_source_binding_plan = True
 
-    @classmethod
-    def handle_requires_pipeline_start_resolution(cls) -> bool:
-        return True
+    handle_requires_pipeline_start_resolution = True
 
     @classmethod
     def handle_answer_uses_pipeline_start_anchors(cls, request, owner, edge, binding, SourceUniverseRequest):

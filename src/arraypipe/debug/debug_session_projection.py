@@ -207,10 +207,7 @@ class DebugSessionPhase(KeyedAutoRegistry, registry_key="name"):
                 return declaration
         raise ValueError("No debugger session phase matched the projection context.")
 
-    @classmethod
-    def handle_execution_pending_without_session(cls) -> bool:
-        """Dispatch behavior for execution_pending_without_session."""
-        return False
+    handle_execution_pending_without_session: ClassVar[bool] = False
 
 
 class NoDatasetDebugSessionPhase(DebugSessionPhase):
@@ -253,9 +250,7 @@ class PendingExecutionDebugSessionPhase(DebugSessionPhase):
     def matches(cls, context: DebugSessionProjectionContext) -> bool:
         return context.matches_pending_execution()
 
-    @classmethod
-    def handle_execution_pending_without_session(cls) -> bool:
-        return True
+    handle_execution_pending_without_session = True
 
 
 class ActiveDebugSessionPhase(DebugSessionPhase):

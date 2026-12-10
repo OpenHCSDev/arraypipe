@@ -67,10 +67,7 @@ class AutomaticArtifactOutputMaterializationStrategy(
     def materialization(self) -> ArtifactMaterializationPayload:
         """Return the explicit materialization contract for this artifact family."""
 
-    def materializes_consumed_outputs(self) -> bool:
-        """Return whether consumed outputs retain automatic materialization."""
-
-        return False
+    materializes_consumed_outputs: ClassVar[bool] = False
 
 
 class ArtifactOutputMaterializationPlanner:

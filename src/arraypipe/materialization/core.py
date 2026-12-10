@@ -392,7 +392,7 @@ def image_file_uses_filename_source_identity(
     data: MaterializationValue,
 ) -> bool:
     del data
-    return options.filename_identity.handle_image_file_uses_filename_source_identity()
+    return options.filename_identity.handle_image_file_uses_filename_source_identity
 
 
 @writer_for(

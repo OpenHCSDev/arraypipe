@@ -43,20 +43,6 @@ class DebugExecutionPolicy(ABC, metaclass=AutoRegisterMeta):
     policy_kind: ClassVar[str | None] = None
 
     @classmethod
-    def from_config_params(
-        cls,
-        config_params: Mapping[str, Any] | None,
-    ) -> DebugExecutionPolicy:
-        payload = (
-            None
-            if not config_params
-            else config_params.get(DebugExecutionConfig.CONFIG_PARAMS_KEY)
-        )
-        if payload is None:
-            return NoOpDebugExecutionPolicy()
-        return ProgressDebugExecutionPolicy(DebugExecutionConfig.from_payload(payload))
-
-    @classmethod
     def from_config(
         cls,
         config: DebugExecutionConfig | None,

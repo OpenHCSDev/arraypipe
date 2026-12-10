@@ -29,10 +29,6 @@ class RuntimeCallableKwargPolicy:
     enableable_type: type[Enableable] = Enableable
     scope_token_type: type[PatternScopeToken] = PatternScopeToken
 
-    def item_is_disabled(self, kwargs: RuntimeKwargMap) -> bool:
-        """Return whether an item should be removed from the function pattern."""
-        return self.enableable_type.disabled_in(kwargs)
-
     def invocation_items(
         self,
         kwargs: RuntimeKwargMap,
@@ -76,7 +72,7 @@ class NormalizedFunctionGroup:
         for leaf in chain:
             func, kwargs = AuthoredFunctionPattern.split_leaf(leaf)
             kwargs = {} if kwargs is None else kwargs
-            if RUNTIME_CALLABLE_KWARG_POLICY.item_is_disabled(kwargs):
+            if RUNTIME_CALLABLE_KWARG_POLICY.enableable_type.disabled_in(kwargs):
                 continue
             contract = CallableProjection.from_callable(func).declared_contract()
             normalized_items.append(
@@ -215,7 +211,7 @@ def normalize_prepared_function_pattern(
     for _, chain in AuthoredFunctionPattern.groups(pattern):
         for leaf in chain:
             func, kwargs = AuthoredFunctionPattern.split_leaf(leaf)
-            if not RUNTIME_CALLABLE_KWARG_POLICY.item_is_disabled(kwargs or {}):
+            if not RUNTIME_CALLABLE_KWARG_POLICY.enableable_type.disabled_in(kwargs or {}):
                 CallablePreparation.from_callable(func).prepared_callable()
     return normalize_function_pattern(pattern)
 

@@ -1,0 +1,320 @@
+"""Fail-soft bootstrap for an arraypipe application MCP stdio/socket process."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import Enum
+import logging
+import os
+from pathlib import Path
+from typing import cast, TYPE_CHECKING, TypedDict
+
+from arraypipe.application import Application
+
+
+def _active_app() -> type[Application]:
+    return cast(type[Application], Application.active())
+from arraypipe.agent.capabilities import DesktopLocalCapabilitySurfaceProfile
+from arraypipe.agent.capability_declarations import LocalCapabilitySurfaceProfile
+from arraypipe.agent.capability_transport import ToolName
+from arraypipe.mcp.execution import McpMainThreadDispatcher
+from arraypipe.mcp.socket import (
+    MCP_SOCKET_IDLE_EXIT_SECONDS_DEFAULT,
+    McpSocketTransport,
+    mcp_dev_socket_path,
+)
+from arraypipe.mcp.stdio import McpStdioTransport
+
+
+if TYPE_CHECKING:
+    from mcp.server.fastmcp import FastMCP
+
+
+def mcp_local_surface_environment_variable() -> str:
+    return _active_app().environment_variable("MCP_LOCAL_SURFACE")
+
+
+def mcp_verbose_environment_variable() -> str:
+    return _active_app().environment_variable("MCP_VERBOSE")
+
+
+def mcp_stable_launch_command_environment_variable() -> str:
+    return _active_app().environment_variable("MCP_STABLE_LAUNCH_COMMAND_JSON")
+
+
+def mcp_installation_pointer_environment_variable() -> str:
+    return _active_app().environment_variable("MCP_INSTALLATION_POINTER")
+
+
+def mcp_bootstrap_schema_version() -> str:
+    return f"{_active_app().name}.mcp.bootstrap.v1"
+
+
+def mcp_bootstrap_failure_hint() -> str:
+    return (
+        f"The {_active_app().display_name} MCP process started, but the full agent server "
+        "could not be constructed or run. Fix the startup exception and restart the MCP client."
+    )
+
+
+def mcp_bootstrap_server_instructions() -> str:
+    app = _active_app()
+    return (
+        f"{app.display_name} could not construct its full MCP server. Call "
+        f"{ToolName('health_check').qualified(app)} or {ToolName('bootstrap_failure').qualified(app)} "
+        "for the structured startup error, fix the local installation, and restart this stdio process."
+    )
+
+
+class McpBootstrapFailurePhase(str, Enum):
+    BUILD_SERVER = "build_server"
+    RUN_SERVER = "run_server"
+
+
+class McpBootstrapFailurePayloadWire(TypedDict):
+    """FastMCP-compatible wire schema for bootstrap failure payloads."""
+
+    schema_version: str
+    ok: bool
+    status: str
+    service: str
+    phase: str
+    exception_type: str
+    message: str
+    hint: str
+
+
+class McpBootstrapFailurePayloadAuthority:
+    """Authoritative projection for MCP bootstrap failure payloads."""
+
+    @staticmethod
+    def as_wire(failure: McpBootstrapFailure) -> McpBootstrapFailurePayloadWire:
+        return McpBootstrapFailurePayloadWire(
+            schema_version=mcp_bootstrap_schema_version(),
+            ok=False,
+            status="unavailable",
+            service=f"{_active_app().name}.mcp",
+            phase=failure.phase.value,
+            exception_type=failure.exception_type,
+            message=failure.message,
+            hint=mcp_bootstrap_failure_hint(),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class McpBootstrapFailure:
+    """Structured startup failure exposed over MCP instead of closing stdio."""
+
+    phase: McpBootstrapFailurePhase
+    exception_type: str
+    message: str
+
+    @classmethod
+    def from_exception(
+        cls,
+        exception: BaseException,
+        phase: McpBootstrapFailurePhase,
+    ) -> McpBootstrapFailure:
+        return cls(
+            phase=phase,
+            exception_type=type(exception).__name__,
+            message=str(exception),
+        )
+
+    def payload(self) -> McpBootstrapFailurePayloadWire:
+        return McpBootstrapFailurePayloadAuthority.as_wire(self)
+
+
+def build_bootstrap_failure_server(
+    exception: BaseException,
+    phase: McpBootstrapFailurePhase = McpBootstrapFailurePhase.BUILD_SERVER,
+) -> FastMCP:
+    """Build a minimal MCP server that reports startup failure through health."""
+    from mcp.server.fastmcp import FastMCP
+
+    failure = McpBootstrapFailure.from_exception(exception, phase)
+    app = _active_app()
+    server = FastMCP(app.display_name, instructions=mcp_bootstrap_server_instructions())
+
+    @server.tool(name=ToolName("health_check").qualified(app))
+    def health_check() -> McpBootstrapFailurePayloadWire:
+        """Report why the full MCP server could not start."""
+        return failure.payload()
+
+    @server.tool(name=ToolName("bootstrap_failure").qualified(app))
+    def bootstrap_failure() -> McpBootstrapFailurePayloadWire:
+        """Return the MCP startup failure payload."""
+        return failure.payload()
+
+    return server
+
+
+def build_bootstrapped_server(
+    capability_surface_profile: LocalCapabilitySurfaceProfile | None = None,
+    *,
+    main_thread_dispatcher: McpMainThreadDispatcher | None = None,
+) -> FastMCP:
+    """Build the full application MCP server, or a fail-soft bootstrap server."""
+    try:
+        from arraypipe.mcp.server import build_server
+
+        return build_server(
+            main_thread_dispatcher=main_thread_dispatcher,
+            capability_surface_profile=(
+                DesktopLocalCapabilitySurfaceProfile()
+                if capability_surface_profile is None
+                else capability_surface_profile
+            )
+        )
+    except Exception as exc:
+        return build_bootstrap_failure_server(
+            exc, McpBootstrapFailurePhase.BUILD_SERVER
+        )
+
+
+MCP_SERVE_TRANSPORT_ARGUMENT = "--serve"
+MCP_SERVE_TRANSPORT_SOCKET = "socket"
+MCP_SERVE_TRANSPORT_STDIO = "stdio"
+MCP_SOCKET_PATH_ARGUMENT = "--socket-path"
+MCP_SOCKET_IDLE_EXIT_ARGUMENT = "--idle-exit-seconds"
+
+
+def run_bootstrapped_server(
+    capability_surface_profile: LocalCapabilitySurfaceProfile | None = None,
+    *,
+    serve_transport: str = MCP_SERVE_TRANSPORT_STDIO,
+    socket_path=None,
+    idle_exit_seconds: float | None = None,
+) -> None:
+    """Run the application MCP server on the requested transport.
+
+    The stdio transport owns the process protocol channel for exactly one
+    session, matching MCP host clients. The socket transport keeps one
+    constructed server resident and serves each client connection as an
+    independent session, which lets development clients reuse server
+    construction across command invocations.
+    """
+
+    if serve_transport == MCP_SERVE_TRANSPORT_SOCKET:
+        _run_resident_socket_server(
+            capability_surface_profile,
+            socket_path=socket_path,
+            idle_exit_seconds=idle_exit_seconds,
+        )
+        return
+
+    with McpStdioTransport.reserve_process_stdio() as stdio_transport:
+        try:
+            server = build_bootstrapped_server(
+                capability_surface_profile,
+                main_thread_dispatcher=stdio_transport.execution.dispatcher,
+            )
+            stdio_transport.run(server)
+        except Exception as exc:
+            stdio_transport.run(
+                build_bootstrap_failure_server(
+                    exc,
+                    McpBootstrapFailurePhase.RUN_SERVER,
+                )
+            )
+
+
+def _run_resident_socket_server(
+    capability_surface_profile: LocalCapabilitySurfaceProfile | None = None,
+    *,
+    socket_path=None,
+    idle_exit_seconds: float | None = None,
+) -> None:
+    """Build the server once and keep serving sessions on a unix socket."""
+
+
+    surface_name = (
+        capability_surface_profile.name
+        if capability_surface_profile is not None
+        else "default"
+    )
+    resolved_socket_path = (
+        Path(socket_path)
+        if socket_path is not None
+        else mcp_dev_socket_path(surface_name)
+    )
+    transport = McpSocketTransport(
+        resolved_socket_path,
+        idle_exit_seconds=(
+            MCP_SOCKET_IDLE_EXIT_SECONDS_DEFAULT
+            if idle_exit_seconds is None
+            else idle_exit_seconds
+        ),
+    )
+    try:
+        server = build_bootstrapped_server(
+            capability_surface_profile,
+            main_thread_dispatcher=transport.execution.dispatcher,
+        )
+    except Exception as exc:
+        transport._log(
+            "build_failed",
+            exception_type=type(exc).__name__,
+            message=str(exc),
+        )
+        raise SystemExit(1) from exc
+    transport.serve(server)
+
+
+def _build_parser() -> argparse.ArgumentParser:
+
+    parser = argparse.ArgumentParser(description=f"Run the {_active_app().display_name} MCP stdio server.")
+    parser.add_argument(
+        "--surface",
+        choices=LocalCapabilitySurfaceProfile.names(),
+        default=os.environ.get(
+            mcp_local_surface_environment_variable(),
+            DesktopLocalCapabilitySurfaceProfile.name,
+        ),
+        help=(
+            "Capability surface exposed to the MCP client. The default desktop "
+            "surface keeps normal UI and viewer workflows while hiding headless, "
+            "runtime-server, fallback, and expert-only tools."
+        ),
+    )
+    parser.add_argument(
+        MCP_SERVE_TRANSPORT_ARGUMENT,
+        choices=(MCP_SERVE_TRANSPORT_STDIO, MCP_SERVE_TRANSPORT_SOCKET),
+        default=MCP_SERVE_TRANSPORT_STDIO,
+        help=(
+            "Protocol transport. stdio serves one session on the process "
+            "channel for MCP host clients; socket keeps the constructed "
+            "server resident for development clients."
+        ),
+    )
+    parser.add_argument(
+        MCP_SOCKET_PATH_ARGUMENT,
+        default=None,
+        help="Unix socket path for the resident socket transport.",
+    )
+    parser.add_argument(
+        MCP_SOCKET_IDLE_EXIT_ARGUMENT,
+        type=float,
+        default=None,
+        help="Seconds of connection inactivity before the resident server exits.",
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+
+    disabled_level = logging.root.manager.disable
+    try:
+        if os.getenv(mcp_verbose_environment_variable()) is None:
+            logging.disable(logging.INFO)
+        args = _build_parser().parse_args(argv)
+        run_bootstrapped_server(
+            LocalCapabilitySurfaceProfile.for_name(args.surface),
+            serve_transport=args.serve,
+            socket_path=args.socket_path,
+            idle_exit_seconds=args.idle_exit_seconds,
+        )
+    finally:
+        logging.disable(disabled_level)

@@ -1,4 +1,4 @@
-"""How one application presents itself to agents."""
+"""The application's presentation to agents: workflows and domain operating guidance."""
 
 from __future__ import annotations
 
@@ -26,7 +26,20 @@ class AgentProfile(KeyedAutoRegistry, registry_key="application"):
     """Domain operating guidance appended to the local server instructions."""
 
     session_type: ClassVar[type[Session]] = Session
+    source_package_names: ClassVar[tuple[str, ...]] = ("arraypipe",)
+    mcp_server_profile_module: ClassVar[str | None] = None
     """The session class an agent server's session tools act on."""
+
+    @classmethod
+    def local_onboarding_guidance(cls) -> str:
+        """Onboarding instructions inserted after the health_check prompt, if any."""
+        return ""
+
+    @classmethod
+    def load_mcp_server_profile(cls) -> None:
+        """Import the module declaring this application's McpServerProfile, if any."""
+        if cls.mcp_server_profile_module is not None:
+            import_module(cls.mcp_server_profile_module)
 
     @classmethod
     def active(cls) -> type[AgentProfile]:

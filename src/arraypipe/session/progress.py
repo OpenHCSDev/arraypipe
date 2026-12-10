@@ -212,9 +212,6 @@ class ExecutionProgress(SessionState):
     def mark_progress_dirty(self) -> None:
         self._progress_dirty.set()
 
-    def server_info_snapshot(self) -> ExecutionServerInfo | None:
-        return self._server_info_poller.get_snapshot_copy()
-
     def _fetch_server_info_snapshot(self) -> ExecutionServerInfo:
         pong = self.client.require_client().get_server_info_snapshot()
         parsed = BaseServerInfo.from_response(pong)

@@ -71,14 +71,11 @@ class ExecutionRuntimeProjection:
 
         return projection
 
-    def count_for_state(self, state: type[SubjectRuntimeState]) -> int:
-        return self.state_counts.get(state, 0)
-
     def count_status_labels(self) -> Tuple[str, ...]:
         labels: List[str] = []
         for declaration in SubjectRuntimeState.counted_declarations():
             label = declaration.count_status_label(
-                self.count_for_state(declaration)
+                self.state_counts.get(declaration, 0)
             )
             if label:
                 labels.append(label)

@@ -106,7 +106,9 @@ class RuntimeProjectedPayloadItem:
         return self.metadata.source_component_metadata
 
     def require_source_component_metadata(self) -> SourceComponentMetadata:
-        metadata = self.source_component_metadata
+        # Read the payload's own metadata: subclasses may override the property
+        # to require it, which would otherwise recurse back here.
+        metadata = self.metadata.source_component_metadata
         if metadata is None:
             raise ValueError(
                 "Runtime payload projection requires source component metadata "

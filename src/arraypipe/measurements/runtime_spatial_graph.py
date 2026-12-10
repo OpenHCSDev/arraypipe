@@ -1,6 +1,7 @@
 """Nominal runtime spatial-graph values."""
 
 from __future__ import annotations
+from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -97,10 +98,13 @@ class SpatialGraph(
 
     def contextualized_source_metadata(self, metadata: ImagePayloadMetadata) -> Self:
         """Bind acquisition provenance/calibration without altering the analysis metric."""
-        if self.source_plane_index is not None:
-            metadata = metadata.for_source_plane(self.source_plane_index)
-        provenance = self.source_provenance.with_missing_from(metadata.source_provenance)
-        spacing = self.source_voxel_spacing.with_missing_from(metadata.source_voxel_spacing)
+        resolved_metadata = (
+            metadata.for_source_plane(self.source_plane_index)
+            if self.source_plane_index is not None
+            else metadata
+        )
+        provenance = self.source_provenance.with_missing_from(resolved_metadata.source_provenance)
+        spacing = self.source_voxel_spacing.with_missing_from(resolved_metadata.source_voxel_spacing)
         if provenance == self.source_provenance and spacing == self.source_voxel_spacing:
             return self
         return self.replace_fields(source_provenance=provenance, source_voxel_spacing=spacing)

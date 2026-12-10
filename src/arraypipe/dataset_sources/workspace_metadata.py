@@ -1,6 +1,7 @@
 """OpenHCS metadata model, file handler, generator, and metadata view builder."""
 
 from __future__ import annotations
+from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
 
 from arraypipe.application import FromActiveApplication
 
@@ -47,6 +48,7 @@ from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import ViewerSourceHandlerABC
 
 from polystore.constants import Backend
+from arraypipe.dataset_sources.source import DatasetSource
 
 
 class WorkspaceMetadataBase(ABC, metaclass=AutoRegisterMeta):
@@ -85,7 +87,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         self._metadata_dict_dataset_root_cache: Optional[Path] = None
 
     def _metadata_field(
-        self, dataset_root: Union[str, Path], field: str, *, merge: bool = False,
+        self, field: str, *, merge: bool = False,
     ) -> Any:
         """Resolve only the requested fact within the declared projection scope.
 
@@ -94,38 +96,38 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         silently choose one projection's geometry or execution input.
         """
         subdirectories = self._metadata_subdirectories(
-            self.load_metadata_document(dataset_root), dataset_root,
+            self.load_metadata_document(), self.dataset_root,
         )
         try:
-            selected = self._main_subdirectory_name(subdirectories, dataset_root)
+            selected = self._main_subdirectory_name(subdirectories, self.dataset_root)
         except MetadataNotFoundError:
             values = {name: data.get(field) for name, data in subdirectories.items()}
             resolver = (
                 self._merge_subdirectory_mapping if merge
                 else self._consistent_subdirectory_value
             )
-            return resolver(values, dataset_root, field)
+            return resolver(values, self.dataset_root, field)
         return subdirectories[selected].get(field)
 
-    def determine_main_subdirectory(self, dataset_root: Union[str, Path]) -> str:
+    def determine_main_subdirectory(self) -> str:
         """Determine main input subdirectory from metadata."""
-        metadata_dict = self._load_metadata_dict(dataset_root)
-        subdirs = self._metadata_subdirectories(metadata_dict, dataset_root)
-        return self._main_subdirectory_name(subdirs, dataset_root)
+        metadata_dict = self._load_metadata_dict()
+        subdirs = self._metadata_subdirectories(metadata_dict, self.dataset_root)
+        return self._main_subdirectory_name(subdirs, self.dataset_root)
 
-    def _load_metadata_dict(self, dataset_root: Union[str, Path]) -> Dict[str, Any]:
+    def _load_metadata_dict(self) -> Dict[str, Any]:
         """Load and parse metadata JSON, fail-loud on errors."""
-        current_path = self._resolve_dataset_root(dataset_root)
+        current_path = self._resolve_dataset_root(self.dataset_root)
         if (
             self._metadata_dict_cache is not None
             and self._metadata_dict_dataset_root_cache == current_path
         ):
             return self._metadata_dict_cache
 
-        metadata_file_path = self.find_metadata_file(current_path)
+        metadata_file_path = self.at(current_path).find_metadata_file()
         if not self.filemanager.exists(str(metadata_file_path), Backend.DISK.value):
             raise MetadataNotFoundError(
-                f"Metadata file '{self.METADATA_FILENAME}' not found in {dataset_root}"
+                f"Metadata file '{self.METADATA_FILENAME}' not found in {self.dataset_root}"
             )
 
         try:
@@ -146,36 +148,34 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
                 f"Error decoding JSON from '{metadata_file_path}': {e}"
             ) from e
 
-    def load_metadata_document(self, dataset_root: Union[str, Path]) -> Dict[str, Any]:
+    def load_metadata_document(self) -> Dict[str, Any]:
         """Load the full subdirectory-keyed OpenHCS metadata document."""
-        return self._load_metadata_dict(dataset_root)
+        return self._load_metadata_dict()
 
     def source_workspace_metadata_document(
         self,
-        dataset_root: Union[str, Path],
     ) -> Dict[str, Any]:
         """Return OpenHCS virtual source-workspace metadata."""
 
-        document = self.load_metadata_document(dataset_root)
-        subdirectories = self._metadata_subdirectories(document, dataset_root)
+        document = self.load_metadata_document()
+        subdirectories = self._metadata_subdirectories(document, self.dataset_root)
         if subdirectories is document[FIELDS.SUBDIRECTORIES]:
             return document
         return {**document, FIELDS.SUBDIRECTORIES: subdirectories}
 
-    def source_workspace_root(self, dataset_root: Union[str, Path]) -> Path:
+    def source_workspace_root(self) -> Path:
         """Keep projection selection separate from dataset-relative storage addresses."""
-        return self._resolve_dataset_root(dataset_root)
+        return self._resolve_dataset_root(self.dataset_root)
 
     def source_diagnostics(
         self,
-        dataset_root: Union[str, Path],
     ) -> tuple[Mapping[str, object], ...]:
         """Return source diagnostics retained by all declared subdirectories."""
 
-        metadata_document = self.load_metadata_document(dataset_root)
+        metadata_document = self.load_metadata_document()
         subdirectories = self._metadata_subdirectories(
             metadata_document,
-            dataset_root,
+            self.dataset_root,
         )
         return tuple(
             diagnostic
@@ -188,14 +188,13 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
 
     def workspace_mapping_metadata(
         self,
-        dataset_root: Union[str, Path],
     ) -> Mapping[str, Any] | None:
         """Return the metadata-owned mapping for input or read-only output."""
 
-        metadata_document = self.source_workspace_metadata_document(dataset_root)
+        metadata_document = self.source_workspace_metadata_document()
         subdirectories = self._metadata_subdirectories(
             metadata_document,
-            dataset_root,
+            self.dataset_root,
         )
         mapped_subdirectories = {
             subdirectory_name: subdirectory_metadata
@@ -207,22 +206,21 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         if len(mapped_subdirectories) == 1:
             return next(iter(mapped_subdirectories.values()))
 
-        projected_metadata = self._metadata_projection(subdirectories, dataset_root)
+        projected_metadata = self._metadata_projection(subdirectories, self.dataset_root)
         if not projected_metadata.get(FIELDS.WORKSPACE_MAPPING):
             raise ValueError(
-                f"OpenHCS selected metadata for {dataset_root} "
+                f"OpenHCS selected metadata for {self.dataset_root} "
                 "does not own one of the declared workspace mappings."
             )
         return projected_metadata
 
     def build_metadata_view_document(
         self,
-        dataset_root: Union[str, Path],
         source_handler: ViewerSourceHandlerABC,
     ) -> MetadataViewDocument:
         """Project subdirectory-keyed OpenHCS metadata into the standard UI document."""
-        metadata_document = self.load_metadata_document(dataset_root)
-        subdirectories = self._metadata_subdirectories(metadata_document, dataset_root)
+        metadata_document = self.load_metadata_document()
+        subdirectories = self._metadata_subdirectories(metadata_document, self.dataset_root)
 
         entries = tuple(
             _workspace_metadata_view_entry(
@@ -242,9 +240,9 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             selector_label="Subdirectory:",
         )
 
-    def find_metadata_file(self, dataset_root: Union[str, Path]) -> Path:
+    def find_metadata_file(self) -> Path:
         """Find the OpenHCS JSON metadata file."""
-        resolved_root = self._resolve_dataset_root(dataset_root)
+        resolved_root = self._resolve_dataset_root(self.dataset_root)
         if not self.filemanager.is_dir(str(resolved_root), Backend.DISK.value):
             raise MetadataNotFoundError(
                 f"OpenHCS dataset path is not a directory: {resolved_root}"
@@ -258,9 +256,9 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             f"OpenHCS metadata file '{self.METADATA_FILENAME}' not found at {expected_file}"
         )
 
-    def get_grid_dimensions(self, dataset_root: Union[str, Path]) -> Tuple[int, int]:
+    def get_grid_dimensions(self) -> Tuple[int, int]:
         """Get grid dimensions from OpenHCS metadata."""
-        dims = self._metadata_field(dataset_root, FIELDS.GRID_DIMENSIONS)
+        dims = self._metadata_field(FIELDS.GRID_DIMENSIONS)
         if not (
             isinstance(dims, list)
             and len(dims) == 2
@@ -271,36 +269,36 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             )
         return tuple(dims)
 
-    def get_metadata_grid_dimensions(self, dataset_root: Union[str, Path]) -> list[int]:
+    def get_metadata_grid_dimensions(self) -> list[int]:
         """Preserve explicitly unknown source layout without inventing a grid."""
-        dims = self._metadata_field(dataset_root, FIELDS.GRID_DIMENSIONS)
+        dims = self._metadata_field(FIELDS.GRID_DIMENSIONS)
         if dims == []:
             return []
-        return list(self.get_grid_dimensions(dataset_root))
+        return list(self.get_grid_dimensions())
 
     def _source_voxel_spacings(
-        self, dataset_root: Union[str, Path]
+        self
     ) -> tuple[SourceVoxelSpacing, ...]:
         """Decode source declarations once for scalar and coordinate projections."""
         return tuple(
             SourceVoxelSpacing.from_source_metadata(source)
             for source in (
-                self._metadata_field(dataset_root, FIELDS.SOURCE_METADATA, merge=True) or {}
+                self._metadata_field(FIELDS.SOURCE_METADATA, merge=True) or {}
             ).values()
         )
 
-    def get_metadata_pixel_size(self, dataset_root: Union[str, Path]) -> float:
+    def get_metadata_pixel_size(self) -> float:
         """Read the serialized numeric view without asserting coordinate units."""
-        pixel_size = self._metadata_field(dataset_root, FIELDS.PIXEL_SIZE)
+        pixel_size = self._metadata_field(FIELDS.PIXEL_SIZE)
         if not isinstance(pixel_size, (float, int)):
             raise ValueError(
                 f"'{FIELDS.PIXEL_SIZE}' must be a number in {self.METADATA_FILENAME}"
             )
         return float(pixel_size)
 
-    def get_source_filename_parser_name(self, dataset_root: Union[str, Path]) -> str:
+    def get_source_filename_parser_name(self) -> str:
         """Get source filename parser name from OpenHCS metadata."""
-        parser_name = self._metadata_field(dataset_root, FIELDS.SOURCE_FILENAME_PARSER_NAME)
+        parser_name = self._metadata_field(FIELDS.SOURCE_FILENAME_PARSER_NAME)
         if not (isinstance(parser_name, str) and parser_name):
             raise ValueError(
                 f"'{FIELDS.SOURCE_FILENAME_PARSER_NAME}' must be a non-empty string in {self.METADATA_FILENAME}"
@@ -308,11 +306,11 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         return parser_name
 
     def get_image_files(
-        self, dataset_root: Union[str, Path], all_subdirs: bool = False
+        self, all_subdirs: bool = False
     ) -> list[str]:
         """Return image files declared by OpenHCS subdirectory metadata."""
-        metadata_document = self.load_metadata_document(dataset_root)
-        subdirectories = self._metadata_subdirectories(metadata_document, dataset_root)
+        metadata_document = self.load_metadata_document()
+        subdirectories = self._metadata_subdirectories(metadata_document, self.dataset_root)
 
         if all_subdirs:
             return [
@@ -325,7 +323,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             ]
 
         main_subdirectory_name = self._main_subdirectory_name(
-            subdirectories, dataset_root
+            subdirectories, self.dataset_root
         )
         return list(
             self._image_files(
@@ -336,23 +334,22 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
 
     def analysis_result_directories(
         self,
-        dataset_root: Union[str, Path],
     ) -> tuple[AnalysisResultDirectory, ...]:
         """Return OpenHCS analysis results directories declared by metadata."""
-        workspace_root = self.source_workspace_root(dataset_root)
-        metadata_document = self.source_workspace_metadata_document(dataset_root)
-        subdirectories = self._metadata_subdirectories(metadata_document, dataset_root)
+        workspace_root = self.source_workspace_root()
+        metadata_document = self.source_workspace_metadata_document()
+        subdirectories = self._metadata_subdirectories(metadata_document, self.dataset_root)
         source_projection = (
             VirtualWorkspaceSourceProjection.from_workspace_metadata_if_available(
                 workspace_root, metadata_document
             )
         )
-        return self._analysis_result_directories(
-            workspace_root, subdirectories, source_projection
+        return self.at(workspace_root)._analysis_result_directories(
+            subdirectories, source_projection
         )
 
     def reconciliation_directories(
-        self, dataset_root: Union[str, Path], backend: str
+        self, backend: str
     ) -> tuple[Path, ...]:
         """Derive artifact and result destinations from one accepted document.
 
@@ -360,31 +357,30 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         completed-dataset reconciliation. The same records then populate the
         result directories' source bindings; they are not decoded a second time.
         """
-        dataset_root = Path(dataset_root)
+        dataset_root = Path(self.dataset_root)
         metadata_path = workspace_metadata_config().metadata_path(dataset_root)
         if not metadata_path.is_file():
             return tuple(
                 directory.path
-                for directory in self.analysis_result_directories(dataset_root)
+                for directory in self.at(dataset_root).analysis_result_directories()
             )
         document = WorkspaceMetadataSubdirectories.from_path(metadata_path)
         accepted_entries = {
             name: VirtualWorkspaceSourceProjectionEntries.from_subdirectory(subdirectory)
             for name, subdirectory in document.items()
         }
-        return self.reconciliation_directories_from_document(
-            dataset_root, backend, document, accepted_entries
+        return self.at(dataset_root).reconciliation_directories_from_document(
+            backend, document, accepted_entries
         )
 
     def reconciliation_directories_from_document(
         self,
-        dataset_root: Union[str, Path],
         backend: str,
         document: WorkspaceMetadataSubdirectories,
         accepted_entries: Mapping[str, VirtualWorkspaceSourceProjectionEntries],
     ) -> tuple[Path, ...]:
         """Select destinations from the current transaction's accepted entries."""
-        dataset_root = Path(dataset_root)
+        dataset_root = Path(self.dataset_root)
         accepted = tuple(
             (
                 subdirectory,
@@ -411,8 +407,8 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
                 )
                 builder.ingest_accepted_subdirectory(subdirectory, entries)
             source_projection = builder.projection()
-        results = self._analysis_result_directories(
-            dataset_root, subdirectories, source_projection
+        results = self.at(dataset_root)._analysis_result_directories(
+            subdirectories, source_projection
         )
         return tuple(
             dict.fromkeys((*directories, *(directory.path for directory in results)))
@@ -420,7 +416,6 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
 
     def _analysis_result_directories(
         self,
-        dataset_root: Path,
         subdirectories: Mapping[str, Mapping[str, Any]],
         source_projection: VirtualWorkspaceSourceProjection | None,
     ) -> tuple[AnalysisResultDirectory, ...]:
@@ -437,7 +432,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
                 )
             result_directory = AnalysisResultDirectory.from_declared_path(
                 subdirectory_name=subdirectory_name,
-                path=dataset_root / result_dir_name,
+                path=self.dataset_root / result_dir_name,
                 source_projection=source_projection,
             )
             if result_directory is not None:
@@ -590,7 +585,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
                 )
 
         root = (
-            self.source_workspace_root(dataset_root)
+            self.at(dataset_root).source_workspace_root()
             if workspace_root is None else workspace_root
         ).absolute()
         requested = Path(dataset_root).absolute()
@@ -652,10 +647,10 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
 
     # Optional metadata getters
     def _get_optional_metadata_dict(
-        self, dataset_root: Union[str, Path], key: str
+        self, key: str
     ) -> Optional[Dict[str, Optional[str]]]:
         """Helper to get optional dictionary metadata."""
-        value = self._metadata_field(dataset_root, key, merge=True)
+        value = self._metadata_field(key, merge=True)
         return (
             {
                 str(item_key): None if item_value is None else str(item_value)
@@ -667,7 +662,6 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
 
     def component_value_set(
         self,
-        dataset_root: Union[str, Path],
     ) -> MetadataComponentValueSet:
         """Read every declared axis's value labels from the persisted record."""
 
@@ -676,7 +670,6 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
                 (
                     component,
                     self._get_optional_metadata_dict(
-                        dataset_root,
                         component.metadata_collection_field,
                     ),
                 )
@@ -685,10 +678,10 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         )
 
     def get_objective_values(
-        self, dataset_root: Union[str, Path]
+        self
     ) -> Optional[Dict[str, str]]:
         """Get objective lens information if available."""
-        return self._get_optional_metadata_dict(dataset_root, FIELDS.OBJECTIVES)
+        return self._get_optional_metadata_dict(FIELDS.OBJECTIVES)
 
     def backend_availability(self, input_dir: Union[str, Path]) -> Dict[str, bool]:
         """
@@ -706,8 +699,8 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         Raises:
             MetadataNotFoundError: If metadata file cannot be found or parsed
         """
-        available_backends = self._metadata_field(
-            input_dir, FIELDS.AVAILABLE_BACKENDS, merge=True,
+        available_backends = self.at(input_dir)._metadata_field(
+            FIELDS.AVAILABLE_BACKENDS, merge=True,
         ) or {}
 
         if not isinstance(available_backends, dict):
@@ -749,10 +742,10 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         )
 
     def update_available_backends(
-        self, dataset_root: Union[str, Path], available_backends: Dict[str, bool]
+        self, available_backends: Dict[str, bool]
     ) -> None:
         """Update available storage backends in metadata and save to disk."""
-        metadata_file_path = get_metadata_path(dataset_root)
+        metadata_file_path = get_metadata_path(self.dataset_root)
 
         try:
             self.atomic_writer.update_available_backends(
@@ -767,12 +760,11 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
 
     def workspace_metadata_handlers(
         self,
-        dataset_root: Path,
         filemanager,
         cached_workspace_handler: MetadataHandler | None,
     ) -> tuple[tuple[MetadataHandler, ...], MetadataHandler | None]:
         """An OpenHCS handler already reads the workspace metadata document directly."""
-        del dataset_root, filemanager
+        del filemanager
         return (self,), cached_workspace_handler
 
 
@@ -906,11 +898,14 @@ class WorkspaceMetadataGenerationRequest:
     grid_dimensions: tuple[int, int] | None = None
     pixel_size: float | None = None
 
-    def for_request_extract_metadata_from_disk_state(self, context, handler):
+    def for_request_extract_metadata_from_disk_state(self, context, handler: DatasetSource):
         """Handle request presence for WorkspaceMetadataGenerator._extract_metadata_from_disk_state."""
         if self.grid_dimensions is None:
-            grid_dimensions = handler.metadata_handler.get_metadata_grid_dimensions(context.input_dir)
-            pixel_size = handler.metadata_handler.get_metadata_pixel_size(context.input_dir)
+            metadata_handler = handler.metadata_handler
+            if not isinstance(metadata_handler, ImageMetadataHandler):
+                raise TypeError(f'Expected ImageMetadataHandler, got {type(metadata_handler).__name__}')
+            grid_dimensions = metadata_handler.at(context.input_dir).get_metadata_grid_dimensions()
+            pixel_size = metadata_handler.at(context.input_dir).get_metadata_pixel_size()
         else:
             grid_dimensions = self.grid_dimensions
             pixel_size = self.pixel_size

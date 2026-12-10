@@ -40,10 +40,10 @@ class ModelRunRole(SourceSelectionRole):
 class ModelRunMetadata(MetadataHandler):
     """A run directory's metadata: its components, with no image facts."""
 
-    def find_metadata_file(self, dataset_root):
-        return Path(dataset_root) / "model_run.json"
+    def find_metadata_file(self):
+        return Path(self.dataset_root) / "model_run.json"
 
-    def component_value_set(self, dataset_root):
+    def component_value_set(self):
         return MetadataComponentValueSet.from_partial(())
 
 

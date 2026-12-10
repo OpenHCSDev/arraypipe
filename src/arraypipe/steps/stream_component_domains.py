@@ -11,6 +11,7 @@ from arraypipe.axes.viewer_component_system import ViewerComponentLayout
 from arraypipe.registry import KeyedAutoRegistry
 from polystore.exceptions import MetadataNotFoundError
 from polystore.streaming.viewer_transport import ViewerStreamSourceIdentity
+from arraypipe.dataset_sources.interfaces import MetadataHandler
 
 
 ComponentDisplayName: TypeAlias = str | int | float | bool | None
@@ -58,24 +59,26 @@ class StreamMetadataRoot:
         source: ViewerStreamSourceIdentity,
         root: Path,
     ) -> StreamMetadataRoot:
-        source.source_handler.metadata_handler.find_metadata_file(root)
+        metadata_handler: MetadataHandler = source.source_handler.metadata_handler
+        metadata_handler.at(root).find_metadata_file()
         return cls(source=source, root=root)
 
     def component_display_names(
         self,
         component: str,
     ) -> dict[str, ComponentDisplayName]:
-        values = self.source.source_handler.metadata_handler.get_component_values(
-            self.root,
+        values = self._metadata_handler().at(self.root).get_component_values(
             component,
         )
         if values is None:
             return {}
         return {str(value): name for value, name in dict(values).items()}
 
+    def _metadata_handler(self) -> MetadataHandler:
+        return self.source.source_handler.metadata_handler
+
     def component_values(self, component: str) -> tuple[ComponentValue, ...]:
-        values = self.source.source_handler.metadata_handler.get_component_values(
-            self.root,
+        values = self._metadata_handler().at(self.root).get_component_values(
             component,
         )
         if values is None:

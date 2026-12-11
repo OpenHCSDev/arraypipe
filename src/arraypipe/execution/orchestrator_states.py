@@ -13,6 +13,7 @@ class OrchestratorState(KeyedAutoRegistry, registry_key="name"):
     on the wire and in status text.
     """
 
+    name: ClassVar[str]
     status_prefix: ClassVar[str]
     has_completed_initialization: ClassVar[bool]
     skips_initialization: ClassVar[bool]

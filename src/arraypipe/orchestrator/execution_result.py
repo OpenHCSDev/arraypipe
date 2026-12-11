@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copyreg
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import ClassVar, Mapping
@@ -19,8 +19,10 @@ from arraypipe.artifact_store.runtime_artifact_records import (
     RuntimeArtifactQuery,
     StoredRuntimeValue,
 )
+from arraypipe.context.processing_context import ExecutingContext, ProcessingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.progress.types import (
     AxisErrorProgressPhase,
     CancelledProgressPhase,
@@ -232,6 +234,18 @@ class ExecutionResult(ABC):
         """Append a failure summary line when this outcome did not succeed."""
         failures.append(f"{axis_id}: {self.describe()}")
 
+    def project_dataset_outcome(self, results: MutableMapping[str, ExecutionResult]) -> None:
+        """A stopped dataset invocation replaces its output owner's axis outcome."""
+        results[self.axis_id] = self
+
+    def collect_blocking_failure_line(self, axis_id: str, failures: list[str]) -> None:
+        """Collect failures that must take precedence over a control request."""
+        self.collect_failure_line(axis_id, failures)
+
+    def collect_control_requests(self, requests: list[ExecutionControlRequest]) -> None:
+        """Ordinary outcomes carry no outer-invocation request."""
+        del requests
+
     def collect_unsuccessful_axis(
         self, axis_id: str, unsuccessful: dict[str, str]
     ) -> None:
@@ -265,6 +279,10 @@ class ExecutionResult(ABC):
 @dataclass(frozen=True)
 class ExecutionSucceeded(ExecutionResult):
     """Every compiled context of the axis ran to completion."""
+
+    def project_dataset_outcome(self, results: MutableMapping[str, ExecutionResult]) -> None:
+        """Dataset success adds observations without replacing worker-axis facts."""
+        del results
 
     def collect_failure_line(self, axis_id: str, failures: list[str]) -> None:
         del axis_id, failures
@@ -325,6 +343,23 @@ class ExecutionFailed(ExecutionStopped):
 
     progress_phase = AxisErrorProgressPhase
     progress_status = ErrorProgressStatus
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExecutionControlRequested(ExecutionFailed):
+    """A step could not continue and requested action from the outer owner."""
+
+    request: ExecutionControlRequest
+    error_message: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "error_message", str(self.request))
+
+    def collect_blocking_failure_line(self, axis_id: str, failures: list[str]) -> None:
+        del axis_id, failures
+
+    def collect_control_requests(self, requests: list[ExecutionControlRequest]) -> None:
+        requests.append(self.request)
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -29,7 +29,11 @@ from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
     DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     _emit_execution_progress,
 )
+from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
+    ExecutionControlRequested,
+    ExecutionResult,
+    ExecutionSucceeded,
     MergeAllRuntimeRecords,
     RuntimeContextObservation,
     RuntimeExecutionObservation,
@@ -61,8 +65,8 @@ def execute_dataset_scoped_steps(
     heartbeat_interval_seconds: float = DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     executor_resources: WorkerExecutorResources | None = None,
     completion_selection: CompletionSelection = DeclaredCompletions(),
-) -> RuntimeExecutionObservation:
-    """Invoke dataset-scoped FunctionSteps once from merged runtime records."""
+) -> ExecutionResult:
+    """Return the dataset output owner's outcome after its step scopes close."""
 
     observation_cursors = {
         context_key: context.runtime_value_store.observation_cursor()
@@ -152,17 +156,28 @@ def execute_dataset_scoped_steps(
                     )
                 else:
                     compute = partial(runtime_callable, **kwargs, **runtime_kwargs)
-                result = completion_selection.reuse_for(
-                    step_index, contract.completion_reuse
-                ).complete(
-                    identity=CompletionIdentity(
-                        function=runtime_callable,
-                        arguments=kwargs,
-                        inputs=artifact_parameters,
-                    ),
-                    record_dir=Path(resolved_output_plan.path).parent / "completions",
-                    compute=compute,
-                )
+                try:
+                    result = completion_selection.reuse_for(
+                        step_index, contract.completion_reuse
+                    ).complete(
+                        identity=CompletionIdentity(
+                            function=runtime_callable,
+                            arguments=kwargs,
+                            inputs=artifact_parameters,
+                        ),
+                        record_dir=Path(resolved_output_plan.path).parent / "completions",
+                        compute=compute,
+                    )
+                except ExecutionControlRequest as request:
+                    # Returning still unwinds both step scopes. Any cleanup error
+                    # discards this outcome and propagates instead of requesting action.
+                    return ExecutionControlRequested(
+                        axis_id=owner_context.require_axis_id(),
+                        request=request,
+                        runtime_observation=RuntimeExecutionObservation.from_completed_outputs(
+                            executing_contexts
+                        ),
+                    )
                 owner_axis_id = owner_context.require_axis_id()
                 runtime_value = RuntimeValue.normalize(
                     resolved_output_plan,
@@ -224,24 +239,27 @@ def execute_dataset_scoped_steps(
             percent=((step_index + 1) / total_steps) * 100.0,
         )
 
-    return RuntimeExecutionObservation(
-        contexts=tuple(
-            RuntimeContextObservation.from_context(
-                context_key=context_key,
-                context=context,
-                records=records,
-                runtime_observation_mode=MergeAllRuntimeRecords,
-                outputs=StepExecutionObservation.combine(
-                    observations_by_context[context_key]
-                ),
-            )
-            for context_key, context in executing_contexts.items()
-            if (
-                records := context.runtime_value_store.observed_values_after(
-                    observation_cursors[context_key]
+    return ExecutionSucceeded(
+        axis_id=next(iter(executing_contexts.values())).require_axis_id(),
+        runtime_observation=RuntimeExecutionObservation(
+            contexts=tuple(
+                RuntimeContextObservation.from_context(
+                    context_key=context_key,
+                    context=context,
+                    records=records,
+                    runtime_observation_mode=MergeAllRuntimeRecords,
+                    outputs=StepExecutionObservation.combine(
+                        observations_by_context[context_key]
+                    ),
+                )
+                for context_key, context in executing_contexts.items()
+                if (
+                    records := context.runtime_value_store.observed_values_after(
+                        observation_cursors[context_key]
+                    )
                 )
             )
-        )
+        ),
     )
 
 

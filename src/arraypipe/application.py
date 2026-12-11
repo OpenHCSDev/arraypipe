@@ -75,6 +75,8 @@ class Application(ProcessDeclaration):
     """The application's execution transport configuration."""
     function_library_package: ClassVar[str]
     """Package whose modules declare the application's function-library registries."""
+    config_modules: ClassVar[tuple[str, ...]] = ()
+    """Application config-section modules loaded before global fields are injected."""
     native_function_package: ClassVar[str]
     """Package whose modules declare the application's own callables, cataloged under :attr:`name`."""
     function_registry_module: ClassVar[str] = "arraypipe.callable.registry_service"

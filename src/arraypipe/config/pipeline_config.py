@@ -1032,7 +1032,11 @@ class StepMaterializationConfig(
 # The active domain's configuration sections join before the compilation-debug section, which stays last.
 from importlib import import_module  # noqa: E402
 
-for _domain_config_module in AxisFamily.active().config_modules:
+_domain_config_modules = tuple(dict.fromkeys((
+    *AxisFamily.active().config_modules,
+    *Application.active().config_modules,
+)))
+for _domain_config_module in _domain_config_modules:
     import_module(_domain_config_module)
 _register_declared_global_sections()
 
@@ -1117,7 +1121,7 @@ def _config_type_namespace() -> dict[str, object]:
     }
     for module_name in (
         "arraypipe.config.streaming_config_base",
-        *AxisFamily.active().config_modules,
+        *_domain_config_modules,
     ):
         module = _sys.modules.get(module_name)
         if module is not None:

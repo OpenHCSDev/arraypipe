@@ -10,6 +10,7 @@ may be imported in any order.
 from __future__ import annotations
 
 
+from collections import deque
 from collections.abc import Mapping
 from typing import ClassVar
 
@@ -22,10 +23,12 @@ class GlobalConfigSection:
     @classmethod
     def declared_sections(cls) -> tuple[type[GlobalConfigSection], ...]:
         found: list[type[GlobalConfigSection]] = []
-        pending = list(cls.__subclasses__())
+        seen: set[type[GlobalConfigSection]] = set()
+        pending = deque(cls.__subclasses__())
         while pending:
-            section = pending.pop(0)
-            if section not in found:
+            section = pending.popleft()
+            if section not in seen:
+                seen.add(section)
                 found.append(section)
                 pending.extend(section.__subclasses__())
         return tuple(found)

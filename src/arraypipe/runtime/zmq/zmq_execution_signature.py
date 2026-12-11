@@ -35,6 +35,10 @@ class ZMQExecutionIdentity:
     execution_subject_id: str | None = None
     selected_pipeline_path: str | None = None
 
+    @property
+    def requested_dataset_root(self) -> str:
+        return self.subject_id if self.execution_subject_id is None else self.execution_subject_id
+
     def signature_items(self) -> TransportRequestItems:
         return (
             (MessageFields.SUBJECT_ID, self.subject_id),

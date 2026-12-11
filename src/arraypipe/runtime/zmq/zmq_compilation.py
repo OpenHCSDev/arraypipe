@@ -6,13 +6,15 @@ import logging
 import time
 from collections.abc import MutableMapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Mapping
+from typing import Any, Mapping
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import ProcessingContext
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.execution_state import ExecutionOutputSummary
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
+from arraypipe.orchestrator.pipeline_compilation import PipelineCompilation
+from arraypipe.orchestrator.compiled_invocation import CompiledBundleInvocation, CompiledInvocation
 from arraypipe.progress.types import set_progress_queue
 from arraypipe.runtime.zmq.zmq_execution_signature import ExecutionConfigBundle
 from arraypipe.runtime.zmq.zmq_progress import (
@@ -54,8 +56,12 @@ def extract_compiled_step_names(
 class ZMQCompilationResult:
     """Compiled execution artifacts needed by worker execution."""
 
-    execution_bundle: CompiledExecutionBundle
+    invocation: CompiledInvocation
     output_dataset: ExecutionOutputSummary = ExecutionOutputSummary()
+
+    @property
+    def execution_bundle(self) -> CompiledExecutionBundle:
+        return self.invocation.execution_bundle
 
     @property
     def compiled_axis_ids(self) -> list[str]:
@@ -86,11 +92,10 @@ class ExecutionIdSubjectIdMixin:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ZMQCompilationRequest(ExecutionIdSubjectIdMixin):
+class ZMQCompilationRequest(ExecutionIdSubjectIdMixin, PipelineCompilation):
     """Compile or reuse a compile artifact for one ZMQ execution."""
 
     pipeline_steps: list[AbstractStep]
-    orchestrator: PipelineOrchestrator
     resolved_config: GlobalPipelineConfig | None
     partition_values: list[str]
     compile_artifact_id: str | None
@@ -142,6 +147,18 @@ class ZMQCompilationRequest(ExecutionIdSubjectIdMixin):
         )
         return compilation
 
+    def compile_bundle(self) -> CompiledExecutionBundle:
+        return self.orchestrator.compile_pipelines(
+            pipeline_definition=self.pipeline_steps,
+            partition_values=self.partition_values,
+            is_zmq_execution=True,
+            debug_execution_policy=self.debug_execution_policy,
+            resolved_config=self.resolved_config,
+        )
+
+    def compile_invocation(self) -> CompiledInvocation:
+        return CompiledBundleInvocation(self.compile_bundle())
+
     def compile_fresh(self) -> ZMQCompilationResult:
 
         if self.resolved_config is None:
@@ -154,23 +171,18 @@ class ZMQCompilationRequest(ExecutionIdSubjectIdMixin):
                 step_count=len(self.pipeline_steps),
                 interval_seconds=self.compile_heartbeat_interval_seconds,
             ):
-                execution_bundle = self.orchestrator.compile_pipelines(
-                    pipeline_definition=self.pipeline_steps,
-                    partition_values=self.partition_values,
-                    is_zmq_execution=True,
-                    debug_execution_policy=self.debug_execution_policy,
-                    resolved_config=self.resolved_config,
-                )
+                invocation = self.compile_invocation()
         finally:
             set_progress_queue(None)
 
+        execution_bundle = invocation.execution_bundle
         compiled_contexts = execution_bundle.runtime_contexts
         if not compiled_contexts:
             raise ValueError("Compilation produced no compiled contexts")
 
         output_dataset_root = next(iter(compiled_contexts.values())).output_dataset_root
         compilation = ZMQCompilationResult(
-            execution_bundle=execution_bundle,
+            invocation=invocation,
             output_dataset=ExecutionOutputSummary(
                 output_dataset_root=(
                     None if output_dataset_root is None else str(output_dataset_root)

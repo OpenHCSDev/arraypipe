@@ -28,6 +28,7 @@ from arraypipe.orchestrator.bundle_execution_results import (
     BundleExecutionExtras,
     BundleExecutionResults,
     BundleExecutionTargetFields,
+    BundleRuntimeFields,
     actual_max_workers,
     project_execution_state,
 )
@@ -62,8 +63,8 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
-class BundleExecutionRequest(BundleExecutionTargetFields, ProgressExecutionContext):
-    """Public execute-compiled-bundle call normalized into one request record."""
+class BundleExecutionControls(BundleRuntimeFields, ProgressExecutionContext):
+    """Invocation controls without a separately supplied compiled target."""
 
     max_workers: Optional[int]
     visualizer: ExecutionVisualizerABC | None
@@ -71,6 +72,11 @@ class BundleExecutionRequest(BundleExecutionTargetFields, ProgressExecutionConte
     progress_queue: ProgressQueue
     debug_execution_policy: DebugExecutionPolicy
     completion_selection: CompletionSelection = DeclaredCompletions()
+
+
+@dataclass(frozen=True, kw_only=True)
+class BundleExecutionRequest(BundleExecutionTargetFields, BundleExecutionControls):
+    """A compiled target and its execution-owned controls."""
 
     def create_execution_context(
         self,
@@ -139,6 +145,7 @@ def execute_bundle_request(
 ) -> BundleExecutionResults:
     """Execute compiled contexts through the runtime worker lanes."""
 
+    request.completion_selection.admit_execution()
     validated = validate_bundle_execution(orchestrator, request)
     if validated is None:
         return BundleExecutionResults()
@@ -221,7 +228,7 @@ def execute_bundle_request(
                             )
                         cancellation.raise_if_requested("after worker execution")
                         if execution_results.is_success():
-                            dataset_runtime_observation = execute_dataset_scoped_steps(
+                            dataset_result = execute_dataset_scoped_steps(
                                 executing_contexts,
                                 progress_queue=validated.progress_queue,
                                 progress_context=validated,
@@ -232,6 +239,8 @@ def execute_bundle_request(
                                     else None
                                 ),
                             )
+                            dataset_runtime_observation = dataset_result.runtime_observation
+                            dataset_result.project_dataset_outcome(execution_results)
                         executor_resources.shutdown_executor()
                 except BrokenProcessPool as exc:
                     logger.warning(

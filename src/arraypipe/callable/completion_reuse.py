@@ -208,6 +208,13 @@ class RecordedCompletion:
 class CompletionReuse(ABC):
     """How a step treats a result recorded by an earlier run of the same identity."""
 
+    def admit_execution(self) -> None:
+        """Require invocation-wide evidence before acquiring live resources.
+
+        Record-specific identity and output checks still belong to complete().
+        Policies with no preliminary admission requirement do nothing here.
+        """
+
     @abstractmethod
     def complete(
         self,

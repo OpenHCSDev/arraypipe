@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import logging
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
+from python_introspect import project_dataclass
+
+from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.orchestrator.bundle_execution import BundleExecutionControls, execute_bundle_request
+from arraypipe.orchestrator.compiled_invocation import CompiledInvocation
 
 from arraypipe.orchestrator.bundle_execution_results import (
     BundleExecutionExtras,
@@ -26,12 +31,17 @@ logger = logging.getLogger(__name__)
 class ZMQWorkerExecutionRequest(BundleExecutionTargetFields):
     """Inputs needed to run compiled pipeline work under the ZMQ server."""
 
+    invocation: CompiledInvocation
+    execution_bundle: CompiledExecutionBundle = field(init=False)
     execution_id: str
     orchestrator: Any
     progress_context: ProgressExecutionContext
     debug_execution_policy: Any
     active_execution_record: Any
     forward_worker_progress: Callable[[Any], None]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "execution_bundle", self.invocation.execution_bundle)
 
     def execute(self) -> Any:
         log_dir = Application.active().xdg_paths().log_dir()
@@ -62,19 +72,21 @@ class ZMQWorkerExecutionRequest(BundleExecutionTargetFields):
                 len(execution_bundle.pipeline_definition),
             )
             execution_results: BundleExecutionResults = (
-                self.orchestrator.execute_compiled_bundle(
-                    execution_bundle=execution_bundle,
-                    log_file_base=str(
-                        ExecutionWorkerLogIdentity.base_path(
-                            log_dir,
-                            self.execution_id,
+                execute_bundle_request(
+                    self.orchestrator,
+                    self.invocation.create_request(
+                        project_dataclass(
+                            BundleExecutionControls,
+                            self.progress_context,
+                            max_workers=None,
+                            visualizer=None,
+                            log_file_base=str(ExecutionWorkerLogIdentity.base_path(log_dir, self.execution_id)),
+                            progress_queue=worker_progress_queue,
+                            runtime_observation_mode=self.runtime_observation_mode,
+                            debug_execution_policy=self.debug_execution_policy,
+                            prepared_worker_runner=self.prepared_worker_runner,
                         )
                     ),
-                    progress_queue=worker_progress_queue,
-                    progress_context=self.progress_context,
-                    runtime_observation_mode=self.runtime_observation_mode,
-                    debug_execution_policy=self.debug_execution_policy,
-                    prepared_worker_runner=self.prepared_worker_runner,
                 )
             )
             self.active_execution_record.set_extra(

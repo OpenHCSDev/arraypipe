@@ -118,9 +118,9 @@ class MaterializationBackend(KeyedAutoRegistry, registry_key="name"):
     backend: ClassVar[Backend]
 
     @classmethod
-    def configure_input_conversion(cls, session: object, compiler: object) -> None:
+    def configure_input_conversion(cls, compiler: object) -> None:
         """Configure pre-step input conversion when this backend requires one."""
-        del session, compiler
+        del compiler
 
     @classmethod
     def declare_materialization_stores(cls, session: object) -> None:
@@ -142,8 +142,8 @@ class MaterializeToZarr(MaterializationBackend):
     backend = Backend.ZARR
 
     @classmethod
-    def configure_input_conversion(cls, session: object, compiler: object) -> None:
-        compiler._configure_input_conversion_for_backend(session, cls.backend)
+    def configure_input_conversion(cls, compiler: object) -> None:
+        compiler._configure_input_conversion_for_backend(cls.backend)
 
     @classmethod
     def declare_materialization_stores(cls, session: object) -> None:

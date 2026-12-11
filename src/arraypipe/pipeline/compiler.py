@@ -178,6 +178,7 @@ def _empty_compiled_bundle(
     )
 
 
+@dataclass(frozen=True, slots=True)
 class PipelineCompiler:
     """
     Compiles a pipeline by populating step plans within a ProcessingContext.
@@ -188,6 +189,8 @@ class PipelineCompiler:
     path planning, artifact I/O resolution, materialization flag setting,
     memory contract validation, and GPU resource assignment.
     """
+
+    session: CompilationSession
 
     @staticmethod
     def initialize_step_plans_for_context(
@@ -231,13 +234,12 @@ class PipelineCompiler:
             is_zmq_execution=is_zmq_execution,
         )
 
-        PipelineCompiler._ensure_initial_step_plans(session)
-        PipelineCompiler._configure_input_conversion_if_needed(
-            session,
-        )
-        PipelineCompiler._plan_context_paths(session)
-        PipelineCompiler._supplement_step_plans(session)
-        PipelineCompiler._collect_streaming_configs(session)
+        compiler = PipelineCompiler(session)
+        compiler._ensure_initial_step_plans()
+        compiler._configure_input_conversion_if_needed()
+        compiler._plan_context_paths()
+        compiler._supplement_step_plans()
+        compiler._collect_streaming_configs()
         return session
 
     @staticmethod
@@ -247,10 +249,10 @@ class PipelineCompiler:
     ) -> list[str]:
         return [name for name, read_field in requirements if read_field(plan) is None]
 
-    @staticmethod
     def _ensure_initial_step_plans(
-        session: CompilationSession,
+        self,
     ) -> None:
+        session = self.session
         for step_index, step in enumerate(session.pipeline.steps):
             if step_index not in session.plans:
                 session.plans[step_index] = CompiledStepPlan(
@@ -259,20 +261,19 @@ class PipelineCompiler:
                     axis_id=session.axis_id,
                 )
 
-    @classmethod
     def _configure_input_conversion_if_needed(
-        cls,
-        session: CompilationSession,
+        self,
     ) -> None:
+        session = self.session
         session.global_config.vfs_config.materialization_backend.configure_input_conversion(
-            session, cls
+            self
         )
 
-    @staticmethod
     def _configure_input_conversion_for_backend(
-        session: CompilationSession,
+        self,
         backend: Backend,
     ) -> None:
+        session = self.session
         context = session.context
         steps = session.pipeline.steps
         dataset_root = session.dataset_root
@@ -308,14 +309,14 @@ class PipelineCompiler:
             steps[0].name,
         )
 
-    @staticmethod
     def _plan_context_paths(
-        session: CompilationSession,
+        self,
     ) -> None:
+        session = self.session
         PipelinePathPlanner.prepare_pipeline_paths(session)
 
-    @staticmethod
-    def _supplement_step_plans(session: CompilationSession) -> None:
+    def _supplement_step_plans(self) -> None:
+        session = self.session
         for step_index, step in enumerate(session.pipeline.steps):
             if step_index not in session.plans:
                 logger.error(
@@ -356,13 +357,13 @@ class PipelineCompiler:
             current_plan.input_source = step.processing_config.input_source
             current_plan.sequential_processing = step.processing_config
             current_plan.sequential_filter_plan = (
-                PipelineCompiler._compile_sequential_runtime_filter_plan(session)
+                self._compile_sequential_runtime_filter_plan()
             )
 
-    @staticmethod
     def _compile_sequential_runtime_filter_plan(
-        session: CompilationSession,
+        self,
     ) -> SequentialRuntimeFilterPlan:
+        session = self.session
         current_combination = session.context.current_sequential_combination
         if not current_combination:
             return SequentialRuntimeFilterPlan.disabled()
@@ -399,30 +400,28 @@ class PipelineCompiler:
             )
         )
 
-    @staticmethod
     def _collect_streaming_configs(
-        session: CompilationSession,
+        self,
     ) -> None:
+        session = self.session
         streaming_config_types = tuple(StreamingConfig.__registry__.values())
         for step_index, step in enumerate(session.pipeline.steps):
             step_plan = session.plans[step_index]
             for config_type in streaming_config_types:
-                PipelineCompiler._collect_streaming_config(
-                    session,
-                    step_index,
+                self._collect_streaming_config(step_index,
                     step,
                     step_plan,
                     config_type,
                 )
 
-    @staticmethod
     def _collect_streaming_config(
-        session: CompilationSession,
+        self,
         step_index: int,
         step: AbstractStep,
         step_plan: CompiledStepPlan,
         config_type: type[StreamingConfig],
     ) -> None:
+        session = self.session
         resolved_config_type = get_base_type_for_lazy(config_type) or config_type
         configs = tuple(
             value
@@ -477,8 +476,7 @@ class PipelineCompiler:
     # _prepare_materialization_flags is removed as MaterializationFlagPlanner.prepare_pipeline_flags
     # now modifies context.step_plans in-place and takes context directly.
 
-    @staticmethod
-    def declare_zarr_stores(session: CompilationSession) -> None:
+    def declare_zarr_stores(self) -> None:
         """
         Declare zarr store creation functions for runtime execution.
 
@@ -489,6 +487,7 @@ class PipelineCompiler:
         Args:
             session: Axis-scoped compiler session.
         """
+        session = self.session
 
         for step_index in range(session.step_count):
             session.plan(step_index).zarr_config = None
@@ -498,15 +497,15 @@ class PipelineCompiler:
             session
         )
 
-    @staticmethod
     def plan_materialization_flags(
-        session: CompilationSession,
+        self,
         materialization_planner: MaterializationFlagPlanner,
     ) -> None:
         """
         Plans and injects materialization flags into context.step_plans
         by calling MaterializationFlagPlanner.
         """
+        session = self.session
         context = session.context
         if not context.step_plans:
             logger.warning(
@@ -536,15 +535,14 @@ class PipelineCompiler:
                     f"Materialization flag planning incomplete for step {step.name} (index: {step_index}). "
                     f"Missing required keys: {missing_keys}."
                 )
-        PipelineCompiler._compile_runtime_artifact_materialization_plans(
-            session, materialization_planner,
+        self._compile_runtime_artifact_materialization_plans(materialization_planner,
         )
 
-    @staticmethod
     def _compile_runtime_artifact_materialization_plans(
-        session: CompilationSession,
+        self,
         materialization_planner: MaterializationFlagPlanner,
     ) -> None:
+        session = self.session
         globally_enabled = bool(session.global_config.materialize_runtime_artifacts)
         persistent_backend = None
         persistent_step_indexes: set[int] = set()
@@ -674,8 +672,7 @@ class PipelineCompiler:
                 "Pipeline sequential mode: DISABLED (no sequential components configured)"
             )
 
-    @staticmethod
-    def validate_memory_contracts(session: CompilationSession) -> None:
+    def validate_memory_contracts(self) -> None:
         """
         Validates FunctionStep memory contracts, dict patterns, and adds memory type info to context.step_plans.
 
@@ -684,6 +681,7 @@ class PipelineCompiler:
             steps_definition: List of AbstractStep objects
             orchestrator: Optional orchestrator for dict pattern key validation
         """
+        session = self.session
         context = session.context
 
         FuncStepContractValidator.validate_pipeline(
@@ -699,9 +697,9 @@ class PipelineCompiler:
                 FUNCTION_MEMORY_PLAN_REQUIREMENTS,
             )
 
-    @staticmethod
-    def assign_framework_device_resources(session: CompilationSession) -> None:
+    def assign_framework_device_resources(self) -> None:
         """Resolve each step's declaration-derived framework device footprint."""
+        session = self.session
         context = session.context
 
         assign_framework_devices(context.step_plans)
@@ -716,13 +714,13 @@ class PipelineCompiler:
                         f"with GPU memory types."
                     )
 
-    @staticmethod
     def apply_global_visualizer_override(
-        session: CompilationSession, global_enable_visualizer: bool
+        self, global_enable_visualizer: bool
     ) -> None:
         """
         Applies global visualizer override to all step_plans in the context.
         """
+        session = self.session
         context = session.context
 
         if global_enable_visualizer:
@@ -734,8 +732,7 @@ class PipelineCompiler:
                     f"Global visualizer override: Step '{plan.step_name}' marked for visualization."
                 )
 
-    @staticmethod
-    def resolve_lazy_dataclasses(session: CompilationSession) -> None:
+    def resolve_lazy_dataclasses(self) -> None:
         """
         Resolve all lazy dataclass instances in step plans to their base configurations.
 
@@ -745,6 +742,7 @@ class PipelineCompiler:
         Args:
             session: Axis-scoped compiler session.
         """
+        session = self.session
         # Configs are already resolved in the saved pipeline declaration.
         # No additional resolution needed - step plans already contain resolved configs
         logger.debug(
@@ -951,7 +949,8 @@ class PipelineCompiler:
             context,
             metadata_writer,
         )
-        PipelineCompiler._validate_sequential_components_for_session(session)
+        compiler = PipelineCompiler(session)
+        compiler._validate_sequential_components_for_session()
         PipelineCompiler.analyze_pipeline_sequential_mode(
             context,
             session.global_config,
@@ -967,9 +966,7 @@ class PipelineCompiler:
                 axis_id=axis_id,
                 metadata_writer=metadata_writer,
             )
-        context = PipelineCompiler._compile_single_axis_context(
-            session,
-            materialization_planner=request.materialization_planner,
+        context = compiler._compile_single_axis_context(materialization_planner=request.materialization_planner,
             enable_visualizer_override=request.enable_visualizer_override,
         )
         return {axis_id: context}
@@ -1012,63 +1009,57 @@ class PipelineCompiler:
                 context,
                 metadata_writer,
             )
-            PipelineCompiler.declare_zarr_stores(session)
-            PipelineCompiler.plan_materialization_flags(
-                session, request.materialization_planner,
-            )
-            PipelineCompiler._run_post_plan_compile_stages(
-                session,
+            compiler = PipelineCompiler(session)
+            compiler.declare_zarr_stores()
+            compiler.plan_materialization_flags(request.materialization_planner)
+            compiler._run_post_plan_compile_stages(
                 enable_visualizer_override=request.enable_visualizer_override,
             )
             compiled_contexts[f"{axis_id}__combo_{combo_idx}"] = context.freeze()
         return compiled_contexts
 
-    @staticmethod
     def _compile_single_axis_context(
-        session: CompilationSession,
+        self,
         *,
         materialization_planner: MaterializationFlagPlanner,
         enable_visualizer_override: bool,
     ) -> CompiledContext:
         """Finish a nonsequential axis using its validated initial plan."""
+        session = self.session
         context = session.context
-        PipelineCompiler.declare_zarr_stores(session)
-        PipelineCompiler.plan_materialization_flags(session, materialization_planner)
-        PipelineCompiler._run_post_plan_compile_stages(
-            session,
-            enable_visualizer_override=enable_visualizer_override,
+        self.declare_zarr_stores()
+        self.plan_materialization_flags(materialization_planner)
+        self._run_post_plan_compile_stages(enable_visualizer_override=enable_visualizer_override,
         )
         return context.freeze()
 
-    @staticmethod
     def _run_post_plan_compile_stages(
-        session: CompilationSession,
+        self,
         *,
         enable_visualizer_override: bool,
     ) -> None:
-        PipelineCompiler.validate_memory_contracts(session)
-        PipelineCompiler.validate_source_workspace_projection(session)
-        PipelineCompiler.validate_payload_axis_requirements(session)
-        PipelineCompiler.assign_framework_device_resources(session)
+        session = self.session
+        self.validate_memory_contracts()
+        self.validate_source_workspace_projection()
+        self.validate_payload_axis_requirements()
+        self.assign_framework_device_resources()
         if enable_visualizer_override:
-            PipelineCompiler.apply_global_visualizer_override(
-                session,
-                True,
+            self.apply_global_visualizer_override(True,
             )
-        PipelineCompiler.resolve_lazy_dataclasses(session)
+        self.resolve_lazy_dataclasses()
 
-    @staticmethod
-    def validate_source_workspace_projection(session: CompilationSession) -> None:
+    def validate_source_workspace_projection(self) -> None:
         """Validate the exact admitted source epoch used by this axis's plans."""
+        session = self.session
 
         projection = session.source_workspace_projection
         projection.validate_runtime_metadata_projection(axis_id=session.axis_id)
 
-    @staticmethod
     def validate_payload_axis_requirements(
-        session: CompilationSession,
+        self,
     ) -> None:
         """Prove callable-declared payload-axis requirements before execution."""
+        session = self.session
 
         failures: list[str] = []
         for step_index, plan in session.plans.items():
@@ -1357,10 +1348,10 @@ class PipelineCompiler:
                     f"{requirement.label}: {error}"
                 )
 
-    @staticmethod
     def _validate_sequential_components_for_session(
-        session: CompilationSession,
+        self,
     ) -> None:
+        session = self.session
         seq_config = session.global_config.sequential_processing_config
         if seq_config and seq_config.sequential_components:
             PipelineCompiler.validate_sequential_components_compatibility(

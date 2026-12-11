@@ -190,9 +190,8 @@ class ObjectLabelStorageStrategy(
     @abstractmethod
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
         """Return a variant when compatible with replacement labels."""
 
@@ -202,8 +201,7 @@ class ObjectLabelStorageStrategy(
 
     def build_dense_label_value(
         self,
-        source: object,
-        labels: ObjectLabelData,
+        replacement: ObjectLabelData,
         *,
         declared_domain: Any,
         representation: ObjectLabelRepresentation | None,
@@ -211,7 +209,7 @@ class ObjectLabelStorageStrategy(
         default_builder: Callable[[], Any],
     ) -> Any:
         """Build a transformed label value preserving source category semantics."""
-        del source, labels, declared_domain, representation, source_spatial_domain
+        del replacement, declared_domain, representation, source_spatial_domain
         return default_builder()
 
 
@@ -329,12 +327,10 @@ class DenseArrayObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
-        del payload
-        replacement_shape = ObjectLabelStorageStrategy.for_value(labels).label_shape(
+        replacement_shape = ObjectLabelStorageStrategy.for_value(replacement).label_shape(
             )
         if replacement_shape is None or self.at(variant).label_shape() == replacement_shape:
             return variant
@@ -425,12 +421,10 @@ class SparseIJVObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
-        del payload
-        replacement_authority = ObjectLabelStorageStrategy.for_value(labels)
+        replacement_authority = ObjectLabelStorageStrategy.for_value(replacement)
         if replacement_authority.storage_representation().is_sparse_ijv:
             return variant
         return None

@@ -141,7 +141,6 @@ class ObjectLabelVariantData:
         storage_authority = ObjectLabelStorageStrategy.for_value(source)
         matching = {
             variant: storage_authority.matching_variant(
-                source,
                 source_variants.variant_labels(variant),
                 labels,
             )
@@ -239,7 +238,7 @@ class ObjectLabelVariantData:
                 representation=representation,
                 value_label=f"{value_label} {variant_name}",
             )
-            if variant_authority.matching_variant(variant, variant, label_data) is None:
+            if variant_authority.matching_variant(variant, label_data) is None:
                 raise ValueError(
                     f"{value_label} {variant_name} shape "
                     f"{variant_authority.label_shape()!r} does not match "
@@ -1199,15 +1198,12 @@ class ObjectLabelValueStorageStrategy(ObjectLabelStorageStrategy):
 
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
-        del payload
         return ObjectLabelStorageStrategy.for_value(variant).matching_variant(
             variant,
-            variant,
-            labels,
+            replacement,
         )
 
     def label_shape(self) -> tuple[int, ...] | None:
@@ -1215,16 +1211,15 @@ class ObjectLabelValueStorageStrategy(ObjectLabelStorageStrategy):
 
     def build_dense_label_value(
         self,
-        source: object,
-        labels: ObjectLabelData,
+        replacement: ObjectLabelData,
         *,
         declared_domain: Any,
         representation: ObjectLabelRepresentation | None,
         source_spatial_domain: Any,
         default_builder: Callable[[], Any],
     ) -> ObjectLabelValue:
-        return cast(ObjectLabelValue, source).build_dense_label_value(
-            labels,
+        return cast(ObjectLabelValue, self.labels).build_dense_label_value(
+            replacement,
             declared_domain=declared_domain,
             representation=representation,
             source_spatial_domain=source_spatial_domain,
@@ -1322,7 +1317,6 @@ def object_label_value_with_dense_labels(
         )
 
     return ObjectLabelStorageStrategy.for_value(source).build_dense_label_value(
-        source,
         labels,
         declared_domain=declared_domain,
         representation=representation,

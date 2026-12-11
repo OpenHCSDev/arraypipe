@@ -87,6 +87,8 @@ class ProcessingContext:
     step_plans: dict[int, CompiledStepPlan]
     axis_id: str | None
     filemanager: FileManager | None
+    source_image_set_identity_policy: SourceImageSetIdentityPolicy
+    output_dataset_root: str | None
 
     @classmethod
     def require_parameter_name(cls) -> str:

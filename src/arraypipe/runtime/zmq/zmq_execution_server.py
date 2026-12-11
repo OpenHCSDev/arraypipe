@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-from abc import ABC, abstractmethod
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 import multiprocessing
 import os
 import sys
@@ -19,8 +19,6 @@ from arraypipe.callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.discovery import discover_domain_registries
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
-from arraypipe.context.processing_context import CompiledContext
-from arraypipe.orchestrator.bundle_execution_results import BundleExecutionResults
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
 from arraypipe.orchestrator.cancellation import ExecutionCancelledError
 from arraypipe.orchestrator.fork_worker_lane_runners import PreparedForkWorkerLaneRunner
@@ -34,7 +32,6 @@ from arraypipe.runtime.zmq.zmq_auxiliary_params import (
 )
 from arraypipe.runtime.zmq.zmq_compilation import (
     ZMQCompilationRequest,
-    ZMQCompilationResult,
     ZMQCompileArtifactRecord,
 )
 from arraypipe.runtime.zmq.zmq_control import (
@@ -121,35 +118,6 @@ class ZMQExecutionContext:
         """Handle request_context presence for ZMQExecutionServer._resolve_compilation."""
         if self.request_payload.compile_artifact_id is not None:
             owner._cleanup_compiled_artifacts()
-
-
-class ZMQTaskOutcome(ABC):
-    """A prepared response whose terminal effects wait for server cleanup."""
-
-    @abstractmethod
-    def after_cleanup(self) -> Mapping[str, object]: ...
-
-
-@dataclass(frozen=True)
-class PendingCompileArtifact(ZMQTaskOutcome):
-    owner: ZMQExecutionServer
-    request: ZMQExecutionContext
-    compilation: ZMQCompilationResult
-
-    def after_cleanup(self) -> Mapping[str, CompiledContext]:
-        return self.owner._store_compile_artifact(
-            request_context=self.request, compilation=self.compilation,
-        )
-
-
-@dataclass(frozen=True)
-class PendingExecutionResult(ZMQTaskOutcome):
-    compilation: ZMQCompilationResult
-    results: BundleExecutionResults
-
-    def after_cleanup(self) -> BundleExecutionResults:
-        self.compilation.invocation.publish_result(self.results)
-        return self.results
 
 
 class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
@@ -620,7 +588,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
                     request_context.execution_id,
                     None,
                 )
-        return outcome.after_cleanup()
+        return outcome()
 
     def _initialize_fresh_orchestrator(
         self,
@@ -752,10 +720,12 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
         compilation,
         progress_context: ProgressExecutionContext,
         debug_execution_policy,
-    ) -> ZMQTaskOutcome:
+    ) -> Callable[[], Mapping[str, object]]:
         if request_context.request_payload.compile_only:
-            return PendingCompileArtifact(
-                owner=self, request=request_context, compilation=compilation,
+            return partial(
+                self._store_compile_artifact,
+                request_context=request_context,
+                compilation=compilation,
             )
         execution_results = ZMQWorkerExecutionRequest(
             execution_id=request_context.execution_id,
@@ -779,7 +749,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
             compilation=compilation,
             execution_results=execution_results,
         )
-        return PendingExecutionResult(compilation, execution_results)
+        return partial(compilation.invocation.publish_result, execution_results)
 
     def _export_runtime_observation(
         self,

@@ -92,7 +92,7 @@ def _execute_axis_with_sequential_combinations(
         )
 
     _, first_context = axis_contexts[0]
-    axis_id = first_context.axis_id
+    axis_id = first_context.require_axis_id()
     total_steps = len(pipeline_definition)
     completed_axis_steps = _completed_axis_step_count(first_context, total_steps)
 
@@ -236,7 +236,7 @@ def _execute_single_axis_static(
 ) -> ExecutionResult:
     """Execute one compiled axis context against the compiled pipeline."""
 
-    axis_id = context.axis_id
+    axis_id = context.require_axis_id()
     total_steps = len(pipeline_definition)
 
     if not pipeline_definition:

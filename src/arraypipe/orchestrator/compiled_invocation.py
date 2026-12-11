@@ -17,8 +17,10 @@ class CompiledInvocation(ABC):
     @abstractmethod
     def create_request(self, controls: BundleExecutionControls) -> BundleExecutionRequest: ...
 
-    def publish_result(self, results: BundleExecutionResults) -> None:
+    def publish_result(self, results: BundleExecutionResults) -> BundleExecutionResults:
+        """Validate and return the result after the caller's resources close."""
         results.require_success_for(self.execution_bundle.axis_ids)
+        return results
 
 
 @dataclass(frozen=True)

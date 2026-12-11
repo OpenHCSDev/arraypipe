@@ -15,6 +15,7 @@ from arraypipe.callable.function_reference import FunctionReferenceTransportAuth
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.session import Session
+from arraypipe.session.session_policies import FinishedExecution
 from metaclass_registry import AutoRegisterMeta
 from formbridge.bridge.identities import UiStableWidgetIdentityDeclaration
 from objectstate.object_state import ObjectStateRegistry
@@ -107,6 +108,10 @@ class DatasetListView(SessionView):
         rows = tuple(session.dataset_rows())
         relations = output_relations(rows, session.global_config.path_planning_config)
         selected = set(session.selected_scope_ids)
+        finished_by_scope = {
+            finished.scope_id: (execution_id, finished)
+            for execution_id, finished in session.finished_executions.items()
+        }
         return DatasetListState(
             rows=tuple(
                 cls.row_state(
@@ -114,6 +119,7 @@ class DatasetListView(SessionView):
                     row,
                     relations[row.scope.scope_id],
                     row.scope.scope_id in selected,
+                    finished_by_scope.get(row.scope.scope_id),
                 )
                 for row in rows
             ),
@@ -134,22 +140,14 @@ class DatasetListView(SessionView):
         row: DatasetRow,
         relation: OutputRelation,
         selected: bool,
+        finished_entry: tuple[str, FinishedExecution] | None,
     ) -> DatasetRowState:
         activity = DatasetActivity(session, row.scope.scope_id)
         orchestrator_state = activity.orchestrator_state
         terminal = activity.terminal_status
         runtime = activity.runtime
         debug_phase = activity.debug_phase
-        finished_id, finished = next(
-            (
-                (execution_id, finished)
-                for execution_id, finished in reversed(
-                    session.finished_executions.items()
-                )
-                if finished.scope_id == row.scope.scope_id
-            ),
-            (None, None),
-        )
+        finished_id, finished = (None, None) if finished_entry is None else finished_entry
         return DatasetRowState(
             scope_id=row.scope.scope_id,
             name=row.scope.display_name,

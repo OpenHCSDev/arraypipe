@@ -151,6 +151,9 @@ class TerminalExecutionStatus(KeyedAutoRegistry, registry_key="name"):
     ``serialized_aliases`` are other runtime spellings it is read from.
     """
 
+    __registry__: ClassVar[dict[str, type[TerminalExecutionStatus]]]
+    name: ClassVar[str]
+
     status_prefix: ClassVar[str]
 
     counts_as_failed: ClassVar[bool]

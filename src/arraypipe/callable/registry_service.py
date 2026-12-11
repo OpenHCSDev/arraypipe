@@ -585,3 +585,8 @@ class RegistryService:
 
 def _cpu_only_mode_enabled() -> bool:
     return ProcessEnvironment.cpu_only_mode()
+
+
+def get_function(function_id: str) -> Callable:
+    """Return the callable owned by one exact canonical function ID."""
+    return RegistryService.metadata_for_canonical_key(function_id).func

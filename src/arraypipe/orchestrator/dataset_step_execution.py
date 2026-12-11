@@ -29,6 +29,7 @@ from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
     DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     _emit_execution_progress,
 )
+from arraypipe.orchestrator.dataset_step_schedule import DatasetStepSchedule
 from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionControlRequested,
@@ -76,7 +77,9 @@ def execute_dataset_scoped_steps(
     total_steps = max(next(iter(executing_contexts.values())).step_plans) + 1
     records_by_axis = _runtime_record_snapshot(executing_contexts)
     observations_by_context = {key: [] for key in executing_contexts}
-    for step_index in dataset_step_indexes:
+    schedule_context = next(iter(executing_contexts.values()))
+    schedule = schedule_context.runtime_execution_value(DatasetStepSchedule)
+    for step_index in schedule.step_indexes(dataset_step_indexes):
         owner_context, owner_plan = _dataset_output_owner(
             executing_contexts,
             step_index,

@@ -16,14 +16,14 @@ from zmqruntime.config import PositiveInteger
 
 
 RuntimeObservationExportScopeName = Enum(
-    ZMQRuntimeObservationExportScope.__name__,
+    "RuntimeObservationExportScopeName",
     [(name.upper(), name) for name in ZMQRuntimeObservationExportScope.__registry__],
     type=str,
     module=__name__,
 )
 """Boundary view of the export-scope registry, for agent request fields.
 
-It keeps the MCP schema's published name and description for the field.
+Members and their description come from the domain registry; the enum has its own identity.
 """
 RuntimeObservationExportScopeName.__doc__ = ZMQRuntimeObservationExportScope.__doc__.splitlines()[0]
 RuntimeObservationExportScopeName.scope = property(

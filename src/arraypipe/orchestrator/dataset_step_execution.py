@@ -14,6 +14,7 @@ from arraypipe.artifact_store.runtime_artifact_batch import (
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
 from arraypipe.callable.completion_reuse import CompletionIdentity
+from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
 from arraypipe.callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.step_execution_observation import StepExecutionObservation
@@ -59,6 +60,7 @@ def execute_dataset_scoped_steps(
     progress_context: ProgressExecutionContext,
     heartbeat_interval_seconds: float = DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     executor_resources: WorkerExecutorResources | None = None,
+    completion_selection: CompletionSelection = DeclaredCompletions(),
 ) -> RuntimeExecutionObservation:
     """Invoke dataset-scoped FunctionSteps once from merged runtime records."""
 
@@ -134,7 +136,8 @@ def execute_dataset_scoped_steps(
                     RuntimeBatchExecutionDomain.ARTIFACT_PARTITIONS
                 )
                 if partition_executor is not None and executor_resources is not None:
-                    result = partition_executor(
+                    compute = partial(
+                        partition_executor,
                         RuntimeArtifactPartitionBatchRequest.from_contract(
                             contract,
                             artifact_batch=batch,
@@ -145,18 +148,21 @@ def execute_dataset_scoped_steps(
                             map_partition_invocations=(
                                 executor_resources.map_partition_invocations
                             ),
-                        )
+                        ),
                     )
                 else:
-                    result = contract.completion_reuse.complete(
-                        identity=CompletionIdentity(
-                            function=runtime_callable,
-                            arguments=kwargs,
-                            inputs=artifact_parameters,
-                        ),
-                        record_dir=Path(resolved_output_plan.path).parent / "completions",
-                        compute=partial(runtime_callable, **kwargs, **runtime_kwargs),
-                    )
+                    compute = partial(runtime_callable, **kwargs, **runtime_kwargs)
+                result = completion_selection.reuse_for(
+                    step_index, contract.completion_reuse
+                ).complete(
+                    identity=CompletionIdentity(
+                        function=runtime_callable,
+                        arguments=kwargs,
+                        inputs=artifact_parameters,
+                    ),
+                    record_dir=Path(resolved_output_plan.path).parent / "completions",
+                    compute=compute,
+                )
                 owner_axis_id = owner_context.require_axis_id()
                 runtime_value = RuntimeValue.normalize(
                     resolved_output_plan,

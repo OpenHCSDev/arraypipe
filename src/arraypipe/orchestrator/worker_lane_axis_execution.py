@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from polystore.base import reset_memory_backend
+
 import logging
 from typing import Iterable, List, Mapping
 
@@ -105,23 +107,24 @@ def _execute_axis_with_sequential_combinations(
                 )
         context = compiled_context.executing(lane_context)
         try:
-            result = _execute_single_axis_static(
-                pipeline_definition,
-                context,
-                lane_context,
-                context_key=context_key,
-                cancellation=cancellation,
-                runtime_observation_mode=runtime_observation_mode,
-            )
-            observation = RuntimeContextObservation.from_context(
-                context_key=context_key,
-                context=context,
-                records=tuple(context.runtime_value_store.observed_values),
-                runtime_observation_mode=runtime_observation_mode,
-                outputs=StepExecutionObservation.combine(
-                    item.outputs for item in result.runtime_observation.contexts
-                ),
-            )
+            with context:
+                result = _execute_single_axis_static(
+                    pipeline_definition,
+                    context,
+                    lane_context,
+                    context_key=context_key,
+                    cancellation=cancellation,
+                    runtime_observation_mode=runtime_observation_mode,
+                )
+                observation = RuntimeContextObservation.from_context(
+                    context_key=context_key,
+                    context=context,
+                    records=tuple(context.runtime_value_store.observed_values),
+                    runtime_observation_mode=runtime_observation_mode,
+                    outputs=StepExecutionObservation.combine(
+                        item.outputs for item in result.runtime_observation.contexts
+                    ),
+                )
         finally:
             # Required records and table projections now belong to the
             # observation. This execution ends here: release its image cache
@@ -176,8 +179,6 @@ def _release_runtime_resources(
     owner: str,
 ) -> None:
     """Attempt every independent teardown stage at its process ownership boundary."""
-
-    from polystore.base import reset_memory_backend
 
     context_values = tuple(contexts)
     try:

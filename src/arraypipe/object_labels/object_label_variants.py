@@ -133,7 +133,7 @@ class PlaneStackObjectLabelVariantData(ObjectLabelVariantData):
         for planes in self._planes.values():
             for plane in planes:
                 ObjectLabelStorageStrategy.for_value(plane).validate_representation(
-                    plane, representation=representation, value_label=value_label,
+                    representation=representation, value_label=value_label,
                 )
 
     def in_representation(self, representation: ObjectLabelRepresentation) -> ObjectLabelVariantData:
@@ -189,6 +189,7 @@ class ProjectedObjectLabelVariantData(PlaneStackObjectLabelVariantData):
     """A declared plane view of the canonical produced variant storage."""
 
     __slots__ = ("_source", "_indices")
+    _source: PlaneStackObjectLabelVariantData
 
     def __init__(
         self, source: PlaneStackObjectLabelVariantData, indices: tuple[int, ...],

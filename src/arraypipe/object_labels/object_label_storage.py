@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import copy
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Sequence
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, Self, cast
 
 import numpy as np
 from arraypipe.object_labels.label_declarations import ObjectLabelRepresentation
@@ -43,12 +44,18 @@ class ObjectLabelStorageStrategy(
 ):
     """Single nominal authority for object-label storage behavior."""
 
+    labels: object
+
+    def at(self, labels: object) -> Self:
+        """A copy of this ObjectLabelStorageStrategy bound to one `labels`."""
+
+        bound = copy.copy(self)
+        bound.labels = labels
+        return bound
+
     @classmethod
     def for_value(cls, labels: object) -> ObjectLabelStorageStrategy:
-        return cls.require_nominal_value(
-            labels,
-            context="Object-label storage",
-        )
+        return cls.require_nominal_value(labels, context="Object-label storage").at(labels)
 
     @classmethod
     def for_planes(cls, labels: Sequence[ObjectLabelData]) -> ObjectLabelStorageStrategy:
@@ -63,45 +70,42 @@ class ObjectLabelStorageStrategy(
     @abstractmethod
     def storage_representation(
         self,
-        labels: object,
     ) -> ObjectLabelRepresentation:
         """Return the representation owned by the label storage."""
 
     @abstractmethod
     def dense_data(
         self,
-        labels: object,
         *,
         source_spatial_shape_yx: tuple[int, int] | None,
     ) -> np.ndarray:
         """Materialize dense labels from this storage."""
 
     def rendering_layers(
-        self, labels: object, *, source_spatial_shape_yx: tuple[int, int] | None,
+        self, *, source_spatial_shape_yx: tuple[int, int] | None,
     ) -> tuple[np.ndarray, ...]:
         """Return nonoverlapping dense layers for image rendering consumers."""
-        return (self.dense_data(labels, source_spatial_shape_yx=source_spatial_shape_yx),)
+        return (self.dense_data(source_spatial_shape_yx=source_spatial_shape_yx),)
 
     @abstractmethod
-    def sparse_ijv_rows(self, labels: object) -> SparseIJVLabelRows:
+    def sparse_ijv_rows(self) -> SparseIJVLabelRows:
         """Materialize sparse-IJV rows from this storage."""
 
     @abstractmethod
     def stack_planes(
         self,
-        labels: Sequence[object],
+        planes: Sequence[object],
         memory_type: str,
     ) -> ObjectLabelData:
         """Stack homogeneous semantic planes in this storage representation."""
 
     def axis_centers(
         self,
-        labels: object,
         *,
         domain: Sequence[int],
     ) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
         """Reduce object coordinates without erasing storage representation."""
-        sparse_labels = self.sparse_ijv_rows(labels)
+        sparse_labels = self.sparse_ijv_rows()
         array = sparse_labels.as_array()
         object_ids = array[:, sparse_labels.label_column].astype(
             np.int64,
@@ -149,22 +153,20 @@ class ObjectLabelStorageStrategy(
 
     def validate_representation(
         self,
-        labels: object,
         *,
         representation: ObjectLabelRepresentation,
         value_label: str,
     ) -> None:
         """Validate storage and variants against a declared representation."""
-        if representation is not self.storage_representation(labels):
+        if representation is not self.storage_representation():
             raise TypeError(
                 f"{value_label} requires {representation.value} payload, got "
-                f"{type(labels).__name__}."
+                f"{type(self.labels).__name__}."
             )
 
     @abstractmethod
     def validate_plane_count(
         self,
-        labels: object,
         *,
         plane_count: int,
         context: str,
@@ -174,7 +176,6 @@ class ObjectLabelStorageStrategy(
     @abstractmethod
     def project_planes(
         self,
-        labels: object,
         plane_indices: tuple[int, ...],
     ) -> ObjectLabelData:
         """Return selected semantic planes in requested order."""
@@ -182,7 +183,6 @@ class ObjectLabelStorageStrategy(
     @abstractmethod
     def project_plane(
         self,
-        labels: object,
         plane_index: int,
     ) -> ObjectLabelData:
         """Return one semantic plane."""
@@ -190,20 +190,18 @@ class ObjectLabelStorageStrategy(
     @abstractmethod
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
         """Return a variant when compatible with replacement labels."""
 
     @abstractmethod
-    def label_shape(self, labels: object) -> tuple[int, ...] | None:
+    def label_shape(self) -> tuple[int, ...] | None:
         """Return a shape when this storage has dense shape semantics."""
 
     def build_dense_label_value(
         self,
-        source: object,
-        labels: ObjectLabelData,
+        replacement: ObjectLabelData,
         *,
         declared_domain: Any,
         representation: ObjectLabelRepresentation | None,
@@ -211,7 +209,7 @@ class ObjectLabelStorageStrategy(
         default_builder: Callable[[], Any],
     ) -> Any:
         """Build a transformed label value preserving source category semantics."""
-        del source, labels, declared_domain, representation, source_spatial_domain
+        del replacement, declared_domain, representation, source_spatial_domain
         return default_builder()
 
 
@@ -220,21 +218,19 @@ class DenseArrayObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     value_type = np.ndarray
 
-    def storage_representation(self, labels: object) -> ObjectLabelRepresentation:
-        del labels
+    def storage_representation(self) -> ObjectLabelRepresentation:
         return ObjectLabelRepresentation.DENSE_LABELS
 
     def dense_data(
         self,
-        labels: object,
         *,
         source_spatial_shape_yx: tuple[int, int] | None,
     ) -> np.ndarray:
         del source_spatial_shape_yx
-        return cast(np.ndarray, labels)
+        return cast(np.ndarray, self.labels)
 
-    def sparse_ijv_rows(self, labels: object) -> SparseIJVLabelRows:
-        return SparseIJVLabelRows.from_dense_stack(cast(np.ndarray, labels))
+    def sparse_ijv_rows(self) -> SparseIJVLabelRows:
+        return SparseIJVLabelRows.from_dense_stack(cast(np.ndarray, self.labels))
 
     @classmethod
     def prepare_coordinates(cls) -> None:
@@ -251,15 +247,15 @@ class DenseArrayObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
                 dense_label_centers_2d_numba(labels, 1)
 
     def axis_centers(
-        self, labels: object, *, domain: Sequence[int]
+        self, *, domain: Sequence[int]
     ) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
-        array = np.asarray(labels)
+        array = np.asarray(self.labels)
         if (
             array.dtype != np.dtype(np.int32)
             or array.ndim not in (2, 3)
             or any(size > np.iinfo(np.int32).max for size in array.shape)
         ):
-            return super().axis_centers(labels, domain=domain)
+            return super().axis_centers(domain=domain)
         coordinate_planes = array[None, ...] if array.ndim == 2 else array
         positive_parts = tuple(plane[plane > 0] for plane in coordinate_planes)
         coordinate_domain = DenseIntegerObjectLabelIdDomain.from_array(
@@ -267,7 +263,7 @@ class DenseArrayObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
         )
         del positive_parts
         if coordinate_domain is None:
-            return super().axis_centers(labels, domain=domain)
+            return super().axis_centers(domain=domain)
         coordinate_columns = tuple(range(3 - array.ndim, 3))
         sums, pixel_counts = _dense_label_coordinate_moments_numba(
             coordinate_planes, coordinate_domain.max_label,
@@ -294,24 +290,23 @@ class DenseArrayObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def stack_planes(
         self,
-        labels: Sequence[object],
+        planes: Sequence[object],
         memory_type: str,
     ) -> ObjectLabelData:
 
         return stack_runtime_slices(
-            tuple(cast(np.ndarray, value) for value in labels),
+            tuple(cast(np.ndarray, value) for value in planes),
             memory_type,
             unplanned_device(memory_type),
         )
 
     def validate_plane_count(
         self,
-        labels: object,
         *,
         plane_count: int,
         context: str,
     ) -> None:
-        array = cast(np.ndarray, labels)
+        array = cast(np.ndarray, self.labels)
         if array.ndim < 3 or int(array.shape[0]) != plane_count:
             raise ValueError(
                 f"{context} declares {plane_count} plane(s), but dense label "
@@ -320,34 +315,29 @@ class DenseArrayObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def project_planes(
         self,
-        labels: object,
         plane_indices: tuple[int, ...],
     ) -> ObjectLabelData:
-        return cast(np.ndarray, labels)[np.asarray(plane_indices, dtype=np.intp)]
+        return cast(np.ndarray, self.labels)[np.asarray(plane_indices, dtype=np.intp)]
 
     def project_plane(
         self,
-        labels: object,
         plane_index: int,
     ) -> ObjectLabelData:
-        return cast(np.ndarray, labels)[plane_index]
+        return cast(np.ndarray, self.labels)[plane_index]
 
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
-        del payload
-        replacement_shape = ObjectLabelStorageStrategy.for_value(labels).label_shape(
-            labels
-        )
-        if replacement_shape is None or self.label_shape(variant) == replacement_shape:
+        replacement_shape = ObjectLabelStorageStrategy.for_value(replacement).label_shape(
+            )
+        if replacement_shape is None or self.at(variant).label_shape() == replacement_shape:
             return variant
         return None
 
-    def label_shape(self, labels: object) -> tuple[int, ...]:
-        return tuple(cast(np.ndarray, labels).shape)
+    def label_shape(self) -> tuple[int, ...]:
+        return tuple(cast(np.ndarray, self.labels).shape)
 
 
 class SparseIJVObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
@@ -355,48 +345,45 @@ class SparseIJVObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     value_type = SparseIJVLabelRows
 
-    def storage_representation(self, labels: object) -> ObjectLabelRepresentation:
-        del labels
+    def storage_representation(self) -> ObjectLabelRepresentation:
         return ObjectLabelRepresentation.SPARSE_IJV
 
     def dense_data(
         self,
-        labels: object,
         *,
         source_spatial_shape_yx: tuple[int, int] | None,
     ) -> np.ndarray:
-        return cast(SparseIJVLabelRows, labels).to_dense(
+        return cast(SparseIJVLabelRows, self.labels).to_dense(
             source_spatial_shape_yx=source_spatial_shape_yx,
         )
 
     def rendering_layers(
-        self, labels: object, *, source_spatial_shape_yx: tuple[int, int] | None,
+        self, *, source_spatial_shape_yx: tuple[int, int] | None,
     ) -> tuple[np.ndarray, ...]:
-        return cast(SparseIJVLabelRows, labels).nonoverlapping_dense_layers(
+        return cast(SparseIJVLabelRows, self.labels).nonoverlapping_dense_layers(
             source_spatial_shape_yx=source_spatial_shape_yx,
         )
 
-    def sparse_ijv_rows(self, labels: object) -> SparseIJVLabelRows:
-        return cast(SparseIJVLabelRows, labels)
+    def sparse_ijv_rows(self) -> SparseIJVLabelRows:
+        return cast(SparseIJVLabelRows, self.labels)
 
     def stack_planes(
         self,
-        labels: Sequence[object],
+        planes: Sequence[object],
         memory_type: str,
     ) -> ObjectLabelData:
         del memory_type
         return SparseIJVLabelRows.from_slices(
-            tuple(cast(SparseIJVLabelRows, value) for value in labels)
+            tuple(cast(SparseIJVLabelRows, value) for value in planes)
         )
 
     def validate_plane_count(
         self,
-        labels: object,
         *,
         plane_count: int,
         context: str,
     ) -> None:
-        sparse_labels = cast(SparseIJVLabelRows, labels)
+        sparse_labels = cast(SparseIJVLabelRows, self.labels)
         observed_count = (
             sparse_labels.label_data_runtime_slice_count()
             if sparse_labels.has_slice_index
@@ -410,10 +397,9 @@ class SparseIJVObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def project_planes(
         self,
-        labels: object,
         plane_indices: tuple[int, ...],
     ) -> ObjectLabelData:
-        sparse_labels = cast(SparseIJVLabelRows, labels)
+        sparse_labels = cast(SparseIJVLabelRows, self.labels)
         if not sparse_labels.has_slice_index:
             if plane_indices != (0,):
                 raise IndexError(plane_indices)
@@ -424,10 +410,9 @@ class SparseIJVObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def project_plane(
         self,
-        labels: object,
         plane_index: int,
     ) -> ObjectLabelData:
-        sparse_labels = cast(SparseIJVLabelRows, labels)
+        sparse_labels = cast(SparseIJVLabelRows, self.labels)
         if not sparse_labels.has_slice_index:
             if plane_index != 0:
                 raise IndexError(plane_index)
@@ -436,18 +421,15 @@ class SparseIJVObjectLabelStorageStrategy(ObjectLabelStorageStrategy):
 
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
-        del payload
-        replacement_authority = ObjectLabelStorageStrategy.for_value(labels)
-        if replacement_authority.storage_representation(labels).is_sparse_ijv:
+        replacement_authority = ObjectLabelStorageStrategy.for_value(replacement)
+        if replacement_authority.storage_representation().is_sparse_ijv:
             return variant
         return None
 
-    def label_shape(self, labels: object) -> None:
-        del labels
+    def label_shape(self) -> None:
         return None
 
 
@@ -459,7 +441,6 @@ def object_label_dense_array(
 ) -> np.ndarray:
     """Materialize object-label dense data through its nominal storage authority."""
     dense_data = ObjectLabelStorageStrategy.for_value(payload).dense_data(
-        payload,
         source_spatial_shape_yx=None,
     )
     if copy is None:
@@ -469,7 +450,7 @@ def object_label_dense_array(
 
 def object_label_sparse_ijv_rows(payload: object) -> SparseIJVLabelRows:
     """Materialize sparse-IJV rows through the nominal storage authority."""
-    return ObjectLabelStorageStrategy.for_value(payload).sparse_ijv_rows(payload)
+    return ObjectLabelStorageStrategy.for_value(payload).sparse_ijv_rows()
 
 
 def object_label_stack_planes(
@@ -489,7 +470,6 @@ def object_label_axis_centers(
 ) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
     """Reduce object coordinates through the nominal storage authority."""
     return ObjectLabelStorageStrategy.for_value(payload).axis_centers(
-        payload,
         domain=domain,
     )
 
@@ -537,7 +517,7 @@ def dense_label_centers_2d_numba(
 def object_label_storage_is_sparse_ijv(payload: object) -> bool:
     """Return whether the nominal storage authority owns sparse-IJV rows."""
     authority = ObjectLabelStorageStrategy.for_value(payload)
-    return authority.storage_representation(payload).is_sparse_ijv
+    return authority.storage_representation().is_sparse_ijv
 
 
 def object_label_validate_plane_count(
@@ -548,7 +528,6 @@ def object_label_validate_plane_count(
 ) -> None:
     """Validate label storage against a declared semantic plane count."""
     ObjectLabelStorageStrategy.for_value(labels).validate_plane_count(
-        labels,
         plane_count=plane_count,
         context=context,
     )
@@ -563,11 +542,10 @@ def object_label_project_planes(
     """Return an ordered plane subset through the storage authority."""
     authority = ObjectLabelStorageStrategy.for_value(labels)
     authority.validate_plane_count(
-        labels,
         plane_count=plane_count,
         context="Object-label data plane projection",
     )
-    return authority.project_planes(labels, plane_indices)
+    return authority.project_planes(plane_indices)
 
 
 def object_label_project_plane(
@@ -579,11 +557,10 @@ def object_label_project_plane(
     """Return one exact plane through the storage authority."""
     authority = ObjectLabelStorageStrategy.for_value(labels)
     authority.validate_plane_count(
-        labels,
         plane_count=plane_count,
         context="Object-label data plane projection",
     )
-    return authority.project_plane(labels, plane_index)
+    return authority.project_plane(plane_index)
 
 
 class ObjectLabelSetReplacementStrategy(

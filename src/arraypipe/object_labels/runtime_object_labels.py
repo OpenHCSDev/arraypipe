@@ -119,7 +119,7 @@ class ObjectLabelVariantData:
 
     @property
     def shape(self) -> tuple[int, ...] | None:
-        return ObjectLabelStorageStrategy.for_value(self.labels).label_shape(self.labels)
+        return ObjectLabelStorageStrategy.for_value(self.labels).label_shape()
 
     @property
     def dtype(self) -> Any:
@@ -141,7 +141,6 @@ class ObjectLabelVariantData:
         storage_authority = ObjectLabelStorageStrategy.for_value(source)
         matching = {
             variant: storage_authority.matching_variant(
-                source,
                 source_variants.variant_labels(variant),
                 labels,
             )
@@ -228,7 +227,6 @@ class ObjectLabelVariantData:
             )
         final_authority = ObjectLabelStorageStrategy.for_value(label_data)
         final_authority.validate_representation(
-            label_data,
             representation=representation,
             value_label=value_label,
         )
@@ -237,15 +235,14 @@ class ObjectLabelVariantData:
             variant_name = f"{variant_type.name} labels"
             variant_authority = ObjectLabelStorageStrategy.for_value(variant)
             variant_authority.validate_representation(
-                variant,
                 representation=representation,
                 value_label=f"{value_label} {variant_name}",
             )
-            if variant_authority.matching_variant(variant, variant, label_data) is None:
+            if variant_authority.matching_variant(variant, label_data) is None:
                 raise ValueError(
                     f"{value_label} {variant_name} shape "
-                    f"{variant_authority.label_shape(variant)!r} does not match "
-                    f"final labels shape {final_authority.label_shape(label_data)!r}."
+                    f"{variant_authority.label_shape()!r} does not match "
+                    f"final labels shape {final_authority.label_shape()!r}."
                 )
 
     def in_representation(
@@ -842,7 +839,6 @@ class ObjectLabelValue(
         self.normalize_source_spatial_domain_fields()
         self.normalize_source_provenance_fields()
         ObjectLabelStorageStrategy.for_value(self).validate_representation(
-            self,
             representation=self.representation,
             value_label=value_label,
         )
@@ -961,7 +957,7 @@ class ObjectLabelValue(
         return source_component_metadata
 
     def profile_payload_shape(self):
-        return ObjectLabelStorageStrategy.for_value(self).label_shape(self)
+        return ObjectLabelStorageStrategy.for_value(self).label_shape()
 
     def dense_label_array(self) -> Any:
         return object_label_dense_array(self)
@@ -1105,56 +1101,52 @@ class ObjectLabelValueStorageStrategy(ObjectLabelStorageStrategy):
             )
         return label_value.labels
 
-    def storage_representation(self, labels: object) -> ObjectLabelRepresentation:
-        label_data = self.label_data(labels)
+    def storage_representation(self) -> ObjectLabelRepresentation:
+        label_data = self.label_data(self.labels)
         return ObjectLabelStorageStrategy.for_value(label_data).storage_representation(
-            label_data
-        )
+            )
 
     def dense_data(
         self,
-        labels: object,
         *,
         source_spatial_shape_yx: tuple[int, int] | None,
     ) -> np.ndarray:
         del source_spatial_shape_yx
-        label_value = cast(ObjectLabelValue, labels)
+        label_value = cast(ObjectLabelValue, self.labels)
         label_data = self.label_data(label_value)
         return ObjectLabelStorageStrategy.for_value(label_data).dense_data(
-            label_data,
             source_spatial_shape_yx=label_value.source_spatial_domain.source_shape_yx,
         )
 
     def rendering_layers(
-        self, labels: object, *, source_spatial_shape_yx: tuple[int, int] | None,
+        self, *, source_spatial_shape_yx: tuple[int, int] | None,
     ) -> tuple[np.ndarray, ...]:
         del source_spatial_shape_yx
-        value = cast(ObjectLabelValue, labels)
+        value = cast(ObjectLabelValue, self.labels)
         data = self.label_data(value)
         return ObjectLabelStorageStrategy.for_value(data).rendering_layers(
-            data, source_spatial_shape_yx=value.source_spatial_shape_yx,
+            source_spatial_shape_yx=value.source_spatial_shape_yx,
         )
 
-    def sparse_ijv_rows(self, labels: object) -> SparseIJVLabelRows:
-        label_data = self.label_data(labels)
+    def sparse_ijv_rows(self) -> SparseIJVLabelRows:
+        label_data = self.label_data(self.labels)
         return ObjectLabelStorageStrategy.for_value(label_data).sparse_ijv_rows(
-            label_data
-        )
+            )
 
     def axis_centers(
-        self, labels: object, *, domain: Sequence[int]
+        self, *, domain: Sequence[int]
     ) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
-        label_data = self.label_data(labels)
+        label_data = self.label_data(self.labels)
         return ObjectLabelStorageStrategy.for_value(label_data).axis_centers(
-            label_data, domain=domain
+            domain=domain
         )
 
     def stack_planes(
         self,
-        labels: Sequence[object],
+        planes: Sequence[object],
         memory_type: str,
     ) -> ObjectLabelData:
-        label_data = tuple(self.label_data(value) for value in labels)
+        label_data = tuple(self.label_data(value) for value in planes)
         if not label_data:
             raise ValueError("Object-label plane stacking requires values.")
         return ObjectLabelStorageStrategy.for_value(label_data[0]).stack_planes(
@@ -1164,12 +1156,11 @@ class ObjectLabelValueStorageStrategy(ObjectLabelStorageStrategy):
 
     def validate_representation(
         self,
-        labels: object,
         *,
         representation: ObjectLabelRepresentation,
         value_label: str,
     ) -> None:
-        label_value = cast(ObjectLabelValue, labels)
+        label_value = cast(ObjectLabelValue, self.labels)
         label_value.variant_data.validate_representation(
             representation=representation,
             value_label=value_label,
@@ -1177,68 +1168,58 @@ class ObjectLabelValueStorageStrategy(ObjectLabelStorageStrategy):
 
     def validate_plane_count(
         self,
-        labels: object,
         *,
         plane_count: int,
         context: str,
     ) -> None:
-        label_data = self.label_data(labels)
+        label_data = self.label_data(self.labels)
         ObjectLabelStorageStrategy.for_value(label_data).validate_plane_count(
-            label_data,
             plane_count=plane_count,
             context=context,
         )
 
     def project_planes(
         self,
-        labels: object,
         plane_indices: tuple[int, ...],
     ) -> ObjectLabelData:
-        label_data = self.label_data(labels)
+        label_data = self.label_data(self.labels)
         return ObjectLabelStorageStrategy.for_value(label_data).project_planes(
-            label_data,
             plane_indices,
         )
 
     def project_plane(
         self,
-        labels: object,
         plane_index: int,
     ) -> ObjectLabelData:
-        label_data = self.label_data(labels)
+        label_data = self.label_data(self.labels)
         return ObjectLabelStorageStrategy.for_value(label_data).project_plane(
-            label_data,
             plane_index,
         )
 
     def matching_variant(
         self,
-        payload: object,
         variant: object,
-        labels: object,
+        replacement: object,
     ) -> object | None:
-        del payload
         return ObjectLabelStorageStrategy.for_value(variant).matching_variant(
             variant,
-            variant,
-            labels,
+            replacement,
         )
 
-    def label_shape(self, labels: object) -> tuple[int, ...] | None:
-        return cast(ObjectLabelValue, labels).variant_data.shape
+    def label_shape(self) -> tuple[int, ...] | None:
+        return cast(ObjectLabelValue, self.labels).variant_data.shape
 
     def build_dense_label_value(
         self,
-        source: object,
-        labels: ObjectLabelData,
+        replacement: ObjectLabelData,
         *,
         declared_domain: Any,
         representation: ObjectLabelRepresentation | None,
         source_spatial_domain: Any,
         default_builder: Callable[[], Any],
     ) -> ObjectLabelValue:
-        return cast(ObjectLabelValue, source).build_dense_label_value(
-            labels,
+        return cast(ObjectLabelValue, self.labels).build_dense_label_value(
+            replacement,
             declared_domain=declared_domain,
             representation=representation,
             source_spatial_domain=source_spatial_domain,
@@ -1336,7 +1317,6 @@ def object_label_value_with_dense_labels(
         )
 
     return ObjectLabelStorageStrategy.for_value(source).build_dense_label_value(
-        source,
         labels,
         declared_domain=declared_domain,
         representation=representation,

@@ -16,7 +16,7 @@ from arraypipe.source.source_metadata_filters import (
 )
 from arraypipe.source.source_selectors import _require_name
 from arraypipe.source.source_spatial_domain import SourceSpatialDomain
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 
 
 
@@ -72,16 +72,14 @@ class SourceBindingMatchDimension:
 
 
 @dataclass(frozen=True)
-class SourceSetPairing(ABC, metaclass=AutoRegisterMeta):
+class SourceSetPairing(KeyedAutoRegistry, registry_key="name"):
     """How the matched source aliases are paired into logical source sets.
 
     Each way of pairing is a subclass. ``name`` is its spelling in forms and in
     CellProfiler's NamesAndTypes "Image set matching method" setting.
     """
 
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
-
+    __registry__: ClassVar[dict[str, type[SourceSetPairing]]] = {}
     name: ClassVar[str | None] = None
 
     dimensions: ClassVar[tuple[SourceBindingMatchDimension, ...]] = ()

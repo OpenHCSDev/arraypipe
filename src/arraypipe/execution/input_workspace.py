@@ -1,7 +1,8 @@
-from abc import ABC, abstractmethod
 """Input workspace preparation contracts owned by orchestration."""
 
 from __future__ import annotations
+
+from abc import ABC, abstractmethod
 
 import hashlib
 import shutil

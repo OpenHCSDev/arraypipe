@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
+from enum import Enum
+
 from arraypipe.application import Application
 
 from contextlib import contextmanager
@@ -143,3 +146,21 @@ class RuntimeProfiler:
 
     def log(self, label: str, seconds: float, **fields: RuntimeProfileFieldValue) -> None:
         RuntimeProfileLogger.log(self.logger, label, seconds, **fields)
+
+
+class RuntimePhaseProfiler(ABC):
+    """Bound phase-timeline profiler recording elapsed durations and enum methods."""
+
+    @abstractmethod
+    def record(self, label: str, started_at: float, **fields: object) -> None:
+        """Record one elapsed phase duration starting from ``started_at``."""
+
+    def record_method(
+        self,
+        label: str,
+        started_at: float,
+        method: Enum,
+        **fields: object,
+    ) -> None:
+        """Record one elapsed phase duration tagged with ``method.value``."""
+        self.record(label, started_at, method=method.value, **fields)

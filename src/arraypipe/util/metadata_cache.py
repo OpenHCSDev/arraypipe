@@ -5,13 +5,10 @@ from __future__ import annotations
 import logging
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Optional
+from typing import Dict, Optional
 
 from arraypipe.axes.axis_declarations import AxisFamily
-
-if TYPE_CHECKING:
-    from arraypipe.dataset_sources.source import DatasetSource
-
+from arraypipe.dataset_sources.source import DatasetSource
 
 logger = logging.getLogger(__name__)
 

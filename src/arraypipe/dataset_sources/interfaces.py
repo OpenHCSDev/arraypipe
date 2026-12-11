@@ -267,6 +267,14 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         """Dispatch behavior for supports_handler."""
         return False
 
+    def handle_grid_dimensions(self, plate_path: Path):
+        """Dispatch behavior for _grid_dimensions."""
+        return None
+
+    def handle_pixel_size(self, plate_path: Path) -> float | None:
+        """Dispatch behavior for _pixel_size."""
+        return None
+
 
 class ImageMetadataHandler(MetadataHandler):
     """Metadata of a dataset made of image files: grid layout, pixel calibration and files."""
@@ -385,6 +393,12 @@ class ImageMetadataHandler(MetadataHandler):
 
     def handle_supports_handler_for_pixel_size_metadata_artifact_provider(self) -> bool:
         return True
+
+    def handle_grid_dimensions(self, plate_path: Path):
+        return self.at(plate_path).get_grid_dimensions()
+
+    def handle_pixel_size(self, plate_path: Path) -> float | None:
+        return float(self.at(plate_path).get_pixel_size())
 
 
 class GetPixelSizeMetadataHandler(ImageMetadataHandler):

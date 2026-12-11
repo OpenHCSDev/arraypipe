@@ -963,7 +963,7 @@ class ServiceMutatingMixin(RuntimeServerCapability):
     runtime_requirements = _PAUSED_DEBUG_RUNTIME_REQUIREMENTS
 
 
-class SendDebugCommandCapability(ServiceMutatingMixin, RuntimeServerCapability):
+class SendDebugCommandCapability(ServiceMutatingMixin):
     wire_name = ToolName("send_debug_command")
     cli_command = "runtime-debug-command"
     title = "Send debug worker command"
@@ -985,7 +985,7 @@ class SendDebugCommandCapability(ServiceMutatingMixin, RuntimeServerCapability):
     )
 
 
-class ExportDebugArtifactCapability(ServiceMutatingMixin, RuntimeServerCapability):
+class ExportDebugArtifactCapability(ServiceMutatingMixin):
     wire_name = ToolName("export_debug_artifact")
     cli_command = "runtime-debug-export"
     title = "Export debug artifact"

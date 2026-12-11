@@ -17,21 +17,19 @@ step = FunctionStep(
 from __future__ import annotations
 
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import ClassVar, TypeVar
 
-from metaclass_registry import AutoRegisterMeta
+from arraypipe.registry import KeyedAutoRegistry
 
 _ResultT = TypeVar("_ResultT")
 
 
-class InputSource(ABC, metaclass=AutoRegisterMeta):
+class InputSource(KeyedAutoRegistry, registry_key="name"):
     """Main-flow source of one step; ``name`` is its spelling in forms and on the wire."""
 
-    __registry_key__ = "name"
-    __skip_if_no_key__ = True
     __registry__: ClassVar[dict[str, type[InputSource]]] = {}
 
     name: ClassVar[str | None] = None

@@ -7,12 +7,21 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
 from difflib import get_close_matches
+from os.path import relpath
 from pathlib import Path
 from typing import ClassVar, TypeAlias, cast
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.exceptions import AgentErrorHintAgentFacingErrorMixin
 from arraypipe.application import Application
+from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.config import pipeline_config
+from arraypipe.io.pycodify_formatters import FunctionStepFormatter
+from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
+from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
+from arraypipe.runtime.zmq.zmq_execution_signature import ZMQExecutionRequestPayload
+from arraypipe.runtime.zmq.zmq_execution_submission import PipelineExecutionSubmission
+from arraypipe.steps.function_step import FunctionStep
 from metaclass_registry import AutoRegisterMeta
 
 from arraypipe.agent.dto.architecture import (
@@ -113,6 +122,105 @@ class ArchitectureTopicProjection(ABC, metaclass=AutoRegisterMeta):
         raise NotImplementedError
 
 
+class PipelineModelArchitectureTopic(ArchitectureTopicProjection):
+    topic_id = "pipeline_model"
+    title = "Pipeline model"
+    summary = (
+        "How Arraypipe represents user work as FunctionStep declarations, lazy "
+        "configuration, and rendered reviewable source."
+    )
+    concepts_text = (
+        "FunctionStep is the declaration object agents should reason about; MCP drafts FunctionStepSpec DTOs and only later resolves them into FunctionStep objects.",
+        "GlobalPipelineConfig owns session defaults; PipelineConfig represents per-pipeline lazy overrides without materializing inherited defaults.",
+        "FunctionStepTransportAuthority normalizes callable identity before serialization, compile, or process-boundary transport.",
+        "Rendered Python is a review/export artifact, not the canonical MCP state.",
+    )
+
+    def symbol_specs(self) -> tuple[InternalApiSymbolSpec, ...]:
+        return (
+            InternalApiSymbolSpec(
+                "core.FunctionStep",
+                FunctionStep.__name__,
+                "Pipeline declaration authority for one processing step.",
+                FunctionStep,
+            ),
+            InternalApiSymbolSpec(
+                "core.GlobalPipelineConfig",
+                pipeline_config.GlobalPipelineConfig.__name__,
+                "Session-wide default configuration authority.",
+                pipeline_config.GlobalPipelineConfig,
+            ),
+            InternalApiSymbolSpec(
+                "core.PipelineConfig",
+                pipeline_config.PipelineConfig.__name__,
+                "Per-pipeline lazy override configuration authority.",
+                pipeline_config.PipelineConfig,
+                pipeline_config.GlobalPipelineConfig,
+            ),
+            InternalApiSymbolSpec(
+                "core.FunctionStepTransportAuthority",
+                FunctionStepTransportAuthority.__name__,
+                "Canonical callable normalization before source/process transport.",
+                FunctionStepTransportAuthority,
+            ),
+            InternalApiSymbolSpec(
+                "serialization.FunctionStepFormatter",
+                FunctionStepFormatter.__name__,
+                "Python source rendering authority for FunctionStep declarations.",
+                FunctionStepFormatter,
+            ),
+        )
+
+
+class ExecutionRuntimeArchitectureTopic(ArchitectureTopicProjection):
+    topic_id = "execution_runtime"
+    title = "Compile and execution runtime"
+    summary = (
+        "How authored pipelines become normalized execution submissions without "
+        "exposing live orchestrator objects."
+    )
+    concepts_text = (
+        "MCP should create draft refs and submissions, not expose live PipelineOrchestrator methods.",
+        "ZMQ execution payloads are the process boundary authority for compile and run requests.",
+        "PipelineExecutionSubmission is the client-side nominal payload; ZMQExecutionRequestPayload is the server-side normalized request.",
+    )
+
+    def symbol_specs(self) -> tuple[InternalApiSymbolSpec, ...]:
+
+        return (
+            InternalApiSymbolSpec(
+                "core.PipelineOrchestrator",
+                PipelineOrchestrator.__name__,
+                "Core compile/execution coordinator; exposed to agents only through handles.",
+                PipelineOrchestrator,
+            ),
+            InternalApiSymbolSpec(
+                "core.FunctionStepTransportAuthority",
+                FunctionStepTransportAuthority.__name__,
+                "Normalizes pipeline definitions before execution transport.",
+                FunctionStepTransportAuthority,
+            ),
+            InternalApiSymbolSpec(
+                "runtime.PipelineExecutionSubmission",
+                PipelineExecutionSubmission.__name__,
+                "Client-side nominal ZMQ execution payload.",
+                PipelineExecutionSubmission,
+            ),
+            InternalApiSymbolSpec(
+                "runtime.ZMQExecutionRequestPayload",
+                ZMQExecutionRequestPayload.__name__,
+                "Server-side normalized execution request payload.",
+                ZMQExecutionRequestPayload,
+            ),
+            InternalApiSymbolSpec(
+                "runtime.ZMQExecutionClient",
+                ZMQExecutionClient.__name__,
+                "ZMQ client for compile/run submissions.",
+                ZMQExecutionClient,
+            ),
+        )
+
+
 class ArchitectureProjectionService:
     """Expose architecture facts without exposing live internal method calls."""
 
@@ -210,7 +318,7 @@ def _source_location(symbol: InspectableSymbol, repo_root: Path) -> SourceLocati
 
 
 def _repo_relative_path(path: Path, repo_root: Path) -> str:
-    return path.resolve().relative_to(repo_root).as_posix()
+    return Path(relpath(path.resolve(), repo_root)).as_posix()
 
 
 def _import_path(symbol: InspectableSymbol) -> str:

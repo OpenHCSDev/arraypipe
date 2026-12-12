@@ -326,10 +326,6 @@ class ImageMetadataHandler(MetadataHandler):
         """
         return self.get_pixel_size()
 
-    @abstractmethod
-    def _source_voxel_spacings(self) -> tuple[SourceVoxelSpacing, ...]:
-        ...
-
     def source_voxel_spacing(self) -> SourceVoxelSpacing:
         """Project this acquisition's physical calibration into source coordinates."""
 
@@ -403,6 +399,10 @@ class ImageMetadataHandler(MetadataHandler):
 
 class GetPixelSizeMetadataHandler(ImageMetadataHandler):
     """Image metadata whose scalar pixel size derives from per-source voxel spacing."""
+
+    @abstractmethod
+    def _source_voxel_spacings(self) -> tuple[SourceVoxelSpacing, ...]:
+        ...
 
     def source_voxel_spacing(self) -> SourceVoxelSpacing:
         return SourceVoxelSpacing.common(self._source_voxel_spacings())

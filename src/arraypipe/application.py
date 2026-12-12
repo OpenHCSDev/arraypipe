@@ -52,7 +52,7 @@ class SourceCheckout(ApplicationDistribution):
         return ()
 
 
-class Application(ProcessDeclaration):
+class Application(ProcessDeclaration["Application"]):
     """One program built on the kernel (OpenHCS, personal-model, ...).
 
     The kernel never names an application: it asks the active one for its user

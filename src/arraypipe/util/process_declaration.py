@@ -5,10 +5,13 @@ from __future__ import annotations
 import importlib
 import os
 import sys
-from typing import ClassVar
+from typing import ClassVar, Generic, TypeVar
 
 
-class ProcessDeclaration:
+DeclaredType = TypeVar("DeclaredType")
+
+
+class ProcessDeclaration(Generic[DeclaredType]):
     """A declaration exactly one member of which is active in a process.
 
     A declaring base names the environment variable that carries the active
@@ -90,8 +93,8 @@ class ProcessDeclaration:
         base.from_declaration_name(declaration_name).activate()
 
     @classmethod
-    def active(cls) -> type:
-        """The process's active member."""
+    def active(cls) -> type[DeclaredType]:
+        """The active member of the declaring family, which may be a sibling of ``cls``."""
 
         base = cls.declaring_base()
         base.inherit()

@@ -11,7 +11,7 @@ class AgentFacingErrorMixin(Exception):
     """Mixin for exceptions that can project themselves to stable agent errors."""
 
     agent_error_code: ClassVar[str]
-    agent_error_hint: ClassVar[str | None] = None
+    agent_error_hint: str | None = None
 
     def __init__(self, message: str, *, path: str | None = None) -> None:
         super().__init__(message)

@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from types import MappingProxyType
+from types import MappingProxyType, TracebackType
 from typing import Any, TypeVar, cast
 
 
@@ -24,6 +24,13 @@ from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.config.pipeline_config import TiffConfig
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.context.step_execution_observation import StepExecutionObservation
+from arraypipe.context.runtime_values import (
+    ClosedExecutionValues,
+    ExecutionScopedValue,
+    ExecutionValueScope,
+    PendingExecutionValues,
+    StepRuntimeValues,
+)
 from arraypipe.debug.debug_event_sinks import NO_OP_DEBUG_EVENT_SINK
 from arraypipe.debug.debug_runtime import (
     DebugEventSink,
@@ -41,6 +48,7 @@ from polystore.filemanager import FileManager
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 
 _RuntimeStepValue = TypeVar("_RuntimeStepValue")
+_RuntimeExecutionValue = TypeVar("_RuntimeExecutionValue", bound=ExecutionScopedValue)
 
 
 @dataclass(frozen=True)
@@ -79,6 +87,8 @@ class ProcessingContext:
     step_plans: dict[int, CompiledStepPlan]
     axis_id: str | None
     filemanager: FileManager | None
+    source_image_set_identity_policy: SourceImageSetIdentityPolicy
+    output_dataset_root: str | None
 
     @classmethod
     def require_parameter_name(cls) -> str:
@@ -241,6 +251,39 @@ class ExecutingContext(CompiledContext):
     run in the parent without a lane.
     """
 
+    _runtime_execution_values: ExecutionValueScope
+
+    def runtime_execution_value(
+        self,
+        value_type: type[_RuntimeExecutionValue],
+        *,
+        factory: Callable[[], _RuntimeExecutionValue] | None = None,
+    ) -> _RuntimeExecutionValue:
+        """Resolve live state once for this entered executing context.
+
+        It survives step cleanup and is closed before the context's execution ends.
+        The value is never serialized with compiled facts or completion arguments.
+        """
+        return cast(
+            _RuntimeExecutionValue,
+            self._runtime_execution_values.value(value_type, factory=factory),
+        )
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        try:
+            self._runtime_execution_values.close(exc_type, exc, traceback)
+        finally:
+            self._runtime_execution_values = ClosedExecutionValues()
+
+    def __enter__(self) -> ExecutingContext:
+        self._runtime_execution_values = self._runtime_execution_values.enter()
+        return self
+
     def __init__(
         self,
         compiled: CompiledContext,
@@ -256,7 +299,8 @@ class ExecutingContext(CompiledContext):
         self.completed_step_outputs = StepExecutionObservation.empty()
         self.debug_event_sink = NO_OP_DEBUG_EVENT_SINK
         self.execution_runtime = execution_runtime
-        self._runtime_step_values: dict[type[object], object] | None = None
+        self._runtime_step_values: StepRuntimeValues | None = None
+        self._runtime_execution_values = PendingExecutionValues()
         self._runtime_source_workspace_projections: (
             WorkspaceSourceProjections | None
         ) = None
@@ -315,7 +359,7 @@ class ExecutingContext(CompiledContext):
     def runtime_step_scope(self) -> Iterator[None]:
         """Own runtime-only values for exactly one FunctionStep invocation."""
         previous = self._runtime_step_values
-        self._runtime_step_values = {}
+        self._runtime_step_values = StepRuntimeValues()
         try:
             yield
         finally:
@@ -331,11 +375,7 @@ class ExecutingContext(CompiledContext):
         values = self._runtime_step_values
         if values is None:
             raise RuntimeError("Runtime step values require an active FunctionStep.")
-        value = values.get(value_type)
-        if value is None:
-            value = value_type() if factory is None else factory()
-            values[value_type] = value
-        return cast(_RuntimeStepValue, value)
+        return cast(_RuntimeStepValue, values.value(value_type, factory=factory))
 
     def record_runtime_step_outputs(
         self, observation: StepExecutionObservation
@@ -347,14 +387,17 @@ class ExecutingContext(CompiledContext):
             raise RuntimeError(
                 "Runtime output observations require an active FunctionStep."
             )
-        values[StepExecutionObservation] = StepExecutionObservation.combine(
-            (
-                self.runtime_step_value(
-                    StepExecutionObservation,
-                    factory=StepExecutionObservation.empty,
-                ),
-                observation,
-            )
+        values.replace(
+            StepExecutionObservation,
+            StepExecutionObservation.combine(
+                (
+                    self.runtime_step_value(
+                        StepExecutionObservation,
+                        factory=StepExecutionObservation.empty,
+                    ),
+                    observation,
+                )
+            ),
         )
 
     @property

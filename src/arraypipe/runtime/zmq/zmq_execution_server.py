@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Mapping
+from functools import partial
 import multiprocessing
 import os
 import sys
@@ -13,6 +15,7 @@ from types import ModuleType
 
 from arraypipe.artifact_store.runtime_execution_validation import runtime_output_roots
 from arraypipe.axes.axis_declarations import AxisFamily
+from arraypipe.callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.discovery import discover_domain_registries
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
@@ -63,6 +66,7 @@ from zmqruntime.messages import (
 from zmqruntime.startup import EndpointStartupStatusCallback
 
 from arraypipe.config.zmq_config import CheckoutZMQConfig
+from objectstate import set_global_config
 from objectstate.object_state import ObjectState
 from objectstate.object_state_registry import ObjectStateRegistry
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
@@ -96,6 +100,10 @@ class ZMQExecutionContext:
     def validate_compile_request(self) -> None:
         if self.request_payload.compile_only and self.request_payload.compile_artifact_id:
             raise ValueError("compile_only and compile_artifact_id cannot both be set")
+
+    def create_compilation_request(self, request: ZMQCompilationRequest) -> ZMQCompilationRequest:
+        """Construct the request member belonging to this admitted execution context."""
+        return request
 
     def progress_context(self) -> ProgressExecutionContext:
         return ProgressExecutionContext(
@@ -166,10 +174,12 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
 
     @classmethod
     def prepare_capabilities(cls) -> None:
-        """Prepare, in a child process before any server starts, what servers of this class share.
+        """Prepare native callable declarations in the dedicated child interpreter.
 
-        The kernel's server shares nothing; an application's server warms its caches here.
+        Every execution server compiles these callables. Applications must not
+        need another forwarding subclass merely to make its catalog available.
         """
+        RegistryService.prepare_in_current_process()
 
     def start(self) -> None:
         self.prepare_runtime_capabilities()
@@ -464,7 +474,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
     def _execute_with_orchestrator(
         self,
         request_context: ZMQExecutionContext,
-    ):
+    ) -> Mapping[str, object]:
         auxiliary_params = request_context.auxiliary_params
         environment = ZMQOrchestratorEnvironmentRequest(
             execution_id=request_context.execution_id,
@@ -547,7 +557,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
             compilation_resolved = True
             self._record_compilation_outputs(request_context.execution_id, compilation)
             self._raise_if_cancelled(request_context.execution_id, "compilation")
-            return self._finish_compilation_or_execute(
+            outcome = self._finish_compilation_or_execute(
                 request_context=request_context,
                 orchestrator=orchestrator,
                 compilation=compilation,
@@ -568,14 +578,17 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
                 )
             raise
         finally:
-            if debug_execution_config is not None:
-                debug_execution_config.replay_mode.cleanup_paused_worker(
-                    debug_execution_config.debug_session_id
+            try:
+                if debug_execution_config is not None:
+                    debug_execution_config.replay_mode.cleanup_paused_worker(
+                        debug_execution_config.debug_session_id
+                    )
+            finally:
+                self._worker_assignments_by_execution.pop(
+                    request_context.execution_id,
+                    None,
                 )
-            self._worker_assignments_by_execution.pop(
-                request_context.execution_id,
-                None,
-            )
+        return outcome()
 
     def _initialize_fresh_orchestrator(
         self,
@@ -661,7 +674,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
         resolved_config: GlobalPipelineConfig | None,
     ):
         request_context.for_request_context_resolve_compilation(self)
-        return ZMQCompilationRequest(
+        return request_context.create_compilation_request(ZMQCompilationRequest(
             execution_id=request_context.execution_id,
             subject_id=request_context.subject_id,
             pipeline_steps=request_context.pipeline_steps,
@@ -681,7 +694,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
                 subject_id=request_context.subject_id,
             ),
             debug_execution_policy=debug_execution_policy,
-        ).resolve()
+        )).resolve()
 
     @staticmethod
     def _retain_compile_artifact(debug_execution_config) -> bool:
@@ -707,16 +720,17 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
         compilation,
         progress_context: ProgressExecutionContext,
         debug_execution_policy,
-    ):
+    ) -> Callable[[], Mapping[str, object]]:
         if request_context.request_payload.compile_only:
-            return self._store_compile_artifact(
+            return partial(
+                self._store_compile_artifact,
                 request_context=request_context,
                 compilation=compilation,
             )
         execution_results = ZMQWorkerExecutionRequest(
             execution_id=request_context.execution_id,
             orchestrator=orchestrator,
-            execution_bundle=compilation.execution_bundle,
+            invocation=compilation.invocation,
             runtime_observation_mode=(
                 request_context.auxiliary_params.runtime_observation_mode_for(
                     compilation.execution_bundle
@@ -735,8 +749,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
             compilation=compilation,
             execution_results=execution_results,
         )
-        execution_results.require_success()
-        return execution_results
+        return partial(compilation.invocation.publish_result, execution_results)
 
     def _export_runtime_observation(
         self,
@@ -817,8 +830,6 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
     def _ensure_request_global_config_context(
         request_context: ZMQExecutionContext,
     ) -> None:
-        from objectstate import set_global_config
-
         set_global_config(
             GlobalPipelineConfig,
             request_context.configs.global_pipeline,

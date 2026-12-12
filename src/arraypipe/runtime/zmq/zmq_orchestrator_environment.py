@@ -43,9 +43,7 @@ class ZMQOrchestratorEnvironmentRequest(ZMQExecutionIdentity):
         )
 
     def prepared_dataset_root(self, storage_registry) -> str:
-        dataset_root = str(
-            self.subject_id if self.execution_subject_id is None else self.execution_subject_id
-        )
+        dataset_root = self.requested_dataset_root
         return DatasetRootRule.for_dataset(dataset_root).prepare_storage(
             dataset_root, storage_registry
         )

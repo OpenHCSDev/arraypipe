@@ -2,26 +2,41 @@
 
 from __future__ import annotations
 
+from polystore.base import reset_memory_backend
+
 import logging
+from contextlib import ExitStack
 from typing import Iterable, List, Mapping
 
+from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
+from arraypipe.artifact_store.runtime_artifact_records import (
+    RuntimeArtifactLocation,
+    StoredRuntimeValue,
+)
 from arraypipe.artifacts.plans import ArtifactInputPlan
+from arraypipe.context.processing_context import CompiledContext, ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.execution.step_plan_components import FrameworkDeviceAssignment
 from arraypipe.orchestrator.cancellation import (
     ExecutionCancellationSignal,
     ExecutionCancelledError,
 )
+from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionCancelled,
+    ExecutionControlRequested,
     ExecutionFailed,
+    ExecutionResult,
     ExecutionSucceeded,
     MergeAllRuntimeRecords,
     RuntimeContextObservation,
     RuntimeExecutionObservation,
     RuntimeObservationMode,
 )
-from arraypipe.orchestrator.worker_lanes import WorkerLaneExecutionContext
+from arraypipe.orchestrator.worker_lanes import (
+    TransportAxisContexts,
+    WorkerLaneExecutionContext,
+)
 from arraypipe.progress.live_measurements import LiveMeasurementProgressPayload
 from arraypipe.progress.runtime_artifacts import RuntimeArtifactProgressPayload
 from arraypipe.progress.types import (
@@ -33,6 +48,7 @@ from arraypipe.progress.types import (
     StepStartedProgressPhase,
     SuccessProgressStatus,
 )
+from arraypipe.steps.abstract import AbstractStep
 from arraypipe.steps.function_artifact_materialization import preview_reused_step_outputs
 
 
@@ -76,7 +92,7 @@ def _execute_axis_with_sequential_combinations(
         )
 
     _, first_context = axis_contexts[0]
-    axis_id = first_context.axis_id
+    axis_id = first_context.require_axis_id()
     total_steps = len(pipeline_definition)
     completed_axis_steps = _completed_axis_step_count(first_context, total_steps)
 
@@ -105,23 +121,24 @@ def _execute_axis_with_sequential_combinations(
                 )
         context = compiled_context.executing(lane_context)
         try:
-            result = _execute_single_axis_static(
-                pipeline_definition,
-                context,
-                lane_context,
-                context_key=context_key,
-                cancellation=cancellation,
-                runtime_observation_mode=runtime_observation_mode,
-            )
-            observation = RuntimeContextObservation.from_context(
-                context_key=context_key,
-                context=context,
-                records=tuple(context.runtime_value_store.observed_values),
-                runtime_observation_mode=runtime_observation_mode,
-                outputs=StepExecutionObservation.combine(
-                    item.outputs for item in result.runtime_observation.contexts
-                ),
-            )
+            with context:
+                result = _execute_single_axis_static(
+                    pipeline_definition,
+                    context,
+                    lane_context,
+                    context_key=context_key,
+                    cancellation=cancellation,
+                    runtime_observation_mode=runtime_observation_mode,
+                )
+                observation = RuntimeContextObservation.from_context(
+                    context_key=context_key,
+                    context=context,
+                    records=tuple(context.runtime_value_store.observed_values),
+                    runtime_observation_mode=runtime_observation_mode,
+                    outputs=StepExecutionObservation.combine(
+                        item.outputs for item in result.runtime_observation.contexts
+                    ),
+                )
         finally:
             # Required records and table projections now belong to the
             # observation. This execution ends here: release its image cache
@@ -177,31 +194,19 @@ def _release_runtime_resources(
 ) -> None:
     """Attempt every independent teardown stage at its process ownership boundary."""
 
-    from polystore.base import reset_memory_backend
-
     context_values = tuple(contexts)
-    try:
-        reset_memory_backend()
-    except Exception as cleanup_error:
-        logger.warning(
-            "Failed to reset the memory backend after %s: %s",
-            owner,
-            cleanup_error,
+    with ExitStack() as cleanup:
+        cleanup.callback(
+            lambda: FrameworkDeviceAssignment.merge(
+                tuple(
+                    step_plan.device_assignment
+                    for context in context_values
+                    for step_plan in context.step_plans.values()
+                )
+            ).cleanup_loaded()
         )
-    try:
-        FrameworkDeviceAssignment.merge(
-            tuple(
-                step_plan.device_assignment
-                for context in context_values
-                for step_plan in context.step_plans.values()
-            )
-        ).cleanup_loaded()
-    except Exception as cleanup_error:
-        logger.warning(
-            "Failed to cleanup the compiled GPU footprint after %s: %s",
-            owner,
-            cleanup_error,
-        )
+        cleanup.callback(reset_memory_backend)
+        logger.debug("Releasing runtime frameworks after %s", owner)
 
 
 def _completed_axis_step_count(
@@ -231,7 +236,7 @@ def _execute_single_axis_static(
 ) -> ExecutionResult:
     """Execute one compiled axis context against the compiled pipeline."""
 
-    axis_id = context.axis_id
+    axis_id = context.require_axis_id()
     total_steps = len(pipeline_definition)
 
     if not pipeline_definition:
@@ -352,6 +357,15 @@ def _execute_single_axis_static(
                     context,
                 )
 
+    except ExecutionControlRequest as request:
+        return ExecutionControlRequested(
+            axis_id=axis_id,
+            failed_combination=context_key,
+            request=request,
+            runtime_observation=RuntimeExecutionObservation.from_completed_outputs(
+                {context_key: context}
+            ),
+        )
     except ExecutionCancelledError as exc:
         return ExecutionCancelled(
             axis_id=axis_id,

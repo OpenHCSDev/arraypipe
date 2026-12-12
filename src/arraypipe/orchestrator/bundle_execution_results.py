@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import ClassVar, Mapping, Optional
@@ -10,12 +11,14 @@ from arraypipe.artifact_store.runtime_artifact_records import (
     RuntimeArtifactLocation,
     RuntimeArtifactQuery,
 )
+from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.orchestrator_states import (
     OrchestratorCompleted,
     OrchestratorExecFailed,
 )
 from arraypipe.execution.viewer_contract_types import ViewerControlResponse
+from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionResult,
     RuntimeExecutionObservation,
@@ -36,6 +39,10 @@ class BundleExecutionExtras:
     runtime_observation: RuntimeExecutionObservation = field(
         default_factory=RuntimeExecutionObservation
     )
+
+
+class BundleExecutionFailure(RuntimeError):
+    """Returned execution outcomes are unsuccessful or incomplete."""
 
 
 class BundleExecutionResults(dict[str, ExecutionResult]):
@@ -70,9 +77,23 @@ class BundleExecutionResults(dict[str, ExecutionResult]):
 
     def require_success(self) -> None:
         """Reject failed axes at terminal boundaries without dropping their outputs."""
-        failures = self._failure_lines()
+        self.require_success_for(self.keys())
+
+    def require_success_for(self, expected_axis_ids: Collection[str]) -> None:
+        """Require exactly the compiled axes, including successful returned outcomes."""
+        failures: list[str] = []
+        for axis_id, result in self.items():
+            result.collect_blocking_failure_line(axis_id, failures)
+        expected = set(expected_axis_ids)
+        failures.extend(f"{axis}: missing result" for axis in sorted(expected - self.keys()))
+        failures.extend(f"{axis}: unexpected result" for axis in sorted(self.keys() - expected))
         if failures:
-            raise RuntimeError("Unsuccessful execution axes: " + "; ".join(failures))
+            raise BundleExecutionFailure("Unsuccessful execution axes: " + "; ".join(failures))
+        requests: list[ExecutionControlRequest] = []
+        for result in self.values():
+            result.collect_control_requests(requests)
+        if requests:
+            raise ExceptionGroup("Execution control requested after cleanup", requests)
 
     @property
     def runtime_observations(self) -> tuple[RuntimeExecutionObservation, ...]:
@@ -83,12 +104,18 @@ class BundleExecutionResults(dict[str, ExecutionResult]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class BundleExecutionTargetFields:
-    """Shared compiled bundle, observation mode, and optional fork worker runner."""
+class BundleRuntimeFields:
+    """Runtime observation and worker-resource controls shared by execution records."""
 
-    execution_bundle: CompiledExecutionBundle
     runtime_observation_mode: type[RuntimeObservationMode]
     prepared_worker_runner: PreparedForkWorkerLaneRunner | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class BundleExecutionTargetFields(BundleRuntimeFields):
+    """A compiled target with its runtime controls."""
+
+    execution_bundle: CompiledExecutionBundle
 
 
 def _runtime_record_snapshot(

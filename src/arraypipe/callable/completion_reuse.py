@@ -149,6 +149,11 @@ class PayloadDigest:
     """
 
     @staticmethod
+    def _update_file(hasher, path: Path) -> None:
+        with path.open("rb") as stream:
+            hashlib.file_digest(stream, lambda: hasher)
+
+    @staticmethod
     def of(payload: object) -> str:
         hasher = hashlib.sha256()
         PayloadDigest.update(hasher, payload)
@@ -182,9 +187,9 @@ class PayloadDigest:
             for child in sorted(path.rglob("*")):
                 if child.is_file():
                     hasher.update(str(child.relative_to(path)).encode())
-                    hasher.update(child.read_bytes())
+                    PayloadDigest._update_file(hasher, child)
             return
-        hasher.update(path.read_bytes())
+        PayloadDigest._update_file(hasher, path)
 
 
 @dataclass(frozen=True, slots=True)
@@ -205,6 +210,13 @@ class RecordedCompletion:
 
 class CompletionReuse(ABC):
     """How a step treats a result recorded by an earlier run of the same identity."""
+
+    def admit_execution(self) -> None:
+        """Require invocation-wide evidence before acquiring live resources.
+
+        Record-specific identity and output checks still belong to complete().
+        Policies with no preliminary admission requirement do nothing here.
+        """
 
     @abstractmethod
     def complete(
@@ -241,33 +253,78 @@ class RecordedCompletions:
 
     def retire(self, step: Callable[..., object]) -> None:
         declared = inspect.unwrap(step)
-        shutil.rmtree(self.root / f"{declared.__module__}.{declared.__qualname__}", ignore_errors=True)
+        directory = self.root / f"{declared.__module__}.{declared.__qualname__}"
+        if directory.exists():
+            shutil.rmtree(directory)
 
 
-@dataclass(frozen=True, slots=True)
-class ReuseRecordedCompletion(CompletionReuse):
-    """Skip the step when a result was recorded for the same source, arguments and input contents.
+class MissingRecordedCompletionError(RuntimeError):
+    """An invocation requiring verified prior output has no usable record."""
 
-    The record stands in only while it holds: a result whose files were deleted
-    or rewritten since it was recorded is computed again.
-    """
+
+class RecordedCompletionPolicy(CompletionReuse):
+    """One identity and record location for every recorded-completion policy."""
 
     def key(self, identity: CompletionIdentity) -> str:
-        """What a record is filed under: the full identity, source included."""
         return identity.digest()
 
-    def complete(self, *, identity, record_dir, compute):
-        record = RecordedCompletions(record_dir).record(identity, self.key(identity))
-        if record.is_file():
-            recorded = pickle.loads(record.read_bytes())
-            if recorded.holds():
-                return recorded.result
+    def _record(self, identity: CompletionIdentity, record_dir: Path) -> Path:
+        return RecordedCompletions(record_dir).record(identity, self.key(identity))
+
+    @abstractmethod
+    def _compute(self, record: Path, compute: Callable[[], object]) -> object:
+        """Handle a computation demanded by this policy."""
+
+
+class ComputesRecordedCompletion(RecordedCompletionPolicy):
+    """Record only a successfully returned result, replacing the file atomically."""
+
+    def _compute(self, record: Path, compute: Callable[[], object]) -> object:
         result = compute()
         record.parent.mkdir(parents=True, exist_ok=True)
         pending = record.with_suffix(".pending")
         pending.write_bytes(pickle.dumps(RecordedCompletion.of(result)))
         pending.replace(record)
         return result
+
+
+class FindsRecordedCompletion(RecordedCompletionPolicy):
+    """Reuse a matching record only while all its result contents still hold."""
+
+    def complete(self, *, identity, record_dir, compute):
+        record = self._record(identity, record_dir)
+        if record.is_file():
+            recorded = pickle.loads(record.read_bytes())
+            if recorded.holds():
+                return recorded.result
+        return self._compute(record, compute)
+
+
+@dataclass(frozen=True, slots=True)
+class ReuseRecordedCompletion(FindsRecordedCompletion, ComputesRecordedCompletion):
+    """Reuse matching source/arguments/inputs, or compute and record the result.
+
+    Deleted or rewritten result files invalidate the recorded completion.
+    """
+
+
+@dataclass(frozen=True, slots=True)
+class RecomputeRecordedCompletion(ComputesRecordedCompletion):
+    """Run even when a valid record exists, then record the successful result."""
+
+    def complete(self, *, identity, record_dir, compute):
+        return self._compute(self._record(identity, record_dir), compute)
+
+
+@dataclass(frozen=True, slots=True)
+class RequireRecordedCompletion(FindsRecordedCompletion):
+    """Use verified prior outputs; never execute an excluded producer."""
+
+    def _compute(self, record: Path, compute: Callable[[], object]) -> object:
+        raise MissingRecordedCompletionError(
+            f"A matching valid completion is required: {record}. "
+            "Run the required producer before selecting its consumer."
+        )
 
 
 @dataclass(frozen=True, slots=True)

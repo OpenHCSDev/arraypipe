@@ -19,7 +19,11 @@ from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactBatch
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.callable.callable_declarations import DatasetExecutionScope
 from arraypipe.callable.catalog_declarations import FunctionCatalogModule
-from arraypipe.callable.completion_reuse import CompletionReuse, ReuseRecordedCompletion
+from arraypipe.callable.completion_reuse import (
+    CompletionReuse,
+    RecomputeEveryRun,
+    ReuseRecordedCompletion,
+)
 from arraypipe.pipeline.function_contracts import (
     artifact_inputs,
     artifact_outputs,
@@ -175,6 +179,16 @@ class TrainingStage(ABC):
             outputs=outputs,
             reuse=cls.reuse,
         )(step)
+
+
+class LiveTrainingStage(TrainingStage):
+    """Declare fresh execution for live, process-local operations.
+
+    The declared policy neither reads nor writes completion records. Explicit
+    request-level completion overrides still select the execution policy.
+    """
+
+    reuse = RecomputeEveryRun()
 
 
 def _parameter_name(spec: str | ArtifactSpec) -> str:

@@ -34,7 +34,7 @@ class FunctionStepAddRequest(EnabledStepOptionsFields, FunctionSpecRef):
 
     pipeline_id: str
     name: str | None = None
-    step_config_overrides: JsonObject = field(default_factory=dict)
+    step_config_overrides: Mapping[str, JsonObject] = field(default_factory=dict)
     step_id: str | None = None
     index: int | None = None
 
@@ -45,8 +45,8 @@ class FunctionStepAddRequest(EnabledStepOptionsFields, FunctionSpecRef):
         pipeline_id: str,
         function_id: str,
         name: str | None = None,
-        kwargs: dict | None = None,
-        step_config_overrides: dict | None = None,
+        kwargs: JsonObject | None = None,
+        step_config_overrides: Mapping[str, JsonObject] | None = None,
         step_id: str | None = None,
         description: str | None = None,
         enabled: bool = True,

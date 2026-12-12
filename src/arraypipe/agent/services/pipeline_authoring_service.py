@@ -171,28 +171,18 @@ class PipelineAuthoringService:
         ref = self._ref(pipeline_ref)
         spec = self.get_pipeline(ref)
         warnings = (pipeline_empty_warning(),) if not spec.steps else ()
+        errors: tuple[AgentError, ...] = ()
         try:
             self.to_function_steps(ref)
         except AgentFacingErrorMixin as exc:
-            return PipelineValidationResult(
-                schema_version=SCHEMA_VERSION,
-                valid=False,
-                pipeline_ref=ref,
-                errors=(exc.to_agent_error(),),
-                warnings=warnings,
-            )
+            errors = (exc.to_agent_error(),)
         except (OSError, LookupError, RuntimeError, TypeError, ValueError) as exc:
-            return PipelineValidationResult(
-                schema_version=SCHEMA_VERSION,
-                valid=False,
-                pipeline_ref=ref,
-                errors=(AgentError.from_exception("pipeline_invalid", exc),),
-                warnings=warnings,
-            )
+            errors = (AgentError.from_exception("pipeline_invalid", exc),)
         return PipelineValidationResult(
             schema_version=SCHEMA_VERSION,
-            valid=True,
+            valid=not errors,
             pipeline_ref=ref,
+            errors=errors,
             warnings=warnings,
         )
 
@@ -266,10 +256,10 @@ class PipelineAuthoringService:
 
     def _function_spec_item(self, ref: FunctionSpecRef):
         func = self._function_catalog.resolve(ref.function_id)
-        kwargs = dict(ref.kwargs)
-        _validate_callable_kwargs(ref.function_id, func, kwargs)
+        encoded_kwargs = dict(ref.kwargs)
+        _validate_callable_kwargs(ref.function_id, func, encoded_kwargs)
         contract = CallableContract.from_callable(func)
-        kwargs = contract.decode_public_kwargs(kwargs)
+        kwargs = contract.decode_public_kwargs(encoded_kwargs)
         kwargs = PipelineInvocationContractProviderAuthority.normalize_authoring_kwargs(
             contract, kwargs,
         )

@@ -58,6 +58,8 @@ POSITIONAL_PARAMETER_KINDS = (
 class RuntimeAdapterSpecContract(ABC):
     """Nominal contract base implemented by RuntimeAdapterSpec."""
 
+    parameter_name: str
+
 
 class ProcessingContractBase(ABC):
     """Nominal contract base implemented by ProcessingContract."""

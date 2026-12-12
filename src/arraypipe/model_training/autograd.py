@@ -27,8 +27,11 @@ class AutogradState:
     def take_graph(self) -> BackwardGraph:
         raise RuntimeError(f"No pending graph in {type(self).__name__}")
 
-    def close(self, exception: BaseException | None) -> None:
-        raise RuntimeError("Autograd execution has no active scope to close")
+    def finish(self) -> None:
+        raise RuntimeError("Autograd execution has no active scope to finish")
+
+    def abort(self) -> None:
+        raise RuntimeError("Autograd execution has no active scope to abort")
 
 
 class UnenteredAutograd(AutogradState):
@@ -37,8 +40,11 @@ class UnenteredAutograd(AutogradState):
 
 
 class ActiveAutograd(AutogradState):
-    def close(self, exception: BaseException | None) -> None:
+    def finish(self) -> None:
         """An idle scope has no pending derivative work."""
+
+    def abort(self) -> None:
+        """Preserve the escaping operation failure without admitting more work."""
 
 
 class ReadyAutograd(ActiveAutograd):
@@ -53,15 +59,13 @@ class PendingAutograd(ActiveAutograd):
     def take_graph(self) -> BackwardGraph:
         return self.graph
 
-    def close(self, exception: BaseException | None) -> None:
-        if exception is None:
-            raise RuntimeError("Execution ended with an unconsumed derivative graph")
+    def finish(self) -> None:
+        raise RuntimeError("Execution ended with an unconsumed derivative graph")
 
 
 class UnfinishedBackward(ActiveAutograd):
-    def close(self, exception: BaseException | None) -> None:
-        if exception is None:
-            raise RuntimeError("A failed backward cannot be treated as completed execution")
+    def finish(self) -> None:
+        raise RuntimeError("A failed backward cannot be treated as completed execution")
 
 
 class ClosedAutograd(AutogradState):
@@ -102,4 +106,7 @@ class MicrobatchAutograd(ExecutionScopedValue):
     ) -> None:
         previous = self._state
         self._state = ClosedAutograd()
-        previous.close(exc)
+        if exc is None:
+            previous.finish()
+        else:
+            previous.abort()

@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
-from copy import copy
 from pathlib import Path
-from typing import ClassVar, Dict, Mapping, Optional, Self, Tuple, Union
+from typing import ClassVar, Dict, Mapping, Optional, Tuple, Union
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.dataset_sources.metadata_component_values import (
@@ -116,14 +115,6 @@ class MetadataHandler(ViewerMetadataHandlerABC):
     Subclasses must return required metadata from their declared metadata source
     or raise an exception explaining why the contract cannot be satisfied.
     """
-
-    dataset_root: Path
-
-    def at(self, dataset_root: str | Path) -> Self:
-        """Bind a separate handler view without retargeting another dataset's owner."""
-        bound = copy(self)
-        bound.dataset_root = Path(dataset_root)
-        return bound
 
     def source_workspace_root(self) -> Path:
         """Return the storage anchor for this owner's workspace-relative addresses."""

@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import AbstractContextManager, ExitStack
 from types import TracebackType
-from typing import Generic, NoReturn, TypeVar
+from typing import Generic, NoReturn, SupportsIndex, TypeVar
 
 
 _Value = TypeVar("_Value")
@@ -47,7 +47,7 @@ class StepRuntimeValues(RuntimeValues[object]):
 class ProcessLocalValue:
     """Live resources cross step boundaries, never serialization boundaries."""
 
-    def __reduce_ex__(self, protocol: int) -> NoReturn:
+    def __reduce_ex__(self, protocol: SupportsIndex) -> NoReturn:
         del protocol
         raise TypeError(f"{type(self).__qualname__} is execution-local and cannot be serialized")
 

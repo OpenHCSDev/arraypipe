@@ -7,6 +7,7 @@ Follows OpenHCS generic solution principle - automatically adapts to new registr
 
 from __future__ import annotations
 
+import importlib
 import inspect
 import logging
 import os
@@ -17,7 +18,7 @@ import threading
 from collections.abc import Callable, Mapping
 from concurrent.futures import CancelledError
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, cast
 
 from arraybridge.libraries import ArrayLibrary
 from arraypipe.callable.callable_contract import CallableProjection
@@ -272,6 +273,8 @@ class RegistryService:
     def _discover_available_registry_instances(cls) -> list[LibraryRegistryBase]:
         """Prove each registry once before admitting it to the catalog."""
 
+        application = cast(type[Application], Application.active())
+        importlib.import_module(application.function_registry_module)
         registry_instances: list[LibraryRegistryBase] = []
         registry_classes = list(LIBRARY_REGISTRIES.values())
         logger.debug(

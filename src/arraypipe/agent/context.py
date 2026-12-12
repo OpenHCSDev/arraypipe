@@ -6,6 +6,9 @@ from functools import cached_property
 
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.agent.profile import AgentProfile
+from arraypipe.agent.services.architecture_projection_service import (
+    ArchitectureProjectionService,
+)
 from arraypipe.agent.services.config_service import ConfigService
 from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
@@ -88,6 +91,10 @@ class AgentContext:
     @cached_property
     def function_catalog(self) -> FunctionCatalogServiceABC:
         return self.endpoint_function_catalog
+
+    @cached_property
+    def architecture_service(self) -> ArchitectureProjectionService:
+        return ArchitectureProjectionService()
 
     @cached_property
     def config_service(self) -> ConfigService:

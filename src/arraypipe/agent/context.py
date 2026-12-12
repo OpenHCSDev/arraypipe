@@ -17,12 +17,16 @@ from arraypipe.agent.services.function_catalog_service_base import (
     FunctionCatalogServiceABC,
 )
 from arraypipe.agent.services.knowledge_base_service import KnowledgeBaseService
+from arraypipe.agent.services.object_state_field_help_service import (
+    ObjectStateFieldHelpService,
+)
 from arraypipe.agent.services.runtime_server_service import RuntimeServerService
 from arraypipe.agent.session_access import AgentPathDatasetAccess
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.session.session import Session
 from arraypipe.session.session_policies import CallerThread, MainThread
+from formbridge.bridge.service import UiBridgeService
 
 
 class AgentContext:
@@ -88,6 +92,13 @@ class AgentContext:
     @cached_property
     def config_service(self) -> ConfigService:
         return ConfigService()
+
+    def create_object_state_field_help_service(
+        self, ui_bridge_service: UiBridgeService
+    ) -> ObjectStateFieldHelpService:
+        """Build typed ObjectState field help against this endpoint's function catalog."""
+
+        return ObjectStateFieldHelpService(ui_bridge_service, self.function_catalog)
 
     @cached_property
     def knowledge_base_service(self) -> KnowledgeBaseService:

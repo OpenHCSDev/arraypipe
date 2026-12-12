@@ -9,6 +9,9 @@ from arraypipe.agent.profile import AgentProfile
 from arraypipe.agent.services.architecture_projection_service import (
     ArchitectureProjectionService,
 )
+from arraypipe.agent.services.artifact_plan_inspection_summary import (
+    ArtifactPlanProjectionService,
+)
 from arraypipe.agent.services.config_service import ConfigService
 from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
@@ -95,6 +98,10 @@ class AgentContext:
     @cached_property
     def architecture_service(self) -> ArchitectureProjectionService:
         return ArchitectureProjectionService()
+
+    @cached_property
+    def artifact_plan_projection_service(self) -> ArtifactPlanProjectionService:
+        return ArtifactPlanProjectionService()
 
     @cached_property
     def config_service(self) -> ConfigService:

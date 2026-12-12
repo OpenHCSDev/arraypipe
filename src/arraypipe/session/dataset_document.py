@@ -30,6 +30,7 @@ from objectstate import retain_only_authored_paths
 class DatasetDocumentScope(ABC, metaclass=AutoRegisterMeta):
     """Which datasets a document covers, and what applying it may change."""
 
+    __registry__: ClassVar[dict[type[SelectionScope], type[DatasetDocumentScope]]]
     __registry_key__ = "mode"
     __skip_if_no_key__ = True
 

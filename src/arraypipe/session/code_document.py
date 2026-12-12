@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, fields, is_dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any, Self, get_args, get_origin, get_type_hints
+from typing import Any, Self, TypeVar, get_args, get_origin, get_type_hints
 
 from pycodify import Assignment, BlankLine, CodeBlock, generate_python_source
 
@@ -16,6 +16,9 @@ from arraypipe.dataset_sources.dataset_scopes import DatasetScope
 from arraypipe.steps.function_step import FunctionStep
 
 import arraypipe.io.pycodify_formatters
+
+
+_ScopeKeyT = TypeVar("_ScopeKeyT", bound=str | Path)
 
 
 class PlateManagerCodeNamespace(dict):
@@ -84,8 +87,8 @@ class PlateManagerCodeDocumentAuthority:
         *,
         plate_paths: Sequence[str | Path],
         global_pipeline_config: GlobalPipelineConfig,
-        per_plate_configs: Mapping[str | Path, PipelineConfig],
-        pipeline_data: Mapping[str | Path, Sequence[FunctionStep]],
+        per_plate_configs: Mapping[_ScopeKeyT, PipelineConfig],
+        pipeline_data: Mapping[_ScopeKeyT, Sequence[FunctionStep]],
     ) -> PlateManagerOrchestratorCodePayload:
         return cls._payload(
             PlateManagerDocumentAssignments(
@@ -219,7 +222,7 @@ class PlateManagerCodeDocumentAuthority:
                 for scope_id, steps in normalized.pipeline_data.items()
             },
         )
-        items = []
+        items: list[Assignment | BlankLine] = []
         for name in document.names():
             if items:
                 items.append(BlankLine())

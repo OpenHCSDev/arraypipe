@@ -133,7 +133,10 @@ class ArgumentDigest:
             return None
         if inspect.getsourcefile(klass) is None:
             return None
-        return inspect.getsource(klass)
+        try:
+            return inspect.getsource(klass)
+        except OSError:
+            return None
 
 
 class PayloadDigest:

@@ -184,7 +184,7 @@ class DatasetManagerOrchestratorCodeDocumentProvider(
             schema_version=SCHEMA_VERSION,
             document_id=request.document_id,
             valid=True,
-            normalized_scope_ids=result.plate_paths,
+            normalized_scope_ids=result.dataset_paths,
         )
 
     def apply(self, request: UiCodeDocumentApplyRequest) -> UiCodeDocumentApplyResult:

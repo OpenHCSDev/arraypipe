@@ -187,12 +187,12 @@ class DesktopRestartUiState:
             encoding="utf-8",
         )
 
-    def restore(self, session, *, plate_paths: tuple[str, ...]) -> None:
+    def restore(self, session, *, dataset_paths: tuple[str, ...]) -> None:
         """Reselect the saved dataset; the widgets render the session's selection."""
         selected_scope_id = self.selected_dataset_scope_id
         if selected_scope_id is None:
             return
-        requested_paths = tuple(str(path) for path in plate_paths)
+        requested_paths = tuple(str(path) for path in dataset_paths)
         if selected_scope_id not in requested_paths:
             raise DesktopRestartError(
                 "Saved dataset selection is absent from the restored document: "
@@ -412,7 +412,7 @@ class ConsumedDesktopRestartSession(DesktopRestartSession):
         if self.ui_state_document.is_file():
             DesktopRestartUiState.read(self.ui_state_document).restore(
                 session,
-                plate_paths=payload.plate_paths,
+                dataset_paths=payload.dataset_paths,
             )
         main_window.time_travel_widget.refresh()
         outcome = DesktopRestartRestoreOutcomeABC.from_restoration(

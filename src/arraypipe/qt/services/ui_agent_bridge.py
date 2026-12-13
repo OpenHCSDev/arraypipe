@@ -51,9 +51,9 @@ from arraypipe.session.code_document import (
 from arraypipe.session.session import Session
 
 _ORCHESTRATOR_CODE_DOCUMENT_EXAMPLE = DatasetManagerDocumentAssignments(
-    plate_paths="['/path/to/dataset']",
+    dataset_paths="['/path/to/dataset']",
     global_config="GlobalPipelineConfig(...)",
-    per_plate_configs="{'/path/to/dataset': PipelineConfig(...)}",
+    per_dataset_configs="{'/path/to/dataset': PipelineConfig(...)}",
     pipeline_data="{'/path/to/dataset': [FunctionStep(...), ...]}",
 )
 
@@ -80,17 +80,17 @@ class CodeDocumentExecutionResult(DatasetManagerOrchestratorCodePayload):
         payload: DatasetManagerOrchestratorCodePayload,
     ) -> CodeDocumentExecutionResult:
         return cls(
-            plate_paths=payload.plate_paths,
+            dataset_paths=payload.dataset_paths,
             pipeline_data=payload.pipeline_data,
             global_pipeline_config=payload.global_pipeline_config,
-            per_plate_configs=payload.per_plate_configs,
+            per_dataset_configs=payload.per_dataset_configs,
         )
 
     @property
     def mutation_scope(self) -> str | None:
-        if len(self.plate_paths) != 1:
+        if len(self.dataset_paths) != 1:
             return None
-        return self.plate_paths[0]
+        return self.dataset_paths[0]
 
     def apply_namespace(self) -> DatasetManagerCodeNamespace:
         return DatasetManagerCodeDocumentAuthority.to_namespace(self)

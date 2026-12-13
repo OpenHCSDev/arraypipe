@@ -12,6 +12,7 @@ from python_introspect import JsonValue
 
 from arraypipe.dataset_sources.file_records import (
     FILE_NAME_FIELD,
+    DatasetRecordInventory,
     DatasetResultFileRecord,
     file_modified_label,
     file_size_label,
@@ -24,11 +25,9 @@ from arraypipe.pipeline.path_planner import PathPlannerPathAuthority
 
 
 @dataclass(frozen=True)
-class DatasetResultFileInventory:
+class DatasetResultFileInventory(DatasetRecordInventory[DatasetResultFileRecord]):
     """Inventory of dataset analysis artifacts resolved through metadata authority."""
 
-    dataset_root: Path
-    records: tuple[DatasetResultFileRecord, ...]
     scanned_file_count: int = 0
 
     @classmethod
@@ -196,13 +195,13 @@ class DatasetResultFileInventory:
     ) -> DatasetResultFileInventory:
         """Read artifacts from the output-root layout declared by path planning."""
         if not path_config.sub_dir:
-            return cls(dataset_root=dataset_root, records=())
+            return cls.empty(dataset_root)
         result_directory = cls.configured_output_result_directory(
             dataset_root=dataset_root,
             path_config=path_config,
         )
         if result_directory is None:
-            return cls(dataset_root=dataset_root, records=())
+            return cls.empty(dataset_root)
         return cls.from_directories(
             dataset_root=dataset_root,
             result_directories=(result_directory,),

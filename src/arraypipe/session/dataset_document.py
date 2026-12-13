@@ -77,8 +77,8 @@ class SelectedDatasetDocumentScope(DatasetDocumentScope):
         return False
 
     def synchronize(self, session, payload) -> None:
-        self.require_payload_scope(payload.plate_paths)
-        session.ensure_datasets(payload.plate_paths)
+        self.require_payload_scope(payload.dataset_paths)
+        session.ensure_datasets(payload.dataset_paths)
 
 
 class AllDatasetDocumentScope(DatasetDocumentScope):
@@ -90,7 +90,7 @@ class AllDatasetDocumentScope(DatasetDocumentScope):
         return bool(state and state.dirty_fields)
 
     def synchronize(self, session, payload) -> None:
-        session.sync_datasets(payload.plate_paths)
+        session.sync_datasets(payload.dataset_paths)
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,9 +128,9 @@ def render_dataset_document(
     selection_mode: type[SelectionScope],
 ) -> DatasetDocument:
     payload = DatasetManagerCodeDocumentAuthority.from_values(
-        plate_paths=list(scope_ids),
+        dataset_paths=list(scope_ids),
         global_pipeline_config=live_global_config(session),
-        per_plate_configs={
+        per_dataset_configs={
             scope_id: authored_pipeline_config(scope_id) for scope_id in scope_ids
         },
         pipeline_data={
@@ -152,7 +152,7 @@ def apply_dataset_document(
 ) -> None:
     """Apply an edited document; change only what differs from the session."""
 
-    scope.require_payload_scope(payload.plate_paths)
+    scope.require_payload_scope(payload.dataset_paths)
     global_changed = scope.commits_global_draft(
         ObjectStateRegistry.get_by_scope("")
     ) or not semantic_values_equal(
@@ -160,7 +160,7 @@ def apply_dataset_document(
     )
     changed_configs = {
         scope_id: config
-        for scope_id, config in payload.per_plate_configs.items()
+        for scope_id, config in payload.per_dataset_configs.items()
         if (state := ObjectStateRegistry.get_by_scope(scope_id)) is None
         or state.dirty_fields
         or not semantic_values_equal(authored_pipeline_config(scope_id), config)

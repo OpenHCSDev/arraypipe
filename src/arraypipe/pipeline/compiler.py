@@ -48,6 +48,7 @@ from arraypipe.pipeline.compilation_session import (
     CompilationSession,
     resolve_declared_dataclass_paths,
 )
+from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.pipeline.framework_device_assignment import assign_framework_devices
 from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
@@ -68,6 +69,7 @@ from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceP
 from arraypipe.source.workspace_source_projection_entries import DEFAULT_SOURCE_PROJECTION_CACHE
 from arraypipe.util.post_execute import PostExecuteHook
 from objectstate import ScopeKey
+import itertools
 import logging
 from pathlib import Path
 from typing import (
@@ -82,6 +84,7 @@ from typing import (
 import dill as pickle
 
 from polystore.constants import Backend
+from polystore.metadata_writer import get_subdirectory_name
 
 from arraypipe.constants import READ_BACKEND, WRITE_BACKEND
 from objectstate import ObjectState, ObjectStateRegistry, get_base_type_for_lazy
@@ -143,6 +146,7 @@ class AxisCompilationRequest:
     materialization_planner: MaterializationFlagPlanner
     enable_visualizer_override: bool
     is_zmq_execution: bool
+    compile_validators: tuple[PipelineCompileValidator, ...] = ()
 
     def context_for(self, axis_id: str) -> CompilingContext:
         context = self.orchestrator.create_context(
@@ -184,10 +188,10 @@ class PipelineCompiler:
     Compiles a pipeline by populating step plans within a ProcessingContext.
 
     This class provides static methods that are called sequentially by the
-    PipelineOrchestrator for each well's ProcessingContext. Each method
+    PipelineOrchestrator for each partition axis value's ProcessingContext. Each method
     is responsible for a specific part of the compilation process, such as
     path planning, artifact I/O resolution, materialization flag setting,
-    memory contract validation, and GPU resource assignment.
+    memory contract validation, and device resource assignment.
     """
 
     session: CompilationSession
@@ -203,6 +207,7 @@ class PipelineCompiler:
         dataset_root: Optional[Path] = None,
         path_resolver: DeclaredPathResolver = ABSOLUTE_ONLY_PATH_RESOLVER,
         is_zmq_execution: bool = False,
+        compile_validators: tuple[PipelineCompileValidator, ...] = (),
         # base_input_dir and axis_id parameters removed, will use from context
     ) -> CompilationSession:
         """
@@ -213,9 +218,9 @@ class PipelineCompiler:
         Args:
             context: ProcessingContext to initialize step plans for
             pipeline: Ordered resolved steps with saved provenance and scope identities
-            orchestrator: Orchestrator instance for well filter resolution
-            metadata_writer: If True, this well is responsible for creating OpenHCS metadata files
-            dataset_root: Path to plate root for zarr conversion detection
+            orchestrator: Orchestrator instance for axis filter resolution
+            metadata_writer: If True, this partition is responsible for creating workspace metadata files
+            dataset_root: Path to dataset root for materialization conversion detection
             global_config: Resolved global compiler configuration
 
         Returns:
@@ -232,6 +237,7 @@ class PipelineCompiler:
             dataset_root=dataset_root,
             path_resolver=path_resolver,
             is_zmq_execution=is_zmq_execution,
+            compile_validators=compile_validators,
         )
 
         compiler = PipelineCompiler(session)
@@ -284,8 +290,6 @@ class PipelineCompiler:
         )
         if backend in available_backends:
             return
-
-        from polystore.metadata_writer import get_subdirectory_name
 
         workspace_metadata_handler = WorkspaceMetadataHandler(context.filemanager)
         metadata = workspace_metadata_handler.at(dataset_root)._load_metadata_dict()
@@ -619,8 +623,7 @@ class PipelineCompiler:
             seq_comps = tuple(seq_config.sequential_components)
 
             # Precompute combinations from orchestrator's component keys cache
-            # This cache is populated from filename parsing during init, so it's always available
-            import itertools
+            # This cache is populated from source discovery during init, so it's always available
 
             # Extract component values from orchestrator's cache for each sequential component
             # Filter out components with only 1 value (no point in sequential processing)
@@ -788,7 +791,7 @@ class PipelineCompiler:
         if read_backend not in available_backends:
             raise ValueError(
                 f"{source_handler.source_name} does not support read_backend={read_backend.value}. "
-                f"Supported backends for this plate: {[b.value for b in available_backends]}. "
+                f"Supported backends for this dataset: {[b.value for b in available_backends]}. "
                 "Update vfs_config.read_backend (or set it to 'auto') and recompile."
             )
 
@@ -987,6 +990,7 @@ class PipelineCompiler:
             dataset_root=request.orchestrator.dataset_root,
             path_resolver=request.path_resolver,
             is_zmq_execution=request.is_zmq_execution,
+            compile_validators=request.compile_validators,
         )
 
     @staticmethod
@@ -1043,6 +1047,10 @@ class PipelineCompiler:
         self.validate_source_workspace_projection()
         self.validate_payload_axis_requirements()
         self.assign_framework_device_resources()
+        PipelineCompileValidator.validate_all_sessions(
+            session.compile_validators,
+            session,
+        )
         if enable_visualizer_override:
             self.apply_global_visualizer_override(True,
             )
@@ -1524,6 +1532,7 @@ class PipelineCompiler:
                 pipeline_inputs,
                 effective_config,
             )
+            compile_validators = PipelineCompileValidator.bind_all(effective_config)
             axis_request = AxisCompilationRequest(
                 orchestrator=orchestrator,
                 global_config=effective_config,
@@ -1547,9 +1556,14 @@ class PipelineCompiler:
                 ),
                 enable_visualizer_override=enable_visualizer_override,
                 is_zmq_execution=is_zmq_execution,
+                compile_validators=compile_validators,
             )
             pipeline_inputs.validate_source_group_domains(
                 orchestrator, effective_config
+            )
+            PipelineCompileValidator.validate_all_pipelines(
+                compile_validators,
+                axis_request,
             )
             compiled_contexts = PipelineCompiler._compile_axis_values(
                 axis_request,

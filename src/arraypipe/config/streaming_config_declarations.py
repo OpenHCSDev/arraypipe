@@ -14,6 +14,7 @@ from enum import Enum
 from importlib import import_module
 from typing import ClassVar
 
+from arraypipe.application import FromActiveApplication
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.viewer_display import ViewerDisplaySettings
 from metaclass_registry import AutoRegisterMeta
@@ -46,7 +47,11 @@ class ViewerFamily(ABC, metaclass=AutoRegisterMeta):
         cls.display_name = cls.__name__.removesuffix("Viewer")
         cls.config_key = f"{cls.wire_value}_streaming_config"
         cls.step_plan_output_key = f"{cls.wire_value}_streaming_paths"
-        cls.title = f"OpenHCS {cls.display_name} Visualization"
+        if "title" not in cls.__dict__:
+            display_name = cls.display_name
+            cls.title = FromActiveApplication(
+                lambda app, name=display_name: f"{app.display_name} {name} Visualization"
+            )
 
     def __new__(cls, *args: object, **kwargs: object):
         raise TypeError(f"{cls.__qualname__} is a viewer declaration, not a value type.")

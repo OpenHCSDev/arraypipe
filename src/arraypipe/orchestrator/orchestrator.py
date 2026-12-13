@@ -1,84 +1,76 @@
-"""
-Consolidated orchestrator module for OpenHCS.
+"""Consolidated orchestrator module for ArrayPipe.
 
 This module provides a unified PipelineOrchestrator class that implements
 a two-phase (compile-all-then-execute-all) pipeline execution model.
 """
+
 from __future__ import annotations
 
-
 import logging
-import traceback
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Union
 
-from arraypipe.axes.alias_property import AliasProperty
-from arraypipe.axes.axis_declarations import AxisFamily
+from objectstate.object_state import ObjectState
+from objectstate.object_state_registry import ObjectStateRegistry
+from polystore.base import (
+    ensure_storage_registry,
+    storage_registry as global_storage_registry,
+)
+from polystore.constants import Backend
+from polystore.filemanager import FileManager
+from polystore.zarr import ZarrStorageBackend
+from python_introspect import project_dataclass
+
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
+from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.config.pipeline_config import (
     GlobalPipelineConfig,
     PipelineConfig,
+    SourceBindingsConfig,
     source_bindings_defaults_to_base,
 )
-from arraypipe.config.streaming_config_base import StreamingConfig
-from arraypipe.context.processing_context import CompiledContext, CompilingContext
-from arraypipe.dataset_sources.workspace_metadata_generator import WorkspaceMetadataGenerator
-from arraypipe.debug.debug_execution_policies import NoOpDebugExecutionPolicy
+from arraypipe.config.zmq_config import CheckoutZMQConfig
+from arraypipe.context.processing_context import CompiledContext
+from arraypipe.dataset_sources.source import DatasetSource
+from arraypipe.debug.debug_execution_policies import (
+    DebugExecutionPolicy,
+    NoOpDebugExecutionPolicy,
+)
+from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.orchestrator_states import (
     OrchestratorCreated,
     OrchestratorInitFailed,
     OrchestratorReady,
     OrchestratorState,
 )
-from arraypipe.execution.viewer_contract_types import (
-    StreamingVisualizerProvider,
-    ViewerPersistenceMode,
-)
 from arraypipe.orchestrator.bundle_execution import (
     BundleExecutionRequest,
     execute_bundle_request,
 )
 from arraypipe.orchestrator.cancellation import ExecutionCancellationAuthority
-from arraypipe.orchestrator.execution_result import RuntimeObservationMode
-from arraypipe.pipeline.compilation_coordinator import (
-    CompilationOrchestratorPort,
-    InitializedOrchestratorInputs,
-    PipelineCompilationCoordinator,
+from arraypipe.orchestrator.execution_result import (
+    ExecutionResult,
+    RuntimeObservationMode,
 )
-from arraypipe.pipeline.path_planner import PipelinePathPlanner
+from arraypipe.orchestrator.orchestrator_context_and_cache import (
+    OrchestratorContextAndCacheMixin,
+)
+from arraypipe.pipeline.compilation_coordinator import PipelineCompilationCoordinator
 from arraypipe.progress.types import (
     LoggedProgressQueue,
     ProgressExecutionContext,
+    ProgressQueue,
     set_progress_queue,
 )
 from arraypipe.source.source_binding_context import SourceBindingContext
-from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
-from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
+from arraypipe.steps.abstract import AbstractStep
 from arraypipe.util.metadata_cache import MetadataCache
-from arraypipe.util.post_execute import PostExecuteHook
-from polystore.constants import Backend
-from polystore.metadata_writer import get_subdirectory_name
-from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
-from arraypipe.config.zmq_config import CheckoutZMQConfig
-from objectstate.object_state import ObjectState
-from objectstate.object_state_registry import ObjectStateRegistry
-
-
-
-from python_introspect import project_dataclass
-from polystore.filemanager import FileManager
-
-
-# Zarr backend is CPU-only; always import it (even in subprocess/no-GPU mode)
-from polystore.zarr import ZarrStorageBackend
-
-# PipelineConfig now imported directly above
-
-# Import generic component system - required for orchestrator functionality
 
 logger = logging.getLogger(__name__)
 
 
-class PipelineOrchestrator(CompilationOrchestratorPort):
+class PipelineOrchestrator(OrchestratorContextAndCacheMixin):
     """
     Updated orchestrator supporting both global and per-orchestrator configuration.
 
@@ -86,7 +78,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
     Per-orchestrator configuration: Affects only this orchestrator instance
 
     The orchestrator first compiles the pipeline for all specified axis values,
-    creating frozen, immutable ProcessingContexts using `compile_plate_for_processing()`.
+    creating frozen, immutable ProcessingContexts using `compile_pipelines()`.
     Then, it executes the (now stateless) pipeline definition against these contexts,
     potentially in parallel, using `execute_compiled_bundle()`.
     """
@@ -95,9 +87,6 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
     # editable parameters from pipeline_config (a dataclass) instead of the orchestrator.
     # This enables time-travel to track the orchestrator lifecycle while forms edit the config.
     __objectstate_delegate__ = "pipeline_config"
-    _dataset_root: Optional[Path] = None
-    _dataset_root_frozen: bool = False
-    state: AliasProperty[type[OrchestratorState]] = AliasProperty("_state")
 
     def __init__(
         self,
@@ -122,19 +111,10 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             self.registry = storage_registry
             logger.info("PipelineOrchestrator using provided StorageRegistry instance.")
         else:
-            # FileManager snapshots the mapping while preserving physical backend
-            # identities, including the memory backend cleared between executions.
-            from polystore.base import (
-                storage_registry as global_storage_registry,
-                ensure_storage_registry,
-            )
-
-            # Ensure registry is initialized
             ensure_storage_registry()
             self.registry = global_storage_registry
             logger.info("PipelineOrchestrator using global StorageRegistry instance.")
 
-        # Override zarr backend only for spatial domains or explicit zarr persistence.
         effective_config = (
             self.get_effective_config() if resolved_config is None else resolved_config
         )
@@ -194,9 +174,6 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             PipelineConfig() if pipeline_config is None else pipeline_config
         )
 
-        # Convert to the immutable execution identity. Source availability is a
-        # runtime initialization precondition so declarations can be loaded and
-        # edited while their external source is temporarily unavailable.
         resolved_dataset_root: Optional[Path] = None
         if dataset_root:
             resolved_dataset_root = Path(dataset_root)
@@ -222,7 +199,6 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
                 "Either dataset_root or workspace_path must be provided for PipelineOrchestrator."
             )
 
-        # Freeze dataset_root immediately after setting it to prove immutability
         self._dataset_root_frozen = True
         logger.info(f"DATASET_ROOT FROZEN: {self.dataset_root} is now immutable")
 
@@ -236,88 +212,23 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         self._initialized: bool = False
         self._state: type[OrchestratorState] = OrchestratorCreated
 
-        # Progress callback for real-time execution updates
         self.progress_callback = progress_callback
         if progress_callback:
             logger.info("PipelineOrchestrator initialized with progress callback")
 
-        # Component keys cache for every declared axis (including the partition axis)
         self._component_keys_cache: Dict[type[Axis], List[str]] = {}
-
         self.metadata_cache = MetadataCache()
-
-        # Viewer management - shared between pipeline execution and image browser
-        self._visualizers = {}  # Dict[(backend_name, port)] -> visualizer instance
-
-    @property
-    def dataset_root(self) -> Optional[Path]:
-        """Execution dataset root for this orchestrator."""
-
-        return self._dataset_root
-
-    @dataset_root.setter
-    def dataset_root(self, value: Optional[Path]) -> None:
-        """Set the dataset root until the orchestrator freezes execution identity."""
-
-        if self._dataset_root_frozen:
-            stack_trace = "".join(traceback.format_stack())
-            error_msg = (
-                f"🚫 IMMUTABLE DATASET_ROOT VIOLATION: Cannot modify dataset_root after freezing!\n"
-                f"Current value: {self._dataset_root}\n"
-                f"Attempted new value: {value}\n"
-                f"Stack trace:\n{stack_trace}"
-            )
-            logger.error(error_msg)
-            raise AttributeError(error_msg)
-        self._dataset_root = value
-
-    def progress_context(self) -> ProgressExecutionContext:
-        """The execution this orchestrator's progress events report on."""
-
-        return ProgressExecutionContext(
-            execution_id=self.execution_id,
-            subject_id=str(self.dataset_root),
-        )
-
-    def get_or_create_visualizer(self, config: StreamingConfig, vis_config=None):
-        """
-        Get existing visualizer or create a new one for the given config.
-
-        This method is shared between pipeline execution and image browser to avoid
-        duplicating viewer instances. Viewers are tracked by (backend_name, port) key.
-
-        Args:
-            config: Streaming config (any StreamingConfig subclass)
-            vis_config: Optional visualizer config (can be None for image browser)
-
-        Returns:
-            Visualizer instance
-        """
-
-        key = (config.viewer_family, config.port)
-        persistence_mode = ViewerPersistenceMode.from_flag(config.persistent)
-
-        viewer = StreamingVisualizerProvider.active().get_or_create_visualizer(
-            filemanager=self.filemanager,
-            config=config,
-            visualizer_config=vis_config,
-            transport_config=self.transport_config,
-            fresh=persistence_mode.execution_session_owns_process,
-            ready_timeout=30.0,
-        )
-
-        # Keep a reference for backward compatibility
-        self._visualizers[key] = viewer
-        return viewer
+        self._visualizers = {}
 
     def initialize_source_handler(
         self, resolved_config: GlobalPipelineConfig | None = None
-    ):
+    ) -> DatasetSource:
         """Initializes the dataset source handler."""
         if self.source_handler is not None:
             logger.debug("Dataset source handler already initialized.")
-            return
+            return self.source_handler
 
+        dataset_root = self.require_dataset_root()
         logger.info(
             f"Initializing dataset source handler using input directory: {self.input_dir}..."
         )
@@ -327,22 +238,25 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
                 if resolved_config is None
                 else resolved_config
             )
+            source_bindings_config = shared_context.require_section(SourceBindingsConfig)
             if self._source_handler_rebuild_type is None:
-                self.source_handler = shared_context.dataset_source.open(
-                    self.dataset_root,
+                source_handler = shared_context.dataset_source.open(
+                    dataset_root,
                     filemanager=self.filemanager,
-                    source_bindings_config=shared_context.source_bindings_config,
+                    source_bindings_config=source_bindings_config,
                 )
             else:
-                self.source_handler = self._source_handler_rebuild_type.create(
+                source_handler = self._source_handler_rebuild_type.create(
                     filemanager=self.filemanager,
-                    source_bindings_config=shared_context.source_bindings_config,
+                    source_bindings_config=source_bindings_config,
                 )
-                self.source_handler.dataset_root = Path(self.dataset_root)
+                source_handler.dataset_root = Path(dataset_root)
                 self._source_handler_rebuild_type = None
+            self.source_handler = source_handler
             logger.info(
-                f"Initialized source handler: {type(self.source_handler).__name__}"
+                f"Initialized source handler: {type(source_handler).__name__}"
             )
+            return source_handler
         except Exception as e:
             error_msg = f"Failed to create dataset source handler: {e}"
             logger.error(error_msg)
@@ -360,7 +274,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             )
         self.input_workspace_preparation_result = result
         self.source_dataset_root = Path(result.original_source_root)
-        if Path(result.execution_dataset_root) == Path(self.dataset_root):
+        if Path(result.execution_dataset_root) == Path(self.require_dataset_root()):
             return
         self._rebind_dataset_root_for_prepared_workspace(result.execution_dataset_root)
 
@@ -424,27 +338,25 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             return self
 
         try:
+            dataset_root = self.require_dataset_root()
             effective_config = (
                 self.get_effective_config()
                 if resolved_config is None
                 else resolved_config
             )
-            self.initialize_source_handler(effective_config)
-            self.source_handler.source_selection_role().require_available_source(
-                self.dataset_root
+            source_handler = self.initialize_source_handler(effective_config)
+            source_handler.source_selection_role().require_available_source(
+                dataset_root
             )
 
-            # Delegate workspace initialization to dataset source handler
             logger.info("Initializing workspace with dataset source handler...")
-            actual_input_dir = self.source_handler.initialize_workspace(
-                self.dataset_root, self.filemanager
+            actual_input_dir = source_handler.initialize_workspace(
+                dataset_root, self.filemanager
             )
 
-            # Use the actual input directory returned by the dataset source handler
             self.input_dir = Path(actual_input_dir)
             logger.info(f"Set input directory to: {self.input_dir}")
 
-            # Log effective backend intent early for debugging test/UI differences
             try:
                 vfs_cfg = effective_config.vfs_config
                 logger.info(
@@ -456,30 +368,24 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             except Exception:
                 logger.debug("Could not log VFS config at init", exc_info=True)
 
-            # Set workspace_path based on what the handler returned
-            if actual_input_dir != self.dataset_root:
-                # Handler created a workspace (or virtual path for OMERO)
+            if actual_input_dir != dataset_root:
                 self.workspace_path = (
                     Path(actual_input_dir).parent
                     if Path(actual_input_dir).name != "workspace"
                     else Path(actual_input_dir)
                 )
             else:
-                # Handler used the dataset root directly (like OpenHCS)
                 self.workspace_path = None
 
-            # Mark as initialized BEFORE caching to avoid chicken-and-egg problem
             self._initialized = True
             self._state = OrchestratorReady
 
-            # Auto-cache component keys and metadata for instant access
             logger.info("Caching component keys and metadata...")
             self.cache_component_keys()
             self.metadata_cache.cache_metadata(
-                self.source_handler, self.dataset_root, self._component_keys_cache
+                source_handler, dataset_root, self._component_keys_cache
             )
 
-            # Ensure complete OpenHCS metadata exists
             self._ensure_workspace_metadata(effective_config)
 
             logger.info(
@@ -513,12 +419,14 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             raise ValueError(
                 "Compiled execution memory backend does not match this runtime."
             )
-        source.source_handler.source_selection_role().require_available_source(
-            self.dataset_root
+        dataset_root = self.require_dataset_root()
+        source_handler = source.require_source_handler()
+        source_handler.source_selection_role().require_available_source(
+            dataset_root
         )
         self.registry = dict(source_registry)
         self.filemanager = FileManager(self.registry)
-        self.source_handler = source.source_handler
+        self.source_handler = source_handler
         self.input_dir = source.input_dir
         self.workspace_path = source.workspace_path
         self.default_pipeline_definition = list(execution_bundle.pipeline_definition)
@@ -545,178 +453,9 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
                 "Compiled execution source domain does not match this runtime."
             )
 
-    def is_initialized(self) -> bool:
-        return self._initialized
-
-    def require_initialized_inputs(self) -> InitializedOrchestratorInputs:
-        """Return validated initialized paths and source handler for compilation."""
-        if self.dataset_root is None:
-            raise RuntimeError("PipelineOrchestrator dataset_root is not set.")
-        if self.input_dir is None:
-            raise RuntimeError("PipelineOrchestrator input_dir is not initialized.")
-        if self.source_handler is None:
-            raise RuntimeError(
-                "PipelineOrchestrator source_handler is not initialized."
-            )
-        return InitializedOrchestratorInputs(
-            dataset_root=self.dataset_root,
-            input_dir=self.input_dir,
-            source_handler=self.source_handler,
-        )
-
-    def _ensure_workspace_metadata(self, resolved_config: GlobalPipelineConfig) -> None:
-        """Ensure complete OpenHCS metadata exists for the dataset.
-
-        Uses the same context creation logic as pipeline execution to get full metadata
-        with channel names from metadata files (HTD, Index.xml, etc).
-
-        Skips remote-service handlers because they do not have local source
-        directories.
-        """
-        source_role = self.source_handler.source_selection_role()
-        source_role.run_local_metadata_initialization(
-            lambda: self._create_local_workspace_metadata(resolved_config)
-        )
-
-    def _create_local_workspace_metadata(
-        self, resolved_config: GlobalPipelineConfig
-    ) -> None:
-        # For datasets with a virtual workspace, metadata is already created by _build_virtual_mapping()
-        # We just need to add the component metadata to the existing "." subdirectory
-        subdir_name = get_subdirectory_name(self.input_dir, self.dataset_root)
-
-        # Create context using SAME logic as create_context() to get full metadata
-        context = self.create_context(
-            axis_id="metadata_init", resolved_config=resolved_config
-        )
-
-        # Determine correct backend using handler's logic (virtual_workspace for ImageXpress/Opera, disk for others)
-        backend = self.source_handler.get_primary_backend(
-            self.dataset_root, self.filemanager
-        )
-        logger.debug(f"Using backend '{backend}' for metadata extraction")
-
-        # Create metadata (will skip if already complete)
-        generator = WorkspaceMetadataGenerator(self.filemanager)
-        generator.create_metadata(
-            context,
-            str(self.input_dir),
-            backend,
-            is_main=True,
-            dataset_root=str(self.dataset_root),
-            sub_dir=subdir_name,
-            skip_if_complete=True,
-        )
-
-    def get_results_path(self) -> Path:
-        """Get the results directory path for this orchestrator's dataset.
-
-        Uses the same logic as PathPlanner._get_results_path() to ensure consistency.
-        This is the single source of truth for where results are stored.
-
-        Returns:
-            Path to results directory (absolute or relative to output dataset root)
-        """
-
-        effective_config = self.get_effective_config()
-        materialization_path = effective_config.materialization_results_path
-
-        # If absolute, use as-is
-        if Path(materialization_path).is_absolute():
-            return Path(materialization_path)
-
-        # If relative, resolve relative to output dataset root
-        path_config = effective_config.path_planning_config
-        output_dataset_root = PipelinePathPlanner.build_output_dataset_root(
-            self.dataset_root, path_config, is_per_step_materialization=False
-        )
-
-        return output_dataset_root / materialization_path
-
-    def create_context(
-        self, axis_id: str, *, resolved_config: GlobalPipelineConfig | None = None
-    ) -> CompilingContext:
-        """Start compiling the context of one multiprocessing-axis value."""
-        if not self.is_initialized():
-            raise RuntimeError(
-                "Orchestrator must be initialized before calling create_context()."
-            )
-        if not axis_id:
-            raise ValueError("Axis identifier must be provided.")
-        if self.input_dir is None:
-            raise RuntimeError(
-                "Orchestrator input_dir is not set; initialize orchestrator first."
-            )
-
-        effective_config = (
-            self.get_effective_config() if resolved_config is None else resolved_config
-        )
-        context = CompilingContext(
-            axis_id=axis_id,
-            filemanager=self.filemanager,
-            tiff_config=effective_config.tiff_config,
-            post_execute_hooks=PostExecuteHook.bind_all(effective_config),
-            transport_config=self.transport_config,
-        )
-        # Orchestrator reference removed - was orphaned and unpickleable
-        context.source_handler = self.source_handler
-        context.input_dir = self.input_dir
-        context.workspace_path = self.workspace_path
-        context.dataset_root = self.dataset_root  # Add dataset_root for path planner
-
-        # CRITICAL: Pass metadata cache for OpenHCS metadata creation
-        # Extract cached metadata from service and convert to dict format expected by WorkspaceMetadataGenerator
-        metadata_dict = {}
-        for component in AxisFamily.active().axes:
-            cached_metadata = self.metadata_cache.get_cached_metadata(
-                component
-            )
-            if cached_metadata:
-                metadata_dict[component] = cached_metadata
-        context.metadata_cache = metadata_dict
-
-        return context
-
-    def source_workspace_projection(
-        self, *, resolved_config: GlobalPipelineConfig | None = None
-    ):
-        """Return the canonical resolved source state for the initialized dataset.
-
-        The projection carries every named alias, every declared axis value, and backend-owned pixel reference used by compilation, runtime,
-        and UI inspection. Consumers must query this view rather than constructing
-        a second metadata model.
-
-        Compilation supplies its already-resolved configuration; live inspection
-        resolves the current saved configuration at this query boundary.
-        """
-        if not self.is_initialized():
-            raise RuntimeError(
-                "Orchestrator must be initialized before source workspace inspection."
-            )
-        if self.dataset_root is None or self.source_handler is None:
-            raise RuntimeError("Orchestrator source workspace is not available.")
-
-        dataset_root = Path(self.dataset_root)
-
-        projection = WorkspaceSourceProjections.from_dataset_metadata(
-            dataset_root=dataset_root,
-            metadata_handler=self.source_handler.metadata_handler,
-            filemanager=self.filemanager,
-            source_bindings=source_bindings_defaults_to_base(
-                (
-                    self.get_effective_config()
-                    if resolved_config is None
-                    else resolved_config
-                ).source_bindings_config
-            ),
-        ).projection_if_available()
-        if projection is not None:
-            return projection
-        return VirtualWorkspaceSourceProjection.empty(dataset_root)
-
     def compile_pipelines(
         self,
-        pipeline_definition: List[AbstractStep],
+        pipeline_definition: Sequence[AbstractStep],
         partition_values: Optional[List[str]] = None,
         enable_visualizer_override: bool = False,
         is_zmq_execution: bool = False,
@@ -726,7 +465,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
     ) -> CompiledExecutionBundle:
         """Compile the selected axes into one typed execution bundle."""
         return PipelineCompilationCoordinator(self).compile_pipelines(
-            pipeline_definition=pipeline_definition,
+            pipeline_definition=list(pipeline_definition),
             axis_filter=partition_values,
             enable_visualizer_override=enable_visualizer_override,
             is_zmq_execution=is_zmq_execution,
@@ -735,12 +474,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         )
 
     def cancel_execution(self) -> int:
-        """
-        Cancel ongoing execution by shutting down the executor.
-
-        This gracefully cancels pending futures and shuts down worker processes
-        without killing all child processes (preserving external viewer servers, etc.).
-        """
+        """Cancel ongoing execution by shutting down the executor."""
         self._execution_cancellation.request()
 
         if self._executor_resources is not None:
@@ -753,11 +487,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         *,
         resolved_config: GlobalPipelineConfig,
     ) -> Dict[str, ExecutionResult]:
-        """Compile ``steps`` and execute them over this dataset in this process.
-
-        For a caller that runs a pipeline directly rather than through a server:
-        progress events go to the debug log through a :class:`LoggedProgressQueue`.
-        """
+        """Compile ``steps`` and execute them over this dataset in this process."""
         progress_queue = LoggedProgressQueue()
         set_progress_queue(progress_queue)
         bundle = self.compile_pipelines(steps, resolved_config=resolved_config)
@@ -781,11 +511,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         debug_execution_policy: DebugExecutionPolicy = NoOpDebugExecutionPolicy(),
         prepared_worker_runner: PreparedForkWorkerLaneRunner | None = None,
     ) -> Dict[str, ExecutionResult]:
-        """Run the compiled bundle's contexts through the worker lanes.
-
-        ``log_file_base`` prefixes each worker process's log file
-        (``{log_file_base}_worker_{pid}.log``). Returns each axis value's result.
-        """
+        """Run the compiled bundle's contexts through the worker lanes."""
 
         return execute_bundle_request(
             self,
@@ -807,168 +533,6 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             ),
         )
 
-    def get_component_keys(
-        self,
-        component: type[GroupingDeclaration],
-        component_filter: Optional[List[Union[str, int]]] = None,
-        *,
-        resolved_config: GlobalPipelineConfig | None = None,
-    ) -> List[str]:
-        """
-        Return the discovered values of one declared axis.
-
-        Returns the discovered component values as strings to match the pattern
-        detection system format.
-
-        Tries metadata cache first, falls back to filename parsing cache if metadata is empty.
-
-        Args:
-            component: The axis whose values to return; a step's grouping
-                      declaration is accepted when it names one axis
-            component_filter: Optional list of component values to filter by
-            resolved_config: Existing compilation configuration. Omit for live
-                inspection of the current saved declaration.
-
-        Returns:
-            List of component values as strings, sorted
-
-        Raises:
-            RuntimeError: If orchestrator is not initialized
-        """
-        if not self.is_initialized():
-            raise RuntimeError(
-                "Orchestrator must be initialized before getting component keys."
-            )
-
-        grouping_axes = component.grouping_axes()
-        if len(grouping_axes) != 1:
-            raise ValueError(f"Cannot get component keys for {component!r}")
-        (component,) = grouping_axes
-
-        effective_config = (
-            self.get_effective_config() if resolved_config is None else resolved_config
-        )
-        source_bindings = source_bindings_defaults_to_base(
-            effective_config.source_bindings_config
-        )
-        # Use component directly - let natural errors occur for wrong types
-        component_name = component.name
-
-        # Try metadata cache first (preferred source)
-        cached_metadata = self.metadata_cache.get_cached_metadata(component)
-        if source_bindings.source_filter_declarations:
-            all_components = list(
-                self.source_workspace_projection(
-                    resolved_config=effective_config
-                ).component_values(component)
-            )
-        elif cached_metadata:
-            all_components = list(cached_metadata.keys())
-            logger.debug(
-                f"Using metadata cache for {component_name}: {len(all_components)} components"
-            )
-        else:
-            # Fall back to filename parsing cache
-            all_components = self._component_keys_cache[
-                component
-            ]  # Let KeyError bubble up naturally
-
-            if not all_components:
-                logger.warning(
-                    f"No {component_name} values found in input directory: {self.input_dir}"
-                )
-                return []
-
-            logger.debug(
-                f"Using filename parsing cache for {component.name}: {len(all_components)} components"
-            )
-
-        if component_filter:
-            str_component_filter = {str(c) for c in component_filter}
-            selected_components = [
-                comp for comp in all_components if comp in str_component_filter
-            ]
-            if not selected_components:
-                logger.warning(
-                    f"No {component_name} values from {all_components} match the filter: {component_filter}"
-                )
-            return selected_components
-        else:
-            return all_components
-
-    def cache_component_keys(
-        self, components: Optional[List[type[Axis]]] = None
-    ) -> None:
-        """
-        Pre-compute and cache component keys for fast access using single-pass parsing.
-
-        This method performs expensive file listing and parsing operations once,
-        extracting all component types in a single pass for maximum efficiency.
-
-        Args:
-            components: Optional list of axes to cache.
-                       If None, caches every axis of the active family.
-        """
-        if not self.is_initialized():
-            raise RuntimeError(
-                "Orchestrator must be initialized before caching component keys."
-            )
-
-        if components is None:
-            components = list(AxisFamily.active().axes)
-
-        logger.info(
-            f"Caching component keys for: {[comp.name for comp in components]}"
-        )
-
-        try:
-            axis_values = self.source_handler.axis_values(
-                self.input_dir, self.filemanager, components
-            )
-        except Exception as e:
-            logger.error(
-                f"Error listing files or parsing filenames from {self.input_dir}: {e}",
-                exc_info=True,
-            )
-            axis_values = {component: [] for component in components}
-
-        for component, values in axis_values.items():
-            self._component_keys_cache[component] = values
-            if not values:
-                logger.warning(
-                    f"No {component.name} values found in input directory: {self.input_dir}"
-                )
-
-        logger.info(
-            f"Component key caching complete. Cached {len(axis_values)} axes in single pass."
-        )
-
-    def clear_component_cache(
-        self, components: Optional[List[type[Axis]]] = None
-    ) -> None:
-        """
-        Clear cached component keys to force recomputation.
-
-        Use this when the input directory contents have changed and you need
-        to refresh the component key cache.
-
-        Args:
-            components: Optional list of axes to clear from cache.
-                       If None, clears entire cache.
-        """
-        if components is None:
-            self._component_keys_cache.clear()
-            logger.info("Cleared entire component keys cache")
-        else:
-            for component in components:
-                if component in self._component_keys_cache:
-                    del self._component_keys_cache[component]
-                    logger.debug(f"Cleared cache for {component.name}")
-
-            logger.info(f"Cleared cache for {len(components)} component types")
-
-    # Global config management removed - handled by UI layer
-
     @property
     def pipeline_config(self) -> Optional["PipelineConfig"]:
         """Get current pipeline configuration."""
@@ -983,13 +547,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
             self.apply_pipeline_config(value)
 
     def apply_pipeline_config(self, pipeline_config: PipelineConfig) -> None:
-        """
-        Replace the declaration and invalidate changed source bindings.
-
-        Saved inheritance is resolved without modifying global thread-local state.
-        """
-        # Import PipelineConfig at runtime for isinstance check
-
+        """Replace the declaration and invalidate changed source bindings."""
         if not isinstance(pipeline_config, PipelineConfig):
             raise TypeError(f"Expected PipelineConfig, got {type(pipeline_config)}")
 
@@ -1023,14 +581,6 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         if source_bindings_changed:
             self._invalidate_source_projection()
 
-        # CRITICAL FIX: Do NOT contaminate thread-local context during PipelineConfig editing
-        # The orchestrator should maintain its own internal context without modifying
-        # the global thread-local context. This prevents reset operations from showing
-        # orchestrator's saved values instead of original thread-local defaults.
-        #
-        # The merged config is computed internally and used by get_effective_config()
-        # but should NOT be set as the global thread-local context.
-
         logger.info(f"Applied orchestrator config for dataset: {self.dataset_root}")
 
     def _invalidate_source_projection(self) -> None:
@@ -1051,14 +601,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
     def get_effective_config(
         self, *, for_serialization: bool = False
     ) -> GlobalPipelineConfig:
-        """
-        Get effective configuration for this orchestrator.
-
-        Args:
-            for_serialization: Retained for compatibility; the returned config is
-                always the saved ObjectState-resolved concrete configuration.
-        """
-
+        """Get effective configuration for this orchestrator."""
         if self.pipeline_config is None:
             raise RuntimeError("No pipeline configuration available for resolution")
 
@@ -1080,7 +623,6 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
     def clear_pipeline_config(self) -> None:
         """Clear per-orchestrator configuration."""
         self._pipeline_config = None
-        # Clear metadata cache for this orchestrator
         self.metadata_cache.clear_cache()
         logger.info(f"Cleared per-orchestrator config for dataset: {self.dataset_root}")
 
@@ -1089,14 +631,3 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         """Return the registered PipelineOrchestrator for ``scope_id``, if any."""
         candidate = ObjectStateRegistry.get_object(scope_id)
         return candidate if isinstance(candidate, cls) else None
-
-    def for_orchestrator_dataset_pipeline_request(self, scope_id: str) -> None:
-        """Handle orchestrator presence for dataset_pipeline_request."""
-        if self.dataset_root is None:
-            raise RuntimeError(f'PipelineOrchestrator for {scope_id!r} has no execution root.')
-
-    def selected_pipeline_path_or(self, pipeline_path):
-        """Handle orchestrator presence for dataset_pipeline_request."""
-        if self.selected_pipeline_path is not None:
-            return str(self.selected_pipeline_path)
-        return pipeline_path

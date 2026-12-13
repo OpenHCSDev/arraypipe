@@ -1,13 +1,15 @@
 from __future__ import annotations
 
+import json
 import logging
 from abc import ABC
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Optional
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.context.processing_context import ExecutingContext
+from arraypipe.context.processing_context import ProcessingContext
 from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.dataset_sources.workspace_metadata_document import (
@@ -36,7 +38,7 @@ class WorkspaceMetadataBase(ABC, metaclass=AutoRegisterMeta):
 class WorkspaceMetadataGenerationRequest(SpatialMetadataGeometryFields):
     """Request for writing one OpenHCS metadata subdirectory."""
 
-    context: ExecutingContext
+    context: ProcessingContext
     output_dir: str
     write_backend: str
     is_main: bool
@@ -79,7 +81,7 @@ class WorkspaceMetadataGenerator(WorkspaceMetadataBase):
 
     def create_metadata(
         self,
-        context: ExecutingContext,
+        context: ProcessingContext,
         output_dir: str,
         write_backend: str,
         is_main: bool = False,
@@ -108,8 +110,6 @@ class WorkspaceMetadataGenerator(WorkspaceMetadataBase):
 
         # Check if metadata already complete (if requested)
         if skip_if_complete and metadata_path.exists():
-            import json
-
             with open(metadata_path, "r") as f:
                 existing = json.load(f)
 
@@ -186,7 +186,7 @@ class WorkspaceMetadataGenerator(WorkspaceMetadataBase):
         # Merge extracted component keys with display names from original metadata cache
         # This preserves display names (e.g., "tl-20") while using actual output components
         merged_metadata = self._merge_component_metadata(
-            component_metadata, context.metadata_cache
+            component_metadata, context.require_metadata_cache()
         )
 
         return WorkspaceMetadata(
@@ -242,7 +242,7 @@ class WorkspaceMetadataGenerator(WorkspaceMetadataBase):
     def _merge_component_metadata(
         self,
         extracted: Dict[type[Axis], Optional[Dict[str, Optional[str]]]],
-        cache: Dict[type[Axis], Optional[Dict[str, Optional[str]]]],
+        cache: Mapping[type[Axis], Optional[Dict[str, Optional[str]]]],
     ) -> Dict[type[Axis], Optional[Dict[str, Optional[str]]]]:
         """
         Merge extracted component keys with display names from original metadata cache.

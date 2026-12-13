@@ -544,6 +544,12 @@ class PathPlannerStepAssemblyStage:
 class PathPlanner:
     """Minimal path planner with zero duplication."""
 
+    execution_groups: PathPlannerExecutionGroups
+    paths: PathPlannerPathAuthority
+    artifacts: PathPlannerArtifactStage
+    materialization: PathPlannerMaterializationStage
+    dataset_root: Path
+
     def __init__(
         self,
         session: CompilationSession,
@@ -566,7 +572,7 @@ class PathPlanner:
         self.steps = PathPlannerStepAssemblyStage(self)
 
         # Initial input determination (once)
-        self.initial_input = Path(self.ctx.input_dir)
+        self.initial_input = self.ctx.require_input_dir()
         self.dataset_scope = CompilationDatasetScope.from_context(self.ctx)
         self.dataset_root = self.dataset_scope.path
 

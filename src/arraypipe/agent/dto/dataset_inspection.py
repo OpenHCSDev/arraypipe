@@ -349,7 +349,11 @@ class DatasetFileQueryRequest(
         """Execute an explicit result-directory query when requested."""
         if self.result_directory is None:
             return None
-        return service._query_explicit_result_directory(self, dataset_path)
+        return service._query_explicit_result_directory(
+            self,
+            dataset_path,
+            result_directory=self.result_directory,
+        )
 
     def for_request_query_files_from_inventory(self, file_inventory: DatasetFileInventory):
         """Handle request presence for DatasetInspectionService._query_files_from_inventory."""

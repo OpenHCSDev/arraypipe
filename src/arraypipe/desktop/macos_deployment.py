@@ -23,7 +23,6 @@ from arraypipe.desktop.deployment import (
     discard_transaction_path,
     path_exists,
 )
-from arraypipe.util.process_environment import ProcessEnvironment
 
 
 class MacOSDesktopDeployment(DesktopDeployment):
@@ -79,7 +78,6 @@ class MacOSDesktopDeployment(DesktopDeployment):
     @classmethod
     def environment_launcher_source(cls, context: DesktopDeploymentContext) -> str:
         active_app = Application.active()
-        process_env = ProcessEnvironment.active()
         stable_launcher = context.installation_pointer / cls._launcher_script_name()
         stable_command = json.dumps(
             [str(stable_launcher), "mcp"], separators=(",", ":")
@@ -87,30 +85,23 @@ class MacOSDesktopDeployment(DesktopDeployment):
         entry_point = (
             context.environment_root / "bin" / context.application.command_entry_point
         )
+        environment = cls._launcher_environment(
+            context,
+            stable_command=stable_command,
+            extra=(
+                (
+                    active_app.desktop_restart_executable_variable(),
+                    str(cls.application_launcher_path(context)),
+                ),
+            ),
+        )
         return "\n".join(
             (
                 "#!/bin/bash",
                 "set -euo pipefail",
-                f"export {process_env.cpu_only_key}=true",
-                (
-                    f"export {process_env.numba_cache_key}="
-                    f"{shlex.quote(str(cls.numba_cache_path()))}"
-                ),
-                (
-                    f"export {active_app.desktop_uv_executable_variable()}="
-                    f"{shlex.quote(str(context.uv_executable))}"
-                ),
-                (
-                    f"export {active_app.desktop_restart_executable_variable()}="
-                    f"{shlex.quote(str(cls.application_launcher_path(context)))}"
-                ),
-                (
-                    f"export {active_app.mcp_stable_launch_command_variable()}="
-                    f"{shlex.quote(stable_command)}"
-                ),
-                (
-                    f"export {active_app.mcp_installation_pointer_variable()}="
-                    f"{shlex.quote(str(context.installation_pointer))}"
+                *(
+                    f"export {name}={shlex.quote(value)}"
+                    for name, value in environment
                 ),
                 f'exec {shlex.quote(str(entry_point))} "$@"',
                 "",

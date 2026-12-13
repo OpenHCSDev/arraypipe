@@ -18,8 +18,6 @@ from __future__ import annotations
 import logging
 import os
 import tempfile
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
@@ -37,6 +35,12 @@ from arraypipe.callable.custom_function_runtime import (
     ValidationError,
 )
 from arraypipe.callable.custom_functions.events import custom_function_changed
+from arraypipe.callable.custom_functions.persisted import (
+    CustomFunctionInfo,
+    CustomFunctionLoadFailure,
+    PersistedCustomFunction,
+    load_each_source,
+)
 from arraypipe.callable.custom_functions.runtime_registry import project_custom_function
 from arraypipe.callable.custom_functions.validation import (
     declaration_line,
@@ -58,157 +62,6 @@ CUSTOM_FUNCTION_NAMESPACE = "arraypipe.callable.custom_functions"
 
 # The file name ``exec`` gives frames of a persisted source it runs.
 _SOURCE_FILENAME = "<string>"
-
-
-@dataclass(frozen=True)
-class PersistedCustomFunction(ABC):
-    """
-    One persisted custom-function source as the manager lists it.
-
-    Attributes:
-        name: Name the source file gives the function
-        file_path: Path to source .py file
-    """
-
-    name: str
-    file_path: Path
-
-    @property
-    @abstractmethod
-    def list_label(self) -> str:
-        """The text a list of custom functions shows for this source."""
-
-    @property
-    @abstractmethod
-    def backend_label(self) -> str:
-        """The memory type or scope, or why there is none."""
-
-    @property
-    @abstractmethod
-    def status(self) -> str:
-        """Whether the source is loaded, and the error when it is not."""
-
-
-@dataclass(frozen=True)
-class CustomFunctionLoadFailure(PersistedCustomFunction):
-    """
-    A persisted source that could not be loaded.
-
-    Attributes:
-        error: What preparing or publishing the source raised
-    """
-
-    error: Exception
-
-    @property
-    def message(self) -> str:
-        return f"{type(self.error).__name__}: {self.error}"
-
-    @property
-    def line_number(self) -> int:
-        """Source line of the error, 0 when the error has none."""
-        return 0
-
-    @property
-    def list_label(self) -> str:
-        return f"{self.name} (failed to load)"
-
-    @property
-    def backend_label(self) -> str:
-        return "failed to load"
-
-    @property
-    def status(self) -> str:
-        return f"Failed to load: {self.describe()}"
-
-    def describe(self) -> str:
-        """File, line and error as one line of text."""
-        location = self.file_path.name
-        if self.line_number:
-            location = f"{location}, line {self.line_number}"
-        return f"{location}: {self.message}"
-
-
-@dataclass(frozen=True)
-class CustomFunctionValidationFailure(CustomFunctionLoadFailure):
-    """A persisted source rejected by custom-function validation."""
-
-    error: ValidationError
-
-    @property
-    def message(self) -> str:
-        return self.error.message
-
-    @property
-    def line_number(self) -> int:
-        return self.error.line_number
-
-
-@dataclass(frozen=True)
-class CustomFunctionInfo(PersistedCustomFunction):
-    """
-    A persisted source that loaded.
-
-    Attributes:
-        contract: Original callable contract, also owning scope and memory type
-    """
-
-    contract: CallableContract
-
-    @property
-    def list_label(self) -> str:
-        return self.name
-
-    @property
-    def status(self) -> str:
-        return "Loaded"
-
-    @property
-    def memory_type(self) -> str | None:
-        return self.contract.input_memory_type
-
-    @property
-    def doc(self) -> str:
-        return self.contract.func.__doc__ or ""
-
-    @property
-    def backend_label(self) -> str:
-        return self.memory_type or self.contract.execution_scope.label
-
-
-def load_each_source(
-    snapshots: tuple[CustomFunctionSourceSnapshot, ...],
-    storage_dir: Path,
-    prepare: Callable[[CustomFunctionSourceSnapshot], FunctionMetadata],
-) -> tuple[dict[str, FunctionMetadata], tuple[CustomFunctionLoadFailure, ...]]:
-    """Load each persisted source on its own: what loaded, and what failed.
-
-    User source can raise anything while it is prepared or checked for
-    publication. Each failure becomes a listed ``CustomFunctionLoadFailure``,
-    so one source cannot hide the others and none is dropped.
-    """
-    prepared: dict[str, FunctionMetadata] = {}
-    failures: list[CustomFunctionLoadFailure] = []
-    for snapshot in snapshots:
-        name = snapshot.source.function_name
-        try:
-            metadata = prepare(snapshot)
-            CustomFunctionRuntimeRegistry.ensure_can_publish_persisted(metadata)
-        except ValidationError as error:
-            failures.append(
-                CustomFunctionValidationFailure(
-                    name=name, file_path=storage_dir / snapshot.file_name, error=error
-                )
-            )
-        except Exception as error:
-            failures.append(
-                CustomFunctionLoadFailure(
-                    name=name, file_path=storage_dir / snapshot.file_name, error=error
-                )
-            )
-        else:
-            prepared[name] = metadata
-    return prepared, tuple(failures)
 
 
 class CustomFunctionManager:
@@ -320,11 +173,10 @@ class CustomFunctionManager:
             contract.output_memory_type,
         )
 
-        if clear_caches:
-            self._clear_caches()
-
-        if emit_signal:
-            custom_function_changed.emit()
+        self._notify_custom_functions_changed(
+            clear_caches=clear_caches,
+            emit_signal=emit_signal,
+        )
 
         return registered_functions
 
@@ -374,9 +226,7 @@ class CustomFunctionManager:
                 failure.describe(),
                 exc_info=failure.error,
             )
-        self._clear_caches()
-        if prepared or failures:
-            custom_function_changed.emit()
+        self._notify_custom_functions_changed(emit_signal=bool(prepared or failures))
         logger.info(
             "Loaded %d persisted custom function(s); %d failed to load",
             len(prepared),
@@ -425,10 +275,10 @@ class CustomFunctionManager:
             )
 
         functions = [metadata.func]
-        if clear_caches:
-            self._clear_caches()
-        if emit_signal:
-            custom_function_changed.emit()
+        self._notify_custom_functions_changed(
+            clear_caches=clear_caches,
+            emit_signal=emit_signal,
+        )
         logger.info(
             "Loaded %d custom function(s) from %s",
             len(functions),
@@ -457,14 +307,25 @@ class CustomFunctionManager:
             file_path.unlink()
             CustomFunctionRuntimeRegistry.remove(func_name)
         logger.info("Deleted custom function file: %s", file_path)
-
-        # Clear caches
-        self._clear_caches()
-
-        # Emit signal
-        custom_function_changed.emit()
-
+        self._notify_custom_functions_changed()
         return True
+
+    def _notify_custom_functions_changed(
+        self,
+        *,
+        clear_caches: bool = True,
+        emit_signal: bool = True,
+    ) -> None:
+        if clear_caches:
+            self._clear_caches()
+        if emit_signal:
+            custom_function_changed.emit()
+
+    def _load_persisted_sources(
+        self,
+    ) -> tuple[dict[str, FunctionMetadata], tuple[CustomFunctionLoadFailure, ...]]:
+        _revision, snapshots = self._snapshot_all_sources()
+        return load_each_source(snapshots, self.storage_dir, self._prepare_snapshot)
 
     def list_custom_functions(self) -> list[PersistedCustomFunction]:
         """
@@ -475,10 +336,7 @@ class CustomFunctionManager:
         Returns:
             One entry per source file, ordered by file name
         """
-        _revision, snapshots = self._snapshot_all_sources()
-        prepared, failures = load_each_source(
-            snapshots, self.storage_dir, self._prepare_snapshot
-        )
+        prepared, failures = self._load_persisted_sources()
         loaded = [
             CustomFunctionInfo(
                 name=name,
@@ -491,8 +349,7 @@ class CustomFunctionManager:
 
     def load_failures(self) -> tuple[CustomFunctionLoadFailure, ...]:
         """Return the persisted sources that could not be loaded."""
-        _revision, snapshots = self._snapshot_all_sources()
-        return load_each_source(snapshots, self.storage_dir, self._prepare_snapshot)[1]
+        return self._load_persisted_sources()[1]
 
     def get_function_code(self, func_name: str) -> str:
         """
@@ -571,8 +428,7 @@ class CustomFunctionManager:
         finally:
             temp_path.unlink(missing_ok=True)
 
-        self._clear_caches()
-        custom_function_changed.emit()
+        self._notify_custom_functions_changed()
         return new_name
 
     def _create_execution_namespace(self) -> dict[str, object]:

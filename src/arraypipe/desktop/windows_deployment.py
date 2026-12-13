@@ -140,14 +140,16 @@ class WindowsDesktopDeployment(DesktopDeployment):
     ) -> str:
         """Render the stable MCP launcher from the current installation pointer."""
 
-        active_app = Application.active()
-        process_env = ProcessEnvironment.active()
         stable_command = cls._stable_mcp_command(
             context,
             powershell_executable=powershell_executable,
         )
         current_pointer = context.install_root / cls._current_environment_pointer_name
         product_name = context.application.product_name
+        environment = cls._launcher_environment(
+            context,
+            stable_command=stable_command,
+        )
         return "\n".join(
             (
                 '$ErrorActionPreference = "Stop"',
@@ -189,22 +191,9 @@ class WindowsDesktopDeployment(DesktopDeployment):
                 "if (-not (Test-Path -LiteralPath $entryPoint -PathType Leaf)) {",
                 f'    throw "The current {product_name} command entry point is unavailable."',
                 "}",
-                f'$env:{process_env.cpu_only_key} = "true"',
-                (
-                    f"$env:{process_env.numba_cache_key} = "
-                    f"{_powershell_literal(str(cls.numba_cache_path()))}"
-                ),
-                (
-                    f"$env:{active_app.desktop_uv_executable_variable()} = "
-                    f"{_powershell_literal(str(context.uv_executable))}"
-                ),
-                (
-                    f"$env:{active_app.mcp_stable_launch_command_variable()} = "
-                    f"{_powershell_literal(stable_command)}"
-                ),
-                (
-                    f"$env:{active_app.mcp_installation_pointer_variable()} = "
-                    f"{_powershell_literal(str(context.installation_pointer))}"
+                *(
+                    f"$env:{name} = {_powershell_literal(value)}"
+                    for name, value in environment
                 ),
                 "& $entryPoint @args",
                 "exit $LASTEXITCODE",

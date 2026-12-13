@@ -119,7 +119,7 @@ class CustomFunctionRegistrationRequest(
         return cls(
             source_code=source_code, persist=persist, compact_signature=compact_signature,
             function_name=function_name, storage_dir=storage_dir,
-            connection=ExecutionConnectionSpec(
+            connection=ExecutionConnectionSpec.for_endpoint(
                 host=host, port=port, transport_mode=transport_mode, persistent=persistent,
             ),
         )

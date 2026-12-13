@@ -8,9 +8,8 @@ from __future__ import annotations
 
 
 import logging
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Self, Sequence
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, GroupingDeclaration
 from arraypipe.callable.function_pattern_normalization import NormalizedFunctionPattern
@@ -26,6 +25,14 @@ class ValidationResult:
     is_valid: bool
     error_message: Optional[str] = None
     warnings: Optional[List[str]] = None
+
+    @classmethod
+    def ok(cls) -> Self:
+        return cls(is_valid=True)
+
+    @classmethod
+    def failed(cls, error_message: str) -> Self:
+        return cls(is_valid=False, error_message=error_message)
 
 
 class GenericValidator:
@@ -52,48 +59,36 @@ class GenericValidator:
         grouping_axes = group_by.grouping_axes()
         overlap = [axis for axis in grouping_axes if axis in variable_components]
         if overlap:
-            return ValidationResult(
-                is_valid=False,
-                error_message=(
-                    f"group_by {overlap[0].name} cannot be in variable_components "
-                    f"{[axis.name for axis in variable_components]}"
-                ),
+            return ValidationResult.failed(
+                f"group_by {overlap[0].name} cannot be in variable_components "
+                f"{[axis.name for axis in variable_components]}"
             )
 
         if is_grouped and not grouping_axes:
-            return ValidationResult(
-                is_valid=False,
-                error_message=(
-                    f"Dict pattern requires a concrete group_by axis in "
-                    f"step '{step_name}'. variable_components declares the "
-                    "3D stack axis; dict keys declare dispatch groups and "
-                    "cannot use Ungrouped."
-                ),
+            return ValidationResult.failed(
+                f"Dict pattern requires a concrete group_by axis in "
+                f"step '{step_name}'. variable_components declares the "
+                "3D stack axis; dict keys declare dispatch groups and "
+                "cannot use Ungrouped."
             )
 
         variable_axes = self.family.variable_axes()
         partition_name = self.family.partition_axis().name
         for axis in variable_components:
             if axis not in variable_axes:
-                return ValidationResult(
-                    is_valid=False,
-                    error_message=(
-                        f"Variable component {axis.name} not available "
-                        f"(multiprocessing axis: {partition_name})"
-                    ),
+                return ValidationResult.failed(
+                    f"Variable component {axis.name} not available "
+                    f"(multiprocessing axis: {partition_name})"
                 )
 
         for axis in grouping_axes:
             if axis not in variable_axes:
-                return ValidationResult(
-                    is_valid=False,
-                    error_message=(
-                        f"Group_by component {axis.name} not available "
-                        f"(multiprocessing axis: {partition_name})"
-                    ),
+                return ValidationResult.failed(
+                    f"Group_by component {axis.name} not available "
+                    f"(multiprocessing axis: {partition_name})"
                 )
 
-        return ValidationResult(is_valid=True)
+        return ValidationResult.ok()
 
     def validate_dict_pattern_keys(
         self,
@@ -151,27 +146,20 @@ class GenericValidator:
                     missing_numeric = pattern_numeric - available_numeric
 
                     if missing_numeric:
-                        return ValidationResult(
-                            is_valid=False,
-                            error_message=(
-                                f"Function pattern keys {sorted(missing_numeric)} not found in available "
-                                f"{group_by.name} components {sorted(available_numeric)} for step '{step_name}'"
-                            ),
+                        return ValidationResult.failed(
+                            f"Function pattern keys {sorted(missing_numeric)} not found in available "
+                            f"{group_by.name} components {sorted(available_numeric)} for step '{step_name}'"
                         )
                 except (ValueError, TypeError):
                     # Fall back to string comparison
-                    return ValidationResult(
-                        is_valid=False,
-                        error_message=(
-                            f"Function pattern keys {sorted(missing_keys)} not found in available "
-                            f"{group_by.name} components {sorted(available_keys_set)} for step '{step_name}'"
-                        ),
+                    return ValidationResult.failed(
+                        f"Function pattern keys {sorted(missing_keys)} not found in available "
+                        f"{group_by.name} components {sorted(available_keys_set)} for step '{step_name}'"
                     )
 
-            return ValidationResult(is_valid=True)
+            return ValidationResult.ok()
 
         except Exception as e:
-            return ValidationResult(
-                is_valid=False,
-                error_message=f"Failed to validate dict pattern keys for {group_by.name}: {e}",
+            return ValidationResult.failed(
+                f"Failed to validate dict pattern keys for {group_by.name}: {e}"
             )

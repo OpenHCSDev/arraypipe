@@ -10,7 +10,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, TextIO
+from typing import ClassVar, Self, TextIO
 
 from formbridge.runtime_platform import AgentRuntimePlatform
 from python_introspect import to_jsonable
@@ -190,6 +190,31 @@ class StatusConfigPathMixin:
 class ClientConfigMutation(StatusConfigPathMixin):
     """Leaf-owned configuration mutation without duplicated client identity."""
 
+    @classmethod
+    def unchanged(cls, path: Path, message: str) -> Self:
+        return cls(
+            status=ClientUnchanged,
+            config_path=os.fspath(path),
+            backup_path=None,
+            message=message,
+        )
+
+    @classmethod
+    def recorded(
+        cls,
+        *,
+        status: type[ClientRegistrationStatus],
+        path: Path,
+        backup_path: str | None,
+        message: str,
+    ) -> Self:
+        return cls(
+            status=status,
+            config_path=os.fspath(path),
+            backup_path=backup_path,
+            message=message,
+        )
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ClientRegistrationResult(StatusConfigPathMixin):
@@ -257,6 +282,22 @@ class ClientSkillSyncResult:
     @property
     def failed(self) -> bool:
         return self.error is not None
+
+    @classmethod
+    def for_target(
+        cls,
+        target: type[McpClientRegistrationTarget],
+        *,
+        required: bool,
+        results: tuple[SkillSyncResult, ...] = (),
+        error: str | None = None,
+    ) -> Self:
+        return cls(
+            target_id=target.require_target_id(),
+            required=required,
+            results=results,
+            error=error,
+        )
 
     def for_result_main(self) -> None:
         """Report skill sync warning without failing desktop deployment."""
@@ -376,23 +417,25 @@ class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
                             f"Existing skill left unchanged: {existing}. "
                             "Resolve duplicate discovery before enabling managed sync."
                         )
-            return ClientSkillSyncResult(
-                target_id=cls.require_target_id(),
+            return ClientSkillSyncResult.for_target(
+                cls,
                 required=required,
                 results=sync_skills(
                     directory, bundle=bundle, managed_only=managed_only
                 ),
             )
         except SkillSyncPartialFailure as exc:
-            return ClientSkillSyncResult(
-                target_id=cls.require_target_id(),
+            return ClientSkillSyncResult.for_target(
+                cls,
                 required=required,
                 results=exc.results,
                 error=str(exc),
             )
         except (OSError, ValueError, TypeError, RuntimeError, KeyError, LookupError) as exc:
-            return ClientSkillSyncResult(
-                target_id=cls.require_target_id(), required=required, error=str(exc)
+            return ClientSkillSyncResult.for_target(
+                cls,
+                required=required,
+                error=str(exc),
             )
 
     @classmethod

@@ -138,6 +138,14 @@ class SelectedDatasetFileQueryTarget(KeyedAutoRegistry, metaclass=JsonableTypeMe
         """Dispatch behavior for stream_context_dataset_root."""
         return None
 
+    @staticmethod
+    def _non_empty_str_field(
+        mapping: Mapping[str, JsonValue],
+        key: str,
+    ) -> str | None:
+        value = mapping.get(key)
+        return value if isinstance(value, str) and value else None
+
 
 class SelectedRowRoot(SelectedDatasetFileQueryTarget):
     name = "selected"
@@ -165,8 +173,8 @@ class OutputDatasetRoot(SelectedDatasetFileQueryTarget):
 
     @classmethod
     def dataset_root(cls, selected_row, dataset_root, state_surface_id):
-        output_root = selected_row.get("output_root")
-        if isinstance(output_root, str) and output_root:
+        output_root = cls._non_empty_str_field(selected_row, "output_root")
+        if output_root:
             return output_root, None
         return None, AgentError(
             code="ui_selected_dataset_output_root_unavailable",
@@ -183,10 +191,7 @@ class OutputDatasetRoot(SelectedDatasetFileQueryTarget):
         if not kind.admits(DatasetFileKind.RESULT):
             return None
         selected_row = selected_dataset.selected_dataset or {}
-        source_root = selected_row.get('source_root')
-        if isinstance(source_root, str) and source_root:
-            return source_root
-        return selected_dataset.dataset_root
+        return cls._non_empty_str_field(selected_row, "source_root") or selected_dataset.dataset_root
 
 
 class SourceDatasetRoot(SelectedDatasetFileQueryTarget):
@@ -194,10 +199,7 @@ class SourceDatasetRoot(SelectedDatasetFileQueryTarget):
 
     @classmethod
     def dataset_root(cls, selected_row, dataset_root, state_surface_id):
-        source_root = selected_row.get("source_root")
-        if isinstance(source_root, str) and source_root:
-            return source_root, None
-        return dataset_root, None
+        return cls._non_empty_str_field(selected_row, "source_root") or dataset_root, None
 
 
 @dataclass(frozen=True)

@@ -84,11 +84,7 @@ class ForkInheritedWorkerLaneRunner:
         for worker_slot, lane_contexts in active_lanes:
             self.start_worker(
                 worker_slot,
-                ExecuteInheritedLane(
-                    lane_axis_context_keys=lane_contexts,
-                    lane_context=execution_plan.lane_context(worker_slot),
-                    runtime_observation_mode=execution_plan.runtime_observation_mode,
-                ),
+                ExecuteInheritedLane.for_plan(execution_plan, worker_slot, lane_contexts),
             )
 
         execution_results: Dict[str, ExecutionResult] = {}
@@ -156,10 +152,10 @@ class ForkInheritedWorkerLaneRunner:
     ) -> Dict[str, ExecutionResult]:
         """Run a single fork-inherited lane without launching a child process."""
 
-        return ExecuteInheritedLane(
-            lane_axis_context_keys=lane_axis_context_keys,
-            lane_context=execution_plan.lane_context(worker_slot),
-            runtime_observation_mode=execution_plan.runtime_observation_mode,
+        return ExecuteInheritedLane.for_plan(
+            execution_plan,
+            worker_slot,
+            lane_axis_context_keys,
         ).run(None)
 
 

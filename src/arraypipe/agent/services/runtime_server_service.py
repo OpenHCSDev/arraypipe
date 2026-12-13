@@ -57,6 +57,12 @@ from zmqruntime.timeouts import OperationDeadline
 from zmqruntime.client import EndpointStartupUncertainError
 
 
+_RUNTIME_DEBUG_EXPORT_ERRORS: tuple[type[Exception], ...] = (
+    AgentPathPolicyError,
+    *_RUNTIME_GATEWAY_ERRORS,
+)
+
+
 class RuntimeServerService:
     """Own explicit bootstrap admission and read-only runtime observation."""
 
@@ -255,12 +261,13 @@ class RuntimeServerService:
             transport_mode=transport_mode,
             timeout_ms=timeout_ms,
         )
+        scan_connection = ExecutionConnectionSpec.for_endpoint(
+            host=host,
+            transport_mode=transport_mode,
+        )
         servers = tuple(
             RuntimeServerInfo.from_pong(
-                connection=ExecutionConnectionSpec(
-                    host=host,
-                    transport_mode=transport_mode,
-                ),
+                connection=scan_connection,
                 pong=pong,
             )
             for pong in responses
@@ -268,10 +275,7 @@ class RuntimeServerService:
         )
         return RuntimeServerScanResult(
             schema_version=SCHEMA_VERSION,
-            connection=ExecutionConnectionSpec(
-                host=host,
-                transport_mode=transport_mode,
-            ),
+            connection=scan_connection,
             ports=scanned_ports,
             timeout_ms=timeout_ms,
             servers=servers,
@@ -354,6 +358,8 @@ class RuntimeServerService:
             self._config.control_timeout_ms if timeout_ms is None else timeout_ms
         )
         connection = ExecutionConnectionSpec(host, port, transport_mode, persistent)
+        view_model = None
+        errors: tuple[AgentError, ...] = ()
         try:
             view_model = self._gateway.runtime_debug_inspection(
                 connection,
@@ -361,19 +367,14 @@ class RuntimeServerService:
                 timeout_ms=timeout_ms,
             )
         except _RUNTIME_GATEWAY_ERRORS as exc:
-            return RuntimeDebugInspectionResult(
-                schema_version=SCHEMA_VERSION,
-                connection=connection,
-                debug_session_id=debug_session_id,
-                errors=(
-                    AgentError.from_exception(
-                        "runtime_debug_inspection_error",
-                        exc,
-                        hint=(
-                            "Inspect execution status for the exact paused "
-                            "debug_session_id, and confirm the port is the "
-                            "execution server that owns that session."
-                        ),
+            errors = (
+                AgentError.from_exception(
+                    "runtime_debug_inspection_error",
+                    exc,
+                    hint=(
+                        "Inspect execution status for the exact paused "
+                        "debug_session_id, and confirm the port is the "
+                        "execution server that owns that session."
                     ),
                 ),
             )
@@ -382,6 +383,7 @@ class RuntimeServerService:
             connection=connection,
             debug_session_id=debug_session_id,
             view_model=view_model,
+            errors=errors,
         )
 
     def runtime_debug_inspection_from_request(
@@ -412,6 +414,9 @@ class RuntimeServerService:
             self._config.control_timeout_ms if timeout_ms is None else timeout_ms
         )
         connection = ExecutionConnectionSpec(host, port, transport_mode, persistent)
+        worker_state: str | None = None
+        cursor = None
+        errors: tuple[AgentError, ...] = ()
         try:
             status = self._gateway.send_debug_command(
                 connection,
@@ -419,22 +424,18 @@ class RuntimeServerService:
                 command_type,
                 timeout_ms=timeout_ms,
             )
+            worker_state = status.state.name
+            cursor = to_jsonable(status.cursor)
         except _RUNTIME_GATEWAY_ERRORS as exc:
-            return RuntimeDebugCommandResult(
-                schema_version=SCHEMA_VERSION,
-                connection=connection,
-                debug_session_id=debug_session_id,
-                command_type=command_type,
-                errors=(
-                    AgentError.from_exception(
-                        "runtime_debug_command_error",
-                        exc,
-                        hint=(
-                            "Confirm the command type against the "
-                            "DebugCommandType authority and that the session "
-                            "is a paused debug worker owned by this "
-                            "execution server."
-                        ),
+            errors = (
+                AgentError.from_exception(
+                    "runtime_debug_command_error",
+                    exc,
+                    hint=(
+                        "Confirm the command type against the "
+                        "DebugCommandType authority and that the session "
+                        "is a paused debug worker owned by this "
+                        "execution server."
                     ),
                 ),
             )
@@ -443,8 +444,9 @@ class RuntimeServerService:
             connection=connection,
             debug_session_id=debug_session_id,
             command_type=command_type,
-            worker_state=status.state.name,
-            cursor=to_jsonable(status.cursor),
+            worker_state=worker_state,
+            cursor=cursor,
+            errors=errors,
         )
 
     def debug_command_from_request(
@@ -477,34 +479,13 @@ class RuntimeServerService:
     ) -> RuntimeDebugArtifactExportResult:
         connection = ExecutionConnectionSpec(host, port, transport_mode, persistent)
 
-        def failure(exc: Exception) -> RuntimeDebugArtifactExportResult:
-            return RuntimeDebugArtifactExportResult(
-                schema_version=SCHEMA_VERSION,
-                connection=connection,
-                debug_session_id=debug_session_id,
-                artifact_ref=artifact_ref,
-                export_root=export_root,
-                errors=(
-                    AgentError.from_exception(
-                        "runtime_debug_export_error",
-                        exc,
-                        hint=(
-                            "Confirm the artifact ref against "
-                            "runtime-debug-values and that export_root is "
-                            "inside the agent writable roots."
-                        ),
-                    ),
-                ),
-            )
-
+        exported_ref = None
+        errors: tuple[AgentError, ...] = ()
         try:
             AgentPathPolicy.from_environment().assert_writable(export_root)
-        except AgentPathPolicyError as exc:
-            return failure(exc)
-        timeout_ms = (
-            self._config.control_timeout_ms if timeout_ms is None else timeout_ms
-        )
-        try:
+            resolved_timeout_ms = (
+                self._config.control_timeout_ms if timeout_ms is None else timeout_ms
+            )
             exported_ref = self._gateway.export_debug_artifact(
                 connection,
                 debug_session_id,
@@ -512,10 +493,20 @@ class RuntimeServerService:
                 export_root,
                 snapshot_store_ref,
                 snapshot_store_backend,
-                timeout_ms=timeout_ms,
+                timeout_ms=resolved_timeout_ms,
             )
-        except _RUNTIME_GATEWAY_ERRORS as exc:
-            return failure(exc)
+        except _RUNTIME_DEBUG_EXPORT_ERRORS as exc:
+            errors = (
+                AgentError.from_exception(
+                    "runtime_debug_export_error",
+                    exc,
+                    hint=(
+                        "Confirm the artifact ref against "
+                        "runtime-debug-values and that export_root is "
+                        "inside the agent writable roots."
+                    ),
+                ),
+            )
         return RuntimeDebugArtifactExportResult(
             schema_version=SCHEMA_VERSION,
             connection=connection,
@@ -523,6 +514,7 @@ class RuntimeServerService:
             artifact_ref=artifact_ref,
             export_root=export_root,
             exported_ref=exported_ref,
+            errors=errors,
         )
 
     def debug_artifact_export_from_request(

@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
@@ -17,7 +19,6 @@ from arraypipe.mcp.client_registration_models import (
     ClientConfigMutation,
     ClientRegistered,
     ClientRegistrationEnvironment,
-    ClientUnchanged,
     ClientUpdated,
     ConfigPathDiagnosticMixin,
     McpLauncherSpec,
@@ -84,12 +85,68 @@ def _atomic_config_replace(
     return os.fspath(backup_path)
 
 
-def _read_config(path: Path) -> tuple[str, bytes | None]:
+class _ConfigFileState(ABC):
+    """Whether a client config file already exists before writing."""
+
+    source: str
+
+    @abstractmethod
+    def write_mutation(
+        self,
+        path: Path,
+        rendered: str,
+        *,
+        message: str,
+    ) -> ClientConfigMutation: ...
+
+
+@dataclass(frozen=True, slots=True)
+class _NewConfigFile(_ConfigFileState):
+    source: str = ""
+
+    def write_mutation(
+        self,
+        path: Path,
+        rendered: str,
+        *,
+        message: str,
+    ) -> ClientConfigMutation:
+        _atomic_config_create(path, rendered)
+        return ClientConfigMutation.recorded(
+            status=ClientRegistered,
+            path=path,
+            backup_path=None,
+            message=message,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _ExistingConfigFile(_ConfigFileState):
+    source: str
+    original: bytes
+
+    def write_mutation(
+        self,
+        path: Path,
+        rendered: str,
+        *,
+        message: str,
+    ) -> ClientConfigMutation:
+        backup_path = _atomic_config_replace(path, rendered, original=self.original)
+        return ClientConfigMutation.recorded(
+            status=ClientUpdated,
+            path=path,
+            backup_path=backup_path,
+            message=message,
+        )
+
+
+def _read_config(path: Path) -> _ConfigFileState:
     if not path.exists():
-        return "", None
+        return _NewConfigFile()
     original = path.read_bytes()
     try:
-        return original.decode("utf-8"), original
+        return _ExistingConfigFile(source=original.decode("utf-8"), original=original)
     except UnicodeDecodeError as exc:
         raise ValueError(
             f"{path} is not valid UTF-8; it was left unchanged."
@@ -109,9 +166,9 @@ def _update_codex_toml(
 ) -> ClientConfigMutation:
     app = Application.active()
     server_name = app.mcp_server_name()
-    source, original = _read_config(path)
+    config_file = _read_config(path)
     try:
-        document = tomlkit.parse(source)
+        document = tomlkit.parse(config_file.source)
     except Exception as exc:
         raise ValueError(
             f"{path} is not valid TOML; it was left unchanged: {exc}"
@@ -127,11 +184,9 @@ def _update_codex_toml(
         )
 
     if _toml_server_matches(servers.get(server_name), launcher):
-        return ClientConfigMutation(
-            status=ClientUnchanged,
-            config_path=os.fspath(path),
-            backup_path=None,
-            message=f"{app.display_name} is already registered with ChatGPT desktop and Codex.",
+        return ClientConfigMutation.unchanged(
+            path,
+            f"{app.display_name} is already registered with ChatGPT desktop and Codex.",
         )
 
     server = (
@@ -140,17 +195,9 @@ def _update_codex_toml(
     server.add("command", launcher.command)
     server.add("args", list(launcher.arguments))
     servers[server_name] = server
-    rendered = tomlkit.dumps(document)
-    if original is None:
-        _atomic_config_create(path, rendered)
-        status, backup_path = ClientRegistered, None
-    else:
-        backup_path = _atomic_config_replace(path, rendered, original=original)
-        status = ClientUpdated
-    return ClientConfigMutation(
-        status=status,
-        config_path=os.fspath(path),
-        backup_path=backup_path,
+    return config_file.write_mutation(
+        path,
+        tomlkit.dumps(document),
         message=(
             f"Registered {app.display_name} in the shared ChatGPT desktop and Codex "
             "MCP configuration."
@@ -164,9 +211,9 @@ def _update_json_mcp_servers(
 ) -> ClientConfigMutation:
     app = Application.active()
     server_name = app.mcp_server_name()
-    source, original = _read_config(path)
+    config_file = _read_config(path)
     try:
-        document = json.loads(source) if source else {}
+        document = json.loads(config_file.source) if config_file.source else {}
     except json.JSONDecodeError as exc:
         raise ValueError(
             f"{path} is not valid JSON; it was left unchanged: {exc}"
@@ -186,24 +233,14 @@ def _update_json_mcp_servers(
 
     desired = launcher.stdio_server_entry()
     if servers.get(server_name) == desired:
-        return ClientConfigMutation(
-            status=ClientUnchanged,
-            config_path=os.fspath(path),
-            backup_path=None,
-            message=f"{app.display_name} is already registered with this client.",
+        return ClientConfigMutation.unchanged(
+            path,
+            f"{app.display_name} is already registered with this client.",
         )
 
     servers[server_name] = desired
-    rendered = f"{json.dumps(document, indent=2, ensure_ascii=False)}\n"
-    if original is None:
-        _atomic_config_create(path, rendered)
-        status, backup_path = ClientRegistered, None
-    else:
-        backup_path = _atomic_config_replace(path, rendered, original=original)
-        status = ClientUpdated
-    return ClientConfigMutation(
-        status=status,
-        config_path=os.fspath(path),
-        backup_path=backup_path,
+    return config_file.write_mutation(
+        path,
+        f"{json.dumps(document, indent=2, ensure_ascii=False)}\n",
         message=f"Registered {app.display_name} in the client's MCP configuration.",
     )

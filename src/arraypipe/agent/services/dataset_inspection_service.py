@@ -357,7 +357,7 @@ class DatasetInspectionService:
             return self._query_files_error(
                 request,
                 AgentError(
-                    code="plate_result_directory_selection_invalid",
+                    code="dataset_result_directory_selection_invalid",
                     message=(
                         "Explicit result-directory inspection requires kind='result' "
                         "and no acquisition-component filter. Native previews do not "
@@ -525,7 +525,7 @@ class DatasetInspectionService:
             return self._sample_image_error(
                 request,
                 AgentError.from_exception(
-                    "plate_image_sample_failed",
+                    "dataset_image_sample_failed",
                     exc,
                     hint=(
                         f"Use {tool_name('inspect_dataset_path')} to list virtual image "

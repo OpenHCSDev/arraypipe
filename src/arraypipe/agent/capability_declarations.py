@@ -566,6 +566,18 @@ class AgentCapabilitySurfaceSelection:
         default_factory=FullLocalCapabilitySurfaceProfile
     )
 
+    @classmethod
+    def for_surface(
+        cls,
+        *,
+        transport: CapabilityTransport | None = None,
+        local_profile: LocalCapabilitySurfaceProfile | None = None,
+    ) -> Self:
+        return cls(
+            transport=transport,
+            local_profile=local_profile or FullLocalCapabilitySurfaceProfile(),
+        )
+
     def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
         return (
             self.transport is None or capability.supports_transport(self.transport)

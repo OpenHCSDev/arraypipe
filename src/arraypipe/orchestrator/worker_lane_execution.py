@@ -3,9 +3,11 @@ from __future__ import annotations
 from arraypipe.application import Application
 
 import logging
+import os
 import pickle
+import time
 from dataclasses import dataclass
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Self
 
 from arraypipe.orchestrator.cancellation import (
     ExecutionCancellationSignal,
@@ -30,10 +32,6 @@ logger = logging.getLogger(__name__)
 
 def _configure_worker_logging(log_file_base: str) -> None:
     """Configure worker-process logging under the parent execution log prefix."""
-
-    import logging
-    import os
-    import time
 
     worker_pid = os.getpid()
     worker_timestamp = int(time.time() * 1000000)
@@ -62,6 +60,19 @@ class ExecuteInheritedLane(AnsweredWorkerCommand):
     lane_axis_context_keys: list[tuple[str, list[str]]]
     lane_context: WorkerLaneExecutionContext
     runtime_observation_mode: type[RuntimeObservationMode]
+
+    @classmethod
+    def for_plan(
+        cls,
+        execution_plan: Any,
+        worker_slot: str,
+        lane_axis_context_keys: list[tuple[str, list[str]]],
+    ) -> Self:
+        return cls(
+            lane_axis_context_keys=lane_axis_context_keys,
+            lane_context=execution_plan.lane_context(worker_slot),
+            runtime_observation_mode=execution_plan.runtime_observation_mode,
+        )
 
     def run(self, connection: Any) -> Dict[str, ExecutionResult]:
         execution_bundle = ForkInheritedWorkerExecutionState.require_current()

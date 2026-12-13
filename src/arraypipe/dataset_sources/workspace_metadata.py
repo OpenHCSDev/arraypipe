@@ -14,10 +14,6 @@ from typing import Any, Dict, Mapping, Optional, Tuple, Union, cast
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.context.processing_context import ExecutingContext
-from arraypipe.dataset_sources.filename_parser import (
-    MetadataViewDocument,
-    MetadataViewEntry,
-)
 from arraypipe.dataset_sources.interfaces import (
     GetPixelSizeMetadataHandler,
     MetadataHandler,
@@ -26,7 +22,11 @@ from arraypipe.dataset_sources.metadata_component_values import (
     AnalysisResultDirectory,
     MetadataComponentValueSet,
 )
-from arraypipe.dataset_sources.workspace_metadata_document import WorkspaceMetadata
+from arraypipe.dataset_sources.workspace_metadata_document import (
+    MetadataViewDocument,
+    MetadataViewEntry,
+    WorkspaceMetadata,
+)
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,

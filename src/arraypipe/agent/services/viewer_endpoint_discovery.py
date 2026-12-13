@@ -163,7 +163,7 @@ def _projection_from_response(
     try:
         result = ViewerWindowStateResult.from_mapping(response)
         viewer = result.viewer
-        viewer_type = viewer.type if viewer is not None else None
+        viewer_type = viewer.viewer_type.value if viewer is not None else None
         title = viewer.title if viewer is not None else None
         layer_count = result.layer_count or (len(result.layers) if result.layers else None)
         return (

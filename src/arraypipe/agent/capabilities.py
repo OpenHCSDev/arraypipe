@@ -20,7 +20,6 @@ from arraypipe.agent.capability_declarations import (
     AgentServiceInvocation,
     CapabilityMcpBinder,
     CapabilityTransport,
-    FullLocalCapabilitySurfaceProfile,
     LocalCapabilitySurfaceProfile,
     MainThreadProgressCapability,
     ProgressAcknowledgedCapability,
@@ -1437,13 +1436,9 @@ def get_capability_registry(
     # The active profile imports the application's own capability declarations.
     AgentProfile.active()
     capabilities = agent_capability_declarations()
-    selection = AgentCapabilitySurfaceSelection(
+    selection = AgentCapabilitySurfaceSelection.for_surface(
         transport=capability_transport,
-        local_profile=(
-            FullLocalCapabilitySurfaceProfile()
-            if capability_surface_profile is None
-            else capability_surface_profile
-        ),
+        local_profile=capability_surface_profile,
     )
     selected_capabilities = tuple(
         capability for capability in capabilities if selection.includes(capability)

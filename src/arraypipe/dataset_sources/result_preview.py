@@ -49,6 +49,53 @@ class DatasetResultFilePreview:
         return f"min={min_text},mean={mean_text},max={max_text}"
 
 
+@dataclass(frozen=True, slots=True)
+class DatasetResultFilePreviewTarget:
+    """One bounded result file target owning unreadable checks and text/CSV reads."""
+
+    path: Path
+    max_bytes: int
+
+    def unreadable_preview(self) -> DatasetResultFilePreview | None:
+        """Return the preview that says why the file is not read, if it is not."""
+        if not self.path.exists():
+            return DatasetResultFilePreview(omitted_reason="file does not exist")
+        if self.path.stat().st_size > self.max_bytes:
+            return DatasetResultFilePreview(
+                omitted_reason=f"file exceeds max preview bytes ({self.max_bytes})"
+            )
+        return None
+
+    def text_lines(self, *, max_lines: int) -> tuple[tuple[str, ...], bool]:
+        bounded_max_lines = max(0, max_lines)
+        lines: list[str] = []
+        with self.path.open("r", encoding="utf-8", errors="replace", newline="") as handle:
+            for index, line in enumerate(handle):
+                if index >= bounded_max_lines:
+                    return tuple(lines), True
+                lines.append(line.rstrip("\r\n"))
+        return tuple(lines), False
+
+    def csv_table(
+        self,
+        *,
+        max_rows: int,
+    ) -> tuple[tuple[str, ...], tuple[Mapping[str, str], ...]]:
+        try:
+            with self.path.open(
+                "r", encoding="utf-8", errors="replace", newline=""
+            ) as handle:
+                records = tuple(
+                    tuple(field.strip() for field in row) for row in csv.reader(handle)
+                )
+        except csv.Error:
+            return (), ()
+        return DatasetResultFilePreviewReader._csv_table_from_records(
+            records,
+            max_rows=max_rows,
+        )
+
+
 class DatasetResultFilePreviewReader(RoiPreviewReader):
     """Read bounded previews for analysis result files."""
 
@@ -67,19 +114,6 @@ class DatasetResultFilePreviewReader(RoiPreviewReader):
             cls, record, max_lines=max_lines, max_bytes=max_bytes
         )
 
-    @staticmethod
-    def _unreadable_preview(
-        path: Path, max_bytes: int
-    ) -> DatasetResultFilePreview | None:
-        """Return the preview that says why the file is not read, if it is not."""
-        if not path.exists():
-            return DatasetResultFilePreview(omitted_reason="file does not exist")
-        if path.stat().st_size > max_bytes:
-            return DatasetResultFilePreview(
-                omitted_reason=f"file exceeds max preview bytes ({max_bytes})"
-            )
-        return None
-
     @classmethod
     def text_preview(
         cls,
@@ -88,11 +122,11 @@ class DatasetResultFilePreviewReader(RoiPreviewReader):
         max_lines: int,
         max_bytes: int,
     ) -> DatasetResultFilePreview:
-        path = record.full_path_obj
-        unreadable = cls._unreadable_preview(path, max_bytes)
+        target = DatasetResultFilePreviewTarget(record.full_path_obj, max_bytes)
+        unreadable = target.unreadable_preview()
         if unreadable is not None:
             return unreadable
-        lines, truncated = cls._text_lines(path, max_lines=max_lines)
+        lines, truncated = target.text_lines(max_lines=max_lines)
         return DatasetResultFilePreview(text_lines=lines, truncated=truncated)
 
     @classmethod
@@ -103,12 +137,12 @@ class DatasetResultFilePreviewReader(RoiPreviewReader):
         max_lines: int,
         max_bytes: int,
     ) -> DatasetResultFilePreview:
-        path = record.full_path_obj
-        unreadable = cls._unreadable_preview(path, max_bytes)
+        target = DatasetResultFilePreviewTarget(record.full_path_obj, max_bytes)
+        unreadable = target.unreadable_preview()
         if unreadable is not None:
             return unreadable
-        lines, truncated = cls._text_lines(path, max_lines=max_lines)
-        columns, rows = cls._csv_table_from_path(path, max_rows=max_lines)
+        lines, truncated = target.text_lines(max_lines=max_lines)
+        columns, rows = target.csv_table(max_rows=max_lines)
         return DatasetResultFilePreview(
             text_lines=lines,
             csv_columns=columns,
@@ -124,15 +158,12 @@ class DatasetResultFilePreviewReader(RoiPreviewReader):
         max_examples: int,
         max_bytes: int,
     ) -> DatasetResultFilePreview:
-        path = record.full_path_obj
-        if not path.exists():
-            return DatasetResultFilePreview(omitted_reason="file does not exist")
-        if path.stat().st_size > max_bytes:
-            return DatasetResultFilePreview(
-                omitted_reason=f"file exceeds max preview bytes ({max_bytes})"
-            )
+        target = DatasetResultFilePreviewTarget(record.full_path_obj, max_bytes)
+        unreadable = target.unreadable_preview()
+        if unreadable is not None:
+            return unreadable
         try:
-            rois = load_rois_from_zip(path)
+            rois = load_rois_from_zip(target.path)
         except (
             OSError,
             ValueError,
@@ -208,49 +239,6 @@ class DatasetResultFilePreviewReader(RoiPreviewReader):
         return example
 
     @staticmethod
-    def _text_lines(path: Path, *, max_lines: int) -> tuple[tuple[str, ...], bool]:
-        bounded_max_lines = max(0, max_lines)
-        lines: list[str] = []
-        with path.open("r", encoding="utf-8", errors="replace", newline="") as handle:
-            for index, line in enumerate(handle):
-                if index >= bounded_max_lines:
-                    return tuple(lines), True
-                lines.append(line.rstrip("\r\n"))
-        return tuple(lines), False
-
-    @staticmethod
-    def _csv_table(
-        lines: tuple[str, ...],
-    ) -> tuple[tuple[str, ...], tuple[Mapping[str, str], ...]]:
-        records = tuple(
-            DatasetResultFilePreviewReader._csv_line_fields(line) for line in lines
-        )
-        return DatasetResultFilePreviewReader._csv_table_from_records(
-            records,
-            max_rows=len(lines),
-        )
-
-    @staticmethod
-    def _csv_table_from_path(
-        path: Path,
-        *,
-        max_rows: int,
-    ) -> tuple[tuple[str, ...], tuple[Mapping[str, str], ...]]:
-        try:
-            with path.open(
-                "r", encoding="utf-8", errors="replace", newline=""
-            ) as handle:
-                records = tuple(
-                    tuple(field.strip() for field in row) for row in csv.reader(handle)
-                )
-        except csv.Error:
-            return (), ()
-        return DatasetResultFilePreviewReader._csv_table_from_records(
-            records,
-            max_rows=max_rows,
-        )
-
-    @staticmethod
     def _csv_table_from_records(
         records: tuple[tuple[str, ...], ...],
         *,
@@ -279,14 +267,6 @@ class DatasetResultFilePreviewReader(RoiPreviewReader):
             if rows:
                 return columns, tuple(rows)
         return fallback_columns, ()
-
-    @staticmethod
-    def _csv_line_fields(line: str) -> tuple[str, ...]:
-        try:
-            parsed = next(csv.reader((line,)))
-        except csv.Error:
-            return ()
-        return tuple(field.strip() for field in parsed)
 
     @staticmethod
     def _valid_csv_header(columns: tuple[str, ...]) -> bool:

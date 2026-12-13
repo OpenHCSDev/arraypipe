@@ -48,7 +48,8 @@ class MaterializedFilenameIdentity(KeyedAutoRegistry, registry_key="name"):
     @classmethod
     def handle_write_image_file(cls, options: ImageFileOptions, paths):
         """Dispatch behavior for write_image_file."""
-        return paths.source_identity_base_path(options) is not None
+        del options
+        return paths.source_identity_base_path() is not None
 
 
 class NameBySourceIdentity(MaterializedFilenameIdentity):

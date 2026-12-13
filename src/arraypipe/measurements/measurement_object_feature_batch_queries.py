@@ -135,13 +135,13 @@ class MeasurementObjectFeatureVectorBatchQuery(MeasurementDialectFeatureQueryFie
             if not axis_values:
                 continue
             has_row_axis = True
-            table_object_names = self.table_object_names(table, object_names)
+            schema = ColumnarMeasurementTableSchema.from_table(table)
+            table_object_names = self.table_object_names(schema, object_names)
             if not table_object_names:
                 continue
             axis_column = columnar_row_values(table.rows, row_axis.value)
             _feature_name, table_indexes = next(
-                ColumnarMeasurementTableSchema.from_table(table).feature_value_indexes(
-                    table,
+                schema.feature_value_indexes(
                     {table_query.feature_name: table_query},
                     {
                         table_query.feature_name: {
@@ -220,12 +220,11 @@ class MeasurementObjectFeatureVectorBatchQuery(MeasurementDialectFeatureQueryFie
 
     def table_object_names(
         self,
-        table: MeasurementTable,
+        semantics: ColumnarMeasurementTableSchema,
         requested_object_names: tuple[str, ...],
     ) -> tuple[str, ...]:
         """Return requested object domains represented by this table epoch."""
-        semantics = ColumnarMeasurementTableSchema.from_table(table)
-        table_objects = semantics.object_names(table)
+        table_objects = semantics.object_names()
         if not table_objects:
             return requested_object_names
         feature_lookup = resolve_measurement_dialect(

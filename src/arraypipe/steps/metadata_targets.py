@@ -498,7 +498,7 @@ class ProducedImageMetadataCapability(WorkspaceMetadataTarget):
     def produced_records(
         self, context: ExecutingContext, plan: CompiledStepPlan
     ) -> tuple[ProducedOutputSemantics, ...]:
-        return step_output_manifest(context).image_records_for(plan)
+        return step_output_manifest(context, plan).image_records()
 
 
 class PrimaryImageMetadataTarget(ProducedImageMetadataCapability):
@@ -510,7 +510,7 @@ class PrimaryImageMetadataTarget(ProducedImageMetadataCapability):
     def from_execution(
         cls, context: ExecutingContext, plan: CompiledStepPlan
     ) -> PrimaryImageMetadataTarget | None:
-        if not step_output_manifest(context).image_records_for(plan):
+        if not step_output_manifest(context, plan).image_records():
             return None
         return cls.from_plan(plan)
 

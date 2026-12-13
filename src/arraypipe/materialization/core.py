@@ -33,7 +33,7 @@ from arraypipe.materialization.materialization_authorities import (
     MaterializationBatch,
     SingleFileWriterAuthority,
     TextPayloadAuthority,
-    TiffArrayAuthority,
+    TiffArrayValue,
 )
 from arraypipe.materialization.materialization_path_authorities import (
     ImageFileCandidatePathAuthority,
@@ -132,7 +132,7 @@ def sized_materialization_is_empty(value: Sized) -> bool:
 
 
 def _tiff_stack_summary_path(paths: PathHelper, options: TiffStackOptions) -> str:
-    return paths.related_output_path(options, options.summary_suffix)
+    return paths.related_output_path(options.summary_suffix)
 
 
 def registered_materialization_option_types() -> tuple[type[FileOutputOptions], ...]:
@@ -439,7 +439,7 @@ def write_image_file(
         )
         if path is None:
             if preserves_planned_path:
-                path = paths.primary_output_path(options)
+                path = paths.primary_output_path()
             else:
                 filename = context.named_source_filename(
                     item.metadata, options.primary_output_suffix
@@ -592,7 +592,7 @@ def _write_tiff_stack(
             index=i,
             slice_count=len(slices),
         )
-        out_arr = TiffArrayAuthority.output_array(arr, options)
+        out_arr = TiffArrayValue(arr).output_array(options)
         outs.append(
             Output.from_metadata(
                 path=filename,
@@ -602,23 +602,21 @@ def _write_tiff_stack(
         )
 
     summary_path = _tiff_stack_summary_path(paths, options)
-    first = None
-    if slices:
-        first = slices[0]
-    source_path = paths.source_identity_base_path(options)
+    first_array = TiffArrayValue(slices[0] if slices else None)
+    source_path = paths.source_identity_base_path()
     if source_path is not None:
         base_filename_pattern = (
             source_path.name
             if len(slices) == 1
-            else f"{paths.primary_output_basename(options)}" f"{options.slice_pattern}"
+            else f"{paths.primary_output_basename()}" f"{options.slice_pattern}"
         )
     else:
         base_filename_pattern = f"{paths.name}{options.slice_pattern}"
     summary_content = (
         f"Images saved: {len(slices)} files\n"
         f"Base filename pattern: {base_filename_pattern}\n"
-        f"Image dtype: {TiffArrayAuthority.dtype_name(first)}\n"
-        f"Image shape: {TiffArrayAuthority.shape_text(first)}\n"
+        f"Image dtype: {first_array.dtype_name()}\n"
+        f"Image shape: {first_array.shape_text()}\n"
     )
     outs.append(TextOutput(path=summary_path, content=summary_content))
     return outs

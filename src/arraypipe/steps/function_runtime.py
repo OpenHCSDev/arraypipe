@@ -205,8 +205,9 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
         matching_files: Sequence[str],
     ) -> tuple[ProducedOutputSemantics, ...] | None:
         """Resolve the physical source paths selected by this request."""
-        return step_output_manifest(self.context).producer_output_records_for_paths(
-            self.execution_plan,
+        return step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_output_records_for_paths(
             matching_files,
             self.context.source_handler.parser,
         )
@@ -314,8 +315,7 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
                 loaded.matching_files,
                 output_paths,
             )
-            step_output_manifest(self.context).record_outputs(
-                plan,
+            step_output_manifest(self.context, plan).record_outputs(
                 output_records,
                 collapsed_input_domain=(
                     len(output_records) < len(loaded.matching_files)
@@ -352,7 +352,7 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
         if not plan.requires_main_flow_checkpoint(self.context.step_plans):
             return
         parser = self.context.source_handler.parser
-        manifest = step_output_manifest(self.context)
+        manifest = step_output_manifest(self.context, plan)
         producer_records = self.passthrough_producer_records(matching_files)
         if producer_records is None:
             records = tuple(
@@ -365,7 +365,7 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
             )
         else:
             records = tuple(record.passed_through(plan) for record in producer_records)
-        manifest.record_outputs(plan, records)
+        manifest.record_outputs(records)
 
     def _producer_output_contexts(
         self,
@@ -373,8 +373,9 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
     ) -> tuple[AlignedImageSliceContext, ...]:
         """Resolve exact producer contexts for the loaded main-flow paths."""
 
-        return step_output_manifest(self.context).producer_output_contexts_for_paths(
-            self.execution_plan,
+        return step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_output_contexts_for_paths(
             matching_files,
             self.context.source_handler.parser,
         )
@@ -392,9 +393,9 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
         plan = self.execution_plan
         if not context.source_handler:
             raise RuntimeError("DatasetSource not available in context.")
-        output_manifest = step_output_manifest(context)
-        producer_index = output_manifest.producer_record_index_for(
-            plan, context.source_handler.parser,
+        output_manifest = step_output_manifest(context, plan)
+        producer_index = output_manifest.producer_record_index(
+            context.source_handler.parser,
         )
         producer_records = (
             None if producer_index is None
@@ -1048,9 +1049,9 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
         retained_paths = {Path(path).as_posix() for path in output_paths}
         retained_paths.update(
             Path(record.output_path).as_posix()
-            for record in step_output_manifest(context).produced_records_for(
-                self.execution_plan
-            )
+            for record in step_output_manifest(
+                context, self.execution_plan
+            ).produced_records()
         )
         for j in range(num_outputs, num_inputs):
             unused_filename = matching_files[j]
@@ -1138,9 +1139,9 @@ class ArtifactPatternGroupExecutionRequest(PatternGroupExecutionRequest):
         matching_files: Sequence[str],
     ) -> tuple[ProducedOutputSemantics, ...]:
         """Preserve input transport independently of artifact context admission."""
-        records = step_output_manifest(self.context).producer_records_for(
-            self.execution_plan,
-        )
+        records = step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_records()
         if records is None:
             raise ValueError("Artifact input passthrough requires producer lineage.")
         return records

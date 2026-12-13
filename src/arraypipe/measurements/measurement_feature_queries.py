@@ -185,6 +185,7 @@ class MeasurementAxisValueProjection:
 class ColumnarMeasurementTableSchema:
     """Call-local semantic projection for nominal columnar measurement rows."""
 
+    table: MeasurementTable
     columns: tuple[str, ...]
     normalized_columns: dict[str, str]
     feature_name_values: Sequence[object] | None
@@ -213,6 +214,7 @@ class ColumnarMeasurementTableSchema:
         )
         feature_name_values = cls._feature_name_values(rows, columns)
         return cls(
+            table=table,
             columns=columns,
             normalized_columns=normalized_columns,
             feature_name_values=feature_name_values,
@@ -223,9 +225,9 @@ class ColumnarMeasurementTableSchema:
             source_masks_by_candidates={},
         )
 
-    def object_names(self, table: MeasurementTable) -> tuple[str, ...]:
+    def object_names(self) -> tuple[str, ...]:
         """Derive current subjects from table ownership and admitted row columns."""
-        return table.subject.for_subject_object_names(self)
+        return self.table.subject.for_subject_object_names(self)
 
     def distinct_object_names(self) -> tuple[str, ...]:
         """Return deduplicated non-empty object names from row values, if present."""
@@ -240,7 +242,7 @@ class ColumnarMeasurementTableSchema:
             )
         )
 
-    def feature_names(self, table: MeasurementTable) -> frozenset[str]:
+    def feature_names(self) -> frozenset[str]:
         """Derive current declared features without a parallel semantics carrier."""
         if self.feature_name_values is not None:
             return frozenset(
@@ -249,7 +251,7 @@ class ColumnarMeasurementTableSchema:
                 if value not in (None, "")
             )
         excluded = set(MeasurementRowAxisField.field_names())
-        table.subject.for_subject_feature_names(excluded)
+        self.table.subject.for_subject_feature_names(excluded)
         return frozenset(name for name in self.columns if name not in excluded)
 
     @classmethod
@@ -261,7 +263,7 @@ class ColumnarMeasurementTableSchema:
         return tuple(
             table
             for table in tables
-            if object_name in cls.from_table(table).object_names(table)
+            if object_name in cls.from_table(table).object_names()
         )
 
     @classmethod
@@ -279,22 +281,26 @@ class ColumnarMeasurementTableSchema:
             .feature_lookup(feature_name)
             .query_object_name(object_name)
         )
-        schemas = tuple((table, cls.from_table(table)) for table in tables)
+        schemas = tuple(cls.from_table(table) for table in tables)
         selected = (
             schemas
             if query_object is None
             else tuple(
-                (table, schema)
-                for table, schema in schemas
-                if query_object in schema.object_names(table)
+                schema
+                for schema in schemas
+                if query_object in schema.object_names()
             )
         )
         if not selected and query_object is not None:
-            selected = tuple((table, schema) for table, schema in schemas if table.subject.for_subject_tables_for_object_feature(table, schema))
+            selected = tuple(
+                schema
+                for schema in schemas
+                if schema.table.subject.for_subject_tables_for_object_feature(schema)
+            )
         return tuple(
-            table
-            for table, schema in selected
-            if query.table_may_carry_feature(table, schema)
+            schema.table
+            for schema in selected
+            if query.table_may_carry_feature(schema.table, schema)
         )
 
     @staticmethod
@@ -374,7 +380,6 @@ class ColumnarMeasurementTableSchema:
 
     def feature_value_indexes(
         self,
-        table: MeasurementTable,
         queries: Mapping[str, MeasurementFeatureQuery],
         query_object_names_by_feature: Mapping[str, Mapping[str | None, str | None]],
         *,
@@ -390,6 +395,7 @@ class ColumnarMeasurementTableSchema:
         run for each query before reading its object identity, preserving their
         observable calls and mutations. Nothing survives this call.
         """
+        table = self.table
         rows = table.rows
         projections = {None: None} if row_masks is None else row_masks
         object_labels_by_row: dict[int, int | None] = {}
@@ -460,7 +466,6 @@ class ColumnarMeasurementTableSchema:
                 value_mask = np.logical_or(value_mask, candidate_mask)
             row_indices = np.flatnonzero(value_mask)
             yield feature_name, self._project_feature_indexes(
-                table,
                 query,
                 row_indices,
                 raw_values[row_indices],
@@ -472,7 +477,6 @@ class ColumnarMeasurementTableSchema:
 
     def non_absent_feature_value_indexes(
         self,
-        table: MeasurementTable,
         queries: Mapping[str, MeasurementFeatureQuery],
         query_object_names_by_feature: Mapping[str, Mapping[str | None, str | None]],
         *,
@@ -487,9 +491,9 @@ class ColumnarMeasurementTableSchema:
         Whole columns previously admitted by a caller remain authoritative;
         otherwise physical segments are captured for each current feature query.
         """
+        table = self.table
         if self.feature_name_values is not None:
             yield from self.feature_value_indexes(
-                table,
                 queries,
                 query_object_names_by_feature,
                 index_type=index_type,
@@ -541,7 +545,6 @@ class ColumnarMeasurementTableSchema:
                 positions = np.empty(0, dtype=np.intp)
                 values = np.empty(0, dtype=object)
             yield feature_name, self._project_feature_indexes(
-                table,
                 query,
                 positions,
                 values,
@@ -553,7 +556,6 @@ class ColumnarMeasurementTableSchema:
 
     def _project_feature_indexes(
         self,
-        table: MeasurementTable,
         query: MeasurementFeatureQuery,
         row_indices: Any,
         values: Any,
@@ -562,6 +564,7 @@ class ColumnarMeasurementTableSchema:
         index_type: type[MeasurementFeatureValueIndex],
         object_labels_by_row: dict[int, int | None],
     ) -> dict[int | None, dict[str | None, MeasurementFeatureValueIndex]]:
+        table = self.table
         source_mask = self.source_mask(query.source_candidates)
         feature_mask = self.feature_mask(query.field_candidates)
         mask = np.ones(len(row_indices), dtype=bool)
@@ -766,7 +769,7 @@ class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
         summaries: list[str] = []
         for table in measurement_tables:
             schema = ColumnarMeasurementTableSchema.from_table(table)
-            features = tuple(sorted(schema.feature_names(table)))
+            features = tuple(sorted(schema.feature_names()))
             object_match_count = "unknown"
             feature_column = schema.matching_feature_column(self)
             row_count = str(table.rows.row_count())
@@ -780,7 +783,7 @@ class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
             summaries.append(
                 f"{table.name}/object={_diagnostic_value(table.subject.object_name)}/"
                 f"source={_diagnostic_value(table.source_image_name)}/"
-                f"rows={type(table.rows).__name__}/objects={schema.object_names(table)[:8]}/"
+                f"rows={type(table.rows).__name__}/objects={schema.object_names()[:8]}/"
                 f"feature_column={_diagnostic_value(feature_column)}/"
                 f"row_count={row_count}/object_matches={object_match_count}/"
                 f"axes={axis_values}/feature_count={len(features)}/features={features[:8]}"
@@ -821,7 +824,7 @@ class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
             if schema is None
             else schema
         )
-        feature_names = table_semantics.feature_names(table)
+        feature_names = table_semantics.feature_names()
         if not feature_names:
             return True
         candidates = frozenset(self.field_candidates)
@@ -940,7 +943,6 @@ class MeasurementFeatureValueIndex:
             return {result_name: cls() for result_name in query_object_names_by_result}
         _feature_name, by_axis = next(
             ColumnarMeasurementTableSchema.from_table(table).feature_value_indexes(
-                table,
                 {query.feature_name: query},
                 {query.feature_name: query_object_names_by_result},
                 index_type=cls,

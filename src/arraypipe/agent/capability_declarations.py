@@ -723,13 +723,6 @@ class AgentCapabilityDeclaration(
         """Return whether the profile permits this declared visibility tier."""
         return profile.includes(cls)
 
-
-class AgentOutputFileWritingCapability(AgentCapabilityDeclaration):
-    """Mutating capability that writes an agent output file (e.g., window snapshot)."""
-
-    mutating = True
-    side_effects = ("writes_agent_output_file",)
-
     @classmethod
     async def invoke_sync_with_progress(cls, dispatcher, fn, *args, **kwargs):
         """Run synchronous capability work off the event loop while reporting progress."""
@@ -814,6 +807,13 @@ class AgentOutputFileWritingCapability(AgentCapabilityDeclaration):
         """Handle declaration presence for _request_parameter_annotation."""
         if cls.name is not None:
             yield cls.name
+
+
+class AgentOutputFileWritingCapability(AgentCapabilityDeclaration):
+    """Mutating capability that writes an agent output file (e.g., window snapshot)."""
+
+    mutating = True
+    side_effects = ("writes_agent_output_file",)
 
 
 class ProgressAcknowledgedCapability(AgentCapabilityDeclaration):

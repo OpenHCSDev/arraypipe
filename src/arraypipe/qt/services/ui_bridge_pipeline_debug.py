@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import hashlib
-from dataclasses import replace
+from typing import ClassVar
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.ui_bridge import (
     UiDebugActionState,
     UiDebugCursorState,
@@ -17,17 +15,17 @@ from arraypipe.authoring.ui_identities import (
     PipelineDebugToolbarWidgetIdentity,
 )
 from arraypipe.progress.debug_projection import DebugRuntimeFrame
+from arraypipe.qt.services.ui_bridge_state_surface import (
+    ArrayPipeUiStateSurfaceProvider,
+)
 from arraypipe.qt.widgets.debug_toolbar import DebugToolbarWidget
 from arraypipe.qt.widgets.shared.services.debug_session_projection import (
     DebugActionRenderModel,
     DebugToolbarActionProjector,
 )
-from objectstate.object_state import ObjectStateRegistry
-from python_introspect import to_jsonable
 
 from formbridge.bridge.contracts import (
-    UiBridgeSnapshotProviderABC,
-    UiStateSurfaceProviderABC,
+    UiOwnedStateSurfaceDeclaration,
     UiStateSurfaceProviderIdentity,
     state_surface_declaration_for_identity,
 )
@@ -36,11 +34,7 @@ from formbridge.bridge.dto import (
     UiLiveOverviewMetric,
     UiLiveOverviewSection,
     UiLiveOverviewSeverity,
-    UiStateSurfaceDocument,
-    UiStateSurfaceRequest,
-    UiStateSurfaceSummary,
 )
-from formbridge.contracts import AgentError
 from formbridge.selection import AllItems
 
 
@@ -56,53 +50,27 @@ PIPELINE_DEBUG_SESSION_STATE_IDENTITY = UiStateSurfaceProviderIdentity.from_owne
 )
 
 
-class PipelineDebugSessionStateSurfaceProvider(UiStateSurfaceProviderABC):
+class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
     """Pollable PipelineEditor debug-session state backed by shared projection."""
 
+    state_label: ClassVar[str] = "Debug session state"
+    state_class: ClassVar[type[UiPipelineDebugSessionState]] = (
+        UiPipelineDebugSessionState
+    )
+    supported_selection_modes: ClassVar[tuple[str, ...]] = (AllItems.name,)
     identity = PIPELINE_DEBUG_SESSION_STATE_IDENTITY
 
-    def __init__(
-        self,
-        manager,
-        *,
-        snapshot_provider: UiBridgeSnapshotProviderABC,
-    ) -> None:
-        self._manager = manager
-        self._snapshot_provider = snapshot_provider
+    @classmethod
+    def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration:
+        return PIPELINE_DEBUG_SESSION_STATE_DECLARATION
 
-    def summary(self) -> UiStateSurfaceSummary:
+    def _summary_counts(self) -> tuple[int, int]:
         target_scope_ids = self._target_scope_ids()
-        return UiStateSurfaceSummary(
-            schema_version=SCHEMA_VERSION,
-            identity=self.identity.as_surface_identity(),
-            title=self.identity.title,
-            widget_id=self.identity.widget_id,
-            readable=True,
-            supported_selection_modes=("all",),
-            current_selection_count=len(target_scope_ids),
-            total_scope_count=1 if target_scope_ids else 0,
-        )
+        return (len(target_scope_ids), 1 if target_scope_ids else 0)
 
-    def read(self, request: UiStateSurfaceRequest) -> UiStateSurfaceDocument:
-        selection_mode = request.resolved_selection_mode(
-            AllItems
-        )
-        try:
-            state = self._state()
-        except (OSError, LookupError, RuntimeError, TypeError, ValueError) as exc:
-            return self._state_error(
-                request,
-                (AgentError.from_exception("ui_state_surface_read_failed", exc),),
-            )
-
-        revision_token = self._revision_token(state, selection_mode=selection_mode)
-        state = replace(
-            state,
-            current_revision_token=revision_token,
-            current_snapshot=self._snapshot_provider.current_snapshot(),
-            unchanged=request.base_revision_token == revision_token,
-        )
-        return self._document_from_state(state, selection_mode=selection_mode)
+    def _project_state(self, selection_mode: str) -> UiPipelineDebugSessionState:
+        del selection_mode
+        return self._state()
 
     def overview_sections(self) -> tuple[UiLiveOverviewSection, ...]:
         state = self._state()
@@ -149,10 +117,7 @@ class PipelineDebugSessionStateSurfaceProvider(UiStateSurfaceProviderABC):
         debug_projection = self._manager.debug_runtime_projection()
         current_frame = debug_projection.current_frame
         last_frame = debug_projection.last_frame
-        return UiPipelineDebugSessionState(
-            schema_version=SCHEMA_VERSION,
-            summary=self.summary(),
-            object_state_token=ObjectStateRegistry.get_token(),
+        return self._build_state(
             current_dataset_scope_id=(
                 None if target is None else target.current_dataset_scope_id
             ),
@@ -190,10 +155,6 @@ class PipelineDebugSessionStateSurfaceProvider(UiStateSurfaceProviderABC):
                 else self._runtime_frame_state(last_frame)
             ),
             selected_scope_ids=self._target_scope_ids(),
-            current_revision_token=self._snapshot_provider.revision_token(
-                self.identity.revision_key
-            ),
-            current_snapshot=self._snapshot_provider.current_snapshot(),
         )
 
     def _models(self) -> tuple[DebugActionRenderModel, ...]:
@@ -310,12 +271,11 @@ class PipelineDebugSessionStateSurfaceProvider(UiStateSurfaceProviderABC):
             self._manager.debug_session_context()
         )
 
-    def _revision_token(
+    def _revision_parts(
         self,
         state: UiPipelineDebugSessionState,
-        *,
         selection_mode: str,
-    ) -> str:
+    ) -> tuple[object, ...]:
         action_parts = tuple(
             (
                 action.action_id,
@@ -326,11 +286,7 @@ class PipelineDebugSessionStateSurfaceProvider(UiStateSurfaceProviderABC):
             for action in state.actions
         )
         cursor_parts = state.cursor_revision_parts()
-        parts = (
-            self.identity.revision_key,
-            str(state.object_state_token),
-            self._snapshot_provider.current_branch_head_snapshot_id(),
-            str(ObjectStateRegistry.get_current_snapshot_index()),
+        return (
             selection_mode,
             state.current_dataset_scope_id,
             state.pipeline_scope_id,
@@ -350,67 +306,4 @@ class PipelineDebugSessionStateSurfaceProvider(UiStateSurfaceProviderABC):
             state.current_frame_revision_parts(),
             state.last_frame_revision_parts(),
             action_parts,
-        )
-        return hashlib.sha256(repr(parts).encode("utf-8")).hexdigest()
-
-    def _state_error(
-        self,
-        request: UiStateSurfaceRequest,
-        errors: tuple[AgentError, ...],
-    ) -> UiStateSurfaceDocument:
-        selection_mode = request.resolved_selection_mode(
-            AllItems
-        )
-        state = UiPipelineDebugSessionState(
-            schema_version=SCHEMA_VERSION,
-            summary=self.summary(),
-            object_state_token=ObjectStateRegistry.get_token(),
-            current_dataset_scope_id=None,
-            pipeline_scope_id=None,
-            manager_execution_state="unknown",
-            initialized=False,
-            compiled=False,
-            phase="unavailable",
-            active_session_id=None,
-            execution_id=None,
-            axis_id=None,
-            selected_source_group=None,
-            snapshot_store_ref=None,
-            snapshot_store_backend=None,
-            terminal_status=None,
-            cursor=None,
-            terminal_summary=None,
-            actions=(),
-            selected_scope_ids=(),
-            current_revision_token=self._snapshot_provider.revision_token(
-                self.identity.revision_key
-            ),
-            current_snapshot=self._snapshot_provider.current_snapshot(),
-            errors=errors,
-        )
-        return self._document_from_state(state, selection_mode=selection_mode)
-
-    @staticmethod
-    def _document_from_state(
-        state: UiPipelineDebugSessionState,
-        *,
-        selection_mode: str,
-    ) -> UiStateSurfaceDocument:
-        payload = to_jsonable(state)
-        if not isinstance(payload, dict):
-            raise TypeError(
-                "Debug session state payload did not serialize to an object."
-            )
-        return UiStateSurfaceDocument(
-            schema_version=state.schema_version,
-            summary=state.summary,
-            payload_schema=PIPELINE_DEBUG_SESSION_STATE_DECLARATION.payload_schema,
-            payload=payload,
-            current_revision_token=state.current_revision_token,
-            current_snapshot=state.current_snapshot,
-            selection_mode=selection_mode,
-            selected_scope_ids=state.selected_scope_ids,
-            unchanged=state.unchanged,
-            warnings=state.warnings,
-            errors=state.errors,
         )

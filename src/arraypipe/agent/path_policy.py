@@ -155,16 +155,25 @@ class AgentPathPolicy(UiBridgeOutputPathPolicy):
             raise AgentPathPolicyError(f"Readable path does not exist: {candidate}")
         return candidate
 
+    @staticmethod
+    def _assert_under_roots(
+        path: str | Path,
+        roots: AgentPathRootSet,
+        *,
+        label: str,
+    ) -> Path:
+        candidate = Path(path).expanduser().resolve(strict=False)
+        if candidate not in roots:
+            raise AgentPathPolicyError(
+                f"{label} path is outside allowed roots: {candidate}. "
+                f"Effective {label.lower()} roots: {roots.display()}."
+            )
+        return candidate
+
     def assert_readable_location(self, path: str | Path) -> Path:
         """Allow a declared read path even when its source is not present yet."""
 
-        candidate = Path(path).expanduser().resolve(strict=False)
-        if candidate not in self.readable_roots:
-            raise AgentPathPolicyError(
-                f"Readable path is outside allowed roots: {candidate}. "
-                f"Effective readable roots: {self.readable_roots.display()}."
-            )
-        return candidate
+        return self._assert_under_roots(path, self.readable_roots, label="Readable")
 
     def iter_readable_files(self, directory: str | Path) -> Iterator[Path]:
         """Yield regular files only after admitting each path, including symlinks."""
@@ -175,13 +184,7 @@ class AgentPathPolicy(UiBridgeOutputPathPolicy):
                 yield path
 
     def assert_writable(self, path: str | Path) -> Path:
-        candidate = Path(path).expanduser().resolve(strict=False)
-        if candidate not in self.writable_roots:
-            raise AgentPathPolicyError(
-                f"Writable path is outside allowed roots: {candidate}. "
-                f"Effective writable roots: {self.writable_roots.display()}."
-            )
-        return candidate
+        return self._assert_under_roots(path, self.writable_roots, label="Writable")
 
     def writable_directory(self, path: str | Path) -> Path:
         try:

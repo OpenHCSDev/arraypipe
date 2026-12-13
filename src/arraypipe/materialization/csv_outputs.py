@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import csv
 import io
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import (
     dataclass,
     field,
@@ -618,18 +618,30 @@ def csv_render_parts(
     return _render_csv_rows((), columns), csv_render_columnar_rows(rows, options)
 
 
-def _render_csv_rows(
-    rows: Sequence[Mapping],
+def _render_csv_table(
     fieldnames: Sequence[str],
+    row_values: Iterable[Sequence[object]],
 ) -> str:
     output = io.StringIO()
     ordered_fieldnames = tuple(fieldnames)
     writer = csv.writer(output)
     writer.writerow(_csv_header(ordered_fieldnames))
-    writer.writerows(
-        tuple(row.get(fieldname) for fieldname in ordered_fieldnames) for row in rows
-    )
+    writer.writerows(row_values)
     return output.getvalue()
+
+
+def _render_csv_rows(
+    rows: Sequence[Mapping],
+    fieldnames: Sequence[str],
+) -> str:
+    ordered_fieldnames = tuple(fieldnames)
+    return _render_csv_table(
+        ordered_fieldnames,
+        (
+            tuple(row.get(fieldname) for fieldname in ordered_fieldnames)
+            for row in rows
+        ),
+    )
 
 
 def _csv_header(fieldnames: tuple[str, ...]) -> tuple[str, ...]:

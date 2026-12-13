@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import ClassVar
+from typing import Any, ClassVar, Self
 
 from arraypipe.agent.dto.session import (
     DatasetExecutionLifecycleFields,
@@ -46,16 +47,37 @@ from formbridge.selection import SelectedScopeIdsArgument, SelectedScopeIdsCarri
 from python_introspect import JsonObject
 
 
-@dataclass(frozen=True, slots=True)
-class UiDatasetListState(
+@dataclass(frozen=True, kw_only=True)
+class ArrayPipeUiStateSurfaceState(
     UiStateSurfaceEnvelope,
     UiCodeDocumentCurrentRevision,
     UiCurrentSnapshotState,
     SelectedScopeIdsCarrier,
+    ABC,
 ):
+    """Shared envelope base for pollable ArrayPipe UI-bridge state DTOs."""
+
+    __slots__ = ()
+
     object_state_token: int
+
+    @classmethod
+    @abstractmethod
+    def unavailable(cls, **envelope: Any) -> Self: ...
+
+
+@dataclass(frozen=True, slots=True)
+class UiDatasetListState(ArrayPipeUiStateSurfaceState):
     manager_execution_state: str
     rows: tuple[DatasetRowState, ...]
+
+    @classmethod
+    def unavailable(cls, **envelope: Any) -> Self:
+        return cls(
+            manager_execution_state="unknown",
+            rows=(),
+            **envelope,
+        )
 
     def for_state_changed_by(self, owner) -> bool:
         """Handle state presence for WorkflowPollBaseline.changed_by."""
@@ -63,42 +85,49 @@ class UiDatasetListState(
 
 
 @dataclass(frozen=True, slots=True)
-class UiLiveMeasurementsState(
-    UiStateSurfaceEnvelope,
-    UiCodeDocumentCurrentRevision,
-    UiCurrentSnapshotState,
-    SelectedScopeIdsCarrier,
-):
+class UiLiveMeasurementsState(ArrayPipeUiStateSurfaceState):
     """Bounded live measurement tables retained by the running dataset list."""
 
-    object_state_token: int
     retained_entry_count: int
     visible_entry_count: int
     total_row_count: int
     latest_sequence_id: int | None
     entries: tuple[UiLiveMeasurementEntryState, ...]
 
+    @classmethod
+    def unavailable(cls, **envelope: Any) -> Self:
+        return cls(
+            retained_entry_count=0,
+            visible_entry_count=0,
+            total_row_count=0,
+            latest_sequence_id=None,
+            entries=(),
+            **envelope,
+        )
 
-@dataclass(frozen=True)
-class ObjectStateTokenDatasetScopeIdMixin:
-    """Shared object_state_token, current_dataset_scope_id, pipeline_scope_id declarations."""
+
+@dataclass(frozen=True, kw_only=True)
+class ObjectStateTokenDatasetScopeIdMixin(ArrayPipeUiStateSurfaceState, ABC):
+    """Shared dataset- and pipeline-scoped UI state surface base."""
 
     __slots__ = ()
 
-    object_state_token: int
     current_dataset_scope_id: str | None
     pipeline_scope_id: str | None
 
 
 @dataclass(frozen=True, slots=True)
-class UiPipelineEditorState(
-    ObjectStateTokenDatasetScopeIdMixin,
-    UiStateSurfaceEnvelope,
-    UiCodeDocumentCurrentRevision,
-    UiCurrentSnapshotState,
-    SelectedScopeIdsCarrier,
-):
+class UiPipelineEditorState(ObjectStateTokenDatasetScopeIdMixin):
     steps: tuple[PipelineStepState, ...]
+
+    @classmethod
+    def unavailable(cls, **envelope: Any) -> Self:
+        return cls(
+            current_dataset_scope_id=None,
+            pipeline_scope_id=None,
+            steps=(),
+            **envelope,
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -234,10 +263,6 @@ class UiPipelineDebugSessionState(
     DatasetExecutionLifecycleFields,
     UiDebugAxisCursorSnapshotFields,
     ObjectStateTokenDatasetScopeIdMixin,
-    UiStateSurfaceEnvelope,
-    UiCodeDocumentCurrentRevision,
-    UiCurrentSnapshotState,
-    SelectedScopeIdsCarrier,
 ):
     manager_execution_state: str
     phase: str
@@ -247,6 +272,28 @@ class UiPipelineDebugSessionState(
     actions: tuple[UiDebugActionState, ...]
     current_frame: UiDebugRuntimeFrameState | None = None
     last_frame: UiDebugRuntimeFrameState | None = None
+
+    @classmethod
+    def unavailable(cls, **envelope: Any) -> Self:
+        return cls(
+            current_dataset_scope_id=None,
+            pipeline_scope_id=None,
+            manager_execution_state="unknown",
+            initialized=False,
+            compiled=False,
+            phase="unavailable",
+            active_session_id=None,
+            execution_id=None,
+            axis_id=None,
+            selected_source_group=None,
+            snapshot_store_ref=None,
+            snapshot_store_backend=None,
+            terminal_status=None,
+            cursor=None,
+            terminal_summary=None,
+            actions=(),
+            **envelope,
+        )
 
     def for_state_overview_sections(self, items, owner) -> None:
         """Handle state presence for PipelineDebugSessionStateSurfaceProvider.overview_sections."""

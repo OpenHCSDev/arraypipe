@@ -18,6 +18,7 @@ import os
 import socket
 import threading
 import time
+import traceback
 from pathlib import Path
 
 from arraypipe.application import Application
@@ -198,18 +199,7 @@ class McpSocketTransport:
             )
 
     def _log_session_failure(self, exc: BaseException) -> None:
-        import traceback
-
-        try:
-            self.log_file_path.parent.mkdir(parents=True, exist_ok=True)
-            timestamp = time.strftime("%Y-%m-%dT%H:%M:%S")
-            with self.log_file_path.open("a", encoding="utf-8") as log_file:
-                log_file.write(f"{timestamp} session_failed\n")
-                traceback.print_exception(
-                    type(exc), exc, exc.__traceback__, file=log_file
-                )
-        except OSError:
-            pass
+        self._append_log("session_failed", exc=exc)
 
     def _watch_idle(self) -> None:
         while not self._stop.wait(5.0):
@@ -225,12 +215,24 @@ class McpSocketTransport:
                 return
 
     def _log(self, event: str, **fields: float | str) -> None:
+        rendered = " ".join(f"{key}={value}" for key, value in fields.items())
+        self._append_log(f"{event} {rendered}")
+
+    def _append_log(
+        self,
+        line: str,
+        *,
+        exc: BaseException | None = None,
+    ) -> None:
         try:
             self.log_file_path.parent.mkdir(parents=True, exist_ok=True)
             timestamp = time.strftime("%Y-%m-%dT%H:%M:%S")
-            rendered = " ".join(f"{key}={value}" for key, value in fields.items())
             with self.log_file_path.open("a", encoding="utf-8") as log_file:
-                log_file.write(f"{timestamp} {event} {rendered}\n")
+                log_file.write(f"{timestamp} {line}\n")
+                if exc is not None:
+                    traceback.print_exception(
+                        type(exc), exc, exc.__traceback__, file=log_file
+                    )
         except OSError:
             pass
 

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import ast
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from formbridge.bridge.dto import UiActionInvokeRequest
 from formbridge.bridge.in_process import (
     UiAgentBridgeService,
     UiCodeDocumentValidationError,
@@ -14,20 +15,32 @@ from formbridge.contracts import AgentError
 from formbridge.services.main_thread_dispatch import MainThreadDispatcher
 from pyqt_reactive.services.ui_thread_dispatch import UiThreadDispatcher
 
+from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.session import (
     SessionEventBatch,
     SessionEventsRequest,
     SessionEventSummary,
 )
+from arraypipe.agent.dto.ui_bridge import (
+    UiSelectedDatasetWorkflowRequest,
+    UiSelectedDatasetWorkflowResult,
+)
 from arraypipe.agent.services.function_catalog_service_base import (
     FunctionCatalogServiceABC,
 )
-from arraypipe.agent.services.ui_bridge_service import UiBridgeSessionEventsOperation
+from arraypipe.agent.services.ui_bridge_service import (
+    UiBridgeSelectedDatasetWorkflowOperation,
+    UiBridgeSessionEventsOperation,
+)
 from arraypipe.application import Application
 from arraypipe.authoring.code_document_validator import (
     DeclarativeCodeDocumentAstValidator,
 )
-from arraypipe.authoring.ui_identities import DatasetListCodeDocumentIdentity
+from arraypipe.authoring.ui_identities import (
+    DatasetListCodeDocumentIdentity,
+    DatasetListStateSurfaceIdentity,
+    DatasetListWidgetIdentity,
+)
 from arraypipe.callable.function_reference import FunctionReference
 from arraypipe.session.code_document import (
     PlateManagerCodeDocumentAuthority,
@@ -272,4 +285,36 @@ class ArrayPipeUiAgentBridgeService(UiAgentBridgeService):
                 for record in records
             ),
             last_sequence=self._session.event_log.last_sequence,
+        )
+
+    @serves(UiBridgeSelectedDatasetWorkflowOperation)
+    def selected_dataset_workflow(
+        self,
+        request: UiSelectedDatasetWorkflowRequest,
+    ) -> UiSelectedDatasetWorkflowResult:
+        action_result = self.invoke_action(
+            UiActionInvokeRequest(
+                widget_id=DatasetListWidgetIdentity.require_value(),
+                action_id=request.workflow.value,
+                selected_scope_ids=request.selected_scope_ids,
+                observed_selection_revision_token=(
+                    request.observed_selection_revision_token
+                ),
+                request_token=request.request_token,
+                confirmation_requirement=request.confirmation_requirement,
+            )
+        )
+        if not action_result.workflow_status_surface_ids:
+            action_result = replace(
+                action_result,
+                workflow_status_surface_ids=(
+                    DatasetListStateSurfaceIdentity.require_value(),
+                ),
+            )
+        return UiSelectedDatasetWorkflowResult(
+            schema_version=SCHEMA_VERSION,
+            workflow=request.workflow,
+            action_result=action_result,
+            errors=action_result.errors,
+            warnings=action_result.warnings,
         )

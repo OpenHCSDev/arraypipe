@@ -20,6 +20,7 @@ import arraypipe.qt.services.ui_bridge_dataset_manager  # noqa: F401  (provider 
 import arraypipe.qt.services.ui_bridge_live_overview  # noqa: F401  (provider set)
 import arraypipe.qt.services.ui_bridge_pipeline_debug_toolbar  # noqa: F401  (provider set)
 import arraypipe.qt.services.ui_bridge_pipeline_editor  # noqa: F401  (provider set)
+import arraypipe.qt.services.ui_bridge_windows  # noqa: F401  (provider set)
 import pyqt_reactive.bridge.object_state_documents  # noqa: F401  (provider set)
 
 from arraypipe.qt.services.ui_agent_bridge import ArrayPipeUiAgentBridgeService

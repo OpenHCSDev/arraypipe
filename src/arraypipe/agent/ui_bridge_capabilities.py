@@ -48,6 +48,11 @@ from arraypipe.agent.capability_declarations import (
     AgentDataclassInputMixin,
     AgentFromFieldsInputMixin,
     AgentServiceInvocation,
+    ProgressAcknowledgedCapability,
+)
+from arraypipe.agent.services.ui_bridge_service import (
+    UiBridgeSelectedDatasetWorkflowOperation,
+    UiBridgeSessionEventsOperation,
 )
 from arraypipe.agent.capability_exposition import (
     AgentCapabilityExposition,
@@ -630,6 +635,42 @@ class UiWaitForOperationReceiptCapability(UiBridgeCapability):
         "to finish. Read that workflow's authoritative state surface separately."
     )
     operation = UiBridgeWaitForOperationReceiptOperation
+    exposition = UiBridgeCapability.exposition.refine(
+        workflow_stage=CapabilityWorkflowStage.STATUS,
+        role=CapabilityRole.PRIMARY,
+    )
+
+
+class UiSelectedDatasetWorkflowCapability(
+    UiWorkflowMutationCapabilityMixin, UiBridgeCapability
+):
+    wire_name = ToolName("ui_selected_dataset_workflow")
+    cli_command = "selected-workflow"
+    title = "Selected dataset workflow"
+    description = (
+        "Dispatches init, compile, or run for the current dataset-manager "
+        "selection through the UI bridge, preserving user-visible dataset rows, "
+        "ObjectState snapshots, selected state, and output auto-add."
+    )
+    operation = UiBridgeSelectedDatasetWorkflowOperation
+    exposition = UiBridgeCapability.exposition.refine(
+        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_PLATE,
+        workflow_stage=CapabilityWorkflowStage.EXECUTION,
+        target_context=CapabilityTargetContext.UI_SELECTED_PLATE,
+        role=CapabilityRole.PRIMARY,
+    )
+
+
+class UiSessionEventsCapability(ProgressAcknowledgedCapability, UiBridgeCapability):
+    wire_name = ToolName("ui_session_events")
+    title = "Running UI session events"
+    description = (
+        "Returns the running UI session's events published after after_sequence, "
+        "waiting up to timeout_seconds for the first one. UI actions return the "
+        "event_sequence they started at; pass it here instead of polling state "
+        "surfaces. Keep timeout_seconds below the connection timeout."
+    )
+    operation = UiBridgeSessionEventsOperation
     exposition = UiBridgeCapability.exposition.refine(
         workflow_stage=CapabilityWorkflowStage.STATUS,
         role=CapabilityRole.PRIMARY,

@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 
 from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.agent.dto.mcp import McpServerHealthResult
+from arraypipe.agent.dto.ui_bridge import UiSelectedDatasetWorkflowResult
 from arraypipe.application import Application
 from arraypipe.mcp.dev_client_models import McpDevToolBatchResponse
 from arraypipe.mcp.dev_client_render_options import (
@@ -264,6 +265,26 @@ class UiActionInvokeRenderer(UiActionResultRenderer):
     @classmethod
     def action_result(cls, payload: UiActionInvokeResult) -> UiActionInvokeResult:
         return payload
+
+
+class UiSelectedDatasetWorkflowRenderer(UiActionResultRenderer):
+    """Workflow wrapper owns its nested action, not a second action schema."""
+
+    output_contract = UiSelectedDatasetWorkflowResult
+
+    @classmethod
+    def action_result(
+        cls, payload: UiSelectedDatasetWorkflowResult
+    ) -> UiActionInvokeResult:
+        return payload.action_result
+
+    @classmethod
+    def introduction_lines(
+        cls, payload: UiSelectedDatasetWorkflowResult
+    ) -> tuple[str, ...]:
+        return (
+            f"Workflow: {payload.workflow.value} state_surface={payload.state_surface_id}",
+        )
 
 
 class UiWidgetActionInvokeRenderer(UiMutationRenderer):

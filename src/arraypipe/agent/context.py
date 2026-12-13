@@ -13,6 +13,9 @@ from arraypipe.agent.services.artifact_plan_inspection_service import ArtifactPl
 from arraypipe.agent.services.artifact_plan_inspection_summary import (
     ArtifactPlanProjectionService,
 )
+from arraypipe.agent.services.authoring_context_service import (
+    AgentAuthoringContextService,
+)
 from arraypipe.agent.services.config_service import ConfigService
 from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
@@ -27,7 +30,15 @@ from arraypipe.agent.services.knowledge_base_service import KnowledgeBaseService
 from arraypipe.agent.services.object_state_field_help_service import (
     ObjectStateFieldHelpService,
 )
+from arraypipe.agent.services.pipeline_authoring_service import (
+    PipelineAuthoringService,
+)
 from arraypipe.agent.services.runtime_server_service import RuntimeServerService
+from arraypipe.agent.services.ui_bridge_service import ApplicationUiBridgeService
+from arraypipe.agent.services.viewer_endpoint_discovery import (
+    ViewerEndpointDiscoveryService,
+)
+from arraypipe.agent.services.viewer_window_service import ViewerWindowService
 from arraypipe.agent.session_access import AgentPathDatasetAccess
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
@@ -130,3 +141,31 @@ class AgentContext:
     @cached_property
     def runtime_server_service(self) -> RuntimeServerService:
         return RuntimeServerService(path_policy=self.path_policy)
+
+    @cached_property
+    def viewer_endpoint_discovery_service(self) -> ViewerEndpointDiscoveryService:
+        return ViewerEndpointDiscoveryService()
+
+    @cached_property
+    def pipeline_service(self) -> PipelineAuthoringService:
+        return PipelineAuthoringService(self.function_catalog, self.config_service)
+
+    @cached_property
+    def authoring_context_service(self) -> AgentAuthoringContextService:
+        return AgentAuthoringContextService(
+            self.function_catalog,
+            self.config_service,
+            self.knowledge_base_service,
+        )
+
+    @cached_property
+    def ui_bridge_service(self) -> UiBridgeService:
+        return ApplicationUiBridgeService(path_policy=self.path_policy)
+
+    @cached_property
+    def object_state_field_help_service(self) -> ObjectStateFieldHelpService:
+        return self.create_object_state_field_help_service(self.ui_bridge_service)
+
+    @cached_property
+    def viewer_window_service(self) -> ViewerWindowService:
+        return ViewerWindowService(path_policy=self.path_policy)

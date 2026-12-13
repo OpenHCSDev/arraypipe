@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from enum import Enum
 from typing import ClassVar
 
 from arraypipe.agent.dto.session import (
@@ -10,21 +11,39 @@ from arraypipe.agent.dto.session import (
     DatasetRowState,
     PipelineStepState,
 )
-from arraypipe.authoring.ui_identities import PipelineDebugToolbarWidgetIdentity
+from arraypipe.authoring.session.operations import SessionOperation
+from arraypipe.authoring.session.operations.datasets import DatasetWorkflowOperation
+from arraypipe.authoring.ui_identities import (
+    DatasetListStateSurfaceIdentity,
+    PipelineDebugToolbarWidgetIdentity,
+)
 from arraypipe.debug.debug_view_models import DebugCursorFields
 from arraypipe.debug.pipeline_debug_actions import ActionIdLabelMixin
 from arraypipe.progress.types import ProgressIdentity
 from arraypipe.session.live_measurements import UiLiveMeasurementEntryState
 
 from formbridge.bridge.dto import (
+    UiActionCatalog,
+    UiActionInvokeResult,
+    UiBridgeConfirmationRequirement,
+    UiBridgeConfirmationRequirementCarrier,
     UiCodeDocumentCurrentRevision,
     UiCurrentSnapshotState,
     UiLiveOverviewItem,
     UiLiveOverviewSeverity,
+    UiMutationRequestToken,
+    UiMutationRequestTokenCarrier,
     UiStateSurfaceEnvelope,
 )
-from formbridge.contracts import AgentError
-from formbridge.selection import SelectedScopeIdsCarrier
+from formbridge.contracts import (
+    AGENT_PARAMETER_DESCRIPTION_METADATA_KEY,
+    AGENT_PARAMETER_PRODUCER_OUTPUT_CONTRACT_METADATA_KEY,
+    AgentCliRequest,
+    AgentError,
+    AgentWarning,
+)
+from formbridge.selection import SelectedScopeIdsArgument, SelectedScopeIdsCarrier
+from python_introspect import JsonObject
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,3 +290,82 @@ class UiPipelineDebugSessionState(
     def last_frame_revision_parts(self) -> tuple[object, ...] | None:
         """Return the last-frame revision-token tuple when present."""
         return None if self.last_frame is None else self.last_frame.revision_parts()
+
+
+def _dataset_workflow_enum() -> type[Enum]:
+    """The dataset workflow operations, as a wire enum of operation ids."""
+    members = {
+        operation.workflow_name: operation.operation_id
+        for operation in SessionOperation.all()
+        if issubclass(operation, DatasetWorkflowOperation)
+    }
+    return Enum("UiSelectedDatasetWorkflowKind", members, type=str)
+
+
+UiSelectedDatasetWorkflowKind = _dataset_workflow_enum()
+
+
+@dataclass(frozen=True, slots=True)
+class UiSelectedDatasetWorkflowRequest(
+    SelectedScopeIdsCarrier,
+    UiBridgeConfirmationRequirementCarrier,
+    UiMutationRequestTokenCarrier,
+    AgentCliRequest,
+):
+    workflow: UiSelectedDatasetWorkflowKind
+    observed_selection_revision_token: str | None = field(
+        default=None,
+        metadata={
+            AGENT_PARAMETER_DESCRIPTION_METADATA_KEY: (
+                "Action-selection revision returned as selection_revision_token by "
+                "the action-catalog producer for the same selected-dataset workflow; "
+                "do not pass a dataset-manager state revision token."
+            ),
+            AGENT_PARAMETER_PRODUCER_OUTPUT_CONTRACT_METADATA_KEY: UiActionCatalog,
+        },
+    )
+
+    @classmethod
+    def from_fields(
+        cls,
+        *,
+        workflow: UiSelectedDatasetWorkflowKind,
+        target_scope_ids: list[str] | None = None,
+        observed_selection_revision_token: str | None = None,
+        request_token: str | None = None,
+        require_confirmation: bool = False,
+    ) -> UiSelectedDatasetWorkflowRequest:
+        selected_scope_ids = SelectedScopeIdsArgument.from_optional_iterable(
+            target_scope_ids
+        )
+        return cls(
+            workflow=workflow,
+            selected_scope_ids=selected_scope_ids.selected_scope_ids,
+            observed_selection_revision_token=observed_selection_revision_token,
+            request_token=UiMutationRequestToken(value=request_token),
+            confirmation_requirement=UiBridgeConfirmationRequirement.from_flag(
+                require_confirmation
+            ),
+        )
+
+    def as_tool_arguments(self) -> JsonObject:
+        """Project the declared workflow factory fields to MCP arguments."""
+        return {
+            "workflow": self.workflow.value,
+            "target_scope_ids": list(self.selected_scope_ids),
+            "observed_selection_revision_token": (
+                self.observed_selection_revision_token
+            ),
+            "request_token": self.request_token.value,
+            "require_confirmation": self.confirmation_is_required(),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class UiSelectedDatasetWorkflowResult:
+    schema_version: str
+    workflow: UiSelectedDatasetWorkflowKind
+    action_result: UiActionInvokeResult
+    state_surface_id: str = DatasetListStateSurfaceIdentity.require_value()
+    errors: tuple[AgentError, ...] = ()
+    warnings: tuple[AgentWarning, ...] = ()

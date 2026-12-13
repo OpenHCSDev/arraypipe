@@ -37,12 +37,23 @@ from arraypipe.agent.capability_exposition import (
     CapabilityWorkflowStage,
 )
 from arraypipe.agent.capability_transport import (
+    SYMBOL_ID_INPUT,
+    TOPIC_ID_INPUT,
     AgentConfigPatchInputMixin,
     AgentScalarInputContract,
     ResourceName,
     ToolName,
     _keyword_parameter,
     _load_capability_extensions,
+)
+from arraypipe.agent.dto.architecture import (
+    ArchitectureTopic,
+    ArchitectureTopicPage,
+    InternalApiSymbol,
+)
+from arraypipe.agent.dto.authoring import (
+    AuthoringContext,
+    AuthoringContextRequest,
 )
 from arraypipe.agent.dto.common import SCHEMA_VERSION, RenderedSource
 from arraypipe.agent.dto.config import (
@@ -118,6 +129,7 @@ from arraypipe.agent.dto.session import (
     SessionEventsRequest,
     SessionEventSummary,
 )
+from arraypipe.agent.dto.viewer import ViewerEndpointDiscoveryResult
 from arraypipe.agent.profile import AgentProfile
 from arraypipe.application import Application, FromActiveApplication
 from arraypipe.authoring.session.operations import HeadlessOperation, SessionOperation
@@ -1262,6 +1274,137 @@ class SessionEventsCapability(ProgressAcknowledgedCapability, StatusSessionCapab
             ),
             last_sequence=session.event_log.last_sequence,
         ),
+    )
+
+
+class ArchitectureCapability(
+    HostedTransportCapabilityMixin,
+    KnowledgeCapability,
+):
+    """Capability that exposes source-backed application architecture facts."""
+
+    exposition = KnowledgeCapability.exposition.refine(
+        target_context=CapabilityTargetContext.ARCHITECTURE_MODEL,
+    )
+
+    service = "architecture_projection"
+
+
+class SweepViewerEndpointsCapability(DiscoveryCapability):
+    wire_name = ToolName("sweep_viewer_endpoints")
+    cli_command = "viewer-endpoints"
+    title = "Sweep viewer endpoints"
+    description = FromActiveApplication(
+        lambda application: (
+            f"Sweeps the local {application.display_name} IPC directory for live viewer "
+            "endpoints, probes each through the viewer-window state authority, and "
+            "classifies every live viewer as owned or foreign relative to this process. "
+            "Dead sockets are filtered by a bind probe; non-viewer endpoint pairs "
+            "(execution, UI bridge) are excluded."
+        )
+    )
+    service = "viewer_endpoint_discovery"
+    exposition = DiscoveryCapability.exposition.refine(
+        workflow_stage=CapabilityWorkflowStage.DIAGNOSTIC,
+        role=CapabilityRole.DIAGNOSTIC,
+    )
+    data_exposure = ("viewer_endpoint_inventory",)
+    output_contract = ViewerEndpointDiscoveryResult
+    invocation = AgentServiceInvocation(
+        service=lambda context: context.viewer_endpoint_discovery_service,
+        method=lambda service: service.sweep(),
+    )
+
+
+class GetAuthoringContextCapability(KnowledgeCapability):
+    wire_name = ToolName("get_authoring_context")
+    cli_command = "authoring-context"
+    title = "Get operating guide"
+    description = FromActiveApplication(
+        lambda application: (
+            "Returns bounded operating guidance for choosing and completing "
+            f"{application.display_name} workflows. Agents that do not already know "
+            f"{application.display_name} should request kind='first_use' for a compact "
+            "orientation and intent router before choosing tools, then request only the "
+            "task-specific context it recommends. Reuse these operating guides when "
+            "resuming work or moving to execution, diagnosis, or result review."
+        )
+    )
+    service = "llm_context"
+    input_contract = AuthoringContextRequest
+    output_contract = AuthoringContext
+    invocation = AgentDataclassRequestServiceInvocation(
+        service=lambda context: context.authoring_context_service,
+        method=lambda service, request: service.get_bounded_authoring_context(request),
+    )
+
+
+class ArchitectureTopicsResourceCapability(ArchitectureCapability):
+    wire_name = ResourceName("architecture/topics")
+    title = "Architecture topics"
+    description = FromActiveApplication(
+        lambda application: (
+            "Lists read-only architecture topics backed by real "
+            f"{application.display_name} internal symbols."
+        )
+    )
+    output_contract = ArchitectureTopicPage
+    invocation = AgentResourceServiceInvocation(
+        service=lambda context: context.architecture_service,
+        method=lambda service: service.list_topics(),
+    )
+
+
+class ListArchitectureTopicsCapability(ArchitectureCapability):
+    wire_name = ToolName("list_architecture_topics")
+    cli_command = "architecture"
+    title = "List architecture topics"
+    description = "Lists architecture topics available to agents."
+    output_contract = ArchitectureTopicPage
+    invocation = AgentServiceInvocation(
+        service=lambda context: context.architecture_service,
+        method=lambda service: service.list_topics(),
+    )
+
+
+class ExplainArchitectureCapability(ArchitectureCapability):
+    wire_name = ToolName("explain_architecture")
+    cli_command = "architecture-topic"
+    cli_aliases = ("explain-architecture",)
+    title = "Explain architecture topic"
+    description = FromActiveApplication(
+        lambda application: (
+            f"Explains one {application.display_name} architecture topic using "
+            "source-backed internal API symbols."
+        )
+    )
+    input_contract = TOPIC_ID_INPUT
+    output_contract = ArchitectureTopic
+    invocation = AgentScalarServiceInvocation(
+        service=lambda context: context.architecture_service,
+        method=lambda service, value: service.explain_topic(value),
+    )
+
+
+class DescribeInternalSymbolCapability(ArchitectureCapability):
+    wire_name = ToolName("describe_internal_symbol")
+    cli_command = "internal-symbol"
+    cli_aliases = ("architecture-symbol",)
+    title = "Describe internal symbol"
+    description = FromActiveApplication(
+        lambda application: (
+            "Returns read-only signature/doc/source-location facts for one symbol_id "
+            "exposed by the curated architecture topics. Discover topic_ids with "
+            f"{ListArchitectureTopicsCapability.name}, then inspect their symbol_ids "
+            f"with {ExplainArchitectureCapability.name}; arbitrary Python import paths "
+            "are not accepted."
+        )
+    )
+    input_contract = SYMBOL_ID_INPUT
+    output_contract = InternalApiSymbol
+    invocation = AgentScalarServiceInvocation(
+        service=lambda context: context.architecture_service,
+        method=lambda service, value: service.describe_internal_symbol(value),
     )
 
 

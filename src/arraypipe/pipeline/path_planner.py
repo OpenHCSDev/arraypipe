@@ -496,7 +496,7 @@ class PathPlannerMetadataArtifactInjection:
     planner: PathPlanner
 
     def metadata_artifact_available(self, artifact_name: str) -> bool:
-        """Derive availability from the original microscope provider owner."""
+        """Derive availability from the original source handler owner."""
         return self.planner.ctx.source_handler.can_resolve_metadata_artifact(
             artifact_name
         )

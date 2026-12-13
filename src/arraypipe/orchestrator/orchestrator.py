@@ -720,7 +720,7 @@ class PipelineOrchestrator:
         Cancel ongoing execution by shutting down the executor.
 
         This gracefully cancels pending futures and shuts down worker processes
-        without killing all child processes (preserving Napari viewers, etc.).
+        without killing all child processes (preserving external viewer servers, etc.).
         """
         self._execution_cancellation.request()
 

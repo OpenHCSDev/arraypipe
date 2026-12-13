@@ -738,8 +738,15 @@ class MeasurementBearingArtifactType(DatabaseExportableInputArtifactKind, Artifa
         """Derive table views without publishing a second artifact record."""
 
     @classmethod
-    def handle_record_measurement_tables(cls, artifact_batch, spec, CELLPROFILER_MEASUREMENT_DIALECT):
-        record_tables = tuple(((record, table) for axis_records in artifact_batch.records(spec.ref()).values() for record in axis_records for table in cls.measurement_tables(record, CELLPROFILER_MEASUREMENT_DIALECT)))
+    def handle_record_measurement_tables(
+        cls, artifact_batch, spec, dialect: MeasurementDialect
+    ):
+        record_tables = tuple(
+            (record, table)
+            for axis_records in artifact_batch.records(spec.ref()).values()
+            for record in axis_records
+            for table in cls.measurement_tables(record, dialect)
+        )
         shared_measurement_row_axis_domain(spec.name, tuple((table for _record, table in record_tables)), MeasurementRowAxisField.SLICE_INDEX)
         yield (spec, record_tables)
 

@@ -154,29 +154,6 @@ class FunctionArtifactSpec:
 
 
 @dataclass(frozen=True, slots=True)
-class CellProfilerArtifactBindingSummary:
-    """One module-owned setting that declares a compile-time artifact term."""
-
-    direction: str
-    kind: str
-    setting_names: tuple[str, ...]
-    parameter_name: str
-    runtime_parameter_name: str | None = None
-    repeated: bool = False
-
-
-@dataclass(frozen=True, slots=True)
-class CellProfilerModuleDeclarationSummary:
-    module_name: str
-    declaration_class: str
-    validated: bool
-    function_names: tuple[str, ...]
-    aliases: tuple[str, ...] = ()
-    artifact_bindings: tuple[CellProfilerArtifactBindingSummary, ...] = ()
-    exact_artifact_contract_requires_compilation: bool = True
-
-
-@dataclass(frozen=True, slots=True)
 class FunctionRuntimeContractSummary:
     callable_kind: str
     processing_contract: str | None = None
@@ -184,7 +161,6 @@ class FunctionRuntimeContractSummary:
     required_axis_roles: tuple[str, ...] = ()
     artifact_inputs: tuple[FunctionArtifactSpec, ...] = ()
     artifact_outputs: tuple[FunctionArtifactSpec, ...] = ()
-    cellprofiler_module: CellProfilerModuleDeclarationSummary | None = None
     source_binding_rule: str | None = None
     materialization_rule: str | None = None
     measurement_rule: str | None = None

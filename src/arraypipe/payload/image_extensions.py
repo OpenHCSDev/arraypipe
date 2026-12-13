@@ -1,4 +1,4 @@
-"""Microscopy image-extension constants for OpenHCS."""
+"""Raster and TIFF image-extension constants."""
 
 from __future__ import annotations
 

@@ -402,7 +402,7 @@ class PatternDiscoveryEngine:
             AxisFamily.active().require(component) for component in variable_components
         }
 
-        # Use microscope-specific parser for pattern generation
+        # Use source-specific parser for pattern generation
 
         component_combinations = defaultdict(list)
         for file_path in files:

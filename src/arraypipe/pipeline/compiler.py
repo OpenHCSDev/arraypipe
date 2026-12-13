@@ -611,7 +611,7 @@ class PipelineCompiler:
         Args:
             context: ProcessingContext to configure
             global_config: GlobalPipelineConfig containing SequentialProcessingConfig
-            orchestrator: PipelineOrchestrator with microscope handler for pattern discovery
+            orchestrator: PipelineOrchestrator with source handler for pattern discovery
         """
 
         # Get pipeline-level sequential processing config
@@ -758,11 +758,11 @@ class PipelineCompiler:
         vfs_config: VFSConfig,
     ) -> None:
         """
-        Validate configured read backend against microscope support.
+        Validate configured read backend against source handler support.
 
         Materialization backend selection is always allowed at compile time (e.g. materialize
         to Zarr even when source data is read from disk). What must be compatible with the
-        selected microscope is the backend used for reading input images.
+        selected source handler is the backend used for reading input data.
 
         Args:
             orchestrator: PipelineOrchestrator instance with initialized source_handler
@@ -772,7 +772,7 @@ class PipelineCompiler:
 
         configured_read_backend = vfs_config.read_backend
 
-        # AUTO/None means "let the microscope handler decide".
+        # AUTO/None means "let the source handler decide".
         if configured_read_backend in (None, Backend.AUTO):
             return
 

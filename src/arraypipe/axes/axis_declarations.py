@@ -754,20 +754,6 @@ class AxisRoleKeyedStrategyMixin(metaclass=AutoRegisterMeta):
     def role_strategy_types(cls) -> tuple[type, ...]:
         return tuple(cls.__registry__.values())
 
-    @classmethod
-    def strategy_type_for_axis(cls, axis: type[Axis]) -> type:
-        matches = tuple(
-            strategy
-            for role, strategy in cls.__registry__.items()
-            if issubclass(axis, role)
-        )
-        if len(matches) != 1:
-            raise LookupError(
-                f"{cls.__qualname__} needs exactly one strategy for {axis!r}; "
-                f"found {[strategy.__qualname__ for strategy in matches]}."
-            )
-        return matches[0]
-
 
 def _declared_roles(axes: tuple[type[Axis], ...]) -> tuple[type[AxisRole], ...]:
     roles: list[type[AxisRole]] = []

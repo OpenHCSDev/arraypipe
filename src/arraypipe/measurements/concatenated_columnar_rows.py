@@ -6,13 +6,15 @@ from types import MappingProxyType
 
 import numpy as np
 from arraypipe.measurements.measurement_row_materialization import (
-    ColumnarMeasurementRowsAxisProjection,
     MeasurementColumnarRowsView,
     MeasurementRowsAxisProjection,
-    _ColumnNamesMappingMixin,
     columnar_row_values,
 )
 from arraypipe.measurements.measurement_row_values import MEASUREMENT_SPARSE_CELL
+from arraypipe.measurements.measurement_rows_axis_projections import (
+    ColumnarMeasurementRowsAxisProjection,
+    _ColumnNamesMappingMixin,
+)
 from arraypipe.payload.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 

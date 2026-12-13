@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from PySide6.QtCore import QSignalBlocker, Qt
@@ -276,24 +277,38 @@ class HelpWindow(QDialog):
             )
         )
 
+    @staticmethod
+    def _populate_index_list(
+        widget: QListWidget,
+        entries: Iterable[tuple[str, str, object]],
+    ) -> None:
+        blocker = QSignalBlocker(widget)
+        try:
+            widget.clear()
+            for title, tooltip, selection in entries:
+                item = QListWidgetItem(title)
+                item.setToolTip(tooltip)
+                item.setData(KNOWLEDGE_ITEM_ROLE, selection)
+                widget.addItem(item)
+        finally:
+            del blocker
+
     def _show_catalog(self) -> None:
         self.search_input.clear()
         self.search_result = None
         if self.catalog is None:
             self.catalog = self.knowledge_service.list_documents()
-        blocker = QSignalBlocker(self.knowledge_index)
-        try:
-            self.knowledge_index.clear()
-            for document in self.catalog.documents:
-                item = QListWidgetItem(document.title)
-                item.setToolTip(document.summary)
-                item.setData(
-                    KNOWLEDGE_ITEM_ROLE,
+        self._populate_index_list(
+            self.knowledge_index,
+            (
+                (
+                    document.title,
+                    document.summary,
                     KnowledgeDocumentSelection.from_summary(document),
                 )
-                self.knowledge_index.addItem(item)
-        finally:
-            del blocker
+                for document in self.catalog.documents
+            ),
+        )
         self.status_label.setText(self._catalog_status(self.catalog))
         if self.knowledge_index.count():
             self.knowledge_index.setCurrentRow(0)
@@ -310,19 +325,17 @@ class HelpWindow(QDialog):
         self.search_result = self.knowledge_service.search(
             KnowledgeBaseSearchRequest.from_fields(query=query)
         )
-        blocker = QSignalBlocker(self.knowledge_index)
-        try:
-            self.knowledge_index.clear()
-            for hit in self.search_result.hits:
-                item = QListWidgetItem(self._search_hit_title(hit))
-                item.setToolTip(hit.snippet)
-                item.setData(
-                    KNOWLEDGE_ITEM_ROLE,
+        self._populate_index_list(
+            self.knowledge_index,
+            (
+                (
+                    self._search_hit_title(hit),
+                    hit.snippet,
                     KnowledgeDocumentSelection.from_search_hit(hit),
                 )
-                self.knowledge_index.addItem(item)
-        finally:
-            del blocker
+                for hit in self.search_result.hits
+            ),
+        )
         self._load_function_catalog(query=query)
         self.status_label.setText(
             self._combined_search_status(
@@ -375,20 +388,19 @@ class HelpWindow(QDialog):
                 query=query,
                 compact_signatures=True,
             )
-        blocker = QSignalBlocker(self.function_index)
-        try:
-            self.function_index.clear()
-            for entry in self.function_catalog.items:
-                item = QListWidgetItem(f"{entry.name}  ·  {entry.library}")
-                tooltip_parts = (entry.signature, entry.summary or "")
-                item.setToolTip("\n\n".join(part for part in tooltip_parts if part))
-                item.setData(
-                    KNOWLEDGE_ITEM_ROLE,
+        self._populate_index_list(
+            self.function_index,
+            (
+                (
+                    f"{entry.name}  ·  {entry.library}",
+                    "\n\n".join(
+                        part for part in (entry.signature, entry.summary or "") if part
+                    ),
                     FunctionDocumentSelection.from_entry(entry),
                 )
-                self.function_index.addItem(item)
-        finally:
-            del blocker
+                for entry in self.function_catalog.items
+            ),
+        )
         if self.help_indexes.currentWidget() is self.function_index:
             if self.function_index.count():
                 self.function_index.setCurrentRow(0)

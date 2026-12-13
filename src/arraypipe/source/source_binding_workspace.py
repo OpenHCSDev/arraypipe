@@ -60,7 +60,6 @@ from arraypipe.source.source_set_records import (
 from arraypipe.source.source_tile_geometry import SourceTileLayout
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 from metaclass_registry import AutoRegisterMeta
 from polystore.virtual_workspace import SourcePixelRef
 
@@ -196,38 +195,7 @@ class SourceBindingWorkspaceProjector:
         self, projection: VirtualWorkspaceSourceProjection
     ) -> VirtualWorkspaceSourceProjection:
         """Admit retained sources without rebuilding their paths or provenance."""
-
-        if not self.source_bindings.source_filter_declarations:
-            return projection
-        selected_paths: set[str] = set()
-        selected_metadata_paths: set[str] = set()
-        for path, ref in projection.source_refs_by_virtual_path.items():
-            metadata = projection.source_metadata_for(
-                VirtualWorkspacePathLookup.from_paths(path, path)
-            )
-            filter_paths = (
-                () if metadata is None else SourceMetadataFields.source_filter_paths(metadata)
-            ) or (ref.backend_address, path)
-            if self.source_bindings.source_path_filters_match(filter_paths):
-                selected_paths.add(path)
-                selected_metadata_paths.update((path, ref.backend_address))
-        if not selected_paths:
-            raise ValueError("Declared source filters matched no prepared workspace sources.")
-        return VirtualWorkspaceSourceProjection(
-            source_refs_by_virtual_path=MappingProxyType({
-                path: ref for path, ref in projection.source_refs_by_virtual_path.items()
-                if path in selected_paths
-            }),
-            source_metadata_by_path=MappingProxyType({
-                path: metadata for path, metadata in projection.source_metadata_by_path.items()
-                if path in selected_metadata_paths
-            }),
-            source_projections_by_virtual_path=MappingProxyType({
-                path: source for path, source in projection.source_projections_by_virtual_path.items()
-                if path in selected_paths
-            }),
-            workspace_root=projection.workspace_root,
-        )
+        return projection.filter_by_source_bindings(self.source_bindings)
 
     def projection_set(
         self,

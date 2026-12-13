@@ -5,9 +5,9 @@ from __future__ import annotations
 import logging
 import os
 from abc import ABC
-from dataclasses import dataclass, replace
-from pathlib import Path, PurePosixPath
-from typing import ClassVar, Mapping, Sequence, TypeAlias
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, ClassVar, Mapping, Sequence, TypeAlias
 
 from arraypipe.axes.axis_declarations import (
     AxisFamily,
@@ -298,15 +298,20 @@ def save_materialized_data(
     tiff_config = (
         context.tiff_config if materialized_backend == Backend.DISK.value else None
     )
-    batches = (
-        ImageFileFormat.storage_write_batches(memory_data, materialized_paths)
-        if tiff_config is None
-        else ImageFileFormat.storage_write_batches_with_config(
+    batches: tuple[tuple[tuple[int, ...], Any], ...]
+    if materialized_backend != Backend.DISK.value:
+        batches = ((tuple(range(len(materialized_paths))), None),)
+    elif tiff_config is None:
+        batches = ImageFileFormat.storage_write_batches(
+            memory_data,
+            materialized_paths,
+        )
+    else:
+        batches = ImageFileFormat.storage_write_batches_with_config(
             memory_data,
             materialized_paths,
             tiff_config,
         )
-    )
     for indices, batch_config in batches:
         filemanager.save_batch(
             [payloads[index] for index in indices],

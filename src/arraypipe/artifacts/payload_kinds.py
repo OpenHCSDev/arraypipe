@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from arraypipe.measurements.measurement_declarations import MeasurementFeatureOwner
-from arraypipe.measurements.measurement_row_materialization import measurement_rows_with_source_provenance
+from arraypipe.measurements.measurement_rows_axis_projections import measurement_rows_with_source_provenance
 from arraypipe.measurements.measurement_table_joins import (
     join_measurement_tables,
     join_measurement_tables_artifact,

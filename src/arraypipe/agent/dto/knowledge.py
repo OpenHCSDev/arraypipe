@@ -6,7 +6,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
-from arraypipe.agent.dto.common import FromCliFieldsAgentCliRequest, SCHEMA_VERSION
+from arraypipe.agent.dto.common import (
+    FromCliFieldsAgentCliRequest,
+    SCHEMA_VERSION,
+    TitledSummaryFields,
+)
 
 from formbridge.contracts import (
     AGENT_CLI_ARGUMENT_METADATA_KEY,
@@ -19,20 +23,19 @@ from formbridge.contracts import (
 )
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, kw_only=True)
 class KnowledgeBaseDocumentSourceProjection:
     source_path: str
     section_count: int
 
 
 @dataclass(frozen=True, slots=True)
-class KnowledgeBaseDocumentSummary:
+class KnowledgeBaseDocumentSummary(
+    TitledSummaryFields,
+    KnowledgeBaseDocumentSourceProjection,
+):
     document_id: str
-    title: str
-    summary: str
-    source_path: str
     tags: tuple[str, ...]
-    section_count: int
 
     def with_source_projection(
         self,

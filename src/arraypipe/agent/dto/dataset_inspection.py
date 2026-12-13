@@ -21,6 +21,7 @@ from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetInspectionParseSummary,
     DatasetInspectionResultFilePreview,
     DatasetInspectionResultFileSummary,
+    DatasetResultFilePreviewFields,
     DatasetInspectionStatus,
     DatasetInspectionWorkflowAdvice,
     DatasetInspectionWorkspacePreparation,
@@ -501,12 +502,13 @@ class DatasetFileStreamRequest(
 
 
 @dataclass(frozen=True)
-class DatasetFileQueryRecordSummary(DatasetFileRecordIdentityMixin):
+class DatasetFileQueryRecordSummary(
+    DatasetFileRecordIdentityMixin,
+    DatasetResultFilePreviewFields,
+):
     """One unified file record returned by a dataset file query."""
 
-    metadata: JsonObject = field(default_factory=dict)
     file_format: str | None = None
-    preview: DatasetInspectionResultFilePreview | None = None
 
     def render_query_lines(
         self,

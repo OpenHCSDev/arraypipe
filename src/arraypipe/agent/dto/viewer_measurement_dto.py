@@ -7,6 +7,7 @@ from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionFields
 from arraypipe.agent.dto.viewer_dto_bases import (
     ObservedAppliedResultFields,
+    ObservedResultFields,
     ObservedRouteFields,
     ViewerWindowObservedErrorResultMixin,
 )
@@ -66,28 +67,28 @@ class ViewerWindowRegionMeasurementRequest(ViewerWindowControlRequest):
     )
 
 
-@dataclass(frozen=True, slots=True)
-class ViewerWindowPolylineMeasurementResult(
+@dataclass(frozen=True, kw_only=True)
+class ViewerWindowMeasurementResultBase(
+    ObservedResultFields,
     ViewerWindowObservedErrorResultMixin,
     AgentResultEnvelope,
     ExecutionConnectionFields,
 ):
+    """Shared observed envelope and optional coordinates for viewer measurement results."""
+
+    coordinates: ViewerMeasurementCoordinates | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ViewerWindowPolylineMeasurementResult(ViewerWindowMeasurementResultBase):
     registry_key: ClassVar[str] = "polyline_measurement"
-    observed: bool
     measurement: ViewerPolylineMeasurement | None = None
-    coordinates: ViewerMeasurementCoordinates | None = None
 
 
 @dataclass(frozen=True, slots=True)
-class ViewerWindowRegionMeasurementResult(
-    ViewerWindowObservedErrorResultMixin,
-    AgentResultEnvelope,
-    ExecutionConnectionFields,
-):
+class ViewerWindowRegionMeasurementResult(ViewerWindowMeasurementResultBase):
     registry_key: ClassVar[str] = "region_measurement"
-    observed: bool
     measurement: ViewerRegionMeasurement | None = None
-    coordinates: ViewerMeasurementCoordinates | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

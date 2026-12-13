@@ -55,8 +55,16 @@ class DefaultReprRequiredMixin:
     enum_values: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, kw_only=True)
+class ConfigDescribedTypeFields:
+    """Shared rendered type representation and optional description for config schemas."""
+
+    type_repr: str
+    description: str | None
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ConfigFieldSchema(DefaultReprRequiredMixin):
+class ConfigFieldSchema(ConfigDescribedTypeFields, DefaultReprRequiredMixin):
     """One reflected field and its exact nested authoring location.
 
     ``path`` is a catalog-navigation path. ``authoring_value_path`` is the
@@ -65,8 +73,6 @@ class ConfigFieldSchema(DefaultReprRequiredMixin):
     """
 
     path: str
-    type_repr: str
-    description: str | None
     authoring_value_path: tuple[str, ...] = ()
     registry_values: tuple[str, ...] = ()
     value_type_repr: str | None = None
@@ -95,11 +101,9 @@ class ConfigRegistrySchema:
 
 
 @dataclass(frozen=True, slots=True)
-class ConfigTypeSchema:
+class ConfigTypeSchema(ConfigDescribedTypeFields):
     """Meaning and inheritance for one dataclass type referenced by fields."""
 
-    type_repr: str
-    description: str | None
     base_types: tuple[str, ...] = ()
 
 

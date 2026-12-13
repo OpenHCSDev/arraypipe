@@ -286,8 +286,16 @@ class MainFlowTarget(OutputTarget):
 MAIN_FLOW = MainFlowTarget()
 
 
+@dataclass(frozen=True, kw_only=True)
+class DeclaredRelationsFields(DeclaredRelations):
+    """Shared optional sidecar role and relation tuple for specs and plans."""
+
+    sidecar_role: type[ArtifactSidecarRole] | None = None
+    relations: tuple[ArtifactSpecRelation, ...] = ()
+
+
 @dataclass(frozen=True)
-class ArtifactPlan(DeclaredRelations, ABC, metaclass=AutoRegisterMeta):
+class ArtifactPlan(DeclaredRelationsFields, ABC, metaclass=AutoRegisterMeta):
     """Compiled storage plan shared by produced and consumed artifacts."""
 
     __registry_key__ = "plan_role"
@@ -304,9 +312,6 @@ class ArtifactPlan(DeclaredRelations, ABC, metaclass=AutoRegisterMeta):
     variable_components: tuple[type[Axis], ...] = ()
     component_domains: tuple[ComponentGroupScope, ...] = ()
     paths_by_group: Mapping[str | None, str] | None = None
-    sidecar_role: type[ArtifactSidecarRole] | None = None
-
-    relations: tuple[ArtifactSpecRelation, ...] = ()
 
     @classmethod
     def database_image_input_required(cls, *, is_thumbnail: bool) -> bool:

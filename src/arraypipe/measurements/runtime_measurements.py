@@ -13,6 +13,7 @@ from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.measurements.measurement_declarations import (
     MeasurementFeatureOwner,
     MeasurementScope,
+    MeasurementScopeFields,
     RuntimeMeasurementFeatureSemanticMarker,
 )
 from arraypipe.measurements.measurement_dialect import MeasurementDialect
@@ -937,11 +938,9 @@ def measurement_axis_integer_domain(
 
 
 @dataclass(frozen=True)
-class MeasurementSubject:
+class MeasurementSubject(MeasurementScopeFields):
     """Entity measured by a measurement table."""
 
-    scope: MeasurementScope
-    name: str | None = None
     id_field: str | None = None
 
     def __post_init__(self) -> None:

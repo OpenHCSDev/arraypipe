@@ -274,7 +274,7 @@ class AgentCapabilityInvocation(ABC):
         self,
         declaration: type[AgentCapabilityDeclaration],
         parser: ArgumentParser,
-        cli: CapabilityCliProjection,
+        cli: CapabilityCliProjection | type[CapabilityCliProjection],
     ) -> None:
         """Add the CLI arguments this shape's inputs require."""
 
@@ -282,15 +282,15 @@ class AgentCapabilityInvocation(ABC):
         self,
         declaration: type[AgentCapabilityDeclaration],
         args: Namespace,
-        cli: CapabilityCliProjection,
-    ) -> dict[str, object]:
+        cli: CapabilityCliProjection | type[CapabilityCliProjection],
+    ) -> dict[str, Any]:
         return {}
 
     def cli_timeout_seconds(
         self,
         args: Namespace,
         timeout_seconds: float,
-        cli: CapabilityCliProjection,
+        cli: CapabilityCliProjection | type[CapabilityCliProjection],
     ) -> float:
         return timeout_seconds
 

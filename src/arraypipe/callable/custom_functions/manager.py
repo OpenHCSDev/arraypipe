@@ -27,11 +27,13 @@ from arraypipe.callable.callable_contract import CallableContract
 from arraypipe.callable.custom_function_runtime import (
     CustomFunctionLifetime,
     CustomFunctionRuntimeRegistry,
-    CustomFunctionSource,
     CustomFunctionSourceNamespace,
+    PersistedLifetime,
+)
+from arraypipe.callable.custom_function_sources import (
+    CustomFunctionSource,
     CustomFunctionSourceRevision,
     CustomFunctionSourceSnapshot,
-    PersistedLifetime,
     ValidationError,
 )
 from arraypipe.callable.custom_functions.events import custom_function_changed

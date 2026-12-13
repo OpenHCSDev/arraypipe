@@ -167,17 +167,23 @@ class ViewerWindowLayerValidationSummary(
     axis_labels_present_as_components: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True, kw_only=True)
+class ViewerWindowLayerValidationTotals(ViewerWindowValidationCounters):
+    """Shared layer mount/update counts plus aggregate validation counters."""
+
+    mounted_layer_count: int = 0
+    pending_update_count: int = 0
+
+
 @dataclass(frozen=True, slots=True)
 class ViewerWindowValidationSummaryResult(
     ExpectedLayerCountRequiredAxisLabelsMixin,
     ViewerWindowObservedLayersMixin,
     ViewerWindowValidationErrorResultMixin,
-    ViewerWindowValidationCounters,
+    ViewerWindowLayerValidationTotals,
     AgentResultEnvelope,
     ExecutionConnectionFields,
 ):
-    mounted_layer_count: int = 0
-    pending_update_count: int = 0
     active_dimension_label_route: str | None = None
     active_dimension_label_route_valid: bool = False
     validation_policy: ViewerWindowValidationPolicy = field(

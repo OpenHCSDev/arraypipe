@@ -522,11 +522,10 @@ class DynamicGroupScope(GroupedScope):
 
 
 @dataclass(frozen=True, slots=True)
-class StaticGroupScope(GroupedScope):
-    """Several groups of one component named at compile time."""
+class NamedKeysScope(GroupedScope):
+    """Compile-time named group keys of one component."""
 
     keys: tuple[str, ...]
-    names_several_keys = True
 
     def __post_init__(self) -> None:
         GroupedScope.__post_init__(self)
@@ -540,7 +539,7 @@ class StaticGroupScope(GroupedScope):
 
     @staticmethod
     def minimum_key_count() -> int:
-        return 2
+        return 1
 
     def runtime_keys(self, discovered_keys):
         return self.keys
@@ -571,14 +570,25 @@ class StaticGroupScope(GroupedScope):
             f"contain runtime key {normalized_key!r}."
         )
 
-    def shared_invocation_scope(self):
-        return DynamicGroupScope(self.component)
-
     def excludes(self, other):
         return other.keys_excluded_by(self.keys)
 
     def keys_excluded_by(self, keys):
         return set(self.keys).isdisjoint(keys)
+
+
+@dataclass(frozen=True, slots=True)
+class StaticGroupScope(NamedKeysScope):
+    """Several groups of one component named at compile time."""
+
+    names_several_keys = True
+
+    @staticmethod
+    def minimum_key_count() -> int:
+        return 2
+
+    def shared_invocation_scope(self):
+        return DynamicGroupScope(self.component)
 
     def for_names_several_keys_validate_axis_projection(self, artifact_ref, component) -> None:
         raise ValueError(f'Artifact input {artifact_ref!r} projection for component {component.name!r} is not a single exact coordinate: {self!r}.')
@@ -588,19 +598,13 @@ class StaticGroupScope(GroupedScope):
 
 
 @dataclass(frozen=True, slots=True, init=False)
-class SingleKeyScope(StaticGroupScope):
+class SingleKeyScope(NamedKeysScope):
     """Exactly one group of one component, named at compile time."""
-
-    names_several_keys = False
 
     def __init__(self, component: type[Axis], key: str) -> None:
         object.__setattr__(self, "component", component)
         object.__setattr__(self, "keys", (key,))
         self.__post_init__()
-
-    @staticmethod
-    def minimum_key_count() -> int:
-        return 1
 
     def single_key(self) -> str:
         return self.keys[0]
@@ -610,15 +614,6 @@ class SingleKeyScope(StaticGroupScope):
 
     def select_runtime_key(self, runtime_key):
         return self.keys[0]
-
-    def shared_invocation_scope(self):
-        return self
-
-    def for_names_several_keys_validate_axis_projection(self, artifact_ref, component) -> None:
-        pass
-
-    def require_single_group_key(self, owner) -> str | None:
-        return self.single_key()
 
 
 @dataclass(frozen=True, slots=True)

@@ -261,10 +261,15 @@ class CatalogFilterText:
 
 
 @dataclass(frozen=True, slots=True)
-class CatalogTextMatch:
+class CatalogRankedScore:
+    """Shared search-match rank and numeric score for catalog matching and ranking."""
+
     rank: type[CatalogSearchRank]
     score: int
 
+
+@dataclass(frozen=True, slots=True)
+class CatalogTextMatch(CatalogRankedScore):
     @property
     def matched(self) -> bool:
         return self.rank.matched
@@ -287,9 +292,7 @@ class CompactSummary(SummaryView):
 
 
 @dataclass(frozen=True, slots=True)
-class CatalogSearchCandidate:
-    rank: type[CatalogSearchRank]
-    score: int
+class CatalogSearchCandidate(CatalogRankedScore):
     entry: FunctionCatalogEntry
 
     @property

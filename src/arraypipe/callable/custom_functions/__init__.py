@@ -25,10 +25,8 @@ import sys
 import threading
 from contextvars import ContextVar
 
-from arraypipe.callable.custom_function_runtime import (
-    CustomFunctionRuntimeRegistry,
-    ValidationError,
-)
+from arraypipe.callable.custom_function_runtime import CustomFunctionRuntimeRegistry
+from arraypipe.callable.custom_function_sources import ValidationError
 from arraypipe.callable.custom_functions.manager import CustomFunctionManager
 
 

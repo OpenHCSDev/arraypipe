@@ -10,15 +10,13 @@ from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisProjector
 
-from arraypipe.artifacts.kinds import ArtifactType
+from arraypipe.artifacts.kinds import ArtifactType, NamedTypedArtifact
 
 
 @dataclass(frozen=True)
-class ArtifactKey:
+class ArtifactKey(NamedTypedArtifact):
     """Stable runtime identity for one artifact value."""
 
-    name: str
-    artifact_type: type[ArtifactType]
     scope: RuntimeExecutionAxisScope
     semantic_id: str | None = None
 

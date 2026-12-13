@@ -10,7 +10,7 @@ from arraypipe.agent.capability_declarations import (
     LocalCapabilitySurfaceProfile,
 )
 from arraypipe.application import Application, ApplicationNotActive
-from arraypipe.mcp.dev_client_commanding import McpDevCommandSpec
+from arraypipe.mcp.dev_client_command_base import McpDevCommandSpec
 from arraypipe.mcp.dev_client_wire_models import DEFAULT_CALL_TIMEOUT_SECONDS
 
 

@@ -13,6 +13,22 @@ SCHEMA_VERSION = "arraypipe.agent.v1"
 
 
 @dataclass(frozen=True, kw_only=True)
+class SchemaVersionedOkResult:
+    """Shared schema_version and ok status fields for MCP/registration payloads."""
+
+    schema_version: str
+    ok: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class TitledSummaryFields:
+    """Shared title and summary fields for documentation and architecture summaries."""
+
+    title: str
+    summary: str
+
+
+@dataclass(frozen=True, kw_only=True)
 class SchemaVersionedErrorsFields:
     """Shared schema_version and errors fields for error-bearing agent results."""
 

@@ -16,16 +16,15 @@ from arraypipe.payload.runtime_identifier import (
 
 from arraypipe.measurements.measurement_declarations import (
     MeasurementScope,
+    MeasurementScopeFields,
     MeasurementStatistic,
 )
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementSubjectKey:
+class RuntimeMeasurementSubjectKey(MeasurementScopeFields):
     """Canonical measured subject for semantic measurement comparison."""
 
-    scope: MeasurementScope
-    name: str | None = None
     _hash_value: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:

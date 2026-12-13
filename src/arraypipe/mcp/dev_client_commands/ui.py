@@ -4,6 +4,11 @@ from __future__ import annotations
 
 import argparse
 
+from arraypipe.mcp.dev_client_command_base import (
+    CapabilityBackedCommandSpec,
+    McpDevCommandSpec,
+)
+
 from formbridge.bridge.dto import (
     UiActionInvokeRequest,
     UiCodeDocumentApplyRequest,
@@ -20,8 +25,6 @@ from arraypipe.mcp.dev_client_cli_parsers import (
     parse_json_object,
 )
 from arraypipe.mcp.dev_client_commanding import (
-    CapabilityBackedCommandSpec,
-    McpDevCommandSpec,
     StdinSourceCommandSpec,
     UiRequestCommandSpec,
 )

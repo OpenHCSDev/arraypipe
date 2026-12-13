@@ -111,11 +111,17 @@ class DatasetImageRecord(DatasetVirtualPathFieldsMixin, MetadataSourceRefMixin):
 
 
 @dataclass(frozen=True, kw_only=True)
-class DatasetResultFileRecord(MetadataSourceRefMixin):
-    """One analysis result artifact exposed by a dataset metadata handler."""
+class RelativeFullPathFields:
+    """Shared relative and full filesystem path fields for result file records."""
 
     relative_path: str
     full_path: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class DatasetResultFileRecord(RelativeFullPathFields, MetadataSourceRefMixin):
+    """One analysis result artifact exposed by a dataset metadata handler."""
+
     file_format: type[ResultFileFormat]
 
     @property

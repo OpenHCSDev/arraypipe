@@ -40,13 +40,11 @@ class LiveMeasurementRowPreview:
 
 
 @dataclass(frozen=True)
-class LiveMeasurementTablePreview:
+class LiveMeasurementTablePreview(LiveMeasurementRowPreview):
     """Bounded row preview for one measurement artifact write."""
 
     address: RuntimeArtifactAddress
     columns: tuple[str, ...]
-    rows: tuple[Mapping[str, Any], ...]
-    row_count: int
     truncated_rows: bool
     truncated_columns: bool
     materialized_locations: tuple[RuntimeArtifactLocation, ...] = ()

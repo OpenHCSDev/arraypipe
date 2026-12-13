@@ -7,6 +7,7 @@ from dataclasses import fields
 from pathlib import Path
 
 from arraypipe.agent.knowledge_capabilities import GetAuthoringContextCapability
+from arraypipe.mcp.dev_client_command_base import SingleToolCommandSpec
 from python_introspect import JsonValue, to_jsonable
 
 from arraypipe.agent.authoring_context_declarations import AuthoringContextDeclaration
@@ -23,7 +24,6 @@ from arraypipe.agent.dto.functions import (
 from arraypipe.mcp.dev_client_cli_models import PositionalOptionAlias
 from arraypipe.mcp.dev_client_cli_options import McpToolArguments
 from arraypipe.mcp.dev_client_cli_parsers import add_request_factory_option
-from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
 from arraypipe.mcp.dev_client_wire_models import (
     DEFAULT_REGISTRY_DISCOVERY_TIMEOUT_SECONDS,
 )

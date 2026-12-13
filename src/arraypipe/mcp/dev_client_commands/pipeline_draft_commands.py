@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from typing import ClassVar
 
+from arraypipe.mcp.dev_client_command_base import SingleToolCommandSpec
 from python_introspect import JsonValue, to_jsonable
 
 from arraypipe.agent.capability_declarations import agent_capabilities
@@ -21,7 +22,6 @@ from arraypipe.mcp.dev_client_cli_parsers import (
 )
 from arraypipe.mcp.dev_client_commanding import (
     SessionOnlyCommandSpec,
-    SingleToolCommandSpec,
     StdinSourceCommandSpec,
 )
 from arraypipe.mcp.dev_client_models import McpDevToolBatchResponse

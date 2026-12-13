@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar
 
@@ -232,4 +233,12 @@ class MeasurementStatistic(str, Enum):
 
 class MeasurementFeatureOwner(ABC):
     """Nominal base for typed measurement feature owners declared on ArtifactSpec."""
+
+
+@dataclass(frozen=True)
+class MeasurementScopeFields:
+    """Shared measurement scope and optional subject name."""
+
+    scope: MeasurementScope
+    name: str | None = None
 

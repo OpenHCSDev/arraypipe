@@ -20,7 +20,10 @@ from arraypipe.equivalence.policy import (
     RuntimeMeasurementFeatureNameMode,
 )
 from arraypipe.measurements.measurement_declarations import MeasurementStatistic
-from arraypipe.measurements.measurement_dialect import MeasurementDialect
+from arraypipe.measurements.measurement_dialect import (
+    MeasurementDialect,
+    MeasurementFeatureDialectFields,
+)
 from arraypipe.measurements.runtime_measurements import (
     MeasurementScope,
     ObjectCoreMeasurementFeature,
@@ -83,11 +86,9 @@ class SemanticAggregateFeatureProjection:
 
 
 @dataclass(frozen=True)
-class SemanticCoreFeatureAndSourceNameProjection:
+class SemanticCoreFeatureAndSourceNameProjection(MeasurementFeatureDialectFields):
     """Project a runtime feature name to its semantic core and source qualifier."""
 
-    feature_name: str
-    dialect: MeasurementDialect
     known_source_names: tuple[str, ...] = ()
 
     def project(self) -> tuple[str, str | None]:

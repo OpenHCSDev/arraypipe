@@ -255,3 +255,12 @@ class MeasurementObjectRowIdentity(str, Enum):
     @property
     def is_row_ordinal(self) -> bool:
         return self is MeasurementObjectRowIdentity.ROW_ORDINAL
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeclaredObjectMeasurementDomainFields:
+    """Shared object-domain coverage flag and row identity on columnar measurement outputs."""
+
+    __slots__ = ()
+    declared_object_measurement_domain_covered: bool = False
+    object_row_identity: MeasurementObjectRowIdentity | None = None

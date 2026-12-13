@@ -6,6 +6,7 @@ from inspect import Parameter, signature as inspect_signature
 from typing import Annotated, Protocol, Self, get_type_hints
 
 from arraypipe.agent.dto.execution import ExecutionConnectionSpec
+from arraypipe.agent.dto.runtime_bootstrap_dto import HostTransportModeFields
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
 from arraypipe.mcp.control_timeout import (
     McpControlTimeoutPolicy,
@@ -57,12 +58,10 @@ _McpUiBridgeTimeoutParameter = _timeout_parameter_annotation(McpUiBridgeTimeoutP
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class McpViewerConnectionToolFields:
+class McpViewerConnectionToolFields(HostTransportModeFields):
     """Raw MCP viewer connection arguments before policy resolution."""
 
     port: int
-    host: str = "localhost"
-    transport_mode: TransportMode | None = None
     timeout_ms: int | None = None
 
     @classmethod

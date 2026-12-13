@@ -221,12 +221,19 @@ def clear_viewer_state(visualizers: list[ExecutionVisualizerABC]) -> None:
             raise RuntimeError(f"Failed to clear state for viewer on port {vis.port}.")
 
 
-@dataclass(slots=True)
-class ViewerSettlementProgressObserver:
-    """Project authoritative viewer progress into the execution event stream."""
+@dataclass
+class ProgressQueueObserverFields:
+    """Shared progress queue and execution context for background progress observers."""
 
+    __slots__ = ()
     progress_queue: ProgressQueue
     progress_context: ProgressExecutionContext
+
+
+@dataclass(slots=True)
+class ViewerSettlementProgressObserver(ProgressQueueObserverFields):
+    """Project authoritative viewer progress into the execution event stream."""
+
     viewer_port: int
     heartbeat_interval_seconds: float = DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS
     _last_progress: ViewerSettleProgress | None = field(

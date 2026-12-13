@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Any, ClassVar, Mapping, Self
 
 import numpy as np
-from arraypipe.artifacts.plans import ArtifactPlan
+from arraypipe.artifacts.plans import ArtifactPlan, ProducerStepIdentityFields
 from arraypipe.debug.debug_view_models import DebugCursorFields, DebugViewModel
 from arraypipe.payload.runtime_plane_projection import (
     DebugValueFactProvider,
@@ -107,14 +107,21 @@ class DebugArtifactNameKind:
     kind: type[ArtifactType]
 
 
+@dataclass(frozen=True, kw_only=True)
+class DebugSessionCursorFields:
+    """Shared debug session identifier and optional execution cursor."""
+
+    __slots__ = ()
+    debug_session_id: str
+    cursor: DebugCursor | None = None
+
+
 @dataclass(frozen=True)
-class DebugArtifactIdentity(DebugArtifactNameKind):
+class DebugArtifactIdentity(ProducerStepIdentityFields, DebugArtifactNameKind):
     """Stable logical identity for matching debug artifacts across replay runs."""
 
     group_keys: tuple[str | None, ...] = (None,)
     producer_step_index: str | None = None
-    producer_step_scope_id: str | None = None
-    producer_step_name: str | None = None
     settings_digest: str | None = None
 
     @classmethod

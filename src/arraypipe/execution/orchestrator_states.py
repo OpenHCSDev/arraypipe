@@ -6,15 +6,20 @@ from arraypipe.registry import KeyedAutoRegistry
 
 
 
-class OrchestratorState(KeyedAutoRegistry, registry_key="name"):
+class PrefixedNamedState(KeyedAutoRegistry):
+    """Shared base for named execution/orchestrator states carrying a status prefix."""
+
+    name: ClassVar[str]
+    status_prefix: ClassVar[str]
+
+
+class OrchestratorState(PrefixedNamedState, registry_key="name"):
     """One lifecycle state of a dataset's orchestrator.
 
     Each state is a subclass declaring what it allows; ``name`` is its spelling
     on the wire and in status text.
     """
 
-    name: ClassVar[str]
-    status_prefix: ClassVar[str]
     has_completed_initialization: ClassVar[bool] = True
     skips_initialization: ClassVar[bool] = False
     allows_execution: ClassVar[bool] = False

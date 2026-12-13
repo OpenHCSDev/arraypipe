@@ -205,13 +205,20 @@ class ViewerMeasurementCoordinates:
     )
 
 
+@dataclass(frozen=True, kw_only=True)
+class MeanMedianStatisticsFields:
+    """Shared mean and median summary statistics on viewer numeric payloads."""
+
+    __slots__ = ()
+    mean: float
+    median: float
+
+
 @dataclass(frozen=True)
-class ViewerIntensityStatistics:
+class ViewerIntensityStatistics(MeanMedianStatisticsFields):
     count: int
     minimum: float
     maximum: float
-    mean: float
-    median: float
     standard_deviation: float
     total: float
 
@@ -222,13 +229,13 @@ class ViewerIntensityStatistics:
         if not values.size or not np.isfinite(values).all():
             raise ValueError("Measurement pixels must be nonempty and finite.")
         result = cls(
-            int(values.size),
-            float(values.min()),
-            float(values.max()),
-            float(values.mean()),
-            float(np.median(values)),
-            float(values.std(ddof=0)),
-            float(values.sum()),
+            count=int(values.size),
+            minimum=float(values.min()),
+            maximum=float(values.max()),
+            mean=float(values.mean()),
+            median=float(np.median(values)),
+            standard_deviation=float(values.std(ddof=0)),
+            total=float(values.sum()),
         )
         if not all(
             isfinite(v) for v in (result.mean, result.standard_deviation, result.total)

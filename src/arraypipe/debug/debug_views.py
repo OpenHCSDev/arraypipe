@@ -93,10 +93,18 @@ class PreviewArtifactsDebugViewSection(TableDebugViewSectionDeclaration):
         return artifact_refs_snapshot_table(snapshot.preview_refs)
 
 
-class InvocationParametersDebugViewSection(TableDebugViewSectionDeclaration):
+class InvocationParametersDebugViewIdentity:
+    """Shared identity and empty-subject copy for invocation parameter debug views."""
+
     name = "invocation_parameters"
-    title_words = ("Invocation", "Parameters")
     empty_subject = "invocation parameters"
+
+
+class InvocationParametersDebugViewSection(
+    InvocationParametersDebugViewIdentity,
+    TableDebugViewSectionDeclaration,
+):
+    title_words = ("Invocation", "Parameters")
 
     @classmethod
     def table_for_snapshot(cls, snapshot: DebugSnapshot) -> DebugViewTable | None:
@@ -195,12 +203,11 @@ class ArtifactRefsDebugViewTable(
 
 
 class InvocationParametersDebugViewTable(
+    InvocationParametersDebugViewIdentity,
     AvailableEmptyTable,
     DebugViewTableProjectionDeclarationBase,
 ):
-    name = "invocation_parameters"
     value_type = DebugInvocationParameter
-    empty_subject = "invocation parameters"
 
 
 class RuntimeValueRecordsDebugViewTable(

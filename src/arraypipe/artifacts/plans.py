@@ -581,8 +581,22 @@ class ArtifactOutputPublishing:
         )
 
 
+@dataclass(frozen=True, kw_only=True)
+class ProducerStepIdentityFields:
+    """Shared producer step scope and display name carried by output and debug artifacts."""
+
+    __slots__ = ()
+    producer_step_scope_id: str | None = None
+    producer_step_name: str | None = None
+
+
 @dataclass(frozen=True)
-class ArtifactOutputPlan(ArtifactPlan, ArtifactOutputPublishing, OutputTarget):
+class ArtifactOutputPlan(
+    ProducerStepIdentityFields,
+    ArtifactPlan,
+    ArtifactOutputPublishing,
+    OutputTarget,
+):
     """Compiled storage plan for one produced artifact."""
 
     plan_role: ClassVar[str] = "output"
@@ -602,8 +616,6 @@ class ArtifactOutputPlan(ArtifactPlan, ArtifactOutputPublishing, OutputTarget):
         tuple[ArtifactSpecRef, ...],
     ] = field(default_factory=dict)
     producer_step_index: int | str | None = None
-    producer_step_scope_id: str | None = None
-    producer_step_name: str | None = None
 
     def __post_init__(self) -> None:
         super().__post_init__()

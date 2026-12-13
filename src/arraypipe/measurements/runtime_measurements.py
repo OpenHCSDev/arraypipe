@@ -6,7 +6,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from arraypipe.artifacts.payloads import NamedArtifactPayload
+from arraypipe.artifacts.payloads import (
+    NamedArtifactPayload,
+    NamedSourceImageArtifactFields,
+)
 from arraypipe.axes.alias_property import AliasProperty
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
@@ -63,6 +66,7 @@ class DelegatedObjectMeasurementDomainMixin:
 
 @dataclass(kw_only=True)
 class MeasurementTable(
+    NamedSourceImageArtifactFields,
     SourceImageProvenanceFields,
     NamedArtifactPayload,
     DelegatedObjectMeasurementDomainMixin,
@@ -70,9 +74,7 @@ class MeasurementTable(
 ):
     """Native OpenHCS measurement table value."""
 
-    name: str
     rows: ColumnarRows
-    source_image_name: str | None = None
     subject: MeasurementSubject
     measurement_feature_owner: type[RuntimeMeasurementFeatureOwner] | None = None
 

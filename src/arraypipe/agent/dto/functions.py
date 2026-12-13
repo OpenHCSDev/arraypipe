@@ -204,11 +204,18 @@ class FunctionCatalogEntry(FunctionIdentity, ImportPathRef):
         )
 
 
-@dataclass(frozen=True, slots=True)
-class FunctionDetail:
-    schema_version: str
+@dataclass(frozen=True, kw_only=True)
+class FunctionCatalogEntryParametersFields:
+    """Shared catalog entry and declared parameter tuple on function detail projections."""
+
+    __slots__ = ()
     entry: FunctionCatalogEntry
     parameters: tuple[FunctionParameterSpec, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FunctionDetail(FunctionCatalogEntryParametersFields):
+    schema_version: str
     doc: str | None
     runtime_contract: FunctionRuntimeContractSummary | None = None
     doc_truncated: bool = False

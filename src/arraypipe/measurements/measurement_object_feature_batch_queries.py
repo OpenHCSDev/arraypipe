@@ -3,14 +3,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from arraypipe.measurements.measurement_dialect import (
-    EXECUTING_MEASUREMENT_DIALECT,
-    MeasurementDialectLike,
-    resolve_measurement_dialect,
-)
+from arraypipe.measurements.measurement_dialect import resolve_measurement_dialect
 from arraypipe.measurements.measurement_feature_queries import (
     ColumnarMeasurementTableSchema,
     MeasurementAxisValueProjection,
+    MeasurementDialectFeatureQueryFields,
     MeasurementFeatureQuery,
     MeasurementFeatureValueIndex,
     MeasurementValueIndexResult,
@@ -29,14 +26,10 @@ MeasurementValueIndexesByObject = Mapping[str, MeasurementValueIndexResult]
 
 
 @dataclass(frozen=True)
-class MeasurementObjectFeatureVectorBatchQuery:
+class MeasurementObjectFeatureVectorBatchQuery(MeasurementDialectFeatureQueryFields):
     """Query multiple object-domain vectors for one measurement feature."""
 
-    feature_name: str
     object_names: tuple[str, ...]
-    dialect: MeasurementDialectLike = (
-        EXECUTING_MEASUREMENT_DIALECT
-    )
 
     def __post_init__(self) -> None:
         if not self.feature_name:

@@ -99,15 +99,22 @@ class SourceAndInstallationChanged(McpProcessRecoveryReason):
     name = "source_and_installation_changed"
 
 
-@dataclass(frozen=True, slots=True)
-class McpInstallationPointerSnapshot:
+@dataclass(frozen=True, kw_only=True)
+class McpFileMtimeSnapshot:
+    """Shared path existence and mtime_ns snapshot for MCP reload checks."""
+
+    __slots__ = ()
+    exists: bool
+    mtime_ns: int | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpInstallationPointerSnapshot(McpFileMtimeSnapshot):
     """Identity of the installer-owned current-environment pointer."""
 
-    exists: bool
     kind: str | None
     device: int | None
     inode: int | None
-    mtime_ns: int | None
     size: int | None
     content_sha256: str | None
 

@@ -26,12 +26,18 @@ class CallableContractRuntimeCache(IdentityBoundProcessCache):
     resolution_lock = Lock()
 
 
-@dataclass(frozen=True, slots=True)
-class CallableImportIdentity:
-    """Stable top-level import identity for one callable declaration."""
+@dataclass(frozen=True)
+class CallableImportIdentityFields:
+    """Shared top-level module and function name fields for callable import specs."""
 
+    __slots__ = ()
     module_name: str
     function_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class CallableImportIdentity(CallableImportIdentityFields):
+    """Stable top-level import identity for one callable declaration."""
 
     def __post_init__(self) -> None:
         for field_name, value in tuple((field.name, getattr(self, field.name)) for field in dataclasses.fields(CallableImportIdentity)):

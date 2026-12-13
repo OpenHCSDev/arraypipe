@@ -81,13 +81,23 @@ class RuntimeServerScanResult(ExecutionConnectionFields):
     servers: tuple[RuntimeServerInfo, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeServerScanRequest(FromCliFieldsAgentCliRequest):
+@dataclass(frozen=True, kw_only=True)
+class HostTransportModeFields:
+    """Shared host and optional ZMQ transport mode defaults on connection requests."""
+
+    __slots__ = ()
+    host: str = "localhost"
+    transport_mode: TransportMode | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeServerScanRequest(
+    HostTransportModeFields,
+    FromCliFieldsAgentCliRequest,
+):
     """Scan candidate ports for running execution servers."""
 
     ports: tuple[int, ...] | None = None
-    host: str = "localhost"
-    transport_mode: TransportMode | None = None
     timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.server_scan_timeout_ms
 
     def __post_init__(self) -> None:

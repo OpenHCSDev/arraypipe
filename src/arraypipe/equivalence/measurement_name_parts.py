@@ -22,11 +22,17 @@ _MEASUREMENT_AGGREGATE_PREFIXES = frozenset({MeasurementStatistic.MEAN.value})
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementNamePartsProjection:
-    """Dialect-aware semantic projection for runtime measurement feature parts."""
+class DialectPartsProjectionFields:
+    """Shared normalized feature-name parts and measurement dialect."""
 
     parts: tuple[str, ...]
     dialect: MeasurementDialect
+
+
+@dataclass(frozen=True)
+class RuntimeMeasurementNamePartsProjection(DialectPartsProjectionFields):
+    """Dialect-aware semantic projection for runtime measurement feature parts."""
+
     known_source_names: tuple[str, ...] = ()
 
     @classmethod

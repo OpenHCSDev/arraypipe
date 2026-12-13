@@ -13,8 +13,8 @@ from arraypipe.execution.orchestrator_states import (
     OrchestratorExecFailed,
     OrchestratorReady,
     OrchestratorState,
+    PrefixedNamedState,
 )
-from arraypipe.registry import KeyedAutoRegistry
 from zmqruntime.messages import MessageFields
 
 
@@ -144,7 +144,7 @@ class ExecutionCompletionPayload:
         )
 
 
-class TerminalExecutionStatus(KeyedAutoRegistry, registry_key="name"):
+class TerminalExecutionStatus(PrefixedNamedState, registry_key="name"):
     """Terminal workflow status shared by UI, MCP, and dev-client polling.
 
     Each status is a subclass; ``name`` is its spelling on the wire, and
@@ -152,9 +152,6 @@ class TerminalExecutionStatus(KeyedAutoRegistry, registry_key="name"):
     """
 
     __registry__: ClassVar[dict[str, type[TerminalExecutionStatus]]]
-    name: ClassVar[str]
-
-    status_prefix: ClassVar[str]
 
     counts_as_failed: ClassVar[bool]
     orchestrator_state: ClassVar[type[OrchestratorState]]

@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from arraypipe.agent.dto.function_parameter_dto import FunctionParameterSpec
-from arraypipe.agent.dto.functions import FunctionCatalogEntry
+from arraypipe.agent.dto.functions import (
+    FunctionCatalogEntry,
+    FunctionCatalogEntryParametersFields,
+)
 from arraypipe.agent.services.parameter_documentation_policy import (
     PARAMETER_DOCUMENTATION_POLICY,
     SummaryView,
@@ -305,13 +308,11 @@ class CatalogSearchCandidate(CatalogRankedScore):
         )
 
 
-@dataclass(frozen=True, slots=True)
-class CatalogSearchProjection:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CatalogSearchProjection(FunctionCatalogEntryParametersFields):
     """Reusable search projection derived from one registry metadata mapping."""
 
     metadata: FunctionMetadata
-    entry: FunctionCatalogEntry
-    parameters: tuple[FunctionParameterSpec, ...]
     compact_entry: FunctionCatalogEntry
 
 

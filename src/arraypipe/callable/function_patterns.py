@@ -38,19 +38,18 @@ from arraypipe.payload.runtime_plane_projection import (
 )
 from arraypipe.payload.runtime_slice_memory import uses_accelerator
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
+from arraypipe.progress.types import AxisStepFieldsMixin
 
 
 
 
 @dataclass(frozen=True, kw_only=True)
-class StepIndexStepNameMixin:
+class StepIndexStepNameMixin(AxisStepFieldsMixin):
     """Shared step_index, step_name, axis_id declarations."""
 
     __slots__ = ()
 
     step_index: int
-    step_name: str
-    axis_id: str
 
 
 @dataclass(frozen=True)

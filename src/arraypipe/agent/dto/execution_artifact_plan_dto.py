@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from arraypipe.artifacts.plans import SourceStepReferenceMixin
 from arraypipe.callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
+from arraypipe.source.workspace_path_lookup import VirtualPathFieldsMixin
 from python_introspect import JsonObject
 
 from formbridge.contracts import AgentResultEnvelope
@@ -106,12 +107,10 @@ class CompiledStepPlanSummary(StepIndexStepNameMixin):
     truncated_artifact_output_count: int = 0
 
 
-@dataclass(frozen=True, slots=True)
-class SourceWorkspaceFileRecord:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SourceWorkspaceFileRecord(VirtualPathFieldsMixin):
     """One source item exposed through the compiled virtual workspace."""
 
-    virtual_path: str
-    full_virtual_path: str
     source_path: str | None = None
     source_metadata: JsonObject = field(default_factory=dict)
 

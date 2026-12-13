@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-import csv
-import io
 from collections.abc import Mapping, Sequence
 from dataclasses import is_dataclass
 
 import pandas as pd
-from arraypipe.materialization.csv_outputs import _csv_header, _render_csv_rows
+from arraypipe.materialization.csv_outputs import (
+    _csv_header,
+    _render_csv_rows,
+    _render_csv_table,
+)
 from arraypipe.materialization.options import CsvOptions
 from arraypipe.materialization.outputs import (
     MaterializationValue,
@@ -92,14 +94,11 @@ def _render_csv_object_rows(
     rows: Sequence,
     fieldnames: Sequence[str],
 ) -> str:
-    output = io.StringIO()
     ordered_fieldnames = tuple(fieldnames)
-    writer = csv.writer(output)
-    writer.writerow(_csv_header(ordered_fieldnames))
-    writer.writerows(
-        CsvObjectRowAuthority.values(row, ordered_fieldnames) for row in rows
+    return _render_csv_table(
+        ordered_fieldnames,
+        (CsvObjectRowAuthority.values(row, ordered_fieldnames) for row in rows),
     )
-    return output.getvalue()
 
 
 class CsvObjectRowAuthority:

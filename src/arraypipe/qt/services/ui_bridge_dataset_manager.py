@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 from dataclasses import replace
 from typing import ClassVar
 
 from formbridge.bridge.contracts import (
     UiActionProviderIdentity,
-    UiBridgeSnapshotProviderABC,
     UiOwnedStateSurfaceDeclaration,
-    UiStateSurfaceProviderABC,
     UiStateSurfaceProviderIdentity,
     state_surface_declaration_for_identity,
     state_surface_ids_for_action,
@@ -20,21 +17,14 @@ from formbridge.bridge.dto import (
     UiLiveOverviewMetric,
     UiLiveOverviewSection,
     UiLiveOverviewSeverity,
-    UiStateSurfaceDocument,
-    UiStateSurfaceRequest,
-    UiStateSurfaceSummary,
 )
 from formbridge.bridge.registry import (
     UiBridgeProviderSetABC,
     UiBridgeRegistrationContext,
 )
-from formbridge.contracts import AgentError
 from formbridge.selection import AllItems, SelectionScope
-from objectstate.object_state import ObjectStateRegistry
 from pyqt_reactive.services.scope_color_service import ScopeColorService
-from python_introspect import to_jsonable
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.session import DatasetRowState
 from arraypipe.agent.dto.ui_bridge import UiDatasetListState
 from arraypipe.authoring.session.views import DatasetListView
@@ -49,7 +39,6 @@ from arraypipe.qt.services.ui_agent_bridge import (
 )
 from arraypipe.qt.services.ui_bridge_dataset_orchestrator_document import (
     DatasetManagerOrchestratorCodeDocumentProvider,
-    bind_snapshot_backed_provider,
 )
 from arraypipe.qt.services.ui_bridge_live_measurements import (
     LiveMeasurementsStateSurfaceProvider,
@@ -57,15 +46,10 @@ from arraypipe.qt.services.ui_bridge_live_measurements import (
 from arraypipe.qt.services.ui_bridge_session_actions import (
     SessionOperationActionProvider,
 )
-from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
-
-UI_STATE_PROJECTION_ERRORS: tuple[type[Exception], ...] = (
-    OSError,
-    LookupError,
-    ValueError,
-    TypeError,
-    RuntimeError,
+from arraypipe.qt.services.ui_bridge_state_surface import (
+    SelectionScopedUiStateSurfaceProvider,
 )
+from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 
 
 def dataset_manager_state_declaration(
@@ -95,9 +79,11 @@ def dataset_manager_action_provider_identity(
     )
 
 
-class DatasetManagerStateSurfaceProvider(UiStateSurfaceProviderABC):
+class DatasetManagerStateSurfaceProvider(SelectionScopedUiStateSurfaceProvider):
     """Pollable DatasetManager state provider backed by the shared UI projection."""
 
+    state_label: ClassVar[str] = "DatasetManager state"
+    state_class: ClassVar[type[UiDatasetListState]] = UiDatasetListState
     widget_class: ClassVar[type[ArrayPipeDatasetManagerWidget]] = (
         ArrayPipeDatasetManagerWidget
     )
@@ -107,23 +93,17 @@ class DatasetManagerStateSurfaceProvider(UiStateSurfaceProviderABC):
         dataset_manager_state_identity(ArrayPipeDatasetManagerWidget)
     )
 
-    def __init__(
-        self,
-        manager: ArrayPipeDatasetManagerWidget,
-        *,
-        snapshot_provider: UiBridgeSnapshotProviderABC,
-    ) -> None:
-        bind_snapshot_backed_provider(
-            self,
-            manager,
-            snapshot_provider=snapshot_provider,
-        )
-
     @classmethod
     def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration:
         return dataset_manager_state_declaration(cls.widget_class)
 
-    def _project(self, selection_mode: str) -> UiDatasetListState:
+    def _summary_counts(self) -> tuple[int, int]:
+        return (
+            len(self._manager.get_selected_items()),
+            len(self._manager.datasets),
+        )
+
+    def _project_state(self, selection_mode: str) -> UiDatasetListState:
         """The session's dataset list view, with the GUI's scope accents."""
         view = DatasetListView.state_of(self._manager.session)
         rows = tuple(
@@ -137,49 +117,15 @@ class DatasetManagerStateSurfaceProvider(UiStateSurfaceProviderABC):
             for row in view.rows
             if SelectionScope.named(selection_mode).keeps(row.selected)
         )
-        return UiDatasetListState(
-            schema_version=SCHEMA_VERSION,
-            summary=self.summary(),
+        return self._build_state(
             selection_mode=selection_mode,
             rows=rows,
             selected_scope_ids=view.selected_scope_ids,
             manager_execution_state=view.execution_state,
-            object_state_token=ObjectStateRegistry.get_token(),
         )
-
-    def summary(self) -> UiStateSurfaceSummary:
-        return UiStateSurfaceSummary(
-            schema_version=SCHEMA_VERSION,
-            identity=self.identity.as_surface_identity(),
-            title=self.identity.title,
-            widget_id=self.identity.widget_id,
-            readable=True,
-            supported_selection_modes=("selected", "all"),
-            current_selection_count=len(self._manager.get_selected_items()),
-            total_scope_count=len(self._manager.datasets),
-        )
-
-    def read(self, request: UiStateSurfaceRequest) -> UiStateSurfaceDocument:
-        selection_mode = request.resolved_selection_mode(AllItems)
-        try:
-            state = self._project(selection_mode)
-        except UI_STATE_PROJECTION_ERRORS as exc:
-            return self._state_error(
-                request,
-                (AgentError.from_exception("ui_state_surface_read_failed", exc),),
-            )
-
-        revision_token = self._revision_token(state)
-        state = replace(
-            state,
-            current_revision_token=revision_token,
-            current_snapshot=self._snapshot_provider.current_snapshot(),
-            unchanged=request.base_revision_token == revision_token,
-        )
-        return self._document_from_state(state)
 
     def overview_sections(self) -> tuple[UiLiveOverviewSection, ...]:
-        state = self._project(AllItems.name)
+        state = self._project_state(AllItems.name)
         rows = state.rows
         return (
             UiLiveOverviewSection(
@@ -248,62 +194,19 @@ class DatasetManagerStateSurfaceProvider(UiStateSurfaceProviderABC):
             return UiLiveOverviewSeverity.WARNING
         return UiLiveOverviewSeverity.INFO
 
-    def _state_error(
+    def _revision_parts(
         self,
-        request: UiStateSurfaceRequest,
-        errors: tuple[AgentError, ...],
-    ) -> UiStateSurfaceDocument:
-        selection_mode = request.resolved_selection_mode(AllItems)
-        state = UiDatasetListState(
-            schema_version=SCHEMA_VERSION,
-            summary=self.summary(),
-            selection_mode=selection_mode,
-            selected_scope_ids=(),
-            object_state_token=ObjectStateRegistry.get_token(),
-            manager_execution_state="unknown",
-            rows=(),
-            current_revision_token=self._snapshot_provider.revision_token(
-                self.identity.revision_key
-            ),
-            current_snapshot=self._snapshot_provider.current_snapshot(),
-            errors=errors,
-        )
-        return self._document_from_state(state)
-
-    @classmethod
-    def _document_from_state(cls, state: UiDatasetListState) -> UiStateSurfaceDocument:
-        payload = to_jsonable(state)
-        if not isinstance(payload, dict):
-            raise TypeError(
-                "DatasetManager state payload did not serialize to an object."
-            )
-        return UiStateSurfaceDocument(
-            schema_version=state.schema_version,
-            summary=state.summary,
-            payload_schema=cls._state_declaration().payload_schema,
-            payload=payload,
-            current_revision_token=state.current_revision_token,
-            current_snapshot=state.current_snapshot,
-            selection_mode=state.selection_mode,
-            selected_scope_ids=state.selected_scope_ids,
-            unchanged=state.unchanged,
-            warnings=state.warnings,
-            errors=state.errors,
-        )
-
-    def _revision_token(self, state: UiDatasetListState) -> str:
+        state: UiDatasetListState,
+        selection_mode: str,
+    ) -> tuple[object, ...]:
+        del selection_mode
         row_parts = tuple(self._row_revision_part(row) for row in state.rows)
-        parts = (
-            self.identity.revision_key,
-            str(state.object_state_token),
-            self._snapshot_provider.current_branch_head_snapshot_id(),
-            str(ObjectStateRegistry.get_current_snapshot_index()),
+        return (
             state.selection_mode,
             state.manager_execution_state,
             state.selected_scope_ids,
             row_parts,
         )
-        return hashlib.sha256(repr(parts).encode("utf-8")).hexdigest()
 
     @staticmethod
     def _row_revision_part(row: DatasetRowState) -> tuple:

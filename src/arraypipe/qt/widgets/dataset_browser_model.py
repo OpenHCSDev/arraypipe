@@ -243,7 +243,7 @@ class OrchestratorDataset(BrowsedDataset):
         return StreamingService(
             filemanager=self.orchestrator.filemanager,
             source_handler=self.orchestrator.source_handler,
-            plate_path=self.orchestrator.dataset_root,
+            dataset_path=self.orchestrator.dataset_root,
             transport_config=self.orchestrator.transport_config,
         )
 

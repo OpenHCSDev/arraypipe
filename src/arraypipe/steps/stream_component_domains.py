@@ -119,8 +119,8 @@ class StreamMetadataRootAuthority:
         source: ViewerStreamSourceIdentity,
     ) -> StreamMetadataRootAuthority:
         roots = ()
-        if source.plate_path is not None:
-            roots = (Path(source.plate_path),)
+        if source.dataset_root is not None:
+            roots = (Path(source.dataset_root),)
         return cls(
             source=source,
             candidate_roots=roots,

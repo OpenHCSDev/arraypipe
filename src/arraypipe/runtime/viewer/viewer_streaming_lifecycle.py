@@ -117,6 +117,28 @@ class ViewerStreamingResult:
     streamed_paths: tuple[str, ...]
     messages: tuple[str, ...] = ()
 
+    @classmethod
+    def for_request(
+        cls,
+        request: ViewerStreamingContext,
+        *,
+        payload_kind: str,
+        requested_count: int,
+        streamed_paths: tuple[str, ...],
+        messages: tuple[str, ...] = (),
+    ) -> ViewerStreamingResult:
+        """Build a streaming result from its request context and streamed paths."""
+        return cls(
+            viewer_type=request.config.viewer_family.viewer_type(),
+            port=request.viewer.port,
+            display_name=request.config.viewer_family.display_name,
+            payload_kind=payload_kind,
+            requested_count=requested_count,
+            streamed_count=len(streamed_paths),
+            streamed_paths=streamed_paths,
+            messages=messages,
+        )
+
 
 class StreamingViewerLifecycle(StreamingVisualizerProvider):
     """Shared lifecycle entrypoint for manual and orchestrated viewer streaming."""

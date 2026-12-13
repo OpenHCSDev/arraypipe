@@ -103,3 +103,17 @@ class GlobalConfigWindowIdentity(UiStableWindowIdentityDeclaration):
     @classmethod
     def require_title(cls) -> str:
         return f"Configure {Application.active().display_name}"
+
+
+class AboutApplicationWindowIdentity(UiStableWindowIdentityDeclaration):
+    """Stable identity for the active ArrayPipe application's About window."""
+
+    value = "about_application"
+
+    @classmethod
+    def has_title(cls) -> bool:
+        return True
+
+    @classmethod
+    def require_title(cls) -> str:
+        return f"About {Application.active().display_name}"

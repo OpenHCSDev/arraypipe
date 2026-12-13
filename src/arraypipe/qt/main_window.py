@@ -11,7 +11,10 @@ from types import FunctionType
 from typing import ClassVar
 
 from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
-from formbridge.bridge.identities import UiLiveOverviewStateSurfaceIdentityDeclaration
+from formbridge.bridge.identities import (
+    UiLiveOverviewStateSurfaceIdentityDeclaration,
+    UiStableWindowIdentityDeclaration,
+)
 from formbridge.bridge.server import UiBridgeControlServer
 from formbridge.contracts import AgentError
 from formbridge.selection import AllItems, SelectedItems
@@ -52,11 +55,15 @@ from arraypipe.agent.services.endpoint_function_catalog_service import (
 )
 from arraypipe.application import Application
 from arraypipe.authoring.session.operations.application import (
+    CheckForUpdates,
     ExitApplication,
     RestartApplication,
 )
 from arraypipe.authoring.ui_identities import (
+    AboutApplicationWindowIdentity,
     DatasetListWidgetIdentity,
+    KnowledgeBaseWindowIdentity,
+    LogViewerWindowIdentity,
     MainWindowWidgetIdentity,
     PipelineEditorWidgetIdentity,
     SystemMonitorWindowIdentity,
@@ -70,6 +77,15 @@ from arraypipe.config.pipeline_config import (
     get_all_streaming_ports,
 )
 from arraypipe.desktop.restart import DesktopSessionRestart
+from arraypipe.desktop.update import (
+    DesktopUpdate,
+    DesktopUpdateCheckFailure,
+    DesktopUpdateCheckResult,
+    DesktopUpdateDialogPresenter,
+    DesktopUpdateService,
+    ExplicitUpdateCheck,
+    StartupUpdateCheck,
+)
 from arraypipe.desktop.zmq_version_restart import (
     ZMQVersionRestartDialogPresenter,
     ZMQVersionRestartWorkflow,
@@ -94,20 +110,29 @@ from arraypipe.qt.services.main_window_workflows import (
     MainWindowEmbeddedWidgets,
     MainWindowLifecycleWorkflow,
     MainWindowPipelineActions,
+    MainWindowSpecDefinition,
     MainWindowUiBridgeLifecycle,
 )
 from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
 from arraypipe.qt.services.ui_bridge_composition_root import (
     ArrayPipeUiBridgeCompositionRoot,
 )
-from arraypipe.qt.services.window_config import WindowSpec
+from arraypipe.qt.services.window_config import StartupWindowPresentation, WindowSpec
 from arraypipe.qt.session_rendering import GuiRenderer, OperationPresenter, QtSessionEventRelay
 from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from arraypipe.qt.widgets.pipeline_editor import PipelineEditorWidget
 from arraypipe.qt.widgets.shared.zmq_server_manager import ZMQServerManagerWidget
+from arraypipe.qt.windows.about_window import AboutApplicationWindow
 from arraypipe.qt.windows.dual_editor_window import (
     select_step_editor_tab_after_time_travel,
     step_function_scope,
+)
+from arraypipe.qt.windows.help_window import HelpWindow
+from arraypipe.qt.windows.managed_windows import (
+    DatasetManagerWindow,
+    LogViewerWindowWrapper,
+    PipelineEditorWindow,
+    ZMQServerManagerWindow,
 )
 from arraypipe.session.datasets import DATASET_LIST_SCOPE_ID
 from arraypipe.session.session import Session
@@ -175,6 +200,12 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     """
 
     dataset_manager_class: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
+    dataset_manager_window_class: ClassVar[type[QDialog]] = DatasetManagerWindow
+    zmq_server_manager_window_class: ClassVar[type[QDialog]] = ZMQServerManagerWindow
+    about_window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]] = (
+        AboutApplicationWindowIdentity
+    )
+    about_window_class: ClassVar[type[QDialog]] = AboutApplicationWindow
     ui_config_type: ClassVar[type[BaseUIConfig]] = BaseUIConfig
     shortcut_config_type: ClassVar[type[BaseShortcutConfig]] = BaseShortcutConfig
     session_class: ClassVar[type[Session]] = Session
@@ -221,6 +252,14 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         self.zmq_version_restart_presenter = ZMQVersionRestartDialogPresenter(
             main_window_services,
         )
+        self.desktop_update_service = DesktopUpdateService(self)
+        self.desktop_update_presenter = DesktopUpdateDialogPresenter(
+            main_window_services,
+        )
+        self.desktop_update_service.check_completed.connect(
+            self._on_update_check_completed
+        )
+        self.desktop_update_service.check_failed.connect(self._on_update_check_failed)
         self._init_domain_services(main_window_services)
 
         self.session = self._create_session(main_window_services)
@@ -290,9 +329,50 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     def _init_post_status_bar_workflows(self) -> None:
         """Optional hook for workflows initialized after status bar creation."""
 
+    def _default_window_spec_definitions(self) -> tuple[MainWindowSpecDefinition, ...]:
+        """Standard ArrayPipe WindowManager-managed window definitions."""
+        return (
+            MainWindowSpecDefinition(
+                identity=DatasetListWidgetIdentity,
+                window_class=self.dataset_manager_window_class,
+                initialize_on_startup=True,
+            ),
+            MainWindowSpecDefinition(
+                identity=PipelineEditorWidgetIdentity,
+                window_class=PipelineEditorWindow,
+            ),
+            MainWindowSpecDefinition(
+                identity=LogViewerWindowIdentity,
+                window_class=LogViewerWindowWrapper,
+                initialize_on_startup=True,
+                startup_presentation=StartupWindowPresentation.HIDE,
+            ),
+            MainWindowSpecDefinition(
+                identity=ZmqServerManagerWindowIdentity,
+                window_class=self.zmq_server_manager_window_class,
+            ),
+            MainWindowSpecDefinition(
+                identity=KnowledgeBaseWindowIdentity,
+                window_class=HelpWindow,
+            ),
+            MainWindowSpecDefinition(
+                identity=self.about_window_identity,
+                window_class=self.about_window_class,
+            ),
+        )
+
+    def _extra_window_spec_definitions(self) -> tuple[MainWindowSpecDefinition, ...]:
+        """Optional hook for domain-specific floating child window definitions."""
+        return ()
+
     def _get_window_specs(self) -> dict[str, WindowSpec]:
         """Return declarative WindowManager specs for floating child windows."""
-        return {}
+        definitions = (
+            *self._default_window_spec_definitions(),
+            *self._extra_window_spec_definitions(),
+        )
+        specs = tuple(definition.build() for definition in definitions)
+        return {spec.window_id: spec for spec in specs}
 
     def _register_window_handlers(self) -> None:
         """Optional hook to register application ScopeWindowRegistry handlers."""
@@ -382,6 +462,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             self._prepare_execution_services
         )
         self._start_ui_bridge_if_enabled()
+        self._check_for_updates_on_startup()
         self._start_domain_background_services()
         logger.info("Background service initialization started")
 
@@ -739,6 +820,29 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         self._populate_tools_menu_extras(tools_menu)
 
         help_menu = menubar.addMenu("&Help")
+        help_action = QAction("&Knowledge Base", self)
+        help_action.triggered.connect(self.show_help)
+        help_menu.addAction(help_action)
+        self.shortcut_lifecycle.bind_menu_action(
+            lambda config: config.show_help,
+            help_action,
+        )
+
+        help_menu.addSeparator()
+
+        self.check_for_updates_action = QAction("Check for &Updates…", self)
+        self.check_for_updates_action.triggered.connect(self.check_for_updates)
+        self.check_for_updates_action.setEnabled(
+            self.desktop_update_service.is_configured
+        )
+        help_menu.addAction(self.check_for_updates_action)
+
+        help_menu.addSeparator()
+
+        about_action = QAction(f"&About {Application.active().display_name}", self)
+        about_action.triggered.connect(self.show_about)
+        help_menu.addAction(about_action)
+
         self._populate_help_menu_extras(help_menu)
 
     def setup_status_bar(self) -> None:
@@ -1021,6 +1125,64 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         """Restart through the session/history-preserving desktop lifecycle."""
         DesktopSessionRestart.request(self)
 
+    def show_help(self) -> None:
+        """Open the source-backed application knowledge browser."""
+        self.show_window(
+            KnowledgeBaseWindowIdentity.require_value(),
+            hide_if_startup=False,
+        )
+
+    def show_about(self) -> None:
+        """Open the package-owned application identity and version window."""
+        self.show_window(
+            self.about_window_identity.require_value(),
+            hide_if_startup=False,
+        )
+
+    def check_for_updates(self) -> None:
+        """Start an explicit, asynchronous stable-release check."""
+        if not self.desktop_update_service.check_for_updates(ExplicitUpdateCheck):
+            return
+        self.check_for_updates_action.setEnabled(False)
+        self.status_message.emit(
+            f"Checking for {Application.active().display_name} updates…"
+        )
+
+    def _check_for_updates_on_startup(self) -> None:
+        """Start one quiet update check after the desktop UI is ready."""
+        if not self.runtime_context.ui_config.check_for_updates_on_startup:
+            return
+        if self.desktop_update_service.check_for_updates(StartupUpdateCheck):
+            self.check_for_updates_action.setEnabled(False)
+
+    def _apply_available_update(self, update: DesktopUpdate) -> None:
+        """Handle a confirmed available update; subclasses may plug in an auto-updater."""
+        self.desktop_update_service.open_update(update)
+
+    def _on_update_check_completed(
+        self,
+        result: DesktopUpdateCheckResult,
+    ) -> None:
+        self.check_for_updates_action.setEnabled(
+            self.desktop_update_service.is_configured
+        )
+        update = result.update
+        if not update.update_available:
+            result.origin.handle_on_update_check_completed(self, update)
+            return
+
+        app_name = Application.active().display_name
+        self.status_message.emit(f"{app_name} {update.latest_version} is available")
+        if not self.desktop_update_presenter.confirm_update(update):
+            return
+        self._apply_available_update(update)
+
+    def _on_update_check_failed(self, failure: DesktopUpdateCheckFailure) -> None:
+        self.check_for_updates_action.setEnabled(
+            self.desktop_update_service.is_configured
+        )
+        failure.origin.answer_quiet(failure, self, logger)
+
     def _on_create_custom_function(self) -> None:
         template = get_default_template()
         editor = CodeEditorDialog(
@@ -1050,6 +1212,30 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     def _on_manage_custom_functions(self) -> None:
         dialog = CustomFunctionManagerDialog(parent=self)
         dialog.exec()
+
+
+class CheckForUpdatesPresenter(OperationPresenter):
+    operation = CheckForUpdates
+
+    def present(self, renderer: GuiRenderer, request) -> None:
+        del request
+        renderer.main_window.check_for_updates()
+
+    def unavailable_reason(self, renderer: GuiRenderer, request) -> AgentError | None:
+        del request
+        if not renderer.main_window.desktop_update_service.is_configured:
+            app_name = Application.active().display_name
+            return AgentError(
+                code="updates_not_configured",
+                message=f"{app_name} does not configure an official release repository.",
+            )
+        if renderer.main_window.check_for_updates_action.isEnabled():
+            return None
+        app_name = Application.active().display_name
+        return AgentError(
+            code="update_check_in_progress",
+            message=f"A {app_name} update check is already in progress.",
+        )
 
 
 class RestartApplicationPresenter(OperationPresenter):

@@ -8,6 +8,20 @@ from arraypipe.application import FromActiveApplication
 from arraypipe.authoring.session.operations import RendererOperation
 
 
+class CheckForUpdates(RendererOperation):
+    operation_id = "check_for_updates"
+    label = "Check for Updates"
+    tooltip = FromActiveApplication(
+        lambda application: (
+            f"Check whether a newer {application.display_name} release is available"
+        )
+    )
+    description = (
+        "Starts an asynchronous check against the official release service."
+    )
+    side_effects = ("network_release_check",)
+
+
 class RestartApplication(RendererOperation):
     operation_id = "restart_session"
     label = FromActiveApplication(

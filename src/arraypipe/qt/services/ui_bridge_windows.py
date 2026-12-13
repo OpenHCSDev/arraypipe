@@ -16,6 +16,7 @@ from pyqt_reactive.bridge.windows import (
 
 from arraypipe.authoring.session.operations import SessionOperation
 from arraypipe.authoring.session.operations.application import (
+    CheckForUpdates,
     ExitApplication,
     RestartApplication,
 )
@@ -35,6 +36,7 @@ class MainWindowBridgeProviderSet(UiBridgeProviderSetABC):
     """Provider set for main-window generic UI projections."""
 
     application_operations: ClassVar[tuple[type[SessionOperation], ...]] = (
+        CheckForUpdates,
         RestartApplication,
         ExitApplication,
     )

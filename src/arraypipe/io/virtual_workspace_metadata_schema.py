@@ -1,19 +1,21 @@
 from __future__ import annotations
 
 import json
-from functools import cache
+from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
-from arraypipe.application import Application
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from types import MappingProxyType
-from typing import TypeAlias
+from typing import ClassVar, Generic, Self, TypeAlias, TypeVar
 
+from arraypipe.application import Application
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 from polystore.metadata_writer import MetadataConfig
 from polystore.virtual_workspace import SourcePixelRef
 
+_EntryT = TypeVar("_EntryT")
 
 
 @cache
@@ -24,18 +26,18 @@ def workspace_metadata_config() -> MetadataConfig:
 
 
 class MetadataWriteError(Exception):
-    """Raised when an OpenHCS metadata transaction fails."""
+    """Raised when a workspace metadata transaction fails."""
 
 
 def get_metadata_path(dataset_root: str | Path) -> Path:
-    """Return the canonical metadata path for one OpenHCS plate root."""
+    """Return the metadata path for one dataset root."""
 
     return workspace_metadata_config().metadata_path(dataset_root)
 
 
 @dataclass(frozen=True)
 class WorkspaceMetadataFields:
-    """Field identities declared by the OpenHCS metadata contract.
+    """Field identities declared by the workspace metadata contract.
 
     Shared keys derive from the source-projection serializer declarations so
     the persisted contract has exactly one spelling per field.
@@ -62,7 +64,7 @@ class WorkspaceMetadataFields:
         SourceProjectionMetadataSerializer.SOURCE_HANDLER_NAME_FIELD
     )
     # Per-axis collection fields derive from axis.metadata_collection_field.
-    # Collection fields owned by no axis; readers consume them from persisted plates.
+    # Collection fields owned by no axis; readers consume them from persisted datasets.
     OBJECTIVES: str = "objectives"
     DEFAULT_SUBDIRECTORY: str = "."
 
@@ -84,13 +86,13 @@ WorkspaceSubdirectoryPayload: TypeAlias = Mapping[str, JsonValue]
 
 @dataclass(frozen=True)
 class WorkspaceMetadataSubdirectories:
-    """Typed view over OpenHCS metadata subdirectory payloads."""
+    """Typed view over workspace metadata subdirectory payloads."""
 
     metadata: WorkspaceMetadataPayload
 
     @classmethod
     def from_path(cls, path: Path) -> WorkspaceMetadataSubdirectories:
-        """Load the durable projection document for completed-plate reconciliation."""
+        """Load the durable projection document for completed-dataset reconciliation."""
         if not path.is_file():
             return cls({})
         with path.open(encoding="utf-8") as stream:
@@ -122,33 +124,72 @@ class WorkspaceMetadataSubdirectories:
 
 
 @dataclass(frozen=True)
-class VirtualWorkspaceMapping:
-    """Validated virtual-workspace mapping entries for one subdirectory."""
+class VirtualWorkspaceSubdirectorySection(ABC, Generic[_EntryT]):
+    """Validated immutable key-value section decoded from a workspace subdirectory."""
 
-    entries: Mapping[str, SourcePixelRef]
+    entries: Mapping[str, _EntryT]
+
+    @classmethod
+    def empty(cls) -> Self:
+        return cls(MappingProxyType({}))
+
+    @property
+    def has_entries(self) -> bool:
+        return bool(self.entries)
+
+    @classmethod
+    @abstractmethod
+    def from_subdirectory(
+        cls,
+        subdirectory: WorkspaceSubdirectoryPayload,
+    ) -> Self:
+        """Decode this section from one virtual-workspace subdirectory payload."""
+
+
+@dataclass(frozen=True)
+class VirtualWorkspaceMappingSection(VirtualWorkspaceSubdirectorySection[_EntryT]):
+    """Subdirectory section whose payload is a single string-keyed mapping field."""
+
+    section_field: ClassVar[str]
+    section_error_message: ClassVar[str]
+
+    @classmethod
+    @abstractmethod
+    def _decode_entry(cls, value: JsonValue) -> _EntryT:
+        """Decode one raw mapping value into this section's typed entry."""
 
     @classmethod
     def from_subdirectory(
         cls,
         subdirectory: WorkspaceSubdirectoryPayload,
-    ) -> VirtualWorkspaceMapping:
-        mapping = subdirectory.get(FIELDS.WORKSPACE_MAPPING)
-        if mapping is None:
-            return cls(MappingProxyType({}))
-        if not isinstance(mapping, Mapping):
-            raise RuntimeError("virtual_workspace workspace_mapping must be a mapping.")
+    ) -> Self:
+        raw_mapping = subdirectory.get(cls.section_field)
+        if raw_mapping is None:
+            return cls.empty()
+        if not isinstance(raw_mapping, Mapping):
+            raise RuntimeError(cls.section_error_message)
         return cls(
             MappingProxyType(
                 {
-                    str(key): SourcePixelRef.from_workspace_mapping(value)
-                    for key, value in mapping.items()
+                    str(key): cls._decode_entry(value)
+                    for key, value in raw_mapping.items()
                 }
             )
         )
 
-    @property
-    def has_entries(self) -> bool:
-        return bool(self.entries)
+
+@dataclass(frozen=True)
+class VirtualWorkspaceMapping(VirtualWorkspaceMappingSection[SourcePixelRef]):
+    """Validated virtual-workspace mapping entries for one subdirectory."""
+
+    section_field: ClassVar[str] = FIELDS.WORKSPACE_MAPPING
+    section_error_message: ClassVar[str] = (
+        "virtual_workspace workspace_mapping must be a mapping."
+    )
+
+    @classmethod
+    def _decode_entry(cls, value: JsonValue) -> SourcePixelRef:
+        return SourcePixelRef.from_workspace_mapping(value)
 
     def require_source_ref(self, virtual_path: str) -> SourcePixelRef:
         source_ref = self.entries.get(virtual_path)
@@ -161,10 +202,8 @@ class VirtualWorkspaceMapping:
 
 
 @dataclass(frozen=True)
-class VirtualWorkspaceChannelLabels:
+class VirtualWorkspaceChannelLabels(VirtualWorkspaceSubdirectorySection[str]):
     """Validated colour-axis labels for one virtual-workspace subdirectory."""
-
-    entries: Mapping[str, str]
 
     @classmethod
     def from_subdirectory(

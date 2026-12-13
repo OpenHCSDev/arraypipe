@@ -12,6 +12,7 @@ from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
     JsonValue,
     MetadataWriteError,
+    VirtualWorkspaceSubdirectorySection,
     WorkspaceSubdirectoryPayload,
 )
 from arraypipe.io.virtual_workspace_source_metadata_entries import (
@@ -36,10 +37,10 @@ from python_introspect import registered_class_from_key
 
 
 @dataclass(frozen=True)
-class VirtualWorkspaceSourceProjectionEntries:
+class VirtualWorkspaceSourceProjectionEntries(
+    VirtualWorkspaceSubdirectorySection[SourceProjection]
+):
     """Validated nominal source projections keyed by canonical virtual path."""
-
-    entries: Mapping[str, SourceProjection]
 
     @property
     def is_empty(self) -> bool:
@@ -218,9 +219,9 @@ class VirtualWorkspaceSourceProjectionEntries:
         cls,
         subdirectory: WorkspaceSubdirectoryPayload,
     ) -> VirtualWorkspaceSourceProjectionEntries:
-        records = subdirectory.get("source_projection")
+        records = subdirectory.get(FIELDS.SOURCE_PROJECTION)
         if records is None:
-            return cls(MappingProxyType({}))
+            return cls.empty()
         if not isinstance(records, Sequence) or isinstance(records, str):
             raise RuntimeError("virtual_workspace source_projection must be a list.")
         entries: dict[str, SourceProjection] = {}

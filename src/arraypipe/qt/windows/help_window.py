@@ -310,12 +310,22 @@ class HelpWindow(QDialog):
             ),
         )
         self.status_label.setText(self._catalog_status(self.catalog))
-        if self.knowledge_index.count():
-            self.knowledge_index.setCurrentRow(0)
-        else:
-            self._show_message("No knowledge documents are available.")
+        self._select_first_or_message(
+            self.knowledge_index,
+            "No knowledge documents are available.",
+        )
         if self.function_catalog is not None:
             self._load_function_catalog()
+
+    def _select_first_or_message(
+        self,
+        index_widget: QListWidget,
+        empty_message: str,
+    ) -> None:
+        if index_widget.count():
+            index_widget.setCurrentRow(0)
+        else:
+            self._show_message(empty_message)
 
     def _search(self) -> None:
         query = self.search_input.text().strip()
@@ -402,10 +412,10 @@ class HelpWindow(QDialog):
             ),
         )
         if self.help_indexes.currentWidget() is self.function_index:
-            if self.function_index.count():
-                self.function_index.setCurrentRow(0)
-            else:
-                self._show_message("No registered processing functions are available.")
+            self._select_first_or_message(
+                self.function_index,
+                "No registered processing functions are available.",
+            )
 
     def _open_selected_function(
         self,

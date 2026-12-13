@@ -665,16 +665,10 @@ class Pure2DContract(ProcessingContract):
         return call.aggregate_slices(split, Pure2DSliceResultBatch.from_results(results))
 
 
-class FlexibleContract(Pure2DContract, Pure3DContract):
+class FlexibleContract(Pure2DContract):
     """Per plane when its slice-by-slice control is on, else the whole stack."""
 
     key = "flexible"
-
-    @classmethod
-    def validate_aligned_stack_slices(
-        cls, owner: str, image: AlignedImageStack
-    ) -> None:
-        del owner, image
 
     @classmethod
     def explains_probe(cls, probe: ContractProbe) -> bool:
@@ -723,10 +717,6 @@ class FlexibleContract(Pure2DContract, Pure3DContract):
         if any(bool(value) for value in semantic_controls.values()):
             return cls.execute_per_plane(call, image, kwargs)
         return cls.execute_whole_stack(call, image, kwargs)
-
-    @classmethod
-    def validate_full_stack_kwargs(cls, kwargs, owner) -> None:
-        pass
 
 
 class VolumetricToSliceContract(WholeStackInputContract):

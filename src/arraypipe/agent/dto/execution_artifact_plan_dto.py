@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from arraypipe.agent.dto.common import NamedKindFields
 from arraypipe.artifacts.plans import SourceStepReferenceMixin
 from arraypipe.callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
@@ -65,9 +66,7 @@ class ArtifactMaterializationPlanSummary:
 
 
 @dataclass(frozen=True, slots=True)
-class ArtifactStoragePlanSummary:
-    name: str
-    kind: str
+class ArtifactStoragePlanSummary(NamedKindFields):
     path: str
     group_keys: tuple[str | None, ...] = ()
     paths_by_group: tuple[JsonObject, ...] = ()

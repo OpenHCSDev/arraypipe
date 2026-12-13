@@ -151,7 +151,11 @@ class ArtifactDeclarationStepContext:
                     resolved_main_flow,
                     declared_sources.rebind(resolved_main_flow.specs),
                     tuple(
-                        ArtifactProducer(spec, source_groups, ())
+                        ArtifactProducer(
+                            spec=spec,
+                            groups=source_groups,
+                            invocation_keys=(),
+                        )
                         for spec in pipeline_input_artifacts()
                     ),
                 )

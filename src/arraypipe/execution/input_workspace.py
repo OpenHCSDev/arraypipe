@@ -9,6 +9,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+from arraypipe.agent.dto.common import ExceptionDiagnosticFields
 from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import StatusReported
@@ -18,13 +19,11 @@ from arraypipe.steps.function_step import FunctionStep
 from polystore.constants import Backend
 
 
-@dataclass(frozen=True, slots=True)
-class PipelineImportDiagnostic:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PipelineImportDiagnostic(ExceptionDiagnosticFields):
     """Non-fatal diagnostic from importing an external pipeline dialect."""
 
     pipeline_path: Path
-    exception_type: str
-    message: str
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "pipeline_path", Path(self.pipeline_path))

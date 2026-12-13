@@ -14,6 +14,7 @@ from typing import Any, ClassVar
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.payload.aligned_image_payload import compose_aligned_image_payload
+from arraypipe.util.singleton_value import TypeIdentityValue
 from metaclass_registry.caches import IdentityBoundProcessCache
 from python_introspect import RuntimeParameterDeclarationABC
 
@@ -110,7 +111,7 @@ class KeywordRuntimeParameter(RuntimeParameterDeclarationABC):
         )
 
 
-class FunctionStepExecutionScope(ABC):
+class FunctionStepExecutionScope(TypeIdentityValue, ABC):
     """Lifecycle scope of one compiled FunctionStep callable; each scope is a subclass.
 
     Scopes are frozen value objects: equal when they are the same subclass, so they
@@ -122,15 +123,6 @@ class FunctionStepExecutionScope(ABC):
     """True when the callable runs once over the whole dataset after the axis lanes."""
     produces_implicit_main_flow: ClassVar[bool]
     """True when an output-free callable implicitly transforms and returns main-flow planes."""
-
-    def __eq__(self, other: object) -> bool:
-        return type(other) is type(self)
-
-    def __hash__(self) -> int:
-        return hash(type(self))
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}()"
 
     @property
     def requires_parent_runtime_observation(self) -> bool:

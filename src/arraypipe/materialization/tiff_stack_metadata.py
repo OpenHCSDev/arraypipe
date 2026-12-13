@@ -118,9 +118,9 @@ class PreslicedTiffStackSliceMetadataPolicy(UnknownTiffStackSliceMetadataPolicy)
         request: TiffStackSliceMetadataRequest,
     ) -> tuple[ImagePayloadMetadata, ...]:
         selected_variable_components = RuntimePlaneStackAxesProjectionSelection(
-            request.variable_components,
-            request.materialization_input.items,
-            request.artifact_source_identity,
+            variable_components=request.variable_components,
+            artifact_source_identity=request.artifact_source_identity,
+            items=request.materialization_input.items,
         ).axes()
         projector = RuntimePlaneStackAxisMetadataProjection(
             tuple(

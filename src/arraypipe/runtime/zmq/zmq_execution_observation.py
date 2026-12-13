@@ -9,8 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Self
 
-from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
 from arraypipe.artifact_store.runtime_execution_validation import (
+    ObservedAxisRuntimeArtifactsFields,
     RuntimeArtifactExecutionExpectation,
     RuntimeArtifactExecutionObservation,
     runtime_artifact_execution_failures,
@@ -149,7 +149,10 @@ class ZMQRuntimeExecutionOutcomeExport(SchemaVersionOutputRootsMixin):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ZMQRuntimeExecutionObservationExport(SchemaVersionOutputRootsMixin):
+class ZMQRuntimeExecutionObservationExport(
+    ObservedAxisRuntimeArtifactsFields,
+    SchemaVersionOutputRootsMixin,
+):
     """Pickle-safe runtime observation emitted by a ZMQ server execution."""
 
     expected_schema_version: ClassVar[int] = (
@@ -158,8 +161,6 @@ class ZMQRuntimeExecutionObservationExport(SchemaVersionOutputRootsMixin):
     export_label: ClassVar[str] = "ZMQ runtime observation export"
 
     expectation: RuntimeArtifactExecutionExpectation
-    records_by_axis: Mapping[str, tuple[StoredRuntimeValue, ...]]
-    exports: RuntimeExportObservation
     execution_success_by_axis: Mapping[str, bool]
     source_image_set_identity_policy: SourceImageSetIdentityPolicy = field(
         default_factory=SourceImageSetIdentityPolicy

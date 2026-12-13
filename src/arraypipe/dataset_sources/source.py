@@ -27,6 +27,7 @@ from arraypipe.io.virtual_workspace_metadata_schema import (
 from arraypipe.payload.image_extensions import LOADABLE_IMAGE_EXTENSIONS
 from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
 from arraypipe.source.source_path_identity import absolute_source_path
+from arraypipe.util.singleton_value import TypeIdentityValue
 from metaclass_registry import AutoRegisterMeta
 from objectstate.lazy_factory import replace_raw
 from polystore.exceptions import MetadataNotFoundError
@@ -771,7 +772,7 @@ class DiskOnlyDatasetSource(DatasetSource):
         return [Backend.DISK]
 
 
-class DatasetSourceChoices(AnnotationChoices):
+class DatasetSourceChoices(TypeIdentityValue, AnnotationChoices):
     """A field holding a dataset source choice."""
 
     @classmethod
@@ -783,15 +784,6 @@ class DatasetSourceChoices(AnnotationChoices):
 
     def label(self, choice: object) -> str:
         return choice.source_name  # type: ignore[attr-defined]
-
-    def __eq__(self, other: object) -> bool:
-        return type(self) is type(other)
-
-    def __hash__(self) -> int:
-        return hash(type(self))
-
-    def __repr__(self) -> str:
-        return f"{type(self).__name__}()"
 
 
 __all__ = [

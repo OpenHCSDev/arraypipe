@@ -86,17 +86,15 @@ class RuntimePlaneStackAxisMetadataProjection:
 
 
 @dataclass(frozen=True)
-class RuntimePlaneStackAxesProjectionSelection:
+class RuntimePlaneStackAxesProjectionSelection(
+    RuntimePlaneStackAxisMetadataProjection
+):
     """Select variable component axes that still need runtime-plane projection."""
 
-    variable_components: Sequence[type[Axis]]
-    items: tuple[MaterializationInputItem, ...]
-    artifact_source_identity: SourceImageIdentity | None = None
+    items: tuple[MaterializationInputItem, ...] = ()
 
     def axes(self) -> frozenset[str]:
-        ordered_axes = RuntimePlaneStackAxisMetadataProjection(
-            self.variable_components
-        ).ordered_axes()
+        ordered_axes = self.ordered_axes()
         if not ordered_axes:
             return frozenset()
         runtime_rank = self.runtime_plane_rank()
@@ -208,7 +206,4 @@ class RuntimePlaneStackAxesProjectionSelection:
         self,
         item: MaterializationInputItem,
     ) -> ImagePayloadMetadata:
-        return RuntimePlaneStackAxisMetadataProjection(
-            frozenset(),
-            self.artifact_source_identity,
-        ).metadata_with_artifact_source_identity(item.metadata)
+        return self.metadata_with_artifact_source_identity(item.metadata)

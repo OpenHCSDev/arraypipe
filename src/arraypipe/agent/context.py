@@ -29,6 +29,9 @@ from arraypipe.agent.services.function_catalog_service_base import (
     FunctionCatalogServiceABC,
 )
 from arraypipe.agent.services.knowledge_base_service import KnowledgeBaseService
+from arraypipe.agent.services.local_function_catalog_service import (
+    LocalFunctionCatalogService,
+)
 from arraypipe.agent.services.object_state_field_help_service import (
     ObjectStateFieldHelpService,
 )
@@ -191,3 +194,11 @@ class AgentContext:
             self.dataset_inspection_service,
             self.dataset_streaming_service,
         )
+
+
+class HostedAgentContext(AgentContext):
+    """Hosted MCP context backed by a self-contained in-process function catalog."""
+
+    @cached_property
+    def function_catalog(self) -> FunctionCatalogServiceABC:
+        return LocalFunctionCatalogService()

@@ -76,7 +76,7 @@ class PipelineRef:
     def for_id(cls, pipeline_id: str) -> PipelineRef:
         return cls(
             pipeline_id=pipeline_id,
-            uri=f"{Application.active().name}://pipelines/{pipeline_id}",
+            uri=Application.active().resource_uri(f"pipelines/{pipeline_id}"),
         )
 
 

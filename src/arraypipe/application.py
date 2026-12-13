@@ -109,6 +109,9 @@ class Application(ProcessDeclaration["Application"]):
     gui_module_name: ClassVar[str | None] = None
     """Python module launched with ``python -m`` when restarting the desktop GUI; defaults to ``<name>.pyqt_gui``."""
 
+    mcp_module_name: ClassVar[str | None] = None
+    """Python module launched with ``python -m`` by the MCP dev client and server restarts; defaults to ``<name>.mcp``."""
+
     agent_profile_module: ClassVar[str | None] = None
     """Module declaring the application's ``AgentProfile``; ``None`` presents the kernel's own."""
 
@@ -201,6 +204,18 @@ class Application(ProcessDeclaration["Application"]):
         return f"{cls.name}.agent-skill.v1"
 
     @classmethod
+    def uri_scheme(cls) -> str:
+        """RFC 3986 URI scheme for application resources (hyphens for underscores)."""
+
+        return cls.name.replace("_", "-")
+
+    @classmethod
+    def resource_uri(cls, path: str) -> str:
+        """Build an application resource URI under :meth:`uri_scheme`."""
+
+        return f"{cls.uri_scheme()}://{path}"
+
+    @classmethod
     def mcp_server_name(cls) -> str:
         """MCP server key registered inside local agent client configurations."""
 
@@ -210,7 +225,7 @@ class Application(ProcessDeclaration["Application"]):
     def mcp_module(cls) -> str:
         """Python module launched by the MCP dev client for this application."""
 
-        return f"{cls.name}.mcp"
+        return cls.mcp_module_name or f"{cls.name}.mcp"
 
     @classmethod
     def gui_module(cls) -> str:

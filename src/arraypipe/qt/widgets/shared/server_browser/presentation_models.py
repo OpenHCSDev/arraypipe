@@ -28,13 +28,13 @@ class ExecutionServerSummary:
 def summarize_execution_server(
     projection: ExecutionRuntimeProjection,
 ) -> ExecutionServerSummary:
-    plate_count = len(projection.by_subject_latest)
-    if plate_count == 0:
+    dataset_count = len(projection.by_subject_latest)
+    if dataset_count == 0:
         return ExecutionServerSummary(status_text="✅ Idle", info_text="")
 
     parts = projection.count_status_labels()
     status_text = ", ".join(parts) if parts else "✅ Idle"
-    info_text = f"Avg: {projection.overall_percent:.1f}% | {plate_count} plates"
+    info_text = f"Avg: {projection.overall_percent:.1f}% | {dataset_count} datasets"
     return ExecutionServerSummary(status_text=status_text, info_text=info_text)
 
 

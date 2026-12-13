@@ -209,7 +209,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         projected_metadata = self._metadata_projection(subdirectories, self.dataset_root)
         if not projected_metadata.get(FIELDS.WORKSPACE_MAPPING):
             raise ValueError(
-                f"OpenHCS selected metadata for {self.dataset_root} "
+                f"Selected workspace metadata for {self.dataset_root} "
                 "does not own one of the declared workspace mappings."
             )
         return projected_metadata
@@ -245,7 +245,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         resolved_root = self._resolve_dataset_root(self.dataset_root)
         if not self.filemanager.is_dir(str(resolved_root), Backend.DISK.value):
             raise MetadataNotFoundError(
-                f"OpenHCS dataset path is not a directory: {resolved_root}"
+                f"Dataset path is not a directory: {resolved_root}"
             )
 
         expected_file = resolved_root / self.METADATA_FILENAME
@@ -253,7 +253,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             return expected_file
 
         raise MetadataNotFoundError(
-            f"OpenHCS metadata file '{self.METADATA_FILENAME}' not found at {expected_file}"
+            f"Workspace metadata file '{self.METADATA_FILENAME}' not found at {expected_file}"
         )
 
     def get_grid_dimensions(self) -> Tuple[int, int]:
@@ -427,7 +427,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
                 continue
             if not isinstance(result_dir_name, str) or not result_dir_name:
                 raise ValueError(
-                    f"OpenHCS metadata subdirectory {subdirectory_name!r} "
+                    f"Workspace metadata subdirectory {subdirectory_name!r} "
                     "results_dir must be a non-empty string when declared."
                 )
             result_directory = AnalysisResultDirectory.from_declared_path(
@@ -512,7 +512,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         values = tuple(values_by_subdirectory.items())
         if not values:
             raise MetadataNotFoundError(
-                f"No OpenHCS metadata subdirectories found for {dataset_root}."
+                f"No workspace metadata subdirectories found for {dataset_root}."
             )
         first_value = values[0][1]
         conflicting_subdirectories = tuple(
@@ -522,7 +522,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         )
         if conflicting_subdirectories:
             raise ValueError(
-                f"OpenHCS metadata subdirectories for {dataset_root} disagree on "
+                f"Workspace metadata subdirectories for {dataset_root} disagree on "
                 f"{field_name!r}: {conflicting_subdirectories}"
             )
         return first_value
@@ -541,14 +541,14 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             observed = True
             if not isinstance(values, Mapping):
                 raise ValueError(
-                    f"OpenHCS metadata subdirectory {subdirectory_name!r} field "
+                    f"Workspace metadata subdirectory {subdirectory_name!r} field "
                     f"{field_name!r} must be a mapping in {dataset_root}."
                 )
             for key, value in values.items():
                 normalized_key = str(key)
                 if normalized_key in merged and merged[normalized_key] != value:
                     raise ValueError(
-                        f"OpenHCS metadata subdirectories for {dataset_root} "
+                        f"Workspace metadata subdirectories for {dataset_root} "
                         f"disagree on {field_name!r}[{normalized_key!r}]."
                     )
                 merged[normalized_key] = value
@@ -575,12 +575,12 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         for subdirectory_name, subdirectory_data in subdirectories.items():
             if not isinstance(subdirectory_name, str):
                 raise ValueError(
-                    "OpenHCS metadata subdirectory key must be a string: "
+                    "Workspace metadata subdirectory key must be a string: "
                     f"{subdirectory_name!r}"
                 )
             if not isinstance(subdirectory_data, Mapping):
                 raise ValueError(
-                    f"OpenHCS metadata subdirectory {subdirectory_name!r} "
+                    f"Workspace metadata subdirectory {subdirectory_name!r} "
                     "must be a mapping."
                 )
 
@@ -596,7 +596,7 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             )
             if not matches:
                 raise MetadataNotFoundError(
-                    f"No declared OpenHCS projection contains {dataset_root}."
+                    f"No declared workspace projection contains {dataset_root}."
                 )
             selected = max(matches, key=lambda name: len(Path(name).parts))
             return {selected: subdirectories[selected]}
@@ -619,11 +619,11 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             return main_subdirectories[0]
         if not main_subdirectories:
             raise MetadataNotFoundError(
-                f"Multiple OpenHCS metadata subdirectories exist for {dataset_root}, "
+                f"Multiple workspace metadata subdirectories exist for {dataset_root}, "
                 "but none is marked main."
             )
         raise ValueError(
-            f"Multiple OpenHCS metadata subdirectories are marked main for {dataset_root}: "
+            f"Multiple workspace metadata subdirectories are marked main for {dataset_root}: "
             f"{main_subdirectories}"
         )
 
@@ -634,13 +634,13 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
     ) -> tuple[str, ...]:
         if FIELDS.IMAGE_FILES not in subdirectory_data:
             raise ValueError(
-                f"OpenHCS metadata subdirectory {subdirectory_name!r} is missing "
+                f"Workspace metadata subdirectory {subdirectory_name!r} is missing "
                 f"required field {FIELDS.IMAGE_FILES!r}."
             )
         image_files = subdirectory_data[FIELDS.IMAGE_FILES]
         if not isinstance(image_files, list):
             raise ValueError(
-                f"OpenHCS metadata subdirectory {subdirectory_name!r} field "
+                f"Workspace metadata subdirectory {subdirectory_name!r} field "
                 f"{FIELDS.IMAGE_FILES!r} must be a list."
             )
         return tuple(str(image_file) for image_file in image_files)
@@ -789,7 +789,7 @@ def _workspace_metadata_from_subdirectory(
     )
     if missing_fields:
         raise ValueError(
-            f"OpenHCS metadata subdirectory {subdirectory_name!r} is missing "
+            f"Workspace metadata subdirectory {subdirectory_name!r} is missing "
             f"required fields: {missing_fields}"
         )
 
@@ -862,14 +862,14 @@ def _source_diagnostics_from_subdirectory(
     diagnostics = subdirectory_data[FIELDS.SOURCE_DIAGNOSTICS]
     if not isinstance(diagnostics, list):
         raise TypeError(
-            f"OpenHCS metadata subdirectory {subdirectory_name!r} field "
+            f"Workspace metadata subdirectory {subdirectory_name!r} field "
             f"{FIELDS.SOURCE_DIAGNOSTICS!r} must be a list."
         )
     projected: list[Dict[str, Any]] = []
     for diagnostic_index, diagnostic in enumerate(diagnostics):
         if not isinstance(diagnostic, Mapping):
             raise TypeError(
-                f"OpenHCS metadata subdirectory {subdirectory_name!r} source "
+                f"Workspace metadata subdirectory {subdirectory_name!r} source "
                 f"diagnostic {diagnostic_index} must be an object."
             )
         projected.append(dict(diagnostic))

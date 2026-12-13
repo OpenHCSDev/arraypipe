@@ -103,12 +103,12 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
 
     @classmethod
     def source_selection_guidance(cls) -> str:
-        """Explain when OpenHCS workspace metadata describes the dataset."""
+        """Explain when workspace metadata describes the dataset."""
 
         return (
-            "Use for a workspace already prepared by OpenHCS and carrying its "
-            "metadata document. The recorded workspace metadata, not raw vendor "
-            "filename resemblance, owns parser and backend selection."
+            "Use for a prepared workspace carrying a workspace metadata document. "
+            "The recorded workspace metadata, not raw vendor filename resemblance, "
+            "owns parser and backend selection."
         )
 
     def __init__(self, filemanager: FileManager, pattern_format: Optional[str] = None):
@@ -140,7 +140,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         if self._parser is None:
             if self.dataset_root is None:
                 raise RuntimeError(
-                    "OpenHCSHandler: dataset_root not set. Cannot determine and load the source filename parser."
+                    "WorkspaceDatasetSource: dataset_root not set. Cannot determine and load the source filename parser."
                 )
 
             parser_name = self.metadata_handler.at(self.dataset_root).get_source_filename_parser_name(
@@ -161,20 +161,20 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
                     filemanager=self.filemanager, pattern_format=self.pattern_format
                 )
                 logger.info(
-                    f"OpenHCSHandler for dataset {self.dataset_root} loaded source filename parser: {parser_name} with filemanager and pattern_format."
+                    f"WorkspaceDatasetSource for dataset {self.dataset_root} loaded source filename parser: {parser_name} with filemanager and pattern_format."
                 )
             except TypeError:
                 try:
                     # Attempt with filemanager only
                     self._parser = ParserClass(filemanager=self.filemanager)
                     logger.info(
-                        f"OpenHCSHandler for dataset {self.dataset_root} loaded source filename parser: {parser_name} with filemanager."
+                        f"WorkspaceDatasetSource for dataset {self.dataset_root} loaded source filename parser: {parser_name} with filemanager."
                     )
                 except TypeError:
                     # Attempt with default constructor
                     self._parser = ParserClass()
                     logger.info(
-                        f"OpenHCSHandler for dataset {self.dataset_root} loaded source filename parser: {parser_name} with default constructor."
+                        f"WorkspaceDatasetSource for dataset {self.dataset_root} loaded source filename parser: {parser_name} with default constructor."
                     )
 
         return self._parser
@@ -191,7 +191,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         if self.dataset_root is None:
             # This situation should ideally be avoided by ensuring dataset_root is set appropriately.
             raise RuntimeError(
-                "OpenHCSHandler: dataset_root must be set before accessing the parser property."
+                "WorkspaceDatasetSource: dataset_root must be set before accessing the parser property."
             )
 
         return self._load_and_get_parser()
@@ -291,8 +291,8 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         # dataset_root must be set before calling this method
         if self.dataset_root is None:
             raise RuntimeError(
-                "OpenHCSHandler.determine_backend_preference: dataset_root not set. "
-                "Call determine_input_dir() or post_workspace() first."
+                "WorkspaceDatasetSource.get_primary_backend: dataset_root not set. "
+                "Call initialize_workspace() or post_workspace() first."
             )
 
         available_backends_dict = self.metadata_handler.backend_availability(
@@ -330,7 +330,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
             Path to the main subdirectory containing input images (e.g., dataset_root/images)
         """
         logger.info(
-            "OpenHCS format: Determining input subdirectory from metadata in %s",
+            "Workspace format: Determining input subdirectory from metadata in %s",
             dataset_root,
         )
 
@@ -348,7 +348,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
             ).projection_if_available()
             if projection is None and self._source_bindings_config.source_filter_declarations:
                 raise ValueError("Prepared source filtering requires a typed workspace projection.")
-        logger.debug("OpenHCSHandler: dataset_root set to %s", self.dataset_root)
+        logger.debug("WorkspaceDatasetSource: dataset_root set to %s", self.dataset_root)
 
         # Determine the main subdirectory from metadata - fail-loud on errors
         main_subdir = self.metadata_handler.at(dataset_root).determine_main_subdirectory()
@@ -372,7 +372,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
             )
 
         logger.info(
-            f"OpenHCS input directory determined: {input_dir} "
+            f"Workspace input directory determined: {input_dir} "
             f"(subdirectory: {main_subdir})"
         )
         return input_dir
@@ -383,17 +383,17 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
     ) -> Mapping[str, object]:
         metadata = self.metadata_handler.at(dataset_root).source_workspace_metadata_document()
         if not isinstance(metadata, Mapping):
-            raise ValueError("OpenHCS source-workspace metadata must be a mapping.")
+            raise ValueError("Source-workspace metadata must be a mapping.")
         subdirectories = metadata.get(FIELDS.SUBDIRECTORIES)
         if not isinstance(subdirectories, Mapping):
             raise ValueError(
-                f"OpenHCS metadata missing required {FIELDS.SUBDIRECTORIES!r} mapping."
+                f"Workspace metadata missing required {FIELDS.SUBDIRECTORIES!r} mapping."
             )
         main_subdir = self.metadata_handler.at(dataset_root).determine_main_subdirectory()
         subdir_metadata = subdirectories.get(main_subdir)
         if not isinstance(subdir_metadata, Mapping):
             raise ValueError(
-                f"OpenHCS metadata missing required subdirectory {main_subdir!r}."
+                f"Workspace metadata missing required subdirectory {main_subdir!r}."
             )
         return subdir_metadata
 
@@ -407,7 +407,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         source_handler_type = DatasetSource.__registry__.get(source_handler_name)
         if source_handler_type is None:
             raise ValueError(
-                "OpenHCS metadata declares unknown workspace handler "
+                "Workspace metadata declares unknown workspace handler "
                 f"{source_handler_name!r}."
             )
         source_handler_type.register_workspace_backends(
@@ -438,13 +438,13 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         current_dataset_root = Path(dataset_root)
         if self.dataset_root is None:
             logger.info(
-                f"OpenHCSHandler.post_workspace: Setting dataset_root to {current_dataset_root}."
+                f"WorkspaceDatasetSource.post_workspace: Setting dataset_root to {current_dataset_root}."
             )
             self.dataset_root = current_dataset_root
             self._parser = None  # Reset parser if dataset_root changes or is set for the first time
         elif self.dataset_root != current_dataset_root:
             logger.warning(
-                f"OpenHCSHandler.post_workspace: dataset_root was {self.dataset_root}, "
+                f"WorkspaceDatasetSource.post_workspace: dataset_root was {self.dataset_root}, "
                 f"now processing {current_dataset_root}. Re-initializing parser."
             )
             self.dataset_root = current_dataset_root
@@ -454,7 +454,7 @@ class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
         _ = self.parser
 
         logger.info(
-            f"OpenHCSHandler (plate: {self.dataset_root}): Files are expected to be pre-normalized. "
+            f"WorkspaceDatasetSource (dataset: {self.dataset_root}): Files are expected to be pre-normalized. "
             "Superclass post_workspace will run with the dynamically loaded parser."
         )
         return super().post_workspace(dataset_root, filemanager, skip_preparation)

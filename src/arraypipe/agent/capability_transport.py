@@ -192,10 +192,10 @@ class ToolName(CapabilityWireName):
 
 @dataclass(frozen=True, slots=True)
 class ResourceName(CapabilityWireName):
-    """A resource, addressed under the application's scheme (``openhcs://capabilities``)."""
+    """A resource, addressed under the application's RFC 3986 URI scheme."""
 
     def qualified(self, application: type[Application]) -> str:
-        return f"{application.name}://{self.path}"
+        return application.resource_uri(self.path)
 
 
 def tool_name(suffix: str) -> str:

@@ -172,7 +172,7 @@ class OpenHCSPlaneFilename:
     def __post_init__(self) -> None:
         extension = str(self.extension).strip()
         if not extension:
-            raise ValueError("OpenHCS plane filename extension cannot be empty")
+            raise ValueError("Plane filename extension cannot be empty")
         if not extension.startswith("."):
             extension = f".{extension}"
         object.__setattr__(self, "extension", extension)

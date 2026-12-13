@@ -26,8 +26,8 @@ class CheckoutZMQConfig(ExecutionTransportConfig):
     shares one isolated IPC namespace per checkout or installation.
     """
 
-    socket_root_env: ClassVar[str]
-    socket_root_dir_name: ClassVar[str]
+    socket_root_env: ClassVar[str] = "ARRAYPIPE_ZMQ_SOCKET_ROOT"
+    socket_root_dir_name: ClassVar[str] = ".arraypipe-zmq"
     import_authority: ClassVar[type[RuntimeImportAuthority]]
 
     @classmethod
@@ -63,5 +63,6 @@ class CheckoutZMQConfig(ExecutionTransportConfig):
         return self
 
     def socket_root(self) -> Path:
-        declared = os.environ.get(self.socket_root_env)
-        return Path(declared) if declared else self.checkout_socket_root()
+        config = self.resolved()
+        declared = os.environ.get(config.socket_root_env)
+        return Path(declared) if declared else config.checkout_socket_root()

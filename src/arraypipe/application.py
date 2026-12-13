@@ -94,6 +94,9 @@ class Application(ProcessDeclaration["Application"]):
     execution_launcher_module: ClassVar[str]
     """Module a child process runs to launch the execution server or prepare its capabilities."""
 
+    gui_module_name: ClassVar[str | None] = None
+    """Python module launched with ``python -m`` when restarting the desktop GUI; defaults to ``<name>.pyqt_gui``."""
+
     agent_profile_module: ClassVar[str | None] = None
     """Module declaring the application's ``AgentProfile``; ``None`` presents the kernel's own."""
 
@@ -193,6 +196,12 @@ class Application(ProcessDeclaration["Application"]):
         """Python module launched by the MCP dev client for this application."""
 
         return f"{cls.name}.mcp"
+
+    @classmethod
+    def gui_module(cls) -> str:
+        """Python module launched with ``python -m`` when restarting the desktop GUI."""
+
+        return cls.gui_module_name or f"{cls.name}.pyqt_gui"
 
     @classmethod
     def mcp_child_environment_keys(cls) -> tuple[str, ...]:

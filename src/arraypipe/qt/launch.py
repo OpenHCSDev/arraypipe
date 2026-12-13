@@ -19,6 +19,10 @@ from arraypipe.application import Application
 from arraypipe.config.config_cache import load_cached_global_config_sync
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.desktop.gui_startup import GuiStartupProgressReporterABC
+from arraypipe.desktop.restart_session import (
+    UPDATE_SESSION_ARGUMENT,
+    DesktopRestartSession,
+)
 from arraypipe.qt.app import ArrayPipeQtApp
 from arraypipe.qt.config import BaseUIConfig, GuiLogLevel, QtGuiRuntimeContext
 from arraypipe.qt.services.logging_config import configure_gui_logging
@@ -136,9 +140,40 @@ Examples:
         "--no-gpu", action="store_true", help="Disable GPU acceleration"
     )
     parser.add_argument("--version", action="version", version=resolved_version)
+    parser.add_argument(
+        UPDATE_SESSION_ARGUMENT,
+        type=Path,
+        help=argparse.SUPPRESS,
+    )
     if extra_arguments is not None:
         extra_arguments(parser)
     return parser
+
+
+def restore_desktop_restart_session(app, args: argparse.Namespace) -> None:
+    """Restore any captured desktop restart session once the main window is ready."""
+    restore_update_session = getattr(args, "restore_update_session", None)
+    session = (
+        DesktopRestartSession(restore_update_session)
+        if restore_update_session is not None
+        else DesktopRestartSession.pending()
+    )
+    if not session.directory.exists():
+        return
+    dialogs = app.main_window.service_adapter
+    try:
+        consumed_session = session.consume()
+    except Exception as error:  # noqa: BLE001 - Qt presentation boundary
+        logging.exception("Failed to restore the saved restart session")
+        session.present_restore_failure(dialogs, error)
+        return
+    try:
+        restore_outcome = consumed_session.restore(app.main_window)
+    except Exception as error:  # noqa: BLE001 - UI recovery boundary
+        logging.exception("Failed to restore the saved restart session")
+        consumed_session.present_restore_failure(dialogs, error)
+    else:
+        restore_outcome.present(dialogs)
 
 
 def load_configuration(config_path: Path | None = None) -> GlobalPipelineConfig:
@@ -248,6 +283,7 @@ def launch_arraypipe_gui(
         install_global_window_bounds_filter(app)
 
         def _main_window_ready() -> None:
+            restore_desktop_restart_session(app, args)
             if on_main_window_ready is not None:
                 on_main_window_ready(app, args)
             if startup_progress is not None:

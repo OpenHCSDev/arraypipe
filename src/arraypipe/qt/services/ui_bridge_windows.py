@@ -15,6 +15,10 @@ from pyqt_reactive.bridge.windows import (
 )
 
 from arraypipe.authoring.session.operations import SessionOperation
+from arraypipe.authoring.session.operations.application import (
+    ExitApplication,
+    RestartApplication,
+)
 from arraypipe.authoring.ui_identities import MainWindowWidgetIdentity
 from arraypipe.qt.services.ui_bridge_session_actions import (
     SessionOperationActionProvider,
@@ -30,7 +34,10 @@ MAIN_WINDOW_ACTION_PROVIDER_IDENTITY = UiActionProviderIdentity.from_widget_decl
 class MainWindowBridgeProviderSet(UiBridgeProviderSetABC):
     """Provider set for main-window generic UI projections."""
 
-    application_operations: ClassVar[tuple[type[SessionOperation], ...]] = ()
+    application_operations: ClassVar[tuple[type[SessionOperation], ...]] = (
+        RestartApplication,
+        ExitApplication,
+    )
 
     main_window: UiBridgeHostWindow
     registry_key = MAIN_WINDOW_PROVIDER_ID

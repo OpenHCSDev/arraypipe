@@ -41,14 +41,14 @@ class StepEditState:
     """An isolated step clone and its registered ObjectState editing boundary."""
 
     pipeline_step: FunctionStep
-    plate_scope: str
+    dataset_scope: str
     step: FunctionStep = field(init=False)
     _scope_id: str = field(init=False)
     _state: ObjectState = field(init=False)
 
     def __post_init__(self) -> None:
         self.step = copy.deepcopy(self.pipeline_step)
-        self._scope_id = build_step_scope_id(self.plate_scope, self.step)
+        self._scope_id = build_step_scope_id(self.dataset_scope, self.step)
         self._state = StepEditorStateRequest(self._scope_id).resolve()
 
     @property

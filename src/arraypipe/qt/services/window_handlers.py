@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import re
-from abc import ABC, abstractmethod
 from typing import ClassVar
 
 from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
@@ -27,13 +26,15 @@ from arraypipe.authoring.ui_identities import (
 )
 from arraypipe.config.config_cache import save_global_config_sync
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
-from arraypipe.qt.config import BaseUIConfig
+from arraypipe.qt.config import BaseUIConfig, save_ui_config_sync_for
+from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from arraypipe.qt.windows.config_window import ArrayPipeConfigWindow
 from arraypipe.qt.windows.dual_editor_tabs import (
     FunctionPatternTab,
     StepSettingsTab,
 )
 from arraypipe.qt.windows.dual_editor_window import DualEditorWindow
+from arraypipe.session.datasets import DATASET_LIST_SCOPE_ID
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.step_scopes import StepEditorScope
 from arraypipe.steps.function_step import FunctionStep
@@ -55,22 +56,34 @@ def global_config_window_scope_id(scope_id: str) -> str:
     return GlobalConfigWindowIdentity.require_value()
 
 
-class ArrayPipeWindowCreationAuthority(ABC):
+class ArrayPipeWindowCreationAuthority:
     """Nominal owner for ArrayPipe scope-to-window construction.
 
-    Applications subclass this authority to bind their dataset-manager service
-    type, concrete ``BaseUIConfig`` subclass, and UI config persistence hook.
+    Works out of the box with generic ArrayPipe widgets and ``BaseUIConfig``.
+    Callers may pass ``dataset_manager_type`` and ``ui_config_type`` directly
+    or override the class attributes on a subclass.
     """
 
-    dataset_manager_type: ClassVar[type[QWidget]]
-    ui_config_type: ClassVar[type[BaseUIConfig]]
+    dataset_manager_type: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
+    ui_config_type: ClassVar[type[BaseUIConfig]] = BaseUIConfig
     global_config_window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]] = (
         GlobalConfigWindowIdentity
     )
 
-    @abstractmethod
+    def __init__(
+        self,
+        *,
+        dataset_manager_type: type[QWidget] | None = None,
+        ui_config_type: type[BaseUIConfig] | None = None,
+    ) -> None:
+        if dataset_manager_type is not None:
+            self.dataset_manager_type = dataset_manager_type
+        if ui_config_type is not None:
+            self.ui_config_type = ui_config_type
+
     def save_ui_config(self, new_config: BaseUIConfig) -> bool:
         """Persist updated process UI configuration."""
+        return save_ui_config_sync_for(new_config, self.ui_config_type)
 
     def create_global_config_window(
         self,
@@ -243,7 +256,7 @@ class ArrayPipeWindowCreationAuthority(ABC):
             is_new=False,
             orchestrator=orchestrator,
             step_index=editor_scope.step_token.index,
-            plate_scope=editor_scope.dataset_scope,
+            dataset_scope=editor_scope.dataset_scope,
             compiled_artifact_inspection_provider=(
                 dataset_manager.session.compiled_inspection
             ),
@@ -358,14 +371,19 @@ class ArrayPipeWindowCreationAuthority(ABC):
 
 
 def register_arraypipe_window_handlers(
-    window_authority: ArrayPipeWindowCreationAuthority,
+    window_authority: ArrayPipeWindowCreationAuthority | None = None,
     *,
-    root_list_scope_pattern: str = r"^__plates__$",
+    root_list_scope_pattern: str = rf"^{re.escape(DATASET_LIST_SCOPE_ID)}$",
 ) -> None:
     """Register ArrayPipe scope-to-window handlers with ScopeWindowRegistry."""
+    authority = (
+        ArrayPipeWindowCreationAuthority()
+        if window_authority is None
+        else window_authority
+    )
     ScopeWindowRegistry.register_handler(
         pattern=StepEditorScope.handler_pattern(),
-        handler=window_authority.create_step_editor_window,
+        handler=authority.create_step_editor_window,
         window_scope_resolver=StepEditorScope.window_scope_id_for_scope,
         field_path_resolver=StepEditorScope.window_field_path_for_scope,
     )
@@ -377,32 +395,32 @@ def register_arraypipe_window_handlers(
 
     ScopeWindowRegistry.register_handler(
         pattern=ORCHESTRATOR_SCOPE_PATTERN,
-        handler=window_authority.create_dataset_config_window,
+        handler=authority.create_dataset_config_window,
     )
 
     ScopeWindowRegistry.register_handler(
         pattern=root_list_scope_pattern,
-        handler=window_authority.create_dataset_root_window,
+        handler=authority.create_dataset_root_window,
     )
 
     ScopeWindowRegistry.register_handler(
         pattern=r"^$",
-        handler=window_authority.create_global_config_window,
+        handler=authority.create_global_config_window,
         window_scope_resolver=global_config_window_scope_id,
     )
     ScopeWindowRegistry.register_handler(
-        pattern=rf"^{window_authority.global_config_window_identity.require_value()}$",
-        handler=window_authority.create_global_config_window,
+        pattern=rf"^{authority.global_config_window_identity.require_value()}$",
+        handler=authority.create_global_config_window,
         window_scope_resolver=global_config_window_scope_id,
     )
 
     ScopeWindowRegistry.register_handler(
-        pattern=rf"^{re.escape(window_authority.ui_config_type.object_state_scope_id())}$",
-        handler=window_authority.create_global_config_window,
+        pattern=rf"^{re.escape(authority.ui_config_type.object_state_scope_id())}$",
+        handler=authority.create_global_config_window,
         window_scope_resolver=global_config_window_scope_id,
     )
 
     logger.info(
         "[WINDOW_FACTORY] Registered window handlers via %s",
-        type(window_authority).__name__,
+        type(authority).__name__,
     )

@@ -65,7 +65,7 @@ class DualEditorWindow(TabbedEditorWindow, SessionEventObserver):
         parent=None,
         step_index: int | None = None,
         *,
-        plate_scope: str,
+        dataset_scope: str,
         source_bindings: SourceBindingsConfig | None = None,
         source_binding_context: SourceBindingContext | None = None,
         function_invocation_badge_provider: (
@@ -77,11 +77,11 @@ class DualEditorWindow(TabbedEditorWindow, SessionEventObserver):
         before_mutation: Callable[[], None] = _nothing_to_do,
     ):
         if orchestrator is None:
-            raise RuntimeError("DualEditorWindow requires the plate's orchestrator")
+            raise RuntimeError("DualEditorWindow requires the dataset's orchestrator")
         super().__init__(
             StepEdit(
                 pipeline_step=step_data,
-                plate_scope=str(plate_scope),
+                dataset_scope=str(dataset_scope),
                 orchestrator=orchestrator,
                 is_new=is_new,
                 list_position=step_index,
@@ -106,12 +106,12 @@ class DualEditorWindow(TabbedEditorWindow, SessionEventObserver):
         # A bound method, not a closure over self: PyQt holds bound-method
         # slots weakly, so the connection does not keep this window alive.
         relay.published.connect(self._on_session_record)
-        plate_scope = self.edited.plate_scope
-        pipeline_scope = PipelineScopeIdentity.from_dataset_scope(plate_scope).scope_id
+        dataset_scope = self.edited.dataset_scope
+        pipeline_scope = PipelineScopeIdentity.from_dataset_scope(dataset_scope).scope_id
 
         def follow_restored_pipeline(dirty_states, _triggering_scope) -> None:
             if any(scope_id == pipeline_scope for scope_id, _state in dirty_states):
-                QTimer.singleShot(0, lambda: self._follow_pipeline(plate_scope))
+                QTimer.singleShot(0, lambda: self._follow_pipeline(dataset_scope))
 
         restored = ObjectStateRegistry.add_time_travel_complete_callback(follow_restored_pipeline)
         self.destroyed.connect(restored.release)
@@ -132,7 +132,7 @@ class DualEditorWindow(TabbedEditorWindow, SessionEventObserver):
         ObjectStateRegistry.increment_token()
 
     def _follow_pipeline(self, scope_id: str) -> None:
-        if scope_id == self.edited.plate_scope:
+        if scope_id == self.edited.dataset_scope:
             self._on_pipeline_changed(self._authoring_session.pipeline_steps(scope_id))
 
     def _on_pipeline_changed(self, pipeline_steps: list[FunctionStep]) -> None:

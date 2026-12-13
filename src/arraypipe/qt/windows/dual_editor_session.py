@@ -76,7 +76,7 @@ class StepEdit(StepEditState, EditedObject):
 
     def compiled_inspection(self) -> CompiledArtifactInspection | None:
         """The dataset's current compiled artifact inspection, if it has been compiled."""
-        return self.compiled_artifact_inspection_provider(self.plate_scope)
+        return self.compiled_artifact_inspection_provider(self.dataset_scope)
 
     def save(self) -> FunctionStep:
         saved = self.object_session().to_object(update_delegate=False)

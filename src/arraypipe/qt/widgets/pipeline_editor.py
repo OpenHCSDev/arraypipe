@@ -609,7 +609,7 @@ class PipelineEditorWidget(
             on_save_callback=on_save,
             orchestrator=self._get_current_orchestrator(),
             parent=self,
-            plate_scope=scope_id,
+            dataset_scope=scope_id,
             source_bindings=self._current_source_bindings(),
             source_binding_context=self.current_source_binding_context(),
             function_invocation_badge_provider=(

@@ -98,7 +98,12 @@ from arraypipe.execution.session_events import (
     ServerConnectionChanged,
     SessionEventObserver,
 )
-from arraypipe.qt.config import BaseShortcutConfig, BaseUIConfig, QtGuiRuntimeContext
+from arraypipe.qt.config import (
+    BaseShortcutConfig,
+    BaseUIConfig,
+    QtGuiRuntimeContext,
+    save_ui_config_sync_for,
+)
 from arraypipe.qt.dialogs.custom_function_manager_dialog import (
     CustomFunctionManagerDialog,
 )
@@ -118,6 +123,10 @@ from arraypipe.qt.services.ui_bridge_composition_root import (
     ArrayPipeUiBridgeCompositionRoot,
 )
 from arraypipe.qt.services.window_config import StartupWindowPresentation, WindowSpec
+from arraypipe.qt.services.window_handlers import (
+    ArrayPipeWindowCreationAuthority,
+    register_arraypipe_window_handlers,
+)
 from arraypipe.qt.session_rendering import GuiRenderer, OperationPresenter, QtSessionEventRelay
 from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from arraypipe.qt.widgets.pipeline_editor import PipelineEditorWidget
@@ -375,7 +384,13 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         return {spec.window_id: spec for spec in specs}
 
     def _register_window_handlers(self) -> None:
-        """Optional hook to register application ScopeWindowRegistry handlers."""
+        """Register application ScopeWindowRegistry handlers for this main window."""
+        register_arraypipe_window_handlers(
+            ArrayPipeWindowCreationAuthority(
+                dataset_manager_type=self.dataset_manager_class,
+                ui_config_type=self.ui_config_type,
+            )
+        )
 
     def _connect_system_monitor_extras(self) -> None:
         """Optional hook to connect domain-specific SystemMonitorWidget signals."""
@@ -1116,7 +1131,10 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
     def save_ui_config(self) -> bool:
         """Persist UI configuration before a desktop session restart."""
-        return True
+        return save_ui_config_sync_for(
+            self.runtime_context.ui_config,
+            self.ui_config_type,
+        )
 
     def session_restart_available(self) -> bool:
         return DesktopSessionRestart.available(self)

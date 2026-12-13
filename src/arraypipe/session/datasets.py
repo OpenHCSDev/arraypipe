@@ -11,7 +11,7 @@ from objectstate.object_state import ObjectState, ObjectStateRegistry
 
 
 # "" is the GlobalPipelineConfig scope; the dataset list has its own.
-DATASET_LIST_SCOPE_ID = "__plates__"
+DATASET_LIST_SCOPE_ID = "__datasets__"
 DATASET_LIST_PARAMETER = "orchestrator_scope_ids"
 
 

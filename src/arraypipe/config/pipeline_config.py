@@ -105,7 +105,68 @@ ZarrChunkStrategy = _polystore_config.ZarrChunkStrategy
 TiffCompression = _polystore_config.TiffCompression
 
 
-class MaterializationBackend(KeyedAutoRegistry, registry_key="name"):
+class VfsBackendChoice(KeyedAutoRegistry):
+    """Base for VFS backend choice families backed by a PolyStore ``Backend``."""
+
+    name: ClassVar[str | None] = None
+    backend: ClassVar[Backend]
+
+
+class ReadBackend(VfsBackendChoice, registry_key="name"):
+    """A storage backend that pipeline compilation may read inputs from."""
+
+    __registry__: ClassVar[dict[str, type[ReadBackend]]] = {}
+
+
+class ReadAuto(ReadBackend):
+    """Let the active dataset source handler choose its primary read backend."""
+
+    name = "auto"
+    backend = Backend.AUTO
+
+
+class ReadDisk(ReadBackend):
+    name = "disk"
+    backend = Backend.DISK
+
+
+class ReadMemory(ReadBackend):
+    name = "memory"
+    backend = Backend.MEMORY
+
+
+class ReadZarr(ReadBackend):
+    name = "zarr"
+    backend = Backend.ZARR
+
+
+class ReadVirtualWorkspace(ReadBackend):
+    name = "virtual_workspace"
+    backend = Backend.VIRTUAL_WORKSPACE
+
+
+class IntermediateBackend(VfsBackendChoice, registry_key="name"):
+    """A read-write storage backend valid for intermediate step values."""
+
+    __registry__: ClassVar[dict[str, type[IntermediateBackend]]] = {}
+
+
+class IntermediateMemory(IntermediateBackend):
+    name = "memory"
+    backend = Backend.MEMORY
+
+
+class IntermediateDisk(IntermediateBackend):
+    name = "disk"
+    backend = Backend.DISK
+
+
+class IntermediateZarr(IntermediateBackend):
+    name = "zarr"
+    backend = Backend.ZARR
+
+
+class MaterializationBackend(VfsBackendChoice, registry_key="name"):
     """A persistent storage backend materialization may write to.
 
     Each choice declares its PolyStore ``backend``; ``name`` is its spelling in
@@ -113,9 +174,6 @@ class MaterializationBackend(KeyedAutoRegistry, registry_key="name"):
     """
 
     __registry__: ClassVar[dict[str, type[MaterializationBackend]]] = {}
-
-    name: ClassVar[str | None]
-    backend: ClassVar[Backend]
 
     @classmethod
     def configure_input_conversion(cls, compiler: object) -> None:
@@ -336,16 +394,22 @@ class TiffConfig(AnnotatedDataclassValidationMixin, _polystore_config.TiffConfig
 class VFSConfig(AnnotatedDataclassValidationMixin):
     """Choose storage backends independently for input, runtime, and saved data."""
 
-    read_backend: Annotated[Backend, abbreviation("read")] = Backend.AUTO
+    read_backend: Annotated[
+        type[ReadBackend],
+        abbreviation("read"),
+        RegisteredClassChoices(ReadBackend),
+    ] = ReadAuto
     """Backend used to open pipeline input data.
 
-    ``AUTO`` selects from source metadata and layout. An explicit backend forces
+    ``auto`` selects from source metadata and layout. An explicit backend forces
     that reader and should only be used when the source representation is known.
     """
 
-    intermediate_backend: Annotated[Backend, abbreviation("intermediate")] = (
-        Backend.MEMORY
-    )
+    intermediate_backend: Annotated[
+        type[IntermediateBackend],
+        abbreviation("intermediate"),
+        RegisteredClassChoices(IntermediateBackend),
+    ] = IntermediateMemory
     """Backend for ordinary main-flow values passed between pipeline steps.
 
     These values are runtime data, not promised output files; choose memory for

@@ -784,17 +784,11 @@ class PipelineCompiler:
         configured_read_backend = vfs_config.read_backend
 
         # AUTO/None means "let the source handler decide".
-        if configured_read_backend in (None, Backend.AUTO):
+        if configured_read_backend is None:
             return
-
-        # Normalize to Backend enum
-        try:
-            read_backend = Backend(configured_read_backend)
-        except ValueError:
-            raise ValueError(
-                f"Invalid vfs_config.read_backend={configured_read_backend!r}. "
-                f"Expected one of: {[b.value for b in Backend]}."
-            )
+        read_backend = configured_read_backend.backend
+        if read_backend is Backend.AUTO:
+            return
 
         available_backends = source_handler.available_backends(
             orchestrator.input_dir or orchestrator.dataset_root

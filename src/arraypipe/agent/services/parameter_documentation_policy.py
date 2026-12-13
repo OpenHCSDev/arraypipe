@@ -100,21 +100,38 @@ class ParameterDocumentationPolicy:
             return False
         return parameter.kind not in self.variadic_kinds
 
-    def visible_signature(
-        self, func: Callable, contract: CallableContract | None = None
-    ) -> inspect.Signature:
+    def _agent_parameters(
+        self,
+        func: Callable,
+        contract: CallableContract | None = None,
+        *,
+        skip_keyword_bag: bool = False,
+    ) -> tuple[inspect.Signature, frozenset[str], tuple[inspect.Parameter, ...]]:
         sig = inspect.signature(func)
         supplied_by = self.supplied_by(func, contract)
         hidden_names = parameter_exclusions(func)
-        visible_parameters = tuple(
-            (
-                parameter.replace(annotation=inspect.Parameter.empty)
-                for name, parameter in sig.parameters.items()
-                if self._should_document(
-                    name, parameter, skip_keyword_bag=True, hidden_names=hidden_names
-                )
-                and issubclass(supplied_by[name], SuppliedByAgent)
+        parameters = tuple(
+            parameter
+            for name, parameter in sig.parameters.items()
+            if self._should_document(
+                name,
+                parameter,
+                skip_keyword_bag=skip_keyword_bag,
+                hidden_names=hidden_names,
             )
+            and issubclass(supplied_by[name], SuppliedByAgent)
+        )
+        return sig, hidden_names, parameters
+
+    def visible_signature(
+        self, func: Callable, contract: CallableContract | None = None
+    ) -> inspect.Signature:
+        sig, _, parameters = self._agent_parameters(
+            func, contract, skip_keyword_bag=True
+        )
+        visible_parameters = tuple(
+            parameter.replace(annotation=inspect.Parameter.empty)
+            for parameter in parameters
         )
         return sig.replace(parameters=visible_parameters)
 
@@ -160,17 +177,8 @@ class ParameterDocumentationPolicy:
     ) -> tuple[str, ...]:
 
         contract = contract or CallableContract.from_callable(func)
-        sig = inspect.signature(func)
-        supplied_by = self.supplied_by(func, contract)
-        hidden_names = parameter_exclusions(func)
-        ordinary = tuple(
-            (
-                name
-                for name, parameter in sig.parameters.items()
-                if self._should_document(name, parameter, hidden_names=hidden_names)
-                and issubclass(supplied_by[name], SuppliedByAgent)
-            )
-        )
+        _, hidden_names, parameters = self._agent_parameters(func, contract)
+        ordinary = tuple(parameter.name for parameter in parameters)
         runtime_names = (
             contract.runtime_owned_parameter_names
             | hidden_names

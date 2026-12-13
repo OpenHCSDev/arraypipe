@@ -1,4 +1,4 @@
-"""Processing contexts for OpenHCS, one class per phase.
+"""Processing contexts for ArrayPipe, one class per phase.
 
 ``ProcessingContext`` holds what the compiler decides for one multiprocessing-axis
 value. ``CompilingContext`` is that state while the compiler fills it in;
@@ -163,8 +163,8 @@ class CompilingContext(ProcessingContext):
         self.output_dataset_root = output_dataset_root
         self.transport_config = transport_config.resolved()
         self.pipeline_sequential_mode = False
-        self.pipeline_sequential_combinations = None
-        self.current_sequential_combination = None
+        self.pipeline_sequential_combinations: Sequence[tuple[object, ...]] | None = None
+        self.current_sequential_combination: tuple[object, ...] | None = None
 
     def freeze(self) -> CompiledContext:
         """Return the immutable compiled context once every fact is set."""

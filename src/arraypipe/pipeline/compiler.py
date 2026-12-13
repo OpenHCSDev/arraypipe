@@ -6,7 +6,7 @@ pipeline retains those admission facts; live UI states remain in their registry.
 from __future__ import annotations
 
 
-from arraypipe.axes.axis_declarations import AxisFamily
+from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.axes.axis_filter import (
     StepAxisFilterMap,
     StepAxisFilterResolution,
@@ -22,7 +22,11 @@ from arraypipe.config.streaming_config_base import (
     PartitionFilterConfig,
     StreamingConfig,
 )
-from arraypipe.context.processing_context import RequiredVisualizer
+from arraypipe.context.processing_context import (
+    CompiledContext,
+    CompilingContext,
+    RequiredVisualizer,
+)
 from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandler
 from arraypipe.debug.debug_execution_policies import NoOpDebugExecutionPolicy
 from arraypipe.execution.compiled_execution import (
@@ -369,13 +373,15 @@ class PipelineCompiler:
         if not current_combination:
             return SequentialRuntimeFilterPlan.disabled()
 
-        seq_config = session.global_config.sequential_processing_config
-        if not seq_config or not seq_config.sequential_components:
+        sequential_components = PipelineCompiler._sequential_components(
+            session.global_config
+        )
+        if not sequential_components:
             return SequentialRuntimeFilterPlan.disabled()
 
         filtered_components = tuple(
             seq_component
-            for seq_component in seq_config.sequential_components
+            for seq_component in sequential_components
             if len(
                 session.orchestrator.get_component_keys(
                     seq_component,
@@ -596,6 +602,15 @@ class PipelineCompiler:
             step.validate_sequential_components_compatibility(seq_comp_values)
 
     @staticmethod
+    def _sequential_components(
+        global_config: GlobalPipelineConfig,
+    ) -> tuple[type[Axis], ...]:
+        seq_config = global_config.sequential_processing_config
+        if not seq_config or not seq_config.sequential_components:
+            return ()
+        return tuple(seq_config.sequential_components)
+
+    @staticmethod
     def analyze_pipeline_sequential_mode(
         context: CompilingContext,
         global_config: GlobalPipelineConfig,
@@ -612,12 +627,11 @@ class PipelineCompiler:
         """
 
         # Get pipeline-level sequential processing config
-        seq_config = global_config.sequential_processing_config
+        seq_comps = PipelineCompiler._sequential_components(global_config)
 
-        if seq_config and seq_config.sequential_components:
+        if seq_comps:
             # Enable pipeline-wide sequential mode
             context.pipeline_sequential_mode = True
-            seq_comps = tuple(seq_config.sequential_components)
 
             # Precompute combinations from orchestrator's component keys cache
             # This cache is populated from source discovery during init, so it's always available
@@ -962,10 +976,7 @@ class PipelineCompiler:
                 axis_id=axis_id,
                 metadata_writer=metadata_writer,
             )
-        context = compiler._compile_single_axis_context(materialization_planner=request.materialization_planner,
-            enable_visualizer_override=request.enable_visualizer_override,
-        )
-        return {axis_id: context}
+        return {axis_id: compiler._compile_for_request(request)}
 
     @staticmethod
     def build_initialize_axis_session(
@@ -978,7 +989,7 @@ class PipelineCompiler:
             request.pipeline,
             request.orchestrator,
             request.global_config,
-            request.source_projections_by_axis[context.axis_id],
+            request.source_projections_by_axis[context.require_axis_id()],
             metadata_writer=metadata_writer,
             dataset_root=request.orchestrator.dataset_root,
             path_resolver=request.path_resolver,
@@ -995,7 +1006,7 @@ class PipelineCompiler:
         metadata_writer: bool,
     ) -> Dict[str, CompiledContext]:
         compiled_contexts: Dict[str, CompiledContext] = {}
-        combinations = temp_context.pipeline_sequential_combinations
+        combinations = temp_context.pipeline_sequential_combinations or ()
         for combo_idx, combo in enumerate(combinations):
             context = request.context_for(axis_id)
             context.pipeline_sequential_mode = True
@@ -1008,12 +1019,15 @@ class PipelineCompiler:
             )
             compiler = PipelineCompiler(session)
             compiled_contexts[f"{axis_id}__combo_{combo_idx}"] = (
-                compiler._compile_single_axis_context(
-                    materialization_planner=request.materialization_planner,
-                    enable_visualizer_override=request.enable_visualizer_override,
-                )
+                compiler._compile_for_request(request)
             )
         return compiled_contexts
+
+    def _compile_for_request(self, request: AxisCompilationRequest) -> CompiledContext:
+        return self._compile_single_axis_context(
+            materialization_planner=request.materialization_planner,
+            enable_visualizer_override=request.enable_visualizer_override,
+        )
 
     def _compile_single_axis_context(
         self,
@@ -1353,11 +1367,13 @@ class PipelineCompiler:
         self,
     ) -> None:
         session = self.session
-        seq_config = session.global_config.sequential_processing_config
-        if seq_config and seq_config.sequential_components:
+        sequential_components = PipelineCompiler._sequential_components(
+            session.global_config
+        )
+        if sequential_components:
             PipelineCompiler.validate_sequential_components_compatibility(
                 session.pipeline.steps,
-                seq_config.sequential_components,
+                list(sequential_components),
             )
 
     @staticmethod

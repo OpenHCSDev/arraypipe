@@ -128,7 +128,7 @@ class PlaneAddress:
         return cls(component_values)
 
     def filename(self, extension: str = ".tif") -> str:
-        """Spell this address as an OpenHCS plane filename.
+        """Spell this address as a plane filename.
 
         The partition value leads; each variable axis follows in declaration
         order as its declared filename token.
@@ -145,13 +145,13 @@ class PlaneAddress:
         )
 
     @classmethod
-    def from_filename(cls, filename: str) -> OpenHCSPlaneFilename | None:
+    def from_filename(cls, filename: str) -> PlaneFilename | None:
         family = AxisFamily.active()
         match = _plane_filename_pattern(family).match(Path(str(filename)).name)
         if match is None:
             return None
         ordered_axes = (family.partition_axis(), *family.variable_axes())
-        return OpenHCSPlaneFilename(
+        return PlaneFilename(
             address=cls.from_component_values(
                 (
                     (axis, _coordinate_value(match.group(f"axis{index}")))
@@ -163,8 +163,8 @@ class PlaneAddress:
 
 
 @dataclass(frozen=True)
-class OpenHCSPlaneFilename:
-    """Parsed canonical OpenHCS plane address and its file extension."""
+class PlaneFilename:
+    """Parsed plane address and its file extension."""
 
     address: PlaneAddress
     extension: str

@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
+from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
     JsonValue,
-    WorkspaceSubdirectoryPayload,
+    VirtualWorkspaceMappingSection,
 )
 from arraypipe.source.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_metadata_records import DurableSourceMetadata
@@ -78,31 +79,19 @@ class _ExecutionScopeMapping:
 
 
 @dataclass(frozen=True)
-class VirtualWorkspaceSourceMetadataEntries:
+class VirtualWorkspaceSourceMetadataEntries(
+    VirtualWorkspaceMappingSection[SourceMetadataMapping]
+):
     """Validated source metadata entries for one virtual-workspace subdirectory."""
 
-    entries: Mapping[str, SourceMetadataMapping]
+    section_field: ClassVar[str] = FIELDS.SOURCE_METADATA
+    section_error_message: ClassVar[str] = (
+        "virtual_workspace source metadata must be a path-keyed mapping."
+    )
 
     @classmethod
-    def from_subdirectory(
-        cls,
-        subdirectory: WorkspaceSubdirectoryPayload,
-    ) -> VirtualWorkspaceSourceMetadataEntries:
-        source_metadata = subdirectory.get(FIELDS.SOURCE_METADATA)
-        if source_metadata is None:
-            return cls(MappingProxyType({}))
-        if not isinstance(source_metadata, Mapping):
-            raise RuntimeError(
-                "virtual_workspace source metadata must be a path-keyed mapping."
-            )
-        return cls(
-            MappingProxyType(
-                {
-                    str(virtual_path): cls.normalize_metadata_fields(metadata_fields)
-                    for virtual_path, metadata_fields in source_metadata.items()
-                }
-            )
-        )
+    def _decode_entry(cls, value: JsonValue) -> SourceMetadataMapping:
+        return cls.normalize_metadata_fields(value)
 
     @staticmethod
     def normalize_metadata_fields(metadata_fields: JsonValue) -> SourceMetadataMapping:

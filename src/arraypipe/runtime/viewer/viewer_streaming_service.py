@@ -287,12 +287,12 @@ class StreamingService:
             end_idx = min(start_idx + CHUNK_SIZE, total_images)
             chunk_filenames = request.filenames[start_idx:end_idx]
 
-            message = (
+            self._record_status(
+                request,
+                messages,
                 f"Loading chunk {chunk_idx + 1}/{num_chunks} "
-                f"({len(chunk_filenames)} images)..."
+                f"({len(chunk_filenames)} images)...",
             )
-            messages.append(message)
-            request.status_callback(message)
 
             image_data_list = []
             file_paths = []
@@ -346,16 +346,43 @@ class StreamingService:
             if chunk_idx < num_chunks - 1:
                 time.sleep(0.1)
 
-        self._require_viewer_settled(request)
-        message = f"Streamed {total_images} images to {display_name}"
-        logger.info("Successfully %s", message.lower())
-        messages.append(message)
-        request.status_callback(message)
-        return ViewerStreamingResult.for_request(
+        completion_message = f"Streamed {total_images} images to {display_name}"
+        logger.info("Successfully %s", completion_message.lower())
+        return self._finish_stream(
             request,
             payload_kind="image",
             requested_count=total_images,
             streamed_paths=tuple(request.filenames),
+            messages=messages,
+            completion_message=completion_message,
+        )
+
+    @staticmethod
+    def _record_status(
+        request: ViewerStreamingContext,
+        messages: list[str],
+        message: str,
+    ) -> None:
+        messages.append(message)
+        request.status_callback(message)
+
+    def _finish_stream(
+        self,
+        request: ViewerStreamingContext,
+        *,
+        payload_kind: str,
+        requested_count: int,
+        streamed_paths: tuple[str, ...],
+        messages: list[str],
+        completion_message: str,
+    ) -> ViewerStreamingResult:
+        self._require_viewer_settled(request)
+        self._record_status(request, messages, completion_message)
+        return ViewerStreamingResult.for_request(
+            request,
+            payload_kind=payload_kind,
+            requested_count=requested_count,
+            streamed_paths=streamed_paths,
             messages=tuple(messages),
         )
 
@@ -414,9 +441,11 @@ class StreamingService:
                 streamed_paths=(),
             )
 
-        message = f"Loading {total} ROI file(s) from disk..."
-        messages.append(message)
-        request.status_callback(message)
+        self._record_status(
+            request,
+            messages,
+            f"Loading {total} ROI file(s) from disk...",
+        )
 
         data_list: list = []
         paths: list[str] = []
@@ -450,15 +479,16 @@ class StreamingService:
             loaded_indices.append(i - 1)
 
             if i % 5 == 0 or i == total:
-                message = f"Loading ROIs: {i}/{total} file(s)..."
-                messages.append(message)
-                request.status_callback(message)
+                self._record_status(
+                    request,
+                    messages,
+                    f"Loading ROIs: {i}/{total} file(s)...",
+                )
 
         if not data_list:
             message = "No ROIs loaded from any selected files."
             logger.warning(message)
-            messages.append(message)
-            request.status_callback(message)
+            self._record_status(request, messages, message)
             return ViewerStreamingResult.for_request(
                 request,
                 payload_kind="rois",
@@ -530,9 +560,11 @@ class StreamingService:
                 "selected_rois",
             )
         )
-        message = f"Streaming {len(paths)} ROI file(s) to {display_name}..."
-        messages.append(message)
-        request.status_callback(message)
+        self._record_status(
+            request,
+            messages,
+            f"Streaming {len(paths)} ROI file(s) to {display_name}...",
+        )
 
         payload_metadata = [
             self.source.dataset_image_metadata()
@@ -564,18 +596,16 @@ class StreamingService:
                 item_fields=item_fields,
             )
 
-        self._require_viewer_settled(request)
-        message = (
+        completion_message = (
             f"Streamed {len(paths)} ROI file(s) to {display_name} "
             f"on port {request.viewer.port}"
         )
-        logger.info(message)
-        messages.append(message)
-        request.status_callback(message)
-        return ViewerStreamingResult.for_request(
+        logger.info(completion_message)
+        return self._finish_stream(
             request,
             payload_kind="rois",
             requested_count=total,
             streamed_paths=tuple(paths),
-            messages=tuple(messages),
+            messages=messages,
+            completion_message=completion_message,
         )

@@ -33,6 +33,7 @@ class SingleRowActionManagerMixin(SessionOperationButtons, SessionEventObserver)
     ACTION_REGISTRY: ClassVar[dict[str, object]] = {}
     ENABLE_STATUS_SCROLLING = True
     HELP_KNOWLEDGE_TARGET: ClassVar[KnowledgeBaseDocumentTarget | None] = None
+    HELP_KNOWLEDGE_SECTION_ID: ClassVar[str | None] = None
     status_message = Signal(str)
 
     def _on_session_record(self, record) -> None:
@@ -81,5 +82,21 @@ class SingleRowActionManagerMixin(SessionOperationButtons, SessionEventObserver)
             raise TypeError(
                 f"Expected managed HelpWindow, got {type(help_window).__name__}"
             )
-        if self.HELP_KNOWLEDGE_TARGET is not None:
-            help_window.open_target(self.HELP_KNOWLEDGE_TARGET)
+        target = self.resolved_help_knowledge_target()
+        if target is not None:
+            help_window.open_target(target)
+
+    @classmethod
+    def resolved_help_knowledge_target(cls) -> KnowledgeBaseDocumentTarget | None:
+        """Resolve an explicit help target or build one from the active application."""
+        if cls.HELP_KNOWLEDGE_TARGET is not None:
+            return cls.HELP_KNOWLEDGE_TARGET
+        if cls.HELP_KNOWLEDGE_SECTION_ID is None:
+            return None
+        document_id = Application.active().basic_interface_document_id
+        if document_id is None:
+            return None
+        return KnowledgeBaseDocumentTarget(
+            document_id=document_id,
+            section_id=cls.HELP_KNOWLEDGE_SECTION_ID,
+        )

@@ -34,6 +34,8 @@ from arraypipe.util.artifact_inspection import (
     CompiledArtifactInspectionResponse,
 )
 from metaclass_registry import AutoRegisterMeta, RegistryFamily, RegistryKeyAttribute
+from polystore.base import ensure_storage_registry, storage_registry
+from polystore.filemanager import FileManager
 from zmqruntime.messages import MessageFields, ResponseType
 
 @dataclass(frozen=True, slots=True)
@@ -97,31 +99,24 @@ class DebugControlMessageSupportMixin:
 
     @staticmethod
     def snapshot_store_for_request(request):
-
         if request.snapshot_store_backend is None:
             return LocalDebugSnapshotStore(
                 root_path=request.snapshot_store_ref,
                 debug_session_id=request.debug_session_id,
             )
 
-        from polystore.base import ensure_storage_registry, storage_registry
-        from polystore.filemanager import FileManager
-
         ensure_storage_registry()
-        return FileManagerDebugSnapshotStore(
-            filemanager=FileManager(storage_registry),
-            backend=request.snapshot_store_backend,
-            root_path=request.snapshot_store_ref,
-            debug_session_id=request.debug_session_id,
+        return FileManagerDebugSnapshotStore.open(
+            FileManager(storage_registry),
+            request.snapshot_store_backend,
+            request.snapshot_store_ref,
+            request.debug_session_id,
         )
 
     @staticmethod
     def artifact_filemanager(request):
         if request.artifact_ref.storage_backend is None:
             return None
-        from polystore.base import ensure_storage_registry, storage_registry
-        from polystore.filemanager import FileManager
-
         ensure_storage_registry()
         return FileManager(storage_registry)
 

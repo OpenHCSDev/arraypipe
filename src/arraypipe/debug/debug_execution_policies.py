@@ -247,9 +247,9 @@ class ProgressDebugExecutionPolicy(DebugExecutionPolicy):
                 root_path=Path(self.config.snapshot_store_ref),
                 debug_session_id=self.config.debug_session_id,
             )
-        return FileManagerDebugSnapshotStore(
-            filemanager=context.filemanager,
-            backend=self.config.snapshot_store_backend,
-            root_path=self.config.snapshot_store_ref,
-            debug_session_id=self.config.debug_session_id,
+        return FileManagerDebugSnapshotStore.open(
+            context.filemanager,
+            self.config.snapshot_store_backend,
+            self.config.snapshot_store_ref,
+            self.config.debug_session_id,
         )

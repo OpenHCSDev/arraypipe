@@ -22,9 +22,9 @@ from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionResult,
     RuntimeExecutionObservation,
-    RuntimeObservationMode,
 )
 from arraypipe.orchestrator.fork_worker_lane_runners import PreparedForkWorkerLaneRunner
+from arraypipe.orchestrator.worker_lanes import ExecutionPolicyFields
 from polystore.constants import Backend
 
 
@@ -104,10 +104,9 @@ class BundleExecutionResults(dict[str, ExecutionResult]):
 
 
 @dataclass(frozen=True, kw_only=True)
-class BundleRuntimeFields:
+class BundleRuntimeFields(ExecutionPolicyFields):
     """Runtime observation and worker-resource controls shared by execution records."""
 
-    runtime_observation_mode: type[RuntimeObservationMode]
     prepared_worker_runner: PreparedForkWorkerLaneRunner | None = None
 
 

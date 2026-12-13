@@ -154,7 +154,7 @@ class CompilingContext(ProcessingContext):
         self.source_handler = None
         self.input_dir = None
         self.workspace_path = None
-        self.dataset_root = None
+        self.dataset_root: Path | None = None
         self.required_visualizers: list[RequiredVisualizer] = []
         self.step_axis_filters: StepAxisFilterMap = {}
         self.metadata_cache: dict[str, dict[str, str | None]] | None = None
@@ -180,7 +180,7 @@ class CompilingContext(ProcessingContext):
     def for_context_from_context(self, owner):
         """Handle context presence for CompilationDatasetScope.from_context."""
         if self.dataset_root is None:
-            raise ValueError('Compilation plate scope requires context.dataset_root.')
+            raise ValueError('Compilation dataset scope requires context.dataset_root.')
         return owner(Path(self.dataset_root))
 
 

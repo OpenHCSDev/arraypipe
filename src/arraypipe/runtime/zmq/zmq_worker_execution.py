@@ -10,7 +10,6 @@ from collections.abc import Callable
 from python_introspect import project_dataclass
 
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
-from arraypipe.debug.debug_execution_policies import DebugExecutionPolicy
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.orchestrator.bundle_execution import BundleExecutionControls, execute_bundle_request
 from arraypipe.orchestrator.compiled_invocation import CompiledInvocation
@@ -39,7 +38,6 @@ class ZMQWorkerExecutionRequest(BundleExecutionTargetFields):
     execution_id: str
     orchestrator: PipelineOrchestrator
     progress_context: ProgressExecutionContext
-    debug_execution_policy: DebugExecutionPolicy
     active_execution_record: ExecutionRecord
     forward_worker_progress: Callable[[Queue], None]
 

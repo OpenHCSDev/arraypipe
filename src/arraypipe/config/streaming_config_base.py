@@ -2,32 +2,44 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
 from typing import Annotated, ClassVar, List, Optional, Union
 
+from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, AxisRole
 from arraypipe.axes.declared_axes import DECLARED_AXES_FIELD, DeclaredAxes, DeclaredAxis
 from arraypipe.axes.viewer_display import ViewerSlotFamily
 from arraypipe.config.config_sections import GlobalConfigSection
 from arraypipe.config.streaming_config_declarations import ViewerFamily
+from arraypipe.config.streaming_config_factory import (
+    StreamingViewerRuntimeConfig,
+    StreamingViewerSurface,
+    ViewerProcessLaunchConfig,
+)
+from arraypipe.config.zmq_config import CheckoutZMQConfig
 from metaclass_registry import REPLACES_REGISTERED_ATTRIBUTE, AutoRegisterMeta
-from objectstate import abbreviation
+from objectstate import DataclassFieldAccess, abbreviation, get_base_type_for_lazy
 from objectstate.lazy_factory import (
     LazyDataclass,
     get_inherited_field_names,
     rebuild_with_none_defaults,
 )
-from polystore.streaming.viewer_transport import ViewerDisplayConfigABC
+from polystore.streaming.viewer_transport import (
+    ViewerDisplayConfigABC,
+    ViewerStreamSourceIdentity,
+)
 from python_introspect import (
     AnnotatedDataclassValidationMixin,
     Enableable,
     RegisteredClassChoices,
+    dataclass_from_mapping,
 )
 from python_introspect.enableable import EnableableMeta
-from zmqruntime.config import NonBlankString, TcpPort, TransportMode
+from python_introspect.validation import overlay_non_none_dataclass
+from zmqruntime.config import NonBlankString, TcpPort, TransportMode, ZMQConfig
 from zmqruntime.transport import get_default_transport_mode
-from zmqruntime.viewer_protocol import ViewerWireValue
+from zmqruntime.viewer_protocol import ViewerTransportEndpoint, ViewerWireValue
 
 from arraypipe.registry import KeyedAutoRegistry
 
@@ -216,8 +228,6 @@ class PartitionFilterConfig(AnnotatedDataclassValidationMixin, GlobalConfigSecti
     @classmethod
     def accepts_partition_filter_provenance(cls, source_type: type) -> bool:
         """Return whether an inherited filter belongs to this policy branch."""
-        from objectstate import get_base_type_for_lazy
-
         config_type = get_base_type_for_lazy(cls) or cls
         source_base = get_base_type_for_lazy(source_type) or source_type
         branch_type = cls.partition_filter_inheritance_branch()
@@ -330,25 +340,84 @@ class StreamingConfig(
         """Port for streaming communication. Each streamer type has its own default."""
 
     @classmethod
-    @abstractmethod
+    def display_config_base(cls) -> type[ViewerDisplayConfigABC]:
+        """Return the concrete ViewerDisplayConfigABC dataclass mixed into this streaming config."""
+        for base in cls.__mro__:
+            if base in (cls, ViewerDisplayConfigABC):
+                continue
+            if issubclass(base, ViewerDisplayConfigABC) and is_dataclass(base):
+                return base
+        raise TypeError(
+            f"{cls.__name__} does not inherit a concrete ViewerDisplayConfigABC dataclass."
+        )
+
+    def with_display_config(
+        self,
+        display: ViewerDisplayConfigABC | Mapping[str, object],
+    ):
+        """Overlay the original display declaration on its matching viewer config."""
+        if isinstance(display, Mapping):
+            display = dataclass_from_mapping(type(self).display_config_base(), display)
+        if not isinstance(self, type(display)):
+            raise TypeError("Display config must belong to the selected viewer config.")
+        return overlay_non_none_dataclass(self, display)
+
+    @classmethod
     def port_from_config(cls, config) -> Optional[int]:
         """Read this streaming config type's port from an ObjectState-backed config."""
+        streaming_config = DataclassFieldAccess.raw_value(
+            config,
+            cls.viewer_family.config_key,
+        )
+        if streaming_config is None:
+            return None
+        return streaming_config.port
 
-    @abstractmethod
-    def viewer_runtime_config(self, transport_config=...):
-        """Return concrete viewer runtime config for this streaming declaration."""
+    def viewer_runtime_config(
+        self,
+        transport_config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
+    ) -> StreamingViewerRuntimeConfig:
+        """Project transport, lifetime, and process-launch settings for this viewer."""
+        return StreamingViewerRuntimeConfig(
+            transport_endpoint=ViewerTransportEndpoint(
+                port=self.port,
+                host=self.host,
+                transport_mode=self.transport_mode,
+            ),
+            transport_config=transport_config.resolved(),
+            persistent=self.persistent,
+            display_enabled=self.enabled,
+            viewer_family=self.viewer_family,
+            scope_accent_color=self.scope_accent_color,
+            process_launch=self.viewer_process_launch_config(),
+        )
 
-    @abstractmethod
-    def viewer_process_launch_config(self):
+    def viewer_process_launch_config(self) -> ViewerProcessLaunchConfig:
         """Return process-launch settings owned by this viewer declaration."""
+        return ViewerProcessLaunchConfig(listen_host=self.listen_host)
 
-    @abstractmethod
-    def viewer_surface(self, source):
+    def viewer_surface(
+        self,
+        source: ViewerStreamSourceIdentity,
+        transport_config: ZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
+    ) -> StreamingViewerSurface:
         """Return viewer transport/display/source surface for this source identity."""
+        return StreamingViewerSurface(
+            runtime_config=self.viewer_runtime_config(transport_config),
+            display_config=self,
+            source=source,
+        )
 
-    @abstractmethod
-    def streaming_viewer_surface(self, context):
+    def streaming_viewer_surface(
+        self,
+        context,
+    ) -> StreamingViewerSurface:
         """Return viewer transport/display/source surface for a processing context."""
+        source = ViewerStreamSourceIdentity(
+            source_handler=context.source_handler,
+            dataset_root=context.dataset_root,
+        )
+        return self.viewer_surface(source, context.transport_config)
 
     @classmethod
     def supported_config_keys(cls) -> tuple[str, ...]:

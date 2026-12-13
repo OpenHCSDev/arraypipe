@@ -87,6 +87,20 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
         """Return a declared artifact destination, if this role owns one."""
         return None
 
+    def matches_persisted_artifact(
+        self,
+        *,
+        address: PlaneAddress | None,
+        image_metadata: ImagePayloadMetadata,
+        execution_scope: RuntimeExecutionAxisScope | None,
+    ) -> bool:
+        """Whether this projection agrees with a persisted image occurrence."""
+        if self.address != address or self.image_metadata != image_metadata:
+            return False
+        if self.address is None:
+            return self.execution_scope == execution_scope
+        return True
+
     @property
     def identity_key(self) -> tuple[object, ...]:
         """Return the projection identity enforced within one source set."""

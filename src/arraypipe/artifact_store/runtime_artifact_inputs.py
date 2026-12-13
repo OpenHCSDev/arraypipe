@@ -24,6 +24,7 @@ from arraypipe.source.source_matching import (
     SourceImageSetIdentityCompatibility,
     SourceImageSetIdentityPolicy,
 )
+from polystore.constants import Backend
 
 
 
@@ -37,6 +38,22 @@ class RuntimeArtifactInput:
     source_binding_plan: CompiledSourceBindingPlan = dataclass_field(
         default_factory=CompiledSourceBindingPlan
     )
+
+    @classmethod
+    def for_axis_scope(
+        cls,
+        edge_plan: InvocationArtifactInputEdgePlan,
+        axis_scope: RuntimeExecutionAxisScope,
+        source_binding_plan: CompiledSourceBindingPlan,
+        backend: str = Backend.MEMORY.value,
+    ) -> RuntimeArtifactInput:
+        """Bind one compiled artifact input edge to an exact runtime scope."""
+        return cls(
+            edge_plan=edge_plan,
+            axis_scope=axis_scope,
+            backend=backend,
+            source_binding_plan=source_binding_plan,
+        )
 
     def __post_init__(self) -> None:
         if not self.backend:
@@ -351,6 +368,19 @@ class RuntimeArtifactInput:
             )
         return self._validate_selected_records(records, producer_scope, group_key)
 
+    @staticmethod
+    def _has_distinct_semantic_identities(
+        records: tuple[StoredRuntimeValue, ...],
+    ) -> bool:
+        """Whether all records share one execution scope with distinct semantic ids."""
+        record_scopes = frozenset(record.key.scope for record in records)
+        if len(record_scopes) != 1:
+            return False
+        semantic_ids = tuple(record.key.semantic_id for record in records)
+        return all(semantic_id is not None for semantic_id in semantic_ids) and (
+            len(frozenset(semantic_ids)) == len(semantic_ids)
+        )
+
     def _validate_selected_records(
         self,
         records: tuple[StoredRuntimeValue, ...],
@@ -361,13 +391,7 @@ class RuntimeArtifactInput:
 
         if len(records) <= 1:
             return records
-        record_scopes = frozenset(record.key.scope for record in records)
-        semantic_ids = tuple(record.key.semantic_id for record in records)
-        if (
-            len(record_scopes) != 1
-            or any(semantic_id is None for semantic_id in semantic_ids)
-            or len(frozenset(semantic_ids)) != len(semantic_ids)
-        ):
+        if not self._has_distinct_semantic_identities(records):
             raise RuntimeError(
                 f"Ambiguous RuntimeValueStore records for planned artifact input "
                 f"{self.edge_plan.storage_plan.name!r} at producer group "

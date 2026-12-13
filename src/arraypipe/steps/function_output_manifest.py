@@ -21,15 +21,21 @@ from arraypipe.steps.function_output_identity import FunctionOutputIdentity
 from arraypipe.util.path_pattern_matching import PathPatternTemplateMatcher
 
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterator, Sequence
 from weakref import WeakKeyDictionary
 
+from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+
 from polystore.streaming.identity import StreamProducerIdentity
 
 from arraypipe.artifacts.kinds import ArtifactType
 
+
+
+_MainFlowAddress = tuple[str, str, str | None, tuple[tuple[str, str | int], ...]]
 
 
 @dataclass(frozen=True)
@@ -107,7 +113,7 @@ class ProducedOutputSemantics(FunctionOutputIdentity):
     def memory_path(self, plan: CompiledStepPlan) -> str:
         """Resolve this original saved occurrence in its step's memory namespace."""
         path = Path(self.output_path)
-        return str(path) if path.is_absolute() else self.path_under(plan.output_dir)
+        return str(path) if path.is_absolute() else self.path_under(plan.require_output_dir())
 
     def source_metadata_for_projection(
         self, metadata: ImagePayloadMetadata, destination: str
@@ -226,7 +232,7 @@ class ProducedOutputSemantics(FunctionOutputIdentity):
             output_path=output_path_text,
             relative_output_path=StepOutputManifestStore.relative_output_path(
                 output_path_text,
-                Path(plan.output_dir),
+                plan.require_output_dir(),
             ),
             image_metadata=image_metadata,
             main_flow_plane_axis=main_flow_plane_axis,
@@ -286,10 +292,7 @@ class StepOutputManifestStore:
 
     records_by_key: dict[
         StepOutputManifestKey,
-        dict[
-            tuple[str, str, str | None, tuple[tuple[str, str | int], ...]],
-            ProducedOutputSemantics,
-        ],
+        dict[_MainFlowAddress, ProducedOutputSemantics],
     ] = field(default_factory=dict)
     own_output_counts: dict[StepOutputManifestKey, int] = field(default_factory=dict)
     selected_records_by_source: dict[
@@ -320,6 +323,22 @@ class StepOutputManifestStore:
         )
         self._invalidate_record_selection_caches(key)
 
+    @staticmethod
+    def _replaces_inherited_records(
+        records: Mapping[_MainFlowAddress, ProducedOutputSemantics],
+        current_outputs: tuple[ProducedOutputSemantics, ...],
+        *,
+        plan: CompiledStepPlan,
+        collapsed_input_domain: bool,
+    ) -> bool:
+        """Whether newly published outputs replace inherited main-flow records."""
+        if (
+            collapsed_input_domain
+            or plan.require_compiled_function_pattern().replaces_inherited_main_flow_domain
+        ):
+            return True
+        return any(record.main_flow_address not in records for record in current_outputs)
+
     def record_outputs(
         self,
         plan: CompiledStepPlan,
@@ -336,10 +355,11 @@ class StepOutputManifestStore:
         current_outputs = tuple(record.published() for record in output_records)
         own_output_count = self.own_output_counts.get(key, 0)
         if records and not own_output_count:
-            if (
-                collapsed_input_domain
-                or plan.compiled_function_pattern.replaces_inherited_main_flow_domain
-                or any(record.main_flow_address not in records for record in current_outputs)
+            if self._replaces_inherited_records(
+                records,
+                current_outputs,
+                plan=plan,
+                collapsed_input_domain=collapsed_input_domain,
             ):
                 records.clear()
         for record in current_outputs:
@@ -580,7 +600,7 @@ class StepOutputManifestStore:
                     edge.spec.name,
                     edge.spec.artifact_type.value,
                 )
-                for invocation in plan.compiled_function_pattern.iter_invocations()
+                for invocation in plan.require_compiled_function_pattern().iter_invocations()
                 for edge in invocation.artifact_input_edges
                 if edge.requests_producer_output(
                     invocation.contract.output_group_scope_sources,

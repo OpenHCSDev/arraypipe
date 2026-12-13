@@ -27,6 +27,10 @@ from skimage.measure import grid_points_in_poly, profile_line, regionprops
 
 
 
+def _is_finite_positive(value: float) -> bool:
+    return isfinite(value) and value > 0
+
+
 @dataclass(frozen=True, slots=True)
 class NativeMeasurementWindow:
     """A validated bounded source window; slicing/allocations happen afterwards."""
@@ -75,6 +79,26 @@ class NativeMeasurementWindow:
         if not np.isfinite(pixels).all():
             raise ValueError("Measurement source window contains nonfinite pixels.")
         return pixels.astype(np.float64, copy=True)
+
+    def masks_overlap(
+        self,
+        mask: np.ndarray,
+        other: NativeMeasurementWindow,
+        other_mask: np.ndarray,
+    ) -> bool:
+        """Whether two rasterized masks share at least one pixel in source coordinates."""
+        y0, x0 = max(self.y0, other.y0), max(self.x0, other.x0)
+        y1, x1 = min(self.y1, other.y1), min(self.x1, other.x1)
+        if y0 >= y1 or x0 >= x1:
+            return False
+        return bool(
+            np.any(
+                mask[y0 - self.y0 : y1 - self.y0, x0 - self.x0 : x1 - self.x0]
+                & other_mask[
+                    y0 - other.y0 : y1 - other.y0, x0 - other.x0 : x1 - other.x0
+                ]
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -252,7 +276,7 @@ class NativeImageMeasurement:
         bbox_area = (max(v[0] for v in vertices) - min(v[0] for v in vertices)) * (
             max(v[1] for v in vertices) - min(v[1] for v in vertices)
         )
-        if not isfinite(area) or area <= 0 or not isfinite(perimeter):
+        if not (_is_finite_positive(area) and _is_finite_positive(perimeter)):
             raise ValueError(
                 "Region polygon must have finite positive area and perimeter."
             )
@@ -283,15 +307,11 @@ class NativeImageMeasurement:
         y = np.subtract(basis[1], basis[0])
         x = np.subtract(basis[2], basis[0])
         determinant = float(np.dot(y, y) * np.dot(x, x) - np.dot(y, x) ** 2)
-        if not isfinite(determinant) or determinant <= 0:
+        if not _is_finite_positive(determinant):
             raise ValueError("Native transform collapses the region plane.")
         world_area = geometries[0].area * sqrt(determinant)
         world_perimeter = sum(self.lengths((*world, world[0])))
-        if (
-            not isfinite(world_area)
-            or not isfinite(world_perimeter)
-            or world_perimeter <= 0
-        ):
+        if not (_is_finite_positive(world_area) and _is_finite_positive(world_perimeter)):
             raise ValueError("Native transform overflows the region geometry.")
         samples = []
         for vertices, window in zip(polygons, windows):
@@ -306,21 +326,12 @@ class NativeImageMeasurement:
             pixels = window.read(self.data)
             statistics = ViewerIntensityStatistics.from_pixels(pixels[mask])
             samples.append((mask, pixels, statistics))
-        if len(samples) == 2:
-            a, b = windows
-            y0, x0 = max(a.y0, b.y0), max(a.x0, b.x0)
-            y1, x1 = min(a.y1, b.y1), min(a.x1, b.x1)
-            if (
-                y0 < y1
-                and x0 < x1
-                and np.any(
-                    samples[0][0][y0 - a.y0 : y1 - a.y0, x0 - a.x0 : x1 - a.x0]
-                    & samples[1][0][y0 - b.y0 : y1 - b.y0, x0 - b.x0 : x1 - b.x0]
-                )
-            ):
-                raise ValueError(
-                    "Foreground and independently specified background pixels overlap."
-                )
+        if len(samples) == 2 and windows[0].masks_overlap(
+            samples[0][0], windows[1], samples[1][0]
+        ):
+            raise ValueError(
+                "Foreground and independently specified background pixels overlap."
+            )
         mask, pixels, statistics = samples[0]
         region = regionprops(mask.astype(np.uint8), cache=False)[0]
         a = windows[0]

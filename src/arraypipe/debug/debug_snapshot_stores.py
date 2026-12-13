@@ -227,6 +227,22 @@ class FileManagerDebugSnapshotStore(DebugSnapshotStore):
     root_path: str | Path
     debug_session_id: str
 
+    @classmethod
+    def open(
+        cls,
+        filemanager: FileManagerLike,
+        backend: str,
+        root_path: str | Path,
+        debug_session_id: str,
+    ) -> FileManagerDebugSnapshotStore:
+        """Bind a FileManager snapshot store from an already-validated location."""
+        return cls(
+            filemanager=filemanager,
+            backend=backend,
+            root_path=root_path,
+            debug_session_id=debug_session_id,
+        )
+
     @property
     def session_path(self) -> str:
         return str(Path(self.root_path) / self.debug_session_id)

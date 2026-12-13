@@ -65,17 +65,20 @@ class FunctionCatalogPreparation:
             timestamp=0.0,
         )
 
+    @staticmethod
+    def _future_completed_successfully(future: Future[None]) -> bool:
+        """Whether ``future`` finished without cancellation or an exception."""
+        if not future.done() or future.cancelled():
+            return False
+        return future.exception() is None
+
     def ensure_started(self) -> Future[None]:
         """Coalesce preparation of the current projections, not historical READY."""
 
         with self._lock:
             prepare = self._function_catalog.prepare
             if self._future is not None:
-                if (
-                    not self._future.done()
-                    or self._future.cancelled()
-                    or self._future.exception() is not None
-                ):
+                if not self._future_completed_successfully(self._future):
                     return self._future
                 if self._function_catalog.projections_current():
                     return self._future

@@ -186,11 +186,11 @@ class RuntimeAdapterRequest:
     ) -> RuntimeArtifactInput:
         """Bind an exact compiled input to this request's declared source context."""
 
-        return RuntimeArtifactInput(
-            edge_plan=edge,
-            axis_scope=self.axis_scope,
-            backend=backend,
-            source_binding_plan=self.source_binding_plan,
+        return RuntimeArtifactInput.for_axis_scope(
+            edge,
+            self.axis_scope,
+            self.source_binding_plan,
+            backend,
         )
 
     def require_source_payload(self, binding_alias: str) -> object:

@@ -6,7 +6,6 @@ execution. FunctionStep remains responsible for step-level orchestration.
 from __future__ import annotations
 
 from arraypipe.artifact_store.runtime_artifact_batch import replace_runtime_artifact_payload
-from arraypipe.artifact_store.runtime_artifact_inputs import RuntimeArtifactInput
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
 from arraypipe.artifacts.payloads import NO_MAIN_FLOW_OUTPUT, NoMainFlowOutput
@@ -1093,12 +1092,7 @@ class ArtifactPatternGroupExecutionRequest(PatternGroupExecutionRequest):
         payloads = []
         matching_files = []
         for edge in edges:
-            artifact_input = RuntimeArtifactInput(
-                edge_plan=edge,
-                axis_scope=self.axis_scope,
-                backend=Backend.MEMORY.value,
-                source_binding_plan=self.source_binding_plan,
-            )
+            artifact_input = self.runtime_artifact_input(edge)
             records = artifact_input.records(self.context.runtime_value_store)
             source_payload = (
                 edge.spec.artifact_type.source_image_payload_from_runtime_value(
@@ -1540,11 +1534,8 @@ class FunctionCoreExecutor:
         )
         load_started_at = time.perf_counter()
         try:
-            loaded_values = RuntimeArtifactInput(
-                edge_plan=edge_plan,
-                axis_scope=self.group_data.axis_scope,
-                backend=Backend.MEMORY.value,
-                source_binding_plan=self.group_data.source_binding_plan,
+            loaded_values = self.group_data.runtime_artifact_input(
+                edge_plan
             ).projected_values(self.group_data.context.runtime_value_store)
         except Exception as exc:
             logger.error(

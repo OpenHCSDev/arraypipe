@@ -24,7 +24,10 @@ from arraypipe.agent.services.knowledge_document_projection import (
 )
 from python_introspect import JsonObject, JsonValue
 
-from arraypipe.agent.knowledge_layout import KnowledgeLayoutBase
+from arraypipe.agent.knowledge_layout import (
+    KnowledgeDocumentSpecLoader,
+    KnowledgeLayoutBase,
+)
 from arraypipe.application import Application
 
 
@@ -70,11 +73,87 @@ def load_document_specs_from_manifest(
     return specs
 
 
+def load_document_specs_from_directory(
+    repo_root: Path,
+    docs_dir: Path,
+    *,
+    tags: tuple[str, ...] = (),
+) -> tuple[KnowledgeBaseDocumentSpec, ...]:
+    """Derive knowledge-base document specs directly from markdown files in ``docs_dir``."""
+    docs_root = (repo_root / docs_dir).resolve()
+    if not docs_root.is_dir():
+        return ()
+    specs: list[KnowledgeBaseDocumentSpec] = []
+    for path in sorted(docs_root.glob("*.md")):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        lines = tuple(text.splitlines())
+        sections = _parse_sections(lines)
+        title = sections[0].title if sections else path.stem.replace("_", " ").replace("-", " ").title()
+        summary = _first_prose_summary(lines, fallback=title)
+        document_id = re.sub(r"[^a-z0-9]+", "_", path.stem.casefold()).strip("_") or "document"
+        source_path = path.resolve().relative_to(repo_root.resolve()).as_posix()
+        specs.append(
+            KnowledgeBaseDocumentSpec(
+                KnowledgeBaseDocumentSummary(
+                    document_id=document_id,
+                    title=title,
+                    summary=summary,
+                    source_path=source_path,
+                    tags=tags,
+                    section_count=len(sections),
+                ),
+                projection=ProseProjection,
+            )
+        )
+    return tuple(specs)
+
+
+def _first_prose_summary(lines: tuple[str, ...], *, fallback: str) -> str:
+    """Return the first non-heading prose line of a markdown document."""
+    in_code_block = False
+    for raw_line in lines:
+        stripped = raw_line.strip()
+        if stripped.startswith("```"):
+            in_code_block = not in_code_block
+            continue
+        if in_code_block or not stripped:
+            continue
+        if _MARKDOWN_HEADING_RE.match(stripped) is not None:
+            continue
+        if stripped.startswith(("|", "---", "<!--")):
+            continue
+        return stripped[:240]
+    return fallback
+
+
+class DefaultKnowledgeDocumentSpecLoader(
+    KnowledgeDocumentSpecLoader[KnowledgeBaseDocumentSpec]
+):
+    """Default spec loader supporting both manifest-backed and directory-backed layouts."""
+
+    def from_manifest(self, manifest_path: Path) -> tuple[KnowledgeBaseDocumentSpec, ...]:
+        return load_document_specs_from_manifest(manifest_path)
+
+    def from_directory(
+        self,
+        repo_root: Path,
+        docs_dir: Path,
+        *,
+        tags: tuple[str, ...] = (),
+    ) -> tuple[KnowledgeBaseDocumentSpec, ...]:
+        return load_document_specs_from_directory(repo_root, docs_dir, tags=tags)
+
+
+_DEFAULT_DOCUMENT_SPEC_LOADER = DefaultKnowledgeDocumentSpecLoader()
+
+
 @lru_cache(maxsize=8)
 def _cached_document_specs_for_layout(
     layout: KnowledgeLayoutBase,
 ) -> tuple[KnowledgeBaseDocumentSpec, ...]:
-    return layout.load_document_specs(load_document_specs_from_manifest)
+    return layout.load_document_specs(_DEFAULT_DOCUMENT_SPEC_LOADER)
 
 
 def default_document_specs() -> tuple[KnowledgeBaseDocumentSpec, ...]:

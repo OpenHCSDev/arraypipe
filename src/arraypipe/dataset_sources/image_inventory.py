@@ -26,7 +26,7 @@ from arraypipe.dataset_sources.file_records import (
     file_modified_label,
     file_size_label,
 )
-from arraypipe.dataset_sources.interfaces import ImageMetadataHandler, MetadataHandler
+from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
 from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.source.source_projection import SourceProjection
@@ -166,18 +166,8 @@ class DatasetImageInventory:
                 filemanager=filemanager,
                 source_dataset=source_dataset,
             )
-        metadata_handler = handler.metadata_handler
-        if not isinstance(metadata_handler, ImageMetadataHandler):
-            raise TypeError(
-                f"Expected ImageMetadataHandler for {dataset_root}, got {type(metadata_handler).__name__}"
-            )
-        image_files = tuple(
-            str(image_file)
-            for image_file in sorted(
-                metadata_handler.at(dataset_root).get_image_files(
-                    all_subdirs=all_subdirs,
-                )
-            )
+        image_files = handler.metadata_handler.at(dataset_root).list_image_files(
+            all_subdirs=all_subdirs,
         )
         records = tuple(
             cls._record_unprojected(

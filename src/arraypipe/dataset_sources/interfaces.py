@@ -267,13 +267,20 @@ class MetadataHandler(ViewerMetadataHandlerABC):
         """Dispatch behavior for supports_handler."""
         return False
 
-    def handle_grid_dimensions(self, plate_path: Path):
+    def handle_grid_dimensions(self, dataset_root: Path) -> tuple[int, int] | None:
         """Dispatch behavior for _grid_dimensions."""
+        del dataset_root
         return None
 
-    def handle_pixel_size(self, plate_path: Path) -> float | None:
+    def handle_pixel_size(self, dataset_root: Path) -> float | None:
         """Dispatch behavior for _pixel_size."""
+        del dataset_root
         return None
+
+    def list_image_files(self, *, all_subdirs: bool = False) -> tuple[str, ...]:
+        """Image files owned by this metadata handler; empty for non-image datasets."""
+        del all_subdirs
+        return ()
 
 
 class ImageMetadataHandler(MetadataHandler):
@@ -390,11 +397,18 @@ class ImageMetadataHandler(MetadataHandler):
     def handle_supports_handler_for_pixel_size_metadata_artifact_provider(self) -> bool:
         return True
 
-    def handle_grid_dimensions(self, plate_path: Path):
-        return self.at(plate_path).get_grid_dimensions()
+    def handle_grid_dimensions(self, dataset_root: Path) -> tuple[int, int] | None:
+        dims = self.at(dataset_root).get_grid_dimensions()
+        return (int(dims[0]), int(dims[1]))
 
-    def handle_pixel_size(self, plate_path: Path) -> float | None:
-        return float(self.at(plate_path).get_pixel_size())
+    def handle_pixel_size(self, dataset_root: Path) -> float | None:
+        return float(self.at(dataset_root).get_pixel_size())
+
+    def list_image_files(self, *, all_subdirs: bool = False) -> tuple[str, ...]:
+        return tuple(
+            str(image_file)
+            for image_file in sorted(self.get_image_files(all_subdirs=all_subdirs))
+        )
 
 
 class GetPixelSizeMetadataHandler(ImageMetadataHandler):

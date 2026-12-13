@@ -128,15 +128,16 @@ class PipelineOrchestrator:
             self.registry = global_storage_registry
             logger.info("PipelineOrchestrator using global StorageRegistry instance.")
 
-        # Override zarr backend with orchestrator's resolved config.
+        # Override zarr backend only for spatial domains or explicit zarr persistence.
         effective_config = (
             self.get_effective_config() if resolved_config is None else resolved_config
         )
-        zarr_backend_with_config = ZarrStorageBackend(effective_config.zarr_config)
-        self.registry[Backend.ZARR.value] = zarr_backend_with_config
-        logger.info(
-            f"Orchestrator zarr backend configured with {effective_config.zarr_config.compressor.value} compression"
-        )
+        if AxisFamily.active().payload_spatial_rank > 0:
+            zarr_backend_with_config = ZarrStorageBackend(effective_config.zarr_config)
+            self.registry[Backend.ZARR.value] = zarr_backend_with_config
+            logger.info(
+                f"Orchestrator zarr backend configured with {effective_config.zarr_config.compressor.value} compression"
+            )
 
         self.filemanager = FileManager(self.registry)
         self._initialize_runtime_services(progress_callback)
@@ -217,7 +218,7 @@ class PipelineOrchestrator:
 
         # Freeze dataset_root immediately after setting it to prove immutability
         self._dataset_root_frozen = True
-        logger.info(f"🔒 PLATE_PATH FROZEN: {self.dataset_root} is now immutable")
+        logger.info(f"DATASET_ROOT FROZEN: {self.dataset_root} is now immutable")
 
     def _initialize_runtime_services(
         self, progress_callback: Optional[Callable[[Dict[str, Any]], None]]
@@ -308,15 +309,13 @@ class PipelineOrchestrator:
     def initialize_source_handler(
         self, resolved_config: GlobalPipelineConfig | None = None
     ):
-        """Initializes the microscope handler."""
+        """Initializes the dataset source handler."""
         if self.source_handler is not None:
-            logger.debug("Microscope handler already initialized.")
+            logger.debug("Dataset source handler already initialized.")
             return
-        #        if self.input_dir is None:
-        #            raise RuntimeError("Workspace (and input_dir) must be initialized before microscope handler.")
 
         logger.info(
-            f"Initializing microscope handler using input directory: {self.input_dir}..."
+            f"Initializing dataset source handler using input directory: {self.input_dir}..."
         )
         try:
             shared_context = (
@@ -341,7 +340,7 @@ class PipelineOrchestrator:
                 f"Initialized source handler: {type(self.source_handler).__name__}"
             )
         except Exception as e:
-            error_msg = f"Failed to create microscope handler: {e}"
+            error_msg = f"Failed to create dataset source handler: {e}"
             logger.error(error_msg)
             raise RuntimeError(error_msg) from e
 
@@ -431,15 +430,14 @@ class PipelineOrchestrator:
                 self.dataset_root
             )
 
-            # Delegate workspace initialization to microscope handler
-            logger.info("Initializing workspace with microscope handler...")
-            actual_image_dir = self.source_handler.initialize_workspace(
+            # Delegate workspace initialization to dataset source handler
+            logger.info("Initializing workspace with dataset source handler...")
+            actual_input_dir = self.source_handler.initialize_workspace(
                 self.dataset_root, self.filemanager
             )
 
-            # Use the actual image directory returned by the microscope handler
-            # All handlers now return Path (including OMERO with virtual paths)
-            self.input_dir = Path(actual_image_dir)
+            # Use the actual input directory returned by the dataset source handler
+            self.input_dir = Path(actual_input_dir)
             logger.info(f"Set input directory to: {self.input_dir}")
 
             # Log effective backend intent early for debugging test/UI differences
@@ -455,12 +453,12 @@ class PipelineOrchestrator:
                 logger.debug("Could not log VFS config at init", exc_info=True)
 
             # Set workspace_path based on what the handler returned
-            if actual_image_dir != self.dataset_root:
+            if actual_input_dir != self.dataset_root:
                 # Handler created a workspace (or virtual path for OMERO)
                 self.workspace_path = (
-                    Path(actual_image_dir).parent
-                    if Path(actual_image_dir).name != "workspace"
-                    else Path(actual_image_dir)
+                    Path(actual_input_dir).parent
+                    if Path(actual_input_dir).name != "workspace"
+                    else Path(actual_input_dir)
                 )
             else:
                 # Handler used the dataset root directly (like OpenHCS)

@@ -17,6 +17,7 @@ from arraypipe.callable.completion_reuse import CompletionIdentity
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
 from arraypipe.callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
+from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.orchestrator.bundle_dataset_validation import validate_dataset_scoped_contexts
 from arraypipe.orchestrator.bundle_execution_results import (
@@ -29,6 +30,7 @@ from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
     DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     _emit_execution_progress,
 )
+from arraypipe.orchestrator.dataset_step_observer import DatasetStepObserver
 from arraypipe.orchestrator.dataset_step_schedule import DatasetStepSchedule
 from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
@@ -79,6 +81,7 @@ def execute_dataset_scoped_steps(
     observations_by_context = {key: [] for key in executing_contexts}
     schedule_context = next(iter(executing_contexts.values()))
     schedule = schedule_context.runtime_execution_value(DatasetStepSchedule)
+    observer = schedule_context.runtime_execution_value(DatasetStepObserver)
     for step_index in schedule.step_indexes(dataset_step_indexes):
         owner_context, owner_plan = _dataset_output_owner(
             executing_contexts,
@@ -95,71 +98,88 @@ def execute_dataset_scoped_steps(
                 interval_seconds=heartbeat_interval_seconds,
             ),
         ):
-            owner_invocations = (
-                owner_plan.compiled_function_pattern.default_group.invocations
-            )
-            for invocation_position, owner_invocation in enumerate(owner_invocations):
-                contract = owner_invocation.contract
-                output_plans = tuple(
-                    owner_invocation.select_outputs(
-                        owner_plan.artifact_outputs
-                    ).values()
+            observer.before_step(step_index, owner_plan, owner_context)
+            try:
+                owner_invocations = (
+                    owner_plan.compiled_function_pattern.default_group.invocations
                 )
-                (output_plan,) = output_plans
-                resolved_output_plan = output_plan.for_group(
-                    output_plan.require_single_group_key()
-                )
-                batch = _dataset_artifact_batch(
-                    executing_contexts=executing_contexts,
-                    step_index=step_index,
-                    invocation_position=invocation_position,
-                    contract=contract,
-                    records_by_axis=records_by_axis,
-                    source_binding_plan=owner_plan.source_binding_plan,
-                    source_image_set_identity_policy=(
-                        owner_context.source_image_set_identity_policy
-                    ),
-                )
-                kwargs = owner_invocation.kwargs_dict
-                batch_parameter = RuntimeArtifactBatch.require_parameter_name()
-                artifact_parameters = batch.artifact_parameter_values()
-                runtime_kwargs: dict[str, object] = {
-                    batch_parameter: batch,
-                    **artifact_parameters,
-                }
-                context_parameter = owner_invocation.contract.runtime_context_parameter
-                if context_parameter is not None:
-                    runtime_kwargs[context_parameter] = owner_context
-                conflicting_parameters = kwargs.keys() & runtime_kwargs.keys()
-                if conflicting_parameters:
-                    raise ValueError(
-                        f"Dataset-scoped callable "
-                        f"{owner_invocation.contract.function_name!r} cannot provide "
-                        "runtime-owned kwargs "
-                        f"{tuple(sorted(conflicting_parameters))!r}."
+                for invocation_position, owner_invocation in enumerate(
+                    owner_invocations
+                ):
+                    contract = owner_invocation.contract
+                    output_plans = tuple(
+                        owner_invocation.select_outputs(
+                            owner_plan.artifact_outputs
+                        ).values()
                     )
-                runtime_callable = contract.resolve_runtime_callable()
-                partition_executor = contract.runtime_batch_executor(
-                    RuntimeBatchExecutionDomain.ARTIFACT_PARTITIONS
-                )
-                if partition_executor is not None and executor_resources is not None:
-                    compute = partial(
-                        partition_executor,
-                        RuntimeArtifactPartitionBatchRequest.from_contract(
-                            contract,
-                            artifact_batch=batch,
-                            kwargs=kwargs,
-                            runtime_context=(
-                                owner_context if context_parameter is not None else None
-                            ),
-                            map_partition_invocations=(
-                                executor_resources.map_partition_invocations
-                            ),
+                    resolved_output_plans = tuple(
+                        output_plan.for_group(output_plan.require_single_group_key())
+                        for output_plan in output_plans
+                    )
+                    batch = _dataset_artifact_batch(
+                        executing_contexts=executing_contexts,
+                        step_index=step_index,
+                        invocation_position=invocation_position,
+                        contract=contract,
+                        records_by_axis=records_by_axis,
+                        source_binding_plan=owner_plan.source_binding_plan,
+                        source_image_set_identity_policy=(
+                            owner_context.source_image_set_identity_policy
                         ),
                     )
-                else:
-                    compute = partial(runtime_callable, **kwargs, **runtime_kwargs)
-                try:
+                    kwargs = owner_invocation.kwargs_dict
+                    batch_parameter = RuntimeArtifactBatch.require_parameter_name()
+                    artifact_parameters = batch.artifact_parameter_values()
+                    runtime_kwargs: dict[str, object] = {
+                        batch_parameter: batch,
+                        **artifact_parameters,
+                    }
+                    for param_type in contract.runtime_bound_parameter_types:
+                        if param_type is RuntimeArtifactBatch:
+                            continue
+                        if issubclass(param_type, ExecutionScopedValue):
+                            runtime_kwargs[param_type.require_parameter_name()] = (
+                                owner_context.runtime_execution_value(param_type)
+                            )
+                    context_parameter = owner_invocation.contract.runtime_context_parameter
+                    if context_parameter is not None:
+                        runtime_kwargs[context_parameter] = owner_context
+                    conflicting_parameters = kwargs.keys() & runtime_kwargs.keys()
+                    if conflicting_parameters:
+                        raise ValueError(
+                            f"Dataset-scoped callable "
+                            f"{owner_invocation.contract.function_name!r} cannot provide "
+                            "runtime-owned kwargs "
+                            f"{tuple(sorted(conflicting_parameters))!r}."
+                        )
+                    runtime_callable = contract.resolve_runtime_callable()
+                    partition_executor = contract.runtime_batch_executor(
+                        RuntimeBatchExecutionDomain.ARTIFACT_PARTITIONS
+                    )
+                    if partition_executor is not None and executor_resources is not None:
+                        compute = partial(
+                            partition_executor,
+                            RuntimeArtifactPartitionBatchRequest.from_contract(
+                                contract,
+                                artifact_batch=batch,
+                                kwargs=kwargs,
+                                runtime_context=(
+                                    owner_context
+                                    if context_parameter is not None
+                                    else None
+                                ),
+                                map_partition_invocations=(
+                                    executor_resources.map_partition_invocations
+                                ),
+                            ),
+                        )
+                    else:
+                        compute = partial(runtime_callable, **kwargs, **runtime_kwargs)
+                    record_dir = _completion_record_dir(
+                        resolved_output_plans,
+                        owner_plan=owner_plan,
+                        owner_context=owner_context,
+                    )
                     result = completion_selection.reuse_for(
                         step_index, contract.completion_reuse
                     ).complete(
@@ -168,69 +188,81 @@ def execute_dataset_scoped_steps(
                             arguments=kwargs,
                             inputs=artifact_parameters,
                         ),
-                        record_dir=Path(resolved_output_plan.path).parent / "completions",
+                        record_dir=record_dir,
                         compute=compute,
                     )
-                except ExecutionControlRequest as request:
-                    # Returning still unwinds both step scopes. Any cleanup error
-                    # discards this outcome and propagates instead of requesting action.
-                    return ExecutionControlRequested(
-                        axis_id=owner_context.require_axis_id(),
-                        request=request,
-                        runtime_observation=RuntimeExecutionObservation.from_completed_outputs(
-                            executing_contexts
+                    owner_axis_id = owner_context.require_axis_id()
+                    for resolved_output_plan, output_payload in _unpack_dataset_outputs(
+                        resolved_output_plans,
+                        result,
+                        callable_name=contract.function_name,
+                    ):
+                        runtime_value = RuntimeValue.normalize(
+                            resolved_output_plan,
+                            output_payload,
+                            axis_id=owner_axis_id,
+                        )
+                        location = RuntimeArtifactLocation(
+                            path=resolved_output_plan.path,
+                            backend=Backend.MEMORY.value,
+                        )
+                        record = owner_context.runtime_value_store.replace(
+                            runtime_value,
+                            path=location.path,
+                            backend=location.backend,
+                        )
+                        replace_runtime_artifact_payload(
+                            owner_context.filemanager,
+                            runtime_value.data,
+                            location,
+                        )
+                        records_by_axis = _records_with_output(records_by_axis, record)
+
+                materializations = ArtifactMaterializationTargetPlan.materialize(
+                    owner_context,
+                    owner_plan.require_function_execution_ready(),
+                )
+                projection_entries = WorkspaceMetadataTarget.observe_for_step(
+                    owner_context,
+                    owner_plan.require_function_execution_ready(),
+                    artifact_materializations=materializations,
+                )
+                owner_context_key = next(
+                    key
+                    for key, context in executing_contexts.items()
+                    if context is owner_context
+                )
+                observation = StepExecutionObservation.combine(
+                    (
+                        StepExecutionObservation.combine(
+                            item.observation(owner_plan, owner_context)
+                            for item in materializations
+                        ),
+                        StepExecutionObservation(
+                            materialized_locations_by_address=MappingProxyType({}),
+                            source_projection_entries_by_target=projection_entries,
                         ),
                     )
-                owner_axis_id = owner_context.require_axis_id()
-                runtime_value = RuntimeValue.normalize(
-                    resolved_output_plan,
-                    result,
-                    axis_id=owner_axis_id,
                 )
-                location = RuntimeArtifactLocation(
-                    path=resolved_output_plan.path,
-                    backend=Backend.MEMORY.value,
+                owner_context.record_completed_step_outputs(observation)
+                observations_by_context[owner_context_key].append(observation)
+            except ExecutionControlRequest as request:
+                observer.on_control_request(
+                    step_index, owner_plan, owner_context, request
                 )
-                record = owner_context.runtime_value_store.replace(
-                    runtime_value,
-                    path=location.path,
-                    backend=location.backend,
-                )
-                replace_runtime_artifact_payload(
-                    owner_context.filemanager,
-                    runtime_value.data,
-                    location,
-                )
-                records_by_axis = _records_with_output(records_by_axis, record)
-
-            materializations = ArtifactMaterializationTargetPlan.materialize(
-                owner_context,
-                owner_plan.require_function_execution_ready(),
-            )
-            projection_entries = WorkspaceMetadataTarget.observe_for_step(
-                owner_context,
-                owner_plan.require_function_execution_ready(),
-                artifact_materializations=materializations,
-            )
-            owner_context_key = next(
-                key
-                for key, context in executing_contexts.items()
-                if context is owner_context
-            )
-            observation = StepExecutionObservation.combine(
-                (
-                    StepExecutionObservation.combine(
-                        item.observation(owner_plan, owner_context)
-                        for item in materializations
-                    ),
-                    StepExecutionObservation(
-                        materialized_locations_by_address=MappingProxyType({}),
-                        source_projection_entries_by_target=projection_entries,
+                # Returning still unwinds both step scopes. Any cleanup error
+                # discards this outcome and propagates instead of requesting action.
+                return ExecutionControlRequested(
+                    axis_id=owner_context.require_axis_id(),
+                    request=request,
+                    runtime_observation=RuntimeExecutionObservation.from_completed_outputs(
+                        executing_contexts
                     ),
                 )
-            )
-            owner_context.record_completed_step_outputs(observation)
-            observations_by_context[owner_context_key].append(observation)
+            except BaseException as error:
+                observer.on_step_failed(step_index, owner_plan, owner_context, error)
+                raise
+            observer.after_step(step_index, owner_plan, owner_context)
         _emit_execution_progress(
             progress_queue=progress_queue,
             progress_context=progress_context,
@@ -294,3 +326,53 @@ class _DatasetStepProgressHeartbeat(BackgroundProgressHeartbeat):
             total=self.total_steps,
             percent=(self.step_index / self.total_steps) * 100.0,
         )
+
+
+def _completion_record_dir(
+    resolved_output_plans: tuple[object, ...],
+    *,
+    owner_plan,
+    owner_context: ExecutingContext,
+) -> Path:
+    if resolved_output_plans:
+        return Path(resolved_output_plans[0].path).parent / "completions"
+    base_dir = (
+        owner_plan.analysis_results_dir
+        or owner_plan.output_dir
+        or owner_context.dataset_root
+    )
+    return Path(base_dir) / "completions"
+
+
+def _unpack_dataset_outputs(
+    resolved_output_plans: tuple[object, ...],
+    result: object,
+    *,
+    callable_name: str,
+) -> tuple[tuple[object, object], ...]:
+    if not resolved_output_plans:
+        if result is not None:
+            raise TypeError(
+                f"Dataset-scoped callable {callable_name!r} declares zero artifact "
+                f"outputs and must return None, got {type(result).__name__}."
+            )
+        return ()
+    if len(resolved_output_plans) == 1:
+        return ((resolved_output_plans[0], result),)
+    if not isinstance(result, Mapping):
+        expected_names = tuple(plan.name for plan in resolved_output_plans)
+        raise TypeError(
+            f"Dataset-scoped callable {callable_name!r} declares multiple artifact "
+            f"outputs {expected_names!r} and must return a Mapping keyed by output "
+            f"name, got {type(result).__name__}."
+        )
+    expected_keys = {plan.name for plan in resolved_output_plans}
+    actual_keys = set(result.keys())
+    missing = sorted(expected_keys - actual_keys)
+    extra = sorted(actual_keys - expected_keys)
+    if missing or extra:
+        raise ValueError(
+            f"Dataset-scoped callable {callable_name!r} returned output keys "
+            f"mismatched with declared outputs: missing={missing!r}, extra={extra!r}."
+        )
+    return tuple((plan, result[plan.name]) for plan in resolved_output_plans)

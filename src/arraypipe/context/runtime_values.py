@@ -6,11 +6,13 @@ They never become authored arguments or part of a recorded completion's identity
 
 from __future__ import annotations
 
+import inspect
 from collections.abc import Callable
 from contextlib import AbstractContextManager, ExitStack
 from types import TracebackType
-from typing import Generic, NoReturn, SupportsIndex, TypeVar
+from typing import ClassVar, Generic, NoReturn, Self, SupportsIndex, TypeVar
 
+from python_introspect import RuntimeParameterDeclarationABC
 
 _Value = TypeVar("_Value")
 _StoredValue = TypeVar("_StoredValue")
@@ -60,7 +62,7 @@ class ExecutionScopedValue(ProcessLocalValue, AbstractContextManager):
     and failure cleanup are separate decisions made by that owner.
     """
 
-    def __enter__(self) -> ExecutionScopedValue:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(
@@ -70,6 +72,35 @@ class ExecutionScopedValue(ProcessLocalValue, AbstractContextManager):
         traceback: TracebackType | None,
     ) -> None:
         return None
+
+
+class ExecutionRuntimeParameter(ExecutionScopedValue, RuntimeParameterDeclarationABC):
+    """An ``ExecutionScopedValue`` that can be declared via ``runtime_bound_parameters``.
+
+    Domains attach live process-local runtimes (such as a training loop runtime or
+    an external execution engine) to ``ExecutingContext`` once per bundle execution;
+    callables declaring this type receive the bound instance by its declared
+    ``parameter_name`` with compile-time ABI verification.
+    """
+
+    parameter_name: ClassVar[str | None] = None
+
+    @classmethod
+    def require_parameter_name(cls) -> str:
+        name = cls.parameter_name
+        if not isinstance(name, str) or not name.strip():
+            raise TypeError(
+                f"{cls.__name__} must declare a non-empty class attribute 'parameter_name'."
+            )
+        return name
+
+    @classmethod
+    def parameter(cls) -> inspect.Parameter:
+        return inspect.Parameter(
+            cls.require_parameter_name(),
+            inspect.Parameter.KEYWORD_ONLY,
+            annotation=cls,
+        )
 
 
 class ExecutionValueScope:

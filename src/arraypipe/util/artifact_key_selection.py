@@ -19,8 +19,11 @@ class ArtifactOutputPolicy(ABC):
 
     @classmethod
     def preserves_input_main_flow(cls, contract: CallableContract) -> bool:
-        """Derive native return behavior from the declared output roster."""
-        return bool(contract.artifact_outputs) and not contract.main_flow_outputs
+        """Derive native return behavior from the declared output roster and execution scope."""
+        return (
+            bool(contract.artifact_outputs)
+            or not contract.execution_scope.produces_implicit_main_flow
+        ) and not contract.main_flow_outputs
 
     @classmethod
     def validate_output_declarations(cls, specs: ArtifactSpecCollection) -> None:

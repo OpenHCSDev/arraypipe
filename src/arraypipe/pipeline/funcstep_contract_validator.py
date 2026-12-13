@@ -586,23 +586,25 @@ class FuncStepContractValidator:
                 contract.func,
                 step_name,
             )
-            runtime_callable, parameter_name = contract.validate_dataset_scoped_abi(
+            runtime_callable, parameter_bindings = contract.validate_dataset_scoped_abi(
                 step_name,
                 RuntimeArtifactBatch,
             )
             try:
-                annotation = get_type_hints(runtime_callable).get(parameter_name)
+                resolved_hints = get_type_hints(runtime_callable)
             except Exception as exc:
                 raise ValueError(
-                    f"Cannot resolve {contract.function_name!r} dataset batch "
-                    "annotation."
+                    f"Cannot resolve {contract.function_name!r} dataset runtime "
+                    "parameter annotations."
                 ) from exc
-            if annotation is not RuntimeArtifactBatch:
-                raise TypeError(
-                    f"Dataset-scoped callable {contract.function_name!r} in step "
-                    f"{step_name!r} parameter {parameter_name!r} must be "
-                    "annotated RuntimeArtifactBatch."
-                )
+            for expected_type, parameter_name in parameter_bindings:
+                annotation = resolved_hints.get(parameter_name)
+                if annotation is not expected_type:
+                    raise TypeError(
+                        f"Dataset-scoped callable {contract.function_name!r} in step "
+                        f"{step_name!r} parameter {parameter_name!r} must be "
+                        f"annotated {expected_type.__name__}."
+                    )
 
     @staticmethod
     def _validate_invocation_contract(invocation, step_name: str) -> Tuple[str, str]:

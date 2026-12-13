@@ -117,13 +117,15 @@ def _validate_dataset_invocation(
             "axis runtime parameter bindings."
         )
     declared_outputs = tuple(contract.artifact_outputs)
-    if (
-        len(declared_outputs) != 1
-        or declared_outputs[0].artifact_type is not SpecialArtifactType
-    ):
+    non_special_outputs = tuple(
+        spec
+        for spec in declared_outputs
+        if spec.artifact_type is not SpecialArtifactType
+    )
+    if non_special_outputs:
         raise ValueError(
-            f"Dataset-scoped callable {contract.function_name!r} must declare "
-            "exactly one SpecialArtifactType output."
+            f"Dataset-scoped callable {contract.function_name!r} outputs must all "
+            f"use SpecialArtifactType, got {[spec.name for spec in non_special_outputs]!r}."
         )
 
     declared_input_refs = contract.artifact_inputs.ref_set()

@@ -122,7 +122,7 @@ class LoadExamplePipeline(
     operation_id = "load_example_pipeline"
     label = "Auto"
     tooltip = "Load the example pipeline (basic_pipeline.py)"
-    description = "Replaces the dataset's pipeline with OpenHCS's example pipeline."
+    description = "Replaces the dataset's pipeline with the application's example pipeline."
     side_effects = ("mutates_pipeline",)
 
     @classmethod
@@ -137,7 +137,7 @@ class LoadPipelineFile(HeadlessOperation):
     tooltip = "Load the dataset's pipeline from a file"
     description = (
         "Replaces one dataset's pipeline with a pipeline file in any registered "
-        "format (OpenHCS .py documents; CellProfiler .cppipe)."
+        "format (.py pipeline documents or registered domain importer formats)."
     )
     request = PipelineFileRequest
     side_effects = ("mutates_pipeline",)

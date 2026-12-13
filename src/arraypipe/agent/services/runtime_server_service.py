@@ -316,7 +316,7 @@ class RuntimeServerService:
                     "runtime_execution_status_error",
                     exc,
                     hint=(
-                        "Check that the port is an OpenHCS execution server and "
+                        "Check that the port is an execution server and "
                         "increase timeout_ms only if the server is known to be busy."
                     ),
                 ),
@@ -372,7 +372,7 @@ class RuntimeServerService:
                         hint=(
                             "Inspect execution status for the exact paused "
                             "debug_session_id, and confirm the port is the "
-                            "OpenHCS execution server that owns that session."
+                            "execution server that owns that session."
                         ),
                     ),
                 ),
@@ -432,7 +432,7 @@ class RuntimeServerService:
                         hint=(
                             "Confirm the command type against the "
                             "DebugCommandType authority and that the session "
-                            "is a paused OpenHCS debug worker owned by this "
+                            "is a paused debug worker owned by this "
                             "execution server."
                         ),
                     ),

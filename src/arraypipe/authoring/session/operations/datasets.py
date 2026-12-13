@@ -156,8 +156,8 @@ class AddDatasets(PromptedOperation, HeadlessOperation):
     label = "Add"
     tooltip = "Add dataset directories"
     description = (
-        "Adds dataset root directories to the session. A root may become several "
-        "rows, for example one per CellProfiler pipeline file it contains."
+        "Adds dataset root directories to the session. A root may expand into "
+        "multiple rows when a registered dataset importer discovers sub-datasets."
     )
     request = DatasetRootsRequest
     side_effects = ("mutates_dataset_list",)

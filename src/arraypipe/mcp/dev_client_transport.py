@@ -7,8 +7,9 @@ import subprocess
 import time
 from collections.abc import Callable
 from contextlib import AsyncExitStack, asynccontextmanager
+from dataclasses import dataclass
 from pathlib import Path
-from typing import TextIO
+from typing import ClassVar, TextIO
 
 from arraypipe.application import FromActiveApplication
 from arraypipe.mcp.dev_client_sessions import McpDevStdioSession
@@ -34,6 +35,7 @@ from arraypipe.mcp.bootstrap import (
 )
 
 
+@dataclass(frozen=True, slots=True)
 class McpDevTransportAuthority:
     """Select the dev-client transport: resident socket first, stdio fallback.
 
@@ -44,73 +46,65 @@ class McpDevTransportAuthority:
     the daemon environment variable.
     """
 
+    socket_path: Path
+
     daemon_environment_variable = FromActiveApplication(
         lambda application: application.environment_variable("MCP_DEV_DAEMON")
     )
-    socket_ready_timeout_seconds = 12.0
-    daemon_failure_marker_window_seconds = 300.0
+    socket_ready_timeout_seconds: ClassVar[float] = 12.0
+    daemon_failure_marker_window_seconds: ClassVar[float] = 300.0
 
     @classmethod
     def daemon_enabled(cls) -> bool:
         """Return whether the daemon environment variable opts in."""
 
-
         return os.getenv(cls.daemon_environment_variable, "").strip().lower() in BOOL_TRUE_STRINGS
 
-    @classmethod
-    def spawn_failure_marker_path(cls, socket_path: Path) -> Path:
-        return socket_path.with_name(socket_path.name + ".spawn-failed")
+    def spawn_failure_marker_path(self) -> Path:
+        return self.socket_path.with_name(self.socket_path.name + ".spawn-failed")
 
-    @classmethod
-    def record_spawn_failure(cls, socket_path: Path) -> None:
+    def record_spawn_failure(self) -> None:
         """Record one failed resident-server bring-up for a cooldown window."""
 
-        marker = cls.spawn_failure_marker_path(socket_path)
+        marker = self.spawn_failure_marker_path()
         try:
             marker.write_text(str(time.time()), encoding="utf-8")
         except OSError:
             pass
 
-    @classmethod
-    def recent_spawn_failure(cls, socket_path: Path) -> bool:
-        marker = cls.spawn_failure_marker_path(socket_path)
+    def recent_spawn_failure(self) -> bool:
+        marker = self.spawn_failure_marker_path()
         try:
             recorded = float(marker.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return False
-        return (time.time() - recorded) < cls.daemon_failure_marker_window_seconds
+        return (time.time() - recorded) < self.daemon_failure_marker_window_seconds
 
-    @classmethod
-    def clear_spawn_failure(cls, socket_path: Path) -> None:
+    def clear_spawn_failure(self) -> None:
         try:
-            cls.spawn_failure_marker_path(socket_path).unlink()
+            self.spawn_failure_marker_path().unlink()
         except FileNotFoundError:
             return
         except OSError:
             return
 
-    @classmethod
     def resident_server_launch_arguments(
-        cls,
+        self,
         server_spec: McpDevServerSpec,
-        socket_path: Path,
     ) -> tuple[str, ...]:
         """Project one server spec to resident-server process arguments."""
-
 
         return (
             *server_spec.process_args(),
             MCP_SERVE_TRANSPORT_ARGUMENT,
             MCP_SERVE_TRANSPORT_SOCKET,
             MCP_SOCKET_PATH_ARGUMENT,
-            str(socket_path),
+            str(self.socket_path),
         )
 
-    @classmethod
     def spawn_resident_server(
-        cls,
+        self,
         server_spec: McpDevServerSpec,
-        socket_path: Path,
         server_stderr: TextIO,
     ) -> subprocess.Popen:
         """Launch one detached resident server for this checkout/surface.
@@ -119,14 +113,13 @@ class McpDevTransportAuthority:
         startup failure stays diagnosable after the client returns.
         """
 
-
-        socket_path.parent.mkdir(parents=True, exist_ok=True)
-        log_file = open(mcp_socket_session_log_path(socket_path), "ab")
+        self.socket_path.parent.mkdir(parents=True, exist_ok=True)
+        log_file = open(mcp_socket_session_log_path(self.socket_path), "ab")
         try:
             return subprocess.Popen(
                 (
                     server_spec.python_executable,
-                    *cls.resident_server_launch_arguments(server_spec, socket_path),
+                    *self.resident_server_launch_arguments(server_spec),
                 ),
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
@@ -173,6 +166,7 @@ async def open_mcp_dev_session(
         return
 
     socket_path = mcp_dev_socket_path(server_spec.surface_profile.name)
+    transport = McpDevTransportAuthority(socket_path)
 
     @asynccontextmanager
     async def _socket_session():
@@ -181,7 +175,7 @@ async def open_mcp_dev_session(
             yield s
 
     if probe_socket_alive(socket_path):
-        McpDevTransportAuthority.clear_spawn_failure(socket_path)
+        transport.clear_spawn_failure()
         async with AsyncExitStack() as connected_session:
             try:
                 session = await connected_session.enter_async_context(_socket_session())
@@ -194,16 +188,15 @@ async def open_mcp_dev_session(
                 yield session
                 return
 
-    if McpDevTransportAuthority.recent_spawn_failure(socket_path):
+    if transport.recent_spawn_failure():
         async with new_stdio_session() as session:
             await session.initialize(timeout_seconds=initialize_timeout_seconds)
             yield session
         return
 
     try:
-        McpDevTransportAuthority.spawn_resident_server(
+        transport.spawn_resident_server(
             server_spec,
-            socket_path,
             server_stderr,
         )
     except OSError:
@@ -214,9 +207,9 @@ async def open_mcp_dev_session(
 
     if not wait_for_socket(
         socket_path,
-        timeout_seconds=McpDevTransportAuthority.socket_ready_timeout_seconds,
+        timeout_seconds=transport.socket_ready_timeout_seconds,
     ):
-        McpDevTransportAuthority.record_spawn_failure(socket_path)
+        transport.record_spawn_failure()
         async with new_stdio_session() as session:
             await session.initialize(timeout_seconds=initialize_timeout_seconds)
             yield session

@@ -62,7 +62,7 @@ class RuntimeArtifactInput:
             raise ValueError(
                 "RuntimeArtifactInput requires a storage-backed compiled input edge."
             )
-        self.edge_plan.projection.validate_axis_projection(self.edge_plan.storage_plan)
+        self.edge_plan.validate_axis_projection()
 
     def records(
         self,
@@ -91,7 +91,7 @@ class RuntimeArtifactInput:
         producer_scope = storage_plan.group_scope
         selection_scope = projection.producer_selection_scope
         return (
-            projection.selects_declared_complete_producer(self.edge_plan.spec, storage_plan)
+            self.edge_plan.selects_declared_complete_producer()
             or storage_plan.composes_producer_groups(
                 ComponentSet.of(projection.consumer_variable_components)
             )
@@ -119,7 +119,7 @@ class RuntimeArtifactInput:
         projection = self.edge_plan.projection
         selection_scope = projection.producer_selection_scope
         selects_complete_producer = self.selects_complete_producer()
-        projected_components = projection.projected_variable_components(storage_plan)
+        projected_components = self.edge_plan.projected_variable_components()
         identity_policy = self._source_context_identity_policy()
         candidates = tuple(
             record
@@ -246,9 +246,7 @@ class RuntimeArtifactInput:
 
     def _axis_value(self, value: RuntimeValue) -> RuntimeValue:
         projected_components = ComponentSet.of(
-            self.edge_plan.projection.projected_variable_components(
-                self.edge_plan.storage_plan
-            )
+            self.edge_plan.projected_variable_components()
         )
         if not projected_components:
             return value
@@ -407,9 +405,7 @@ class RuntimeArtifactInput:
         """Match image-set context, preserving declared producer/axis projections."""
 
         projected_components = ComponentSet.of(
-            self.edge_plan.projection.projected_variable_components(
-                self.edge_plan.storage_plan
-            )
+            self.edge_plan.projected_variable_components()
         )
         record_scope = record.key.scope
         # Producer groups are selected above by the exact compiled edge. Fixed

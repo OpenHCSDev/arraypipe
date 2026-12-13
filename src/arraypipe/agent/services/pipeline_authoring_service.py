@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from itertools import count
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION, RenderedSource
@@ -121,31 +121,12 @@ class PipelineAuthoringService:
             ),
         )
 
-    def get_pipeline(self, pipeline_ref: PipelineRef | str) -> PipelineSpec:
-        pipeline_id = _pipeline_id(pipeline_ref)
-        try:
-            return self._pipelines[pipeline_id]
-        except KeyError as exc:
-            raise UnknownPipelineIdError(pipeline_id) from exc
-
-    def add_step(
+    def for_pipeline(
         self,
         pipeline_ref: PipelineRef | str,
-        step_spec: FunctionStepSpec,
-        *,
-        index: int | None = None,
-    ) -> PipelineSpec:
-        current = self.get_pipeline(pipeline_ref)
-        steps = list(current.steps)
-        if any(step.step_id == step_spec.step_id for step in steps):
-            raise DuplicatePipelineStepIdError(step_spec.step_id)
-        if index is None:
-            steps.append(step_spec)
-        else:
-            steps.insert(index, step_spec)
-        updated = replace(current, steps=tuple(steps))
-        self._pipelines[updated.pipeline_id] = updated
-        return updated
+    ) -> BoundAuthoredPipeline:
+        """Bind pipeline authoring operations to one pipeline identifier."""
+        return BoundAuthoredPipeline(self, _pipeline_id(pipeline_ref))
 
     def add_function_step_from_request(
         self,
@@ -161,66 +142,9 @@ class PipelineAuthoringService:
             debug_pause=request.debug_pause,
             step_config_overrides=request.step_config_overrides,
         )
-        return self.add_step(
-            request.pipeline_id,
+        return self.for_pipeline(request.pipeline_id).add_step(
             step_spec,
             index=request.index,
-        )
-
-    def validate(self, pipeline_ref: PipelineRef | str) -> PipelineValidationResult:
-        ref = self._ref(pipeline_ref)
-        spec = self.get_pipeline(ref)
-        warnings = (pipeline_empty_warning(),) if not spec.steps else ()
-        errors: tuple[AgentError, ...] = ()
-        try:
-            self.to_function_steps(ref)
-        except AgentFacingErrorMixin as exc:
-            errors = (exc.to_agent_error(),)
-        except (OSError, LookupError, RuntimeError, TypeError, ValueError) as exc:
-            errors = (AgentError.from_exception("pipeline_invalid", exc),)
-        return PipelineValidationResult(
-            schema_version=SCHEMA_VERSION,
-            valid=not errors,
-            pipeline_ref=ref,
-            errors=errors,
-            warnings=warnings,
-        )
-
-    def to_function_steps(self, pipeline_ref: PipelineRef | str) -> list[FunctionStep]:
-        return list(self.to_pipeline_document(pipeline_ref).pipeline_steps)
-
-    def to_pipeline_document(
-        self,
-        pipeline_ref: PipelineRef | str,
-    ) -> PipelineDocument:
-        spec = self.get_pipeline(pipeline_ref)
-        steps = [self._to_function_step(step_spec) for step_spec in spec.steps]
-        normalized_steps = FunctionStepTransportAuthority.normalize_pipeline(steps)
-        pipeline_config = self._config_service.resolve_ref(spec.pipeline_config_id)
-        if not isinstance(pipeline_config, PipelineConfig):
-            raise TypeError(
-                "PipelineSpec.pipeline_config_id must resolve to PipelineConfig; "
-                f"got {type(pipeline_config).__name__}."
-            )
-        return PipelineDocumentCodec.from_values(
-            pipeline_config=pipeline_config,
-            pipeline_steps=normalized_steps,
-        )
-
-    def render_source(
-        self,
-        pipeline_ref: PipelineRef | str,
-        *,
-        clean: bool = True,
-    ) -> RenderedSource:
-        document = self.to_pipeline_document(pipeline_ref)
-        return RenderedSource(
-            schema_version=SCHEMA_VERSION,
-            title=f"{_pipeline_id(pipeline_ref)} source",
-            source=PipelineDocumentCodec.render(
-                document,
-                clean_mode=clean,
-            ),
         )
 
     def _validate_pipeline_config_id(
@@ -267,7 +191,92 @@ class PipelineAuthoringService:
             return func
         return (func, kwargs)
 
-    def _ref(self, pipeline_ref: PipelineRef | str) -> PipelineRef:
-        pipeline_id = _pipeline_id(pipeline_ref)
-        self.get_pipeline(pipeline_id)
-        return PipelineRef.for_id(pipeline_id)
+
+@dataclass(frozen=True, slots=True)
+class BoundAuthoredPipeline:
+    """Draft-pipeline operations bound to one authored pipeline identifier."""
+
+    service: PipelineAuthoringService
+    pipeline_id: str
+
+    def spec(self) -> PipelineSpec:
+        try:
+            return self.service._pipelines[self.pipeline_id]
+        except KeyError as exc:
+            raise UnknownPipelineIdError(self.pipeline_id) from exc
+
+    def ref(self) -> PipelineRef:
+        self.spec()
+        return PipelineRef.for_id(self.pipeline_id)
+
+    def add_step(
+        self,
+        step_spec: FunctionStepSpec,
+        *,
+        index: int | None = None,
+    ) -> PipelineSpec:
+        current = self.spec()
+        steps = list(current.steps)
+        if any(step.step_id == step_spec.step_id for step in steps):
+            raise DuplicatePipelineStepIdError(step_spec.step_id)
+        if index is None:
+            steps.append(step_spec)
+        else:
+            steps.insert(index, step_spec)
+        updated = replace(current, steps=tuple(steps))
+        self.service._pipelines[updated.pipeline_id] = updated
+        return updated
+
+    def validate(self) -> PipelineValidationResult:
+        ref = self.ref()
+        spec = self.spec()
+        warnings = (pipeline_empty_warning(),) if not spec.steps else ()
+        errors: tuple[AgentError, ...] = ()
+        try:
+            self.to_function_steps()
+        except AgentFacingErrorMixin as exc:
+            errors = (exc.to_agent_error(),)
+        except (OSError, LookupError, RuntimeError, TypeError, ValueError) as exc:
+            errors = (AgentError.from_exception("pipeline_invalid", exc),)
+        return PipelineValidationResult(
+            schema_version=SCHEMA_VERSION,
+            valid=not errors,
+            pipeline_ref=ref,
+            errors=errors,
+            warnings=warnings,
+        )
+
+    def to_function_steps(self) -> list[FunctionStep]:
+        return list(self.to_pipeline_document().pipeline_steps)
+
+    def to_pipeline_document(self) -> PipelineDocument:
+        spec = self.spec()
+        steps = [self.service._to_function_step(step_spec) for step_spec in spec.steps]
+        normalized_steps = FunctionStepTransportAuthority.normalize_pipeline(steps)
+        pipeline_config = self.service._config_service.resolve_ref(
+            spec.pipeline_config_id
+        )
+        if not isinstance(pipeline_config, PipelineConfig):
+            raise TypeError(
+                "PipelineSpec.pipeline_config_id must resolve to PipelineConfig; "
+                f"got {type(pipeline_config).__name__}."
+            )
+        return PipelineDocumentCodec.from_values(
+            pipeline_config=pipeline_config,
+            pipeline_steps=normalized_steps,
+        )
+
+    def render_source(
+        self,
+        *,
+        clean: bool = True,
+    ) -> RenderedSource:
+        document = self.to_pipeline_document()
+        return RenderedSource(
+            schema_version=SCHEMA_VERSION,
+            title=f"{self.pipeline_id} source",
+            source=PipelineDocumentCodec.render(
+                document,
+                clean_mode=clean,
+            ),
+        )

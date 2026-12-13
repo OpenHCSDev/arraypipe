@@ -58,6 +58,7 @@ from arraypipe.source.source_spatial_domain import (
 )
 from arraypipe.source.source_spatial_domain_adapters import (
     SourceSpatialDomainAdapter,
+    SourceSpatialDomainAdapterGroup,
     SpatiallyPlacedValue,
 )
 from arraypipe.source.source_voxel_spacing import (
@@ -2027,14 +2028,15 @@ class ImagePayloadSourceSpatialDomainAdapter(SourceSpatialDomainAdapter):
         cls,
         payloads: tuple[RuntimeArrayData, ...],
     ) -> tuple[RuntimeArrayData, ...]:
-        adapters = cls.source_domain_adapters(payloads)
-        source_domain = SourceSpatialDomainAdapter.common_source_domain(
-            adapters,
+        adapter_group = SourceSpatialDomainAdapterGroup(
+            cls.source_domain_adapters(payloads)
+        )
+        source_domain = adapter_group.common_source_domain(
             value_name="Image bundle source image",
         )
         if (
             source_domain is None
-            or not SourceSpatialDomainAdapter.requires_source_domain_alignment(adapters)
+            or not adapter_group.requires_source_domain_alignment()
         ):
             return payloads
         return tuple(

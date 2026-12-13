@@ -220,7 +220,9 @@ class ValidatePipelineCapability(PipelineDraftCapability):
     output_contract = PipelineValidationResult
     invocation = AgentDataclassRequestServiceInvocation(
         service=lambda context: context.pipeline_service,
-        method=lambda service, request: service.validate(request.pipeline_id),
+        method=lambda service, request: service.for_pipeline(
+            request.pipeline_id
+        ).validate(),
     )
 
 
@@ -235,8 +237,9 @@ class RenderPipelineSourceCapability(PipelineDraftCapability):
     output_contract = RenderedSource
     invocation = AgentDataclassRequestServiceInvocation(
         service=lambda context: context.pipeline_service,
-        method=lambda service, request: service.render_source(
-            request.pipeline_id,
+        method=lambda service, request: service.for_pipeline(
+            request.pipeline_id
+        ).render_source(
             clean=request.clean,
         ),
     )

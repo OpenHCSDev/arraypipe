@@ -17,8 +17,13 @@ DEFAULT_CODE_DOCUMENT_MAX_CHARS = 2_000
 PresentationValue = TypeVar("PresentationValue")
 
 
-class _OutlineRootFinder(Protocol):
-    def _first_node_with_class(self, root: object, class_name: str) -> object | None: ...
+_OutlineNodeT = TypeVar("_OutlineNodeT")
+
+
+class _OutlineRootFinder(Protocol[_OutlineNodeT]):
+    def _first_node_with_class(
+        self, root: _OutlineNodeT, class_name: str
+    ) -> _OutlineNodeT | None: ...
 
 
 class WidgetTreeOutputFormat(KeyedAutoRegistry, registry_key="name"):
@@ -255,9 +260,9 @@ class WidgetTreeRenderOptions(McpDevOutputRenderOptions):
 
     def resolve_outline_root(
         self,
-        root: object,
-        renderer: _OutlineRootFinder,
-    ) -> tuple[object | None, str | None]:
+        root: _OutlineNodeT,
+        renderer: _OutlineRootFinder[_OutlineNodeT],
+    ) -> tuple[_OutlineNodeT | None, str | None]:
         """Select the requested outline root node, or return a missing-class notice."""
         if self.outline_root_class is None:
             return root, None

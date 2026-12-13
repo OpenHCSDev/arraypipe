@@ -190,6 +190,7 @@ class DebugActionSignals(ABC):
     def request_runtime_inspection(self) -> None: ...
 
 
+@dataclass(frozen=True)
 class PipelineDebugActionDeclarationBase(
     SkipIfNoKeyLabelMixin,
     ABC,
@@ -213,6 +214,8 @@ class PipelineDebugActionDeclarationBase(
     requires_active_debug_session: ClassVar[bool] = False
     requires_active_or_pending_execution: ClassVar[bool] = False
     enabled_during_pending_execution: ClassVar[bool] = False
+
+    context: DebugSessionProjectionContext
 
     @classmethod
     def action_id(cls) -> str:
@@ -270,23 +273,20 @@ class PipelineDebugActionDeclarationBase(
             )
         return declaration
 
-    @classmethod
-    def label_for(cls, context: DebugSessionProjectionContext) -> str:
-        del context
-        return cls.label
+    def resolved_label(self) -> str:
+        """Return the context-resolved button label for this action."""
+        return self.label
 
-    @classmethod
-    def tooltip_for(cls, context: DebugSessionProjectionContext) -> str:
-        del context
-        return cls.tooltip
-
-    @classmethod
-    def availability_override(
-        cls,
-        context: DebugSessionProjectionContext,
-    ) -> DebugActionDisabledReason | None:
-        del context
+    def availability_disabled_reason(self) -> DebugActionDisabledReason | None:
+        """Return any action-specific disabled reason for the bound context."""
         return None
+
+    def disabled_reason(self) -> DebugActionDisabledReason | None:
+        """Return why this action cannot run in the bound context, or None."""
+        target_reason = self.context.target_disabled_reason(DebugActionDisabledReason)
+        if target_reason is not None:
+            return target_reason
+        return self.context.phase.disabled_reason_for_action(self)
 
     @classmethod
     @abstractmethod
@@ -299,19 +299,9 @@ class PipelineDebugActionDeclarationBase(
         """Emit this action through the toolbar's signals."""
 
     @classmethod
-    def answer_requires_active_debug_session(cls, context: DebugSessionProjectionContext) -> DebugActionDisabledReason | None:
-        """Answer requires_active_debug_session branch on arraypipe.debug.pipeline_debug_actions.PipelineDebugActionDeclarationBase."""
-        return None
-
-    @classmethod
     def answer_enabled_during_pending_execution(cls) -> DebugActionDisabledReason | None:
         """Answer enabled_during_pending_execution branch on arraypipe.debug.pipeline_debug_actions.PipelineDebugActionDeclarationBase."""
         return DebugActionDisabledReason.for_pending_execution()
-
-    @classmethod
-    def answer_requires_active_or_pending_execution(cls, context: DebugSessionProjectionContext) -> DebugActionDisabledReason | None:
-        """Answer requires_active_or_pending_execution branch on arraypipe.debug.pipeline_debug_actions.PipelineDebugActionDeclarationBase."""
-        return cls.answer_requires_active_debug_session(context)
 
 
 class PipelineDebugCommandActionDeclaration(PipelineDebugActionDeclarationBase):
@@ -365,9 +355,8 @@ class StartOrContinueDebugAction(PipelineDebugCommandActionDeclaration):
     label = "Debug"
     tooltip = "Start or continue debug execution for the selected dataset"
 
-    @classmethod
-    def label_for(cls, context: DebugSessionProjectionContext) -> str:
-        return context.for_context_label_for(cls)
+    def resolved_label(self) -> str:
+        return self.context.for_context_label_for(type(self))
 
 
 class StepDebugAction(PipelineDebugCommandActionDeclaration):
@@ -385,29 +374,23 @@ class RunToPauseDebugAction(PipelineDebugCommandActionDeclaration):
     label = "Run to Pause"
     tooltip = "Run until the next pause marker"
 
-    @classmethod
-    def availability_override(
-        cls,
-        context: DebugSessionProjectionContext,
-    ) -> DebugActionDisabledReason | None:
-        if not context.pause_boundaries.has_pause_boundaries:
+    def availability_disabled_reason(self) -> DebugActionDisabledReason | None:
+        if not self.context.pause_boundaries.has_pause_boundaries:
             return DebugActionDisabledReason.for_missing_pause_boundary()
         return None
 
 
-class ActiveDebugSessionRequiredMixin:
+class ActiveDebugSessionRequiredMixin(PipelineDebugActionDeclarationBase):
     """Mixin for debug actions that require an active debug session."""
 
     requires_active_debug_session = True
+    active_session_requirement: ClassVar[str] = "an active debug session"
 
-    @classmethod
-    def answer_requires_active_debug_session(
-        cls,
-        context: DebugSessionProjectionContext,
-    ) -> DebugActionDisabledReason | None:
-        return context.active_session_disabled_reason(
+    def availability_disabled_reason(self) -> DebugActionDisabledReason | None:
+        return self.context.active_session_disabled_reason(
             DebugActionDisabledReason,
-            cls.label,
+            self.label,
+            requirement=self.active_session_requirement,
         )
 
 
@@ -439,13 +422,17 @@ class ChooseSourceGroupDebugAction(PipelineDebugCommandActionDeclaration):
     tooltip = "Choose a source group for debug execution"
 
 
-class StopDebugSessionAction(PipelineDebugCommandActionDeclaration):
+class StopDebugSessionAction(
+    ActiveDebugSessionRequiredMixin, PipelineDebugCommandActionDeclaration
+):
     identity = StopDebugCommand
     toolbar_placement = SessionPanel
     toolbar_order = 20
     label = "Stop debug session"
     tooltip = "Stop the active debug execution"
+    requires_active_debug_session = False
     requires_active_or_pending_execution = True
+    active_session_requirement = "an active or pending debug execution"
     enabled_during_pending_execution = True
 
     @classmethod
@@ -455,18 +442,6 @@ class StopDebugSessionAction(PipelineDebugCommandActionDeclaration):
     @classmethod
     def answer_enabled_during_pending_execution(cls) -> DebugActionDisabledReason | None:
         return None
-
-    @classmethod
-    def answer_requires_active_or_pending_execution(
-        cls,
-        context: DebugSessionProjectionContext,
-    ) -> DebugActionDisabledReason | None:
-        disabled = context.active_session_disabled_reason(
-            DebugActionDisabledReason,
-            cls.label,
-            requirement="an active or pending debug execution",
-        )
-        return cls.answer_requires_active_debug_session(context) if disabled is None else disabled
 
 
 class RandomSourceGroupDebugAction(PipelineDebugCommandActionDeclaration):

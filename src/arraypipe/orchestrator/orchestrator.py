@@ -39,7 +39,11 @@ from arraypipe.orchestrator.bundle_execution import (
 )
 from arraypipe.orchestrator.cancellation import ExecutionCancellationAuthority
 from arraypipe.orchestrator.execution_result import RuntimeObservationMode
-from arraypipe.pipeline.compiler import PipelineCompiler
+from arraypipe.pipeline.compilation_coordinator import (
+    CompilationOrchestratorPort,
+    InitializedOrchestratorInputs,
+    PipelineCompilationCoordinator,
+)
 from arraypipe.pipeline.path_planner import PipelinePathPlanner
 from arraypipe.progress.types import (
     LoggedProgressQueue,
@@ -52,6 +56,7 @@ from arraypipe.source.source_workspace_projection_cache import WorkspaceSourcePr
 from arraypipe.util.metadata_cache import MetadataCache
 from arraypipe.util.post_execute import PostExecuteHook
 from polystore.constants import Backend
+from polystore.metadata_writer import get_subdirectory_name
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from objectstate.object_state import ObjectState
@@ -73,7 +78,7 @@ from polystore.zarr import ZarrStorageBackend
 logger = logging.getLogger(__name__)
 
 
-class PipelineOrchestrator:
+class PipelineOrchestrator(CompilationOrchestratorPort):
     """
     Updated orchestrator supporting both global and per-orchestrator configuration.
 
@@ -543,6 +548,22 @@ class PipelineOrchestrator:
     def is_initialized(self) -> bool:
         return self._initialized
 
+    def require_initialized_inputs(self) -> InitializedOrchestratorInputs:
+        """Return validated initialized paths and source handler for compilation."""
+        if self.dataset_root is None:
+            raise RuntimeError("PipelineOrchestrator dataset_root is not set.")
+        if self.input_dir is None:
+            raise RuntimeError("PipelineOrchestrator input_dir is not initialized.")
+        if self.source_handler is None:
+            raise RuntimeError(
+                "PipelineOrchestrator source_handler is not initialized."
+            )
+        return InitializedOrchestratorInputs(
+            dataset_root=self.dataset_root,
+            input_dir=self.input_dir,
+            source_handler=self.source_handler,
+        )
+
     def _ensure_workspace_metadata(self, resolved_config: GlobalPipelineConfig) -> None:
         """Ensure complete OpenHCS metadata exists for the dataset.
 
@@ -552,14 +573,14 @@ class PipelineOrchestrator:
         Skips remote-service handlers because they do not have local source
         directories.
         """
-        from polystore.metadata_writer import get_subdirectory_name
-
-
         source_role = self.source_handler.source_selection_role()
-        if not source_role.should_create_local_metadata():
-            logger.debug("Skipping local metadata creation for %s", source_role.role_name)
-            return
+        source_role.run_local_metadata_initialization(
+            lambda: self._create_local_workspace_metadata(resolved_config)
+        )
 
+    def _create_local_workspace_metadata(
+        self, resolved_config: GlobalPipelineConfig
+    ) -> None:
         # For datasets with a virtual workspace, metadata is already created by _build_virtual_mapping()
         # We just need to add the component metadata to the existing "." subdirectory
         subdir_name = get_subdirectory_name(self.input_dir, self.dataset_root)
@@ -704,8 +725,7 @@ class PipelineOrchestrator:
         resolved_config: GlobalPipelineConfig | None = None,
     ) -> CompiledExecutionBundle:
         """Compile the selected axes into one typed execution bundle."""
-        return PipelineCompiler.compile_pipelines(
-            orchestrator=self,
+        return PipelineCompilationCoordinator(self).compile_pipelines(
             pipeline_definition=pipeline_definition,
             axis_filter=partition_values,
             enable_visualizer_override=enable_visualizer_override,

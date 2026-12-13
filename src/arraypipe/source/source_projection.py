@@ -43,6 +43,7 @@ from arraypipe.registry import KeyedAutoRegistry
 class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
     """Nominal root for typed source projections."""
 
+    projection_role: ClassVar[type[SourceProjectionRole]]
     address: PlaneAddress | None
     ref: SourcePixelRef
     source_alias: str | None

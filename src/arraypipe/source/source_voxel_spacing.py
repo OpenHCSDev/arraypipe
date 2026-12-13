@@ -4,9 +4,13 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from math import isfinite
+from typing import Self
 
 from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
-from arraypipe.source.common_runtime_value import CommonRuntimeValue
+from arraypipe.source.common_runtime_value import (
+    CommonRuntimeValue,
+    SourceContextFallbackMergeMixin,
+)
 from arraypipe.source.source_metadata import (
     SourceMetadataMapping,
     SourceMetadataValue,
@@ -57,7 +61,7 @@ class SourceVoxelSpacingUnit(StrEnum):
 
 
 @dataclass(frozen=True)
-class SourceVoxelSpacing:
+class SourceVoxelSpacing(SourceContextFallbackMergeMixin):
     """Source-pixel coordinates, ordered like arrays, with explicit unit semantics.
 
     Configured values are micrometers. Relative spacing coordinates are
@@ -221,8 +225,8 @@ class SourceVoxelSpacing:
 
     def with_missing_from(
         self,
-        fallback: SourceVoxelSpacing,
-    ) -> SourceVoxelSpacing:
+        fallback: Self,
+    ) -> Self:
         if self.has_values:
             return self
         return fallback

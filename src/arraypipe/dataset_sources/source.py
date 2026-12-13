@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from inspect import isabstract
 from pathlib import Path
 from typing import ClassVar, List, Optional, Type, Union
@@ -72,8 +72,12 @@ class SourceSelectionRole(ABC):
         )
 
     @classmethod
-    def should_create_local_metadata(cls) -> bool:
-        return True
+    def run_local_metadata_initialization(
+        cls,
+        create_local_metadata: Callable[[], None],
+    ) -> None:
+        """Create local workspace metadata for source roles that own local directories."""
+        create_local_metadata()
 
     @classmethod
     def bindings_may_select_source(cls, *, projects_bindings: bool) -> bool:
@@ -179,8 +183,11 @@ class NoLocalMetadataSourceRole(SourceSelectionRole):
     """Source role that does not create local metadata files on disk."""
 
     @classmethod
-    def should_create_local_metadata(cls) -> bool:
-        return False
+    def run_local_metadata_initialization(
+        cls,
+        create_local_metadata: Callable[[], None],
+    ) -> None:
+        logger.debug("Skipping local metadata creation for %s", cls.role_name)
 
 
 class RemoteServiceSource(NoLocalMetadataSourceRole):

@@ -178,7 +178,7 @@ class VirtualWorkspaceLookupView:
             if metadata is not None:
                 return metadata
             metadata = metadata_by_path.get(
-                self.projection._loadable_virtual_path(virtual_path)
+                self.projection.for_virtual_path(virtual_path).loadable_path
             )
             if metadata is not None:
                 return metadata
@@ -202,6 +202,40 @@ class VirtualWorkspaceLookupView:
             if not source_path_identity(virtual_path).is_absolute()
             and source_path_identity_key(source_ref.backend_address)
             in source_path_identities
+        )
+
+    @property
+    def loadable_path(self) -> str:
+        """Return the loadable virtual path bound to this lookup."""
+        return self.lookup.full_virtual_path
+
+    def explicit_metadata(self) -> SourceMetadataMapping | None:
+        """Return metadata explicitly declared for this virtual path spelling."""
+        metadata = self.projection.source_metadata_by_path.get(
+            self.lookup.virtual_path
+        )
+        if metadata is None:
+            return self.projection.source_metadata_by_path.get(
+                self.lookup.full_virtual_path
+            )
+        return metadata
+
+    def partition_axis_values(self) -> tuple[str, ...]:
+        """Return active partition-axis values declared for this virtual path."""
+        metadata = self.source_metadata()
+        if metadata is None:
+            return ()
+        return source_component_metadata_values(
+            metadata, AxisFamily.active().partition_axis()
+        )
+
+    def belongs_to_axis(self, axis_id: str) -> bool:
+        """Return whether this virtual path belongs to ``axis_id``."""
+        values = self.partition_axis_values()
+        if not values:
+            return True
+        return any(
+            source_metadata_values_equal(value, axis_id) for value in values
         )
 
 
@@ -299,6 +333,16 @@ class VirtualWorkspaceSourceProjection:
             VirtualWorkspacePathLookup.from_paths(virtual_path, full_virtual_path),
         )
 
+    def for_virtual_path(self, virtual_path: str) -> VirtualWorkspaceLookupView:
+        """Bind one relative virtual path and its loadable path to this projection."""
+        loadable = (
+            virtual_path
+            if source_path_identity(virtual_path).is_absolute()
+            or self.workspace_root is None
+            else source_path_join(str(self.workspace_root), virtual_path)
+        )
+        return self.for_paths(virtual_path, loadable)
+
     @staticmethod
     def _has_distinct_source_aliases(
         source_aliases: tuple[str, ...],
@@ -329,7 +373,7 @@ class VirtualWorkspaceSourceProjection:
 
         result = tuple(
             dict.fromkeys(
-                self._loadable_virtual_path(virtual_path)
+                self.for_virtual_path(virtual_path).loadable_path
                 for virtual_path in self.relative_virtual_paths()
             )
         )
@@ -342,15 +386,12 @@ class VirtualWorkspaceSourceProjection:
         if cached is not None:
             return cached
 
-        relative_virtual_paths = self.relative_virtual_paths()
-        selected = tuple(
-            virtual_path
-            for virtual_path in relative_virtual_paths
-            if self._path_belongs_to_axis(virtual_path, axis_id)
-        )
         result = tuple(
             dict.fromkeys(
-                self._loadable_virtual_path(virtual_path) for virtual_path in selected
+                entry.loadable_path
+                for virtual_path in self.relative_virtual_paths()
+                for entry in (self.for_virtual_path(virtual_path),)
+                if entry.belongs_to_axis(axis_id)
             )
         )
         self._pipeline_start_files_by_axis[axis_id] = result
@@ -365,13 +406,11 @@ class VirtualWorkspaceSourceProjection:
         """Return source files belonging to one exact declared projection role."""
 
         return tuple(
-            self._loadable_virtual_path(virtual_path)
+            entry.loadable_path
             for virtual_path in self.relative_virtual_paths()
-            if self._path_belongs_to_axis(virtual_path, axis_id)
-            and self.for_lookup(
-                self._loadable_lookup(virtual_path)
-            ).require_source_projection().projection_role
-            is projection_role
+            for entry in (self.for_virtual_path(virtual_path),)
+            if entry.belongs_to_axis(axis_id)
+            and entry.require_source_projection().projection_role is projection_role
         )
 
     def source_occurrences_for_binding(
@@ -439,13 +478,11 @@ class VirtualWorkspaceSourceProjection:
 
         failures: list[str] = []
         for virtual_path in self.relative_virtual_paths():
-            if not self._path_belongs_to_axis(virtual_path, axis_id):
+            entry = self.for_virtual_path(virtual_path)
+            if not entry.belongs_to_axis(axis_id):
                 continue
-            loadable_path = self._loadable_virtual_path(virtual_path)
-            expected_metadata = self.explicit_metadata_for_virtual_path(
-                virtual_path,
-                loadable_path,
-            )
+            loadable_path = entry.loadable_path
+            expected_metadata = entry.explicit_metadata()
             if not expected_metadata:
                 continue
             runtime_metadata = self.for_paths(
@@ -474,16 +511,6 @@ class VirtualWorkspaceSourceProjection:
                 f"metadata for runtime load paths: {preview}."
             )
 
-    def explicit_metadata_for_virtual_path(
-        self,
-        virtual_path: str,
-        loadable_path: str,
-    ) -> SourceMetadataMapping | None:
-        """Return metadata explicitly declared for one virtual path spelling."""
-
-        metadata = self.source_metadata_by_path.get(virtual_path)
-        return self.source_metadata_by_path.get(loadable_path) if metadata is None else metadata
-
     def relative_virtual_paths(self) -> tuple[str, ...]:
         """Return canonical relative virtual paths for source projection traversal."""
 
@@ -495,20 +522,6 @@ class VirtualWorkspaceSourceProjection:
         if relative_virtual_paths:
             return relative_virtual_paths
         return tuple(self.source_refs_by_virtual_path)
-
-    def _loadable_lookup(self, virtual_path: str) -> VirtualWorkspacePathLookup:
-        return VirtualWorkspacePathLookup.from_paths(
-            virtual_path,
-            self._loadable_virtual_path(virtual_path),
-        )
-
-    def _partition_axis_values(self, virtual_path: str) -> tuple[str, ...]:
-        metadata = self.for_lookup(self._loadable_lookup(virtual_path)).source_metadata()
-        if metadata is None:
-            return ()
-        return source_component_metadata_values(
-            metadata, AxisFamily.active().partition_axis()
-        )
 
     def _derived_projection(
         self,
@@ -531,7 +544,7 @@ class VirtualWorkspaceSourceProjection:
             value
             for path in self.relative_virtual_paths()
             for value in source_component_metadata_values(
-                self.for_lookup(self._loadable_lookup(path)).source_metadata() or {},
+                self.for_virtual_path(path).source_metadata() or {},
                 component,
             )
         ))
@@ -595,7 +608,8 @@ class VirtualWorkspaceSourceProjection:
         source_metadata = {axis_id: {} for axis_id in source_refs}
         source_projections = {axis_id: {} for axis_id in source_refs}
         for virtual_path, source_ref in self.source_refs_by_virtual_path.items():
-            values = self._partition_axis_values(virtual_path)
+            entry = self.for_virtual_path(virtual_path)
+            values = entry.partition_axis_values()
             selected_axes = (
                 tuple(dict.fromkeys(value for value in values if value in source_refs))
                 if values else tuple(source_refs)
@@ -607,7 +621,7 @@ class VirtualWorkspaceSourceProjection:
                 (path, self.source_metadata_by_path[path])
                 for path in (
                     virtual_path,
-                    self._loadable_virtual_path(virtual_path),
+                    entry.loadable_path,
                     source_ref.backend_address,
                 )
                 if path in self.source_metadata_by_path
@@ -626,26 +640,6 @@ class VirtualWorkspaceSourceProjection:
             )
             for axis_id, refs in source_refs.items()
         })
-
-    def _path_belongs_to_axis(
-        self,
-        virtual_path: str,
-        axis_id: str,
-    ) -> bool:
-        values = self._partition_axis_values(virtual_path)
-        if not values:
-            return True
-        return any(
-            source_metadata_values_equal(value, axis_id)
-            for value in values
-        )
-
-    def _loadable_virtual_path(self, virtual_path: str) -> str:
-        if source_path_identity(virtual_path).is_absolute():
-            return virtual_path
-        if self.workspace_root is not None:
-            return source_path_join(str(self.workspace_root), virtual_path)
-        return virtual_path
 
     def resolve_dataset_root(self, default_dataset_root: Path) -> Path:
         """Return this projection's workspace root when set, else ``default_dataset_root``."""

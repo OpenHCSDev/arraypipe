@@ -41,6 +41,11 @@ class ComponentGroupScope(ABC):
     has_compiled_keys: ClassVar[bool] = True
     names_several_keys: ClassVar[bool] = False
 
+    @property
+    @abstractmethod
+    def component_label(self) -> str:
+        """Human-readable label for this scope's grouping axis."""
+
     @staticmethod
     def of(
         group_keys: Iterable[Hashable | None],
@@ -317,6 +322,10 @@ class UngroupedScope(ComponentGroupScope):
     component: ClassVar[None] = None
     keys: ClassVar[tuple[None]] = (None,)
 
+    @property
+    def component_label(self) -> str:
+        return "<ungrouped>"
+
     def as_grouped(self) -> tuple[GroupedScope, ...]:
         return ()
 
@@ -350,6 +359,10 @@ class GroupedScope(ComponentGroupScope):
     """Groups split along one declared component axis."""
 
     component: type[Axis]
+
+    @property
+    def component_label(self) -> str:
+        return self.component.name
 
     def __post_init__(self) -> None:
         if not is_axis(self.component):

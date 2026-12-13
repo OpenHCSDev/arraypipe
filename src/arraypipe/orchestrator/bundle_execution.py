@@ -16,7 +16,6 @@ from typing import (
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.processing_context import CompiledContext, ExecutingContext
-from arraypipe.debug.debug_execution_policies import DebugExecutionPolicy
 from arraypipe.execution.compiled_execution import CompiledRuntimeEnvironmentPlan
 from arraypipe.execution.execution_visualizer import ExecutionVisualizerABC
 from arraypipe.execution.orchestrator_states import (
@@ -72,7 +71,6 @@ class BundleExecutionControls(BundleRuntimeFields, ProgressExecutionContext):
     visualizer: ExecutionVisualizerABC | None
     log_file_base: Optional[str]
     progress_queue: ProgressQueue
-    debug_execution_policy: DebugExecutionPolicy
     completion_selection: CompletionSelection = DeclaredCompletions()
 
 

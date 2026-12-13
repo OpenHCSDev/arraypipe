@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from arraypipe.artifact_store.runtime_artifact_inputs import RuntimeArtifactInput
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
     ArtifactOutputPlan,
@@ -17,7 +18,11 @@ from arraypipe.axes.component_group_scope import (
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.callable.compiled_function_group import CompiledFunctionGroup
 from arraypipe.callable.function_pattern_syntax import RuntimeComponentValue
-from arraypipe.callable.function_patterns import RuntimeInvocationDomain
+from arraypipe.callable.function_patterns import (
+    InvocationArtifactInputEdgePlan,
+    RuntimeInvocationDomain,
+)
+from polystore.constants import Backend
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
@@ -143,6 +148,20 @@ class PatternGroupExecutionScope:
             component=self.axis_component,
             value=self.component_key,
             fixed_component_values=self.fixed_component_values,
+        )
+
+    def runtime_artifact_input(
+        self,
+        edge_plan: InvocationArtifactInputEdgePlan,
+        *,
+        backend: str = Backend.MEMORY.value,
+    ) -> RuntimeArtifactInput:
+        """Bind a compiled artifact input edge to this group's scope and source bindings."""
+        return RuntimeArtifactInput.for_axis_scope(
+            edge_plan,
+            self.axis_scope,
+            self.source_binding_plan,
+            backend,
         )
 
     @staticmethod

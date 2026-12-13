@@ -13,7 +13,7 @@ from __future__ import annotations
 
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import ClassVar, TypeGuard
 
@@ -531,6 +531,29 @@ class Axis(GroupingDeclaration):
         """Non-partition axes carry no value in a single-directory dataset."""
         del directory_name
         return []
+
+    @classmethod
+    def match_row_values(cls, row: str, available_values: Sequence[str]) -> set[str]:
+        """Match partition values belonging to ``row``."""
+        return {value for value in available_values if value.startswith(row)}
+
+    @classmethod
+    def match_column_values(
+        cls,
+        col_range: set[int],
+        available_values: Sequence[str],
+    ) -> set[str]:
+        """Match partition values whose trailing integer suffix falls in ``col_range``."""
+        return {
+            value
+            for value in available_values
+            if _trailing_digits_int(value) in col_range
+        }
+
+
+def _trailing_digits_int(value: str) -> int:
+    digits = "".join(char for char in reversed(value) if char.isdigit())
+    return int(digits[::-1]) if digits else 0
 
 
 

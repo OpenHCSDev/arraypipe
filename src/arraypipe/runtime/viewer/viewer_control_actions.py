@@ -105,12 +105,21 @@ def control_reply(
     ).to_wire_mapping()
 
 
-class MessageTypeRegistryMixin(ABC):
+class ControlActionResponseMixin(ABC):
+    """Shared default acknowledgement spelling derived from ``message_type``."""
+
+    message_type: ClassVar[str | None] = None
+
+    @property
+    def response_type(self) -> str:
+        return f"{self.message_type}_ack"
+
+
+class MessageTypeRegistryMixin(ControlActionResponseMixin):
     """Shared class-level registry key contract for message handlers."""
 
     __registry_key__ = "message_type"
     __skip_if_no_key__ = True
-    message_type: ClassVar[str | None] = None
 
 
 class ViewerControlAction(MessageTypeRegistryMixin, metaclass=AutoRegisterMeta):
@@ -161,10 +170,6 @@ class ViewerControlAction(MessageTypeRegistryMixin, metaclass=AutoRegisterMeta):
             or capability.value in cls.__registry__
         )
 
-    @property
-    def response_type(self) -> str:
-        return f"{self.message_type}_ack"
-
     @abstractmethod
     def handle(self, server: ViewerServerPort, message: Mapping[str, object]) -> ControlReply:
         """Answer one control message."""
@@ -178,14 +183,10 @@ class ViewerControlAction(MessageTypeRegistryMixin, metaclass=AutoRegisterMeta):
         return None
 
 
-class LifecycleControlAction(ABC):
+class LifecycleControlAction(ControlActionResponseMixin):
     """A control action every viewer family inherits."""
 
     message_type: ClassVar[str]
-
-    @property
-    def response_type(self) -> str:
-        return f"{self.message_type}_ack"
 
     @abstractmethod
     def handle(self, server: ViewerServerPort, message: Mapping[str, object]) -> ControlReply:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 
 import logging
+import traceback
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Union
 
@@ -184,26 +185,26 @@ class PipelineOrchestrator:
         self._execution_cancellation = ExecutionCancellationAuthority()
         self.execution_id = f"local::{dataset_root}"
         self.transport_config = transport_config.resolved()
-        self._pipeline_config = None
-
-
-        self.pipeline_config = (
+        self._pipeline_config: Optional[PipelineConfig] = (
             PipelineConfig() if pipeline_config is None else pipeline_config
         )
 
         # Convert to the immutable execution identity. Source availability is a
         # runtime initialization precondition so declarations can be loaded and
         # edited while their external source is temporarily unavailable.
+        resolved_dataset_root: Optional[Path] = None
         if dataset_root:
-            dataset_root = Path(dataset_root)
-            if not dataset_root.is_absolute():
-                raise ValueError(f"Dataset root must be absolute: {dataset_root}")
+            resolved_dataset_root = Path(dataset_root)
+            if not resolved_dataset_root.is_absolute():
+                raise ValueError(
+                    f"Dataset root must be absolute: {resolved_dataset_root}"
+                )
 
         self._dataset_root_frozen = False
 
-        self.dataset_root = dataset_root
+        self._dataset_root: Optional[Path] = resolved_dataset_root
         self.workspace_path = workspace_path
-        self.source_dataset_root = dataset_root
+        self.source_dataset_root = resolved_dataset_root
         self.input_workspace_preparation_result: (
             InputWorkspacePreparationResult | None
         ) = None
@@ -254,11 +255,9 @@ class PipelineOrchestrator:
         """Set the dataset root until the orchestrator freezes execution identity."""
 
         if self._dataset_root_frozen:
-            import traceback
-
             stack_trace = "".join(traceback.format_stack())
             error_msg = (
-                f"🚫 IMMUTABLE PLATE_PATH VIOLATION: Cannot modify dataset_root after freezing!\n"
+                f"🚫 IMMUTABLE DATASET_ROOT VIOLATION: Cannot modify dataset_root after freezing!\n"
                 f"Current value: {self._dataset_root}\n"
                 f"Attempted new value: {value}\n"
                 f"Stack trace:\n{stack_trace}"

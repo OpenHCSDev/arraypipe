@@ -8,6 +8,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, ClassVar
 
+from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandler
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.execution.step_plan_components import OutputDirBackendMixin
@@ -20,9 +21,11 @@ from arraypipe.payload.image_file_serialization import (
 )
 from arraypipe.payload.image_mask_domain import image_intensity_scale_for_dtype
 from arraypipe.source.plane_address import PlaneAddress
+from arraypipe.source.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_projection import (
     SourceArtifactProjection,
     SourcePlaneProjection,
+    SourceProjection,
 )
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 from arraypipe.steps.function_artifact_materialization import MaterializedRuntimeArtifact
@@ -267,62 +270,27 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
                     source_metadata
                 )
             )
-            if address is None:
-                projection_paths.append(
-                    (
-                        SourceArtifactProjection(
-                            address=None,
-                            ref=SourcePixelRef(self.backend, virtual_path),
-                            source_alias=record.producer_identity.output_key,
-                            artifact_kind=ArtifactType.default_primary_plane_type(),
-                            source_metadata=source_metadata,
-                            image_metadata=metadata,
-                            execution_scope=record.execution_scope(plan),
-                        ),
-                        virtual_path,
-                    )
-                )
-                produced_projections[Path(destination)] = (
-                    record,
-                    projection_paths[-1][0],
-                )
-                continue
-            if address not in declared_addresses:
+            if address is not None and address not in declared_addresses:
                 declared_addresses.add(address)
-                projection_paths.append(
-                    (
-                        SourcePlaneProjection(
-                            address=address,
-                            ref=SourcePixelRef(self.backend, virtual_path),
-                            source_alias=record.output_context.persisted_source_alias,
-                            source_metadata=source_metadata,
-                            image_metadata=metadata,
-                        ),
-                        virtual_path,
-                    )
+                projection: SourceProjection = SourcePlaneProjection(
+                    address=address,
+                    ref=SourcePixelRef(self.backend, virtual_path),
+                    source_alias=record.output_context.persisted_source_alias,
+                    source_metadata=source_metadata,
+                    image_metadata=metadata,
                 )
-                produced_projections[Path(destination)] = (
-                    record,
-                    projection_paths[-1][0],
-                )
-                continue
-            projection_paths.append(
-                (
-                    SourceArtifactProjection(
-                        address=address,
-                        ref=SourcePixelRef(self.backend, virtual_path),
-                        source_alias=record.producer_identity.output_key,
-                        artifact_kind=ArtifactType.default_primary_plane_type(),
-                        source_metadata=source_metadata,
-                        image_metadata=metadata,
-                    ),
+            else:
+                projection = self._artifact_projection(
                     virtual_path,
+                    address,
+                    record.producer_identity.output_key,
+                    ArtifactType.default_primary_plane_type(),
+                    source_metadata or {},
+                    metadata,
+                    record.execution_scope(plan) if address is None else None,
                 )
-            )
-            produced_projections[Path(destination)] = (
-                record,
-                projection_paths[-1][0],
-            )
+            projection_paths.append((projection, virtual_path))
+            produced_projections[Path(destination)] = (record, projection)
         projection_paths.extend(
             self.runtime_artifact_projection_paths(
                 context, plan, produced_projections=produced_projections
@@ -332,6 +300,27 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
             return VirtualWorkspaceSourceProjectionEntries(MappingProxyType({}))
         return VirtualWorkspaceSourceProjectionEntries.from_projection_paths(
             projection_paths
+        )
+
+    def _artifact_projection(
+        self,
+        virtual_path: str,
+        address: PlaneAddress | None,
+        source_alias: str,
+        artifact_kind: type[ArtifactType],
+        source_metadata: SourceMetadataMapping,
+        image_metadata: ImagePayloadMetadata,
+        execution_scope: RuntimeExecutionAxisScope | None = None,
+    ) -> SourceArtifactProjection:
+        """Build one workspace-scoped artifact projection."""
+        return SourceArtifactProjection(
+            address=address,
+            ref=SourcePixelRef(self.backend, virtual_path),
+            source_alias=source_alias,
+            artifact_kind=artifact_kind,
+            source_metadata=source_metadata,
+            image_metadata=image_metadata,
+            execution_scope=execution_scope,
         )
 
     def project_runtime_artifacts(
@@ -371,14 +360,10 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
                     if record.owns_persisted_artifact(
                         materialization.output_plan, destination, self.output_dir
                     ):
-                        if (
-                            projection.address != address
-                            or projection.image_metadata != metadata
-                            or (
-                                address is None
-                                and projection.execution_scope
-                                != materialization.record.key.scope
-                            )
+                        if not projection.matches_persisted_artifact(
+                            address=address,
+                            image_metadata=metadata,
+                            execution_scope=materialization.record.key.scope,
                         ):
                             raise ValueError(
                                 "Conflicting metadata for persisted image "
@@ -393,14 +378,14 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
                 )
                 projection_paths.append(
                     (
-                        SourceArtifactProjection(
-                            address=address,
-                            ref=SourcePixelRef(self.backend, virtual_path),
-                            source_alias=materialization.output_plan.name,
-                            artifact_kind=materialization.output_plan.artifact_type,
-                            source_metadata=persisted_source_metadata,
-                            image_metadata=metadata,
-                            execution_scope=materialization.record.key.scope,
+                        self._artifact_projection(
+                            virtual_path,
+                            address,
+                            materialization.output_plan.name,
+                            materialization.output_plan.artifact_type,
+                            persisted_source_metadata,
+                            metadata,
+                            materialization.record.key.scope,
                         ),
                         virtual_path,
                     )

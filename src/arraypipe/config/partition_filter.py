@@ -14,12 +14,19 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar, List, Sequence, Set, Union
 
+from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from metaclass_registry import AutoRegisterMeta
 
 
 logger = logging.getLogger(__name__)
 
 PartitionFilterValue = Union[List[str], str, int]
+
+
+def _active_partition_axis() -> type[Axis]:
+    """Return the active domain's partition axis, or base ``Axis`` when none is active."""
+    family = AxisFamily.active_or_none()
+    return Axis if family is None else family.partition_axis()
 
 
 def _identity_key(value: object) -> str:
@@ -144,37 +151,18 @@ class PartitionPattern(PartitionFilter):
 
     @staticmethod
     def _row(row: str, available_values: Sequence[str]) -> Set[str]:
-        """Expand row pattern using available values (format-agnostic)."""
-        result = {value for value in available_values if value.startswith(row)}
-        # Opera Phenix format fallback (A → R01C*, B → R02C*)
-        if not result and len(row) == 1 and row.isalpha():
-            row_pattern = f"R{ord(row.upper()) - ord('A') + 1:02d}C"
-            result = {value for value in available_values if value.startswith(row_pattern)}
-        return result
+        """Expand row pattern via the active domain's partition axis."""
+        return _active_partition_axis().match_row_values(row, available_values)
 
     @staticmethod
     def _column(col_spec: str, available_values: Sequence[str]) -> Set[str]:
-        """Expand column pattern using available values (format-agnostic)."""
+        """Expand column pattern via the active domain's partition axis."""
         if "-" in col_spec:
             start_col, end_col = map(int, col_spec.split("-"))
             col_range = set(range(start_col, end_col + 1))
         else:
             col_range = {int(col_spec)}
-
-        def numeric_suffix(value: str) -> int:
-            digits = "".join(char for char in reversed(value) if char.isdigit())
-            return int(digits[::-1]) if digits else 0
-
-        result = {value for value in available_values if numeric_suffix(value) in col_range}
-        # Opera Phenix format fallback (C01, C02, etc.)
-        if not result:
-            patterns = {f"C{col:02d}" for col in col_range}
-            result = {
-                value
-                for value in available_values
-                if any(pattern in value for pattern in patterns)
-            }
-        return result
+        return _active_partition_axis().match_column_values(col_range, available_values)
 
     def _range(self, pattern: str, available_values: Sequence[str]) -> Set[str]:
         """Expand an inclusive range over the ordered available values."""

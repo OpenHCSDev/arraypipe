@@ -559,11 +559,10 @@ class FunctionStepExecutor:
             edge: InvocationArtifactInputEdgePlan,
             execution_scope: ComponentGroupScope,
         ) -> dict[RuntimeExecutionAxisScope, str]:
-            return RuntimeArtifactInput(
-                edge_plan=edge,
-                axis_scope=RuntimeExecutionAxisScope.unscoped(plan.axis_id),
-                backend=Backend.MEMORY.value,
-                source_binding_plan=plan.source_binding_plan,
+            return RuntimeArtifactInput.for_axis_scope(
+                edge,
+                RuntimeExecutionAxisScope.unscoped(plan.axis_id),
+                plan.source_binding_plan,
             ).candidate_execution_scopes(
                 context.runtime_value_store,
                 execution_scope,

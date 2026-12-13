@@ -108,13 +108,19 @@ class WorkerAssignmentPlan:
         )
 
 
-@dataclass(frozen=True)
-class WorkerLaneExecutionPlan(ProgressExecutionContext):
-    """Shared execution plan for deterministic worker-lane runners."""
+@dataclass(frozen=True, kw_only=True)
+class ExecutionPolicyFields:
+    """Debug and runtime-observation policies shared by bundle and lane plans."""
 
     debug_execution_policy: DebugExecutionPolicy
-    assignments: WorkerAssignmentPlan
     runtime_observation_mode: type[RuntimeObservationMode]
+
+
+@dataclass(frozen=True)
+class WorkerLaneExecutionPlan(ProgressExecutionContext, ExecutionPolicyFields):
+    """Shared execution plan for deterministic worker-lane runners."""
+
+    assignments: WorkerAssignmentPlan
 
     def active_lane_items(self) -> tuple[tuple[str, WorkerLaneAxisContexts], ...]:
         """Return worker lanes that own at least one axis context."""

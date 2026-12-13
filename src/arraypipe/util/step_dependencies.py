@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 from abc import ABC
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, TypeVar
+
+_ScopeResultT = TypeVar("_ScopeResultT")
+_ScopeDefaultT = TypeVar("_ScopeDefaultT")
 
 from arraypipe.callable.function_patterns import (
     InvocationArtifactInputEdgePlan,
@@ -113,10 +117,10 @@ class StepInputDependency(ABC):
 
     def when_step_output_scope(
         self,
-        on_scope_id: object,
+        on_scope_id: Callable[[str], _ScopeResultT],
         *,
-        default: object,
-    ) -> object:
+        default: _ScopeDefaultT,
+    ) -> _ScopeResultT | _ScopeDefaultT:
         """Invoke ``on_scope_id`` when this dependency comes from a prior step output."""
         del on_scope_id
         return default
@@ -229,9 +233,9 @@ class StepOutputInput(StepInputDependency):
 
     def when_step_output_scope(
         self,
-        on_scope_id: object,
+        on_scope_id: Callable[[str], _ScopeResultT],
         *,
-        default: object,
-    ) -> object:
+        default: _ScopeDefaultT,
+    ) -> _ScopeResultT | _ScopeDefaultT:
         del default
         return on_scope_id(self.source_step_scope_id)

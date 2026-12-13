@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-from arraypipe.config.zmq_config import CheckoutZMQConfig
-
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields, is_dataclass
-from typing import ClassVar
+from dataclasses import dataclass, field, fields
 
-from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.config.streaming_config_declarations import ViewerFamily
-from objectstate import DataclassFieldAccess
-from python_introspect import dataclass_from_mapping
-from python_introspect.validation import overlay_non_none_dataclass
 from polystore.streaming.viewer_transport import (
     ExplicitViewerTransportConfig,
+    ViewerDisplayConfigABC,
     ViewerStreamBackendKwargs,
     ViewerStreamMessageContext,
     ViewerStreamProducer,
@@ -22,21 +16,18 @@ from polystore.streaming.viewer_transport import (
     ViewerStreamSource,
     ViewerStreamSourceIdentity,
     ViewerStreamSourceMetadata,
-    ViewerDisplayConfigABC,
 )
-from zmqruntime.config import TransportMode, ZMQConfig
+from zmqruntime.config import ZMQConfig
 from zmqruntime.messages import WireMessage
 from zmqruntime.viewer_protocol import ViewerTransportEndpoint
-
-from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 
 
 @dataclass(frozen=True)
 class StreamingViewerSurface:
-    """Viewer runtime, display, and source surface for one OpenHCS stream."""
+    """Viewer runtime, display, and source surface for one viewer stream."""
 
     runtime_config: StreamingViewerRuntimeConfig
-    display_config: StreamingConfig
+    display_config: ViewerDisplayConfigABC
     source: ViewerStreamSourceIdentity
 
     def viewer_stream_request(
@@ -138,98 +129,5 @@ class StreamingViewerRuntimeConfig:
     process_launch: ViewerProcessLaunchConfig = field(
         default_factory=ViewerProcessLaunchConfig
     )
-
-
-class StreamingConfigBehaviorMixin:
-    """Shared implementation for concrete viewer streaming configs."""
-
-    viewer_family: ClassVar[type[ViewerFamily]]
-    transport_mode: TransportMode
-    port: int
-    host: str
-    listen_host: str
-    persistent: bool
-    enabled: bool
-    scope_accent_color: str | None
-
-    @classmethod
-    def display_config_base(cls) -> type[ViewerDisplayConfigABC]:
-        """Return the concrete ViewerDisplayConfigABC dataclass mixed into this streaming config."""
-        for base in cls.__mro__:
-            if (
-                base is not cls
-                and base is not ViewerDisplayConfigABC
-                and issubclass(base, ViewerDisplayConfigABC)
-                and is_dataclass(base)
-            ):
-                return base
-        raise TypeError(
-            f"{cls.__name__} does not inherit a concrete ViewerDisplayConfigABC dataclass."
-        )
-
-    def with_display_config(
-        self,
-        display: ViewerDisplayConfigABC | Mapping[str, object],
-    ):
-        """Overlay the original display declaration on its matching viewer config."""
-        if isinstance(display, Mapping):
-            display = dataclass_from_mapping(type(self).display_config_base(), display)
-        if not isinstance(self, type(display)):
-            raise TypeError("Display config must belong to the selected viewer config.")
-        return overlay_non_none_dataclass(self, display)
-
-    @classmethod
-    def port_from_config(cls, config) -> int | None:
-        streaming_config = DataclassFieldAccess.raw_value(
-            config,
-            cls.viewer_family.config_key,
-        )
-        if streaming_config is None:
-            return None
-        return streaming_config.port
-
-    def viewer_runtime_config(
-        self,
-        transport_config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
-    ) -> StreamingViewerRuntimeConfig:
-        return StreamingViewerRuntimeConfig(
-            transport_endpoint=ViewerTransportEndpoint(
-                port=self.port,
-                host=self.host,
-                transport_mode=self.transport_mode,
-            ),
-            transport_config=transport_config.resolved(),
-            persistent=self.persistent,
-            display_enabled=self.enabled,
-            viewer_family=self.viewer_family,
-            scope_accent_color=self.scope_accent_color,
-            process_launch=self.viewer_process_launch_config(),
-        )
-
-    def viewer_process_launch_config(self) -> ViewerProcessLaunchConfig:
-        """Return process-launch settings owned by this viewer declaration."""
-
-        return ViewerProcessLaunchConfig(listen_host=self.listen_host)
-
-    def viewer_surface(
-        self,
-        source: ViewerStreamSourceIdentity,
-        transport_config: ZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
-    ) -> StreamingViewerSurface:
-        return StreamingViewerSurface(
-            runtime_config=self.viewer_runtime_config(transport_config),
-            display_config=self,
-            source=source,
-        )
-
-    def streaming_viewer_surface(
-        self,
-        context,
-    ) -> StreamingViewerSurface:
-        source = ViewerStreamSourceIdentity(
-            source_handler=context.source_handler,
-            dataset_root=context.dataset_root,
-        )
-        return self.viewer_surface(source, context.transport_config)
 
 

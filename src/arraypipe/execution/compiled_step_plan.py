@@ -309,11 +309,7 @@ class CompiledStepPlan:
                 f"Compiled plan for step {self.step_index} ({self.step_name}) "
                 "has no input_dir."
             )
-        if self.output_dir is None:
-            raise ValueError(
-                f"Compiled plan for step {self.step_index} ({self.step_name}) "
-                "has no output_dir."
-            )
+        self.require_output_dir()
         self.require_variable_components()
         if self.read_backend is None:
             raise ValueError(
@@ -340,12 +336,17 @@ class CompiledStepPlan:
                 f"Compiled plan for step {self.step_index} ({self.step_name}) "
                 "has no sub_dir."
             )
-        if self.compiled_function_pattern is None:
+        self.require_compiled_function_pattern()
+        return self
+
+    def require_output_dir(self) -> Path:
+        """Return this step's compiled output directory or fail loud."""
+        if self.output_dir is None:
             raise ValueError(
                 f"Compiled plan for step {self.step_index} ({self.step_name}) "
-                "has no compiled_function_pattern."
+                "has no output_dir."
             )
-        return self
+        return self.output_dir
 
     def require_variable_components(self) -> Sequence[type[Axis]]:
         variable_components = self.variable_components
@@ -360,13 +361,7 @@ class CompiledStepPlan:
     @property
     def execution_scope(self) -> FunctionStepExecutionScope:
         """Return the scope owned by the compiled function pattern."""
-        pattern = self.compiled_function_pattern
-        if pattern is None:
-            raise ValueError(
-                f"Compiled plan for step {self.step_index} ({self.step_name}) "
-                "has no compiled_function_pattern."
-            )
-        return pattern.execution_scope
+        return self.require_compiled_function_pattern().execution_scope
 
     @property
     def owns_runtime_outputs(self) -> bool:
@@ -484,10 +479,12 @@ class CompiledStepPlan:
         """Whether this plan carries a compiled function pattern."""
         return self.compiled_function_pattern is not None
 
-    def require_compiled_function_pattern(self, step_name: str) -> CompiledFunctionPattern:
+    def require_compiled_function_pattern(self) -> CompiledFunctionPattern:
+        """Return this step's compiled function pattern or fail loud."""
         if self.compiled_function_pattern is None:
-            raise AssertionError(
-                f"Clause 101 Violation: Step {step_name} (index: {self.step_index}) missing compiled_function_pattern."
+            raise ValueError(
+                f"Compiled plan for step {self.step_index} ({self.step_name}) "
+                "has no compiled_function_pattern."
             )
         return self.compiled_function_pattern
 

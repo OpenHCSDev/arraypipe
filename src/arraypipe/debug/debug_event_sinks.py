@@ -64,12 +64,14 @@ class DebugProgressContext(
                 debug_session_id=self.debug_session_id,
                 snapshot_id=self.snapshot_id,
             )
+        if self.snapshot_store_ref is None:
+            raise ValueError("snapshot_store_ref is required to load a FileManager snapshot.")
         return inspector.load_snapshot_from_store(
-            store=FileManagerDebugSnapshotStore(
-                filemanager=service_adapter.get_file_manager(),
-                backend=self.snapshot_store_backend,
-                root_path=self.snapshot_store_ref,
-                debug_session_id=self.debug_session_id,
+            store=FileManagerDebugSnapshotStore.open(
+                service_adapter.get_file_manager(),
+                self.snapshot_store_backend,
+                self.snapshot_store_ref,
+                self.debug_session_id,
             ),
             snapshot_id=self.snapshot_id,
         )

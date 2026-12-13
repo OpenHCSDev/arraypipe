@@ -328,7 +328,7 @@ class FuncStepContractValidator:
                 f"Clause 101 Violation: Step {step.name} (index: {i}) missing from step_plans."
             )
         step_plan = pipeline_context.step_plans[i]
-        compiled_pattern = step_plan.require_compiled_function_pattern(step.name)
+        compiled_pattern = step_plan.require_compiled_function_pattern()
         try:
             execution_scope = compiled_pattern.execution_scope
             if execution_scope.spans_dataset:

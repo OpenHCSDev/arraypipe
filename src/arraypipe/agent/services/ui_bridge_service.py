@@ -2,11 +2,23 @@ from __future__ import annotations
 
 from os import environ
 
+from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.session import SessionEventBatch, SessionEventsRequest
+from arraypipe.agent.dto.ui_bridge import (
+    UiSelectedDatasetWorkflowRequest,
+    UiSelectedDatasetWorkflowResult,
+)
 from arraypipe.execution.native_threading import native_thread_count_environment_keys
 from arraypipe.runtime.viewer.viewer_launch_environment import ViewerLaunchContext
 from arraypipe.util.process_environment import ProcessEnvironment
-from formbridge.bridge.dto import UiBridgeConnectionSpec
+from formbridge.bridge.dto import (
+    ActionUnavailable,
+    UI_BRIDGE_UNKNOWN_WIDGET,
+    UiActionIdentity,
+    UiActionInvokeResult,
+    UiBridgeConnectionSpec,
+    UiMutationReceipt,
+)
 from formbridge.bridge.service import (
     DEFAULT_UI_BRIDGE_CONNECTION_SPEC,
     UiBridgeOperation,
@@ -27,6 +39,33 @@ class UiBridgeSessionEventsOperation(UiBridgeOperation):
     def failed(cls, request, errors):
         return SessionEventBatch(
             events=(), last_sequence=request.after_sequence, errors=errors
+        )
+
+
+class UiBridgeSelectedDatasetWorkflowOperation(UiBridgeOperation):
+    """Dispatch init, compile, or run for the dataset manager's current selection."""
+
+    name = "selected_dataset_workflow"
+    request_type = UiSelectedDatasetWorkflowRequest
+    result_type = UiSelectedDatasetWorkflowResult
+    bridge_feature = "selected_dataset_workflows"
+
+    @classmethod
+    def failed(cls, request, errors):
+        return UiSelectedDatasetWorkflowResult(
+            schema_version=SCHEMA_VERSION,
+            workflow=request.workflow,
+            action_result=UiActionInvokeResult(
+                schema_version=SCHEMA_VERSION,
+                identity=UiActionIdentity(
+                    widget_id=UI_BRIDGE_UNKNOWN_WIDGET,
+                    action_id=request.workflow.value,
+                ),
+                status=ActionUnavailable,
+                receipt=UiMutationReceipt.rejected_for(request.request_token),
+                errors=errors,
+            ),
+            errors=errors,
         )
 
 

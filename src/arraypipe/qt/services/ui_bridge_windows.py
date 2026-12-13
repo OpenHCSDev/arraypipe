@@ -1,0 +1,55 @@
+"""Domainless main-window providers for an ArrayPipe UI bridge."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import ClassVar
+
+from formbridge.bridge.contracts import UiActionProviderIdentity
+from formbridge.bridge.registry import UiBridgeProviderSetABC, UiBridgeRegistrationContext
+from pyqt_reactive.bridge.host import UiBridgeHostWindow
+from pyqt_reactive.bridge.windows import (
+    MAIN_WINDOW_PROVIDER_ID,
+    ManagedWindowActionProvider,
+    WindowCatalogProjectionABC,
+)
+
+from arraypipe.authoring.session.operations import SessionOperation
+from arraypipe.authoring.ui_identities import MainWindowWidgetIdentity
+from arraypipe.qt.services.ui_bridge_session_actions import (
+    SessionOperationActionProvider,
+)
+
+MAIN_WINDOW_ACTION_PROVIDER_IDENTITY = UiActionProviderIdentity.from_widget_declaration(
+    MainWindowWidgetIdentity,
+    title="Main window actions",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class MainWindowBridgeProviderSet(UiBridgeProviderSetABC):
+    """Provider set for main-window generic UI projections."""
+
+    application_operations: ClassVar[tuple[type[SessionOperation], ...]] = ()
+
+    main_window: UiBridgeHostWindow
+    registry_key = MAIN_WINDOW_PROVIDER_ID
+
+    @classmethod
+    def for_main_window(cls, main_window) -> MainWindowBridgeProviderSet:
+        return cls(main_window)
+
+    def register(self, context: UiBridgeRegistrationContext) -> None:
+        for provider_type in WindowCatalogProjectionABC.registered_types():
+            context.registry.register_window_provider(
+                provider_type.create(self.main_window)
+            )
+        if self.application_operations:
+            context.registry.register_action_provider(
+                SessionOperationActionProvider(
+                    identity=MAIN_WINDOW_ACTION_PROVIDER_IDENTITY,
+                    session=self.main_window.session,
+                    operations=self.application_operations,
+                )
+            )
+        context.registry.register_action_provider(ManagedWindowActionProvider())

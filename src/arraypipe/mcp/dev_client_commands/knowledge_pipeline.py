@@ -8,7 +8,10 @@ from pathlib import Path
 
 from python_introspect import JsonValue, to_jsonable
 
+from arraypipe.agent.authoring_context_declarations import AuthoringContextDeclaration
+from arraypipe.agent.capabilities import GetAuthoringContextCapability
 from arraypipe.agent.capability_declarations import agent_capabilities
+from arraypipe.agent.dto.authoring import AuthoringContextRequest
 from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationRequest,
 )
@@ -24,6 +27,45 @@ from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
 from arraypipe.mcp.dev_client_wire_models import (
     DEFAULT_REGISTRY_DISCOVERY_TIMEOUT_SECONDS,
 )
+
+
+class AuthoringContextCommandSpec(SingleToolCommandSpec):
+    capability = GetAuthoringContextCapability
+    default_timeout_seconds = DEFAULT_REGISTRY_DISCOVERY_TIMEOUT_SECONDS
+
+    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+        parser.add_argument(
+            "kind",
+            nargs="?",
+            choices=AuthoringContextDeclaration.allowed_values(),
+            help="Authoring-context kind; positional alias for --kind.",
+        )
+        parser.add_argument(
+            "--kind",
+            "--topic",
+            dest="kind_option",
+            choices=AuthoringContextDeclaration.allowed_values(),
+        )
+
+    def tool_arguments(
+        self,
+        args: argparse.Namespace,
+    ) -> dict[str, JsonValue]:
+        kind = PositionalOptionAlias(
+            positional=args.kind,
+            option=args.kind_option,
+            default=AuthoringContextRequest().kind,
+            value_name="kind",
+            option_name="--kind/--topic",
+        ).resolve()
+        return McpToolArguments.from_payload(
+            to_jsonable(
+                AuthoringContextRequest(
+                    kind=kind,
+                    max_chars=args.max_chars,
+                )
+            )
+        )
 
 
 class FunctionsCommandSpec(SingleToolCommandSpec):

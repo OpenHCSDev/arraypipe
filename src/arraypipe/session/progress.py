@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import TYPE_CHECKING
 
 from arraypipe.execution.session_events import (
     LiveMeasurementAvailable,
@@ -45,14 +44,14 @@ logger = logging.getLogger(__name__)
 def execution_server_status_text(projection: ExecutionRuntimeProjection) -> str:
     """One status line summarizing the runtime projection."""
 
-    plate_count = len(projection.by_subject_latest)
-    if plate_count == 0:
+    dataset_count = len(projection.by_subject_latest)
+    if dataset_count == 0:
         return "Ready"
     parts = projection.count_status_labels()
     status_text = ", ".join(parts) if parts else "idle"
     return (
         f"Server: {status_text} | "
-        f"{plate_count} plates | avg {projection.overall_percent:.1f}%"
+        f"{dataset_count} datasets | avg {projection.overall_percent:.1f}%"
     )
 
 

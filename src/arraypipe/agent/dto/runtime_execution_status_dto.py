@@ -40,28 +40,33 @@ def execution_status_from_response(
 
 
 def bounded_execution_status_response(response: JsonObject) -> JsonObject:
-    bounded = _bounded_execution_status_value(response)
-    if isinstance(bounded, Mapping):
-        return dict(bounded)
-    return {"response": bounded}
+    return _bounded_execution_status_mapping(response)
+
+
+def _record_bounded_entry(
+    result: dict[str, JsonValue],
+    name: str,
+    item: JsonValue,
+) -> None:
+    if name == "traceback" and isinstance(item, str):
+        if len(item) > MAX_EXECUTION_STATUS_TRACEBACK_CHARS:
+            result[name] = item[:MAX_EXECUTION_STATUS_TRACEBACK_CHARS]
+            result[f"{name}_truncated"] = True
+            result[f"{name}_original_chars"] = len(item)
+            return
+    result[name] = _bounded_execution_status_value(item)
+
+
+def _bounded_execution_status_mapping(mapping: Mapping[str, JsonValue]) -> dict[str, JsonValue]:
+    result: dict[str, JsonValue] = {}
+    for key, item in mapping.items():
+        _record_bounded_entry(result, str(key), item)
+    return result
 
 
 def _bounded_execution_status_value(value: JsonValue) -> JsonValue:
     if isinstance(value, Mapping):
-        result: dict[str, JsonValue] = {}
-        for key, item in value.items():
-            name = str(key)
-            if (
-                name == "traceback"
-                and isinstance(item, str)
-                and len(item) > MAX_EXECUTION_STATUS_TRACEBACK_CHARS
-            ):
-                result[name] = item[:MAX_EXECUTION_STATUS_TRACEBACK_CHARS]
-                result[f"{name}_truncated"] = True
-                result[f"{name}_original_chars"] = len(item)
-                continue
-            result[name] = _bounded_execution_status_value(item)
-        return result
+        return _bounded_execution_status_mapping(value)
     if isinstance(value, tuple):
         return tuple(_bounded_execution_status_value(item) for item in value)
     if isinstance(value, list):

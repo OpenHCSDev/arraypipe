@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Optional, Tuple, TypeAlias
 
-from arraypipe.axes.axis_declarations import AxisFamily
+from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.components.component_values import AxisValues
 from polystore.streaming.viewer_transport import ViewerFilenameParseResultABC
 
@@ -182,42 +182,6 @@ class GenericFilenameParser(ABC):
     @abstractmethod
     def construct_filename(self, components: FilenameParseResult) -> str:
         """Construct a filename from one nominal component result."""
-
-    def _acquisition_filename_arguments(
-        self,
-        components: FilenameParseResult,
-        *,
-        include_all_components: bool = False,
-        plate_name: str | None = None,
-        include_site: bool = True,
-        include_channel: bool = True,
-    ) -> tuple[FilenameParseResult, dict[str, object]]:
-        """Project acquisition-specific components and construct_filename kwargs."""
-        del include_all_components, plate_name, include_site, include_channel
-        return components, {}
-
-    def construct_acquisition_filename(
-        self,
-        components: FilenameParseResult,
-        *,
-        include_all_components: bool = False,
-        plate_name: str | None = None,
-        include_site: bool = True,
-        include_channel: bool = True,
-    ) -> str:
-        """Spell a physical acquisition name; semantic identity stays complete.
-
-        Formats with folder-encoded axes or acquisition-specific spelling own
-        those conventions in their existing parser, not in the producer.
-        """
-        resolved_components, kwargs = self._acquisition_filename_arguments(
-            components,
-            include_all_components=include_all_components,
-            plate_name=plate_name,
-            include_site=include_site,
-            include_channel=include_channel,
-        )
-        return self.construct_filename(resolved_components, **kwargs)
 
     def component_for_name(self, component_name: str) -> type[Axis]:
         """Decode one external axis name through the active family."""

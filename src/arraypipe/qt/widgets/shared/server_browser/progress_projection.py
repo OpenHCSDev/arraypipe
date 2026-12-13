@@ -37,10 +37,10 @@ class ExecutionProgressProjection:
 
     @staticmethod
     def subject_name(subject_id: str, exec_id: str | None = None) -> str:
-        plate_leaf = Path(subject_id).name
+        dataset_leaf = Path(subject_id).name
         if exec_id:
-            return f"{plate_leaf} ({exec_id[:8]})"
-        return plate_leaf
+            return f"{dataset_leaf} ({exec_id[:8]})"
+        return dataset_leaf
 
     def build_runtime_tree(
         self,

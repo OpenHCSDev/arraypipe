@@ -3,15 +3,37 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from typing import Self
 
 from formbridge.connection import EndpointConnectionFields, EndpointConnectionSpec
 from python_introspect import project_dataclass
+from zmqruntime.transport import TransportMode
 
+
+
+_DEFAULT_ENDPOINT_CONNECTION = EndpointConnectionSpec()
 
 
 @dataclass(frozen=True, slots=True)
 class ExecutionConnectionSpec(EndpointConnectionSpec):
     """Connection to an application's execution server."""
+
+    @classmethod
+    def for_endpoint(
+        cls,
+        *,
+        host: str = _DEFAULT_ENDPOINT_CONNECTION.host,
+        port: int | None = None,
+        transport_mode: TransportMode | None = None,
+        persistent: bool = _DEFAULT_ENDPOINT_CONNECTION.persistent,
+    ) -> Self:
+        """Build an execution connection from endpoint fields."""
+        return cls(
+            host=host,
+            port=port,
+            transport_mode=transport_mode,
+            persistent=persistent,
+        )
 
     def apply_to_session(self, session) -> None:
         """Apply this connection override to ``session`` when a port was specified."""

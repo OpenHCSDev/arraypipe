@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from abc import ABC, abstractmethod
 from collections.abc import Hashable, Iterable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -12,29 +11,6 @@ from arraypipe.components.parser_metaprogramming import GenericFilenameParser
 from metaclass_registry import AutoRegisterMeta
 from polystore.streaming.viewer_transport import ViewerFilenameParserABC
 from polystore.virtual_workspace import SourcePixelRef
-
-
-
-@dataclass(frozen=True)
-class MetadataViewEntry:
-    """One metadata object projected for UI/document consumers."""
-
-    name: str
-    object_instance: OpenHCSMetadata
-    summary: str | None = None
-
-
-@dataclass(frozen=True)
-class MetadataViewDocument:
-    """UI-neutral metadata document projection."""
-
-    title: str
-    entries: tuple[MetadataViewEntry, ...]
-    selector_label: str = "Entry:"
-
-    def __post_init__(self) -> None:
-        if not self.entries:
-            raise ValueError("MetadataViewDocument requires at least one entry.")
 
 
 class FilenameParser(

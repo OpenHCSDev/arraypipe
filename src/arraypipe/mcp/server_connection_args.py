@@ -134,7 +134,7 @@ class McpViewerConnectionToolArgs(ViewerWindowControlRequest):
         timeout_ms: int,
     ) -> Self:
         return cls(
-            connection=ExecutionConnectionSpec(
+            connection=ExecutionConnectionSpec.for_endpoint(
                 host=host,
                 port=port,
                 transport_mode=transport_mode,

@@ -29,7 +29,6 @@ from arraypipe.agent.capability_declarations import (
     AgentCapabilityRegistry,
     AgentCapabilitySurfaceSelection,
     CapabilityTransport,
-    FullLocalCapabilitySurfaceProfile,
     LocalCapabilitySurfaceProfile,
     agent_capability_declarations,
 )
@@ -496,13 +495,9 @@ def build_server(
         # test doubles that carry only some services have no session.
 
         agent_ctx.bind_main_thread(DispatcherThread(dispatcher))
-    capability_surface_selection = AgentCapabilitySurfaceSelection(
+    capability_surface_selection = AgentCapabilitySurfaceSelection.for_surface(
         transport=capability_transport,
-        local_profile=(
-            FullLocalCapabilitySurfaceProfile()
-            if capability_surface_profile is None
-            else capability_surface_profile
-        ),
+        local_profile=capability_surface_profile,
     )
     server = fastmcp_factory(
         _active_app().display_name,

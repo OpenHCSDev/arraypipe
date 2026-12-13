@@ -4,14 +4,32 @@ from dataclasses import Field, asdict, dataclass, field, fields
 from typing import Any, Dict, List, Mapping, Optional
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.dataset_sources.filename_parser import (
-    MetadataViewDocument,
-    MetadataViewEntry,
-)
 from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import MetadataComponentValueSet
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 
+
+
+@dataclass(frozen=True)
+class MetadataViewEntry:
+    """One metadata object projected for UI/document consumers."""
+
+    name: str
+    object_instance: WorkspaceMetadata
+    summary: str | None = None
+
+
+@dataclass(frozen=True)
+class MetadataViewDocument:
+    """UI-neutral metadata document projection."""
+
+    title: str
+    entries: tuple[MetadataViewEntry, ...]
+    selector_label: str = "Entry:"
+
+    def __post_init__(self) -> None:
+        if not self.entries:
+            raise ValueError("MetadataViewDocument requires at least one entry.")
 
 
 @dataclass(frozen=True)

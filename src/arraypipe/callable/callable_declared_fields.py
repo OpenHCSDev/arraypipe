@@ -183,7 +183,7 @@ class DeclaredArtifactSpecs(DeclaredValue):
         return ArtifactSpecCollection(value)
 
 
-_DECLARATION_FIELD = "openhcs_callable_declaration"
+_DECLARATION_FIELD = "arraypipe_callable_declaration"
 
 
 def declared(attribute: str, kind: DeclaredValue) -> Any:

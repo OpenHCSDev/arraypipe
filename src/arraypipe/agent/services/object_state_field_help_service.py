@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from types import ModuleType
 
+from arraypipe.application import Application
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.function_parameter_dto import (
     FunctionArtifactSpec,
@@ -241,8 +242,8 @@ class ObjectStateFieldHelpService:
                         f"{query.field_path!r}"
                     ),
                     hint=(
-                        "Run openhcs_ui_get_object_state_fields with field_paths "
-                        "or field_path_contains to inspect available fields."
+                        f"Run {Application.active().qualified_name('ui_get_object_state_fields')} "
+                        "with field_paths or field_path_contains to inspect available fields."
                     ),
                     path=query.field_path,
                 ),

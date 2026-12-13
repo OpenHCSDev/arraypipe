@@ -85,7 +85,7 @@ class ConfigDocumentCodec:
             )
         dataclass_field = matching_fields[0]
 
-        module = ast.parse(source, filename="<openhcs-config-document>")
+        module = ast.parse(source, filename="<arraypipe-config-document>")
         config_field = _CONFIG_NAME
         assignments = tuple(
             statement
@@ -137,7 +137,7 @@ class ConfigDocumentCodec:
             exec(  # noqa: S102 - evaluate the selected Python field expression
                 compile(
                     ast.fix_missing_locations(projection_module),
-                    "<openhcs-config-field>",
+                    "<arraypipe-config-field>",
                     "exec",
                 ),
                 namespace,

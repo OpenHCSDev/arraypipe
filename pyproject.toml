@@ -33,6 +33,7 @@ dependencies = [
 # The MCP transports an application's agent server runs on (arraypipe.mcp).
 mcp = [
     "mcp>=1.28,<2",
+    "tomlkit>=0.13.3",
 ]
 
 [project.urls]

@@ -63,7 +63,7 @@ def finalize_function_step_outputs(
             plan,
         )
         projection_entries = _profile_finalization_phase(
-            "finalize_openhcs_metadata",
+            "finalize_workspace_metadata",
             lambda: WorkspaceMetadataTarget.observe_for_step(
                 context, plan, artifact_materializations=materializations
             ),

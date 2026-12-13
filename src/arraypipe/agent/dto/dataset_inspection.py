@@ -72,12 +72,15 @@ from arraypipe.dataset_sources.file_records import (
     OptionalDatasetVirtualPathFieldsMixin,
 )
 from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
+from arraypipe.dataset_sources.image_sampler import DatasetImageSamplePayloadFields
+from arraypipe.dataset_sources.workspace_metadata_document import (
+    SpatialMetadataGeometryFields,
+)
 from arraypipe.runtime.viewer.viewer_launch import (
     DetachedViewerLaunchFailure,
     ViewerGraphicalSessionUnavailableError,
 )
-from arraypipe.util.jsonable import JsonableTypeMeta
-from arraypipe.registry import KeyedAutoRegistry
+from arraypipe.util.jsonable import NamedJsonableRegistry
 
 
 COMPONENT_FILTERS_DESCRIPTION = (
@@ -87,21 +90,14 @@ COMPONENT_FILTERS_DESCRIPTION = (
 )
 
 
-class SelectedDatasetFileQueryTarget(KeyedAutoRegistry, metaclass=JsonableTypeMeta, registry_key="name"):
+class SelectedDatasetFileQueryTarget(NamedJsonableRegistry, registry_key="name"):
     """Dataset root used when querying files from a selected dataset manager row.
 
     Each target is a subclass; ``name`` is its spelling in tool arguments.
     """
 
-    name: ClassVar[str | None]
     is_selected_row_root: ClassVar[bool] = False
     """The query reads the selected row's own root, not a related dataset."""
-
-    @classmethod
-    def to_jsonable(cls) -> str:
-        if cls.name is None:
-            raise TypeError(f"{cls.__name__} is abstract and has no wire name.")
-        return cls.name
 
     @staticmethod
     def named(name: str) -> type[SelectedDatasetFileQueryTarget]:
@@ -610,6 +606,7 @@ class DatasetFileStreamResult(DatasetPathRequestedSourceFormatMixin, AgentResult
 
 @dataclass(frozen=True, kw_only=True)
 class DatasetPathInspectionResult(
+    SpatialMetadataGeometryFields,
     DatasetPathRequestedSourceFormatMixin,
     AgentResultEnvelope,
 ):
@@ -623,8 +620,6 @@ class DatasetPathInspectionResult(
     compatible_backends: tuple[str, ...] = ()
     available_backends: tuple[str, ...] = ()
     metadata_file_path: str | None = None
-    grid_dimensions: tuple[int, int] | None = None
-    pixel_size: float | None = None
     image_files: DatasetInspectionImageFileSummary = field(
         default_factory=DatasetInspectionImageFileSummary
     )
@@ -647,6 +642,7 @@ class DatasetPathInspectionResult(
 
 @dataclass(frozen=True, kw_only=True)
 class DatasetImageSampleResult(
+    DatasetImageSamplePayloadFields,
     OptionalDatasetVirtualPathFieldsMixin,
     AgentResultEnvelope,
 ):
@@ -669,8 +665,6 @@ class DatasetImageSampleResult(
     sample_origin_yx: tuple[int, int] = (0, 0)
     sample_shape: tuple[int, ...] = ()
     sample_included: bool = False
-    sample_values: JsonValue = ()
-    sample_omitted_reason: str | None = None
 
     def for_sample_render_payload(self):
         """Handle sample presence for DatasetImageSampleRenderer.render_payload."""

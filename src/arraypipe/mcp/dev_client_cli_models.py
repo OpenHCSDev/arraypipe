@@ -68,16 +68,22 @@ class McpTimeoutValidatedArguments(McpToolArgumentRecord):
             object.__setattr__(self, "timeout_ms", resolved)
 
 
-@dataclass(frozen=True, slots=True)
-class ViewerConnectionArguments(McpTimeoutValidatedArguments):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpTransportTimeoutArguments(McpTimeoutValidatedArguments):
+    """Shared transport mode and validated timeout arguments for MCP control tools."""
+
+    transport_mode: TransportMode | None
+    timeout_ms: int | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ViewerConnectionArguments(McpTransportTimeoutArguments):
     """Typed connection arguments for viewer control tools."""
 
     timeout_policy = McpViewerTimeoutPolicy
 
     port: int
     host: str
-    transport_mode: TransportMode | None
-    timeout_ms: int | None
 
     @classmethod
     def from_args(
@@ -128,19 +134,17 @@ class ViewerConnectionArguments(McpTimeoutValidatedArguments):
         )
 
 
-@dataclass(frozen=True, slots=True)
-class UiConnectionArguments(McpTimeoutValidatedArguments):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UiConnectionArguments(McpTransportTimeoutArguments):
     """Typed connection arguments for UI bridge tools."""
 
     timeout_policy = McpUiBridgeTimeoutPolicy
 
     host: str | None
     port: int | None
-    transport_mode: TransportMode | None
     auth_token: str | None
     descriptor_file_path: str | None
     bridge_instance_id: str | None
-    timeout_ms: int | None
 
     @classmethod
     def from_args(

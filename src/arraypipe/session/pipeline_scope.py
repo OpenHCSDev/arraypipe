@@ -14,11 +14,16 @@ PIPELINE_SCOPE_PATTERN = re.compile(
 
 
 @dataclass(frozen=True, slots=True)
-class PipelineScopeIdentity:
-    """ObjectState scope for the pipeline under one dataset scope."""
+class DatasetScopedIdentity:
+    """ObjectState scope carrying its own scope id and owning dataset scope."""
 
     scope_id: str
     dataset_scope: str
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineScopeIdentity(DatasetScopedIdentity):
+    """ObjectState scope for the pipeline under one dataset scope."""
 
     @classmethod
     def from_dataset_scope(cls, dataset_scope: str) -> PipelineScopeIdentity:

@@ -5,10 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION, NamedStepDescriptorFields
+from arraypipe.agent.dto.common import (
+    AgentDiagnosticsFields,
+    NamedStepDescriptorFields,
+    SCHEMA_VERSION,
+)
 from arraypipe.runtime.observation_export_scope import ZMQRuntimeObservationExportScope
 
-from formbridge.contracts import AgentDataclassCliRequest, AgentError, AgentWarning
+from formbridge.contracts import AgentDataclassCliRequest, AgentError
 from enum import Enum
 
 from python_introspect import validate_annotated_dataclass
@@ -132,14 +136,12 @@ class SessionStateFields:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SessionOperationResult(SessionStateFields):
+class SessionOperationResult(AgentDiagnosticsFields, SessionStateFields):
     """What one operation did: completed, accepted (work continues) or rejected."""
 
     operation_id: str
     status: str
     target_scope_ids: tuple[str, ...] = ()
-    errors: tuple[AgentError, ...] = ()
-    warnings: tuple[AgentWarning, ...] = ()
 
     @property
     def accepted(self) -> bool:

@@ -55,10 +55,16 @@ class RuntimePolicyNonNegativeFieldValidationMixin:
                 )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NumericToleranceFields(RuntimePolicyNonNegativeFieldValidationMixin):
+    """Shared non-negative absolute and relative numeric tolerance fields."""
+
+    numeric_abs_tolerance: NonNegativeFloat = 0.0
+    numeric_rel_tolerance: NonNegativeFloat = 0.0
+
+
 @dataclass(frozen=True, slots=True)
-class RuntimeMeasurementFeatureNumericTolerance(
-    RuntimePolicyNonNegativeFieldValidationMixin
-):
+class RuntimeMeasurementFeatureNumericTolerance(NumericToleranceFields):
     """Numeric tolerance scoped to a semantic measurement feature family."""
 
     feature_name_prefixes: tuple[str, ...] = ()
@@ -66,8 +72,6 @@ class RuntimeMeasurementFeatureNumericTolerance(
     feature_names: frozenset[str] = frozenset()
     subject_scope: MeasurementScope | None = None
     statistic: str | None = None
-    numeric_abs_tolerance: NonNegativeFloat = 0.0
-    numeric_rel_tolerance: NonNegativeFloat = 0.0
     require_object_count_stability: bool = False
 
     def __post_init__(self) -> None:
@@ -118,12 +122,10 @@ class RuntimeMeasurementFeatureNumericTolerance(
 
 
 @dataclass(frozen=True, slots=True)
-class RuntimeEquivalencePolicy(RuntimePolicyNonNegativeFieldValidationMixin):
+class RuntimeEquivalencePolicy(NumericToleranceFields):
     """Policy controlling semantic output comparison strictness."""
 
     numeric_decimal_places: NonNegativeInt = 10
-    numeric_abs_tolerance: NonNegativeFloat = 0.0
-    numeric_rel_tolerance: NonNegativeFloat = 0.0
     allow_tie_sensitive_location_mismatches: bool = False
     allow_unstable_shape_descriptors: bool = False
     shape_descriptor_abs_tolerance: NonNegativeFloat = 1e-6

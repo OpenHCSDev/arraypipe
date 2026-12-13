@@ -9,7 +9,7 @@ they keep no state.
 from __future__ import annotations
 
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import replace
 from typing import ClassVar
 
@@ -201,3 +201,17 @@ class RendererOperation(SessionOperation):
     def run(cls, session: Session, request: object) -> SessionOperationResult:
         session.renderer.present(cls, request)
         return cls.completed(session)
+
+
+class EditRendererOperation(RendererOperation):
+    """A renderer edit operation that opens an editor requiring confirmation."""
+
+    label = "Edit"
+    confirmation_required = True
+
+
+class ShowCodeOperation(RendererOperation):
+    """A renderer operation that opens a Python code document window."""
+
+    label = "Code"
+    side_effects = ("opens_code_document_window",)

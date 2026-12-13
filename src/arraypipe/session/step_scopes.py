@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
+from arraypipe.session.pipeline_scope import DatasetScopedIdentity
 from arraypipe.steps.function_step import FunctionStep
 from objectstate import ScopeKey
 
@@ -45,11 +46,9 @@ class FunctionStepScopeToken:
 
 
 @dataclass(frozen=True, slots=True)
-class StepEditorScope:
+class StepEditorScope(DatasetScopedIdentity):
     """Parsed identity for a step/function editor scope."""
 
-    scope_id: str
-    dataset_scope: str
     step_scope_id: str
     step_token: FunctionStepScopeToken
     child_scope_id: str | None

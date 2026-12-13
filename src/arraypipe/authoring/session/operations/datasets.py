@@ -27,9 +27,11 @@ from arraypipe.agent.dto.session import (
     StopExecutionRequest,
 )
 from arraypipe.authoring.session.operations import (
+    EditRendererOperation,
     HeadlessOperation,
     RendererOperation,
     SessionOperation,
+    ShowCodeOperation,
 )
 
 
@@ -199,13 +201,11 @@ class DeleteDatasets(IdleTargetsOperation, HeadlessOperation):
         return cls.completed(session, request.scope_ids)
 
 
-class EditDatasetConfig(InitializedTargetsOperation, RendererOperation):
+class EditDatasetConfig(InitializedTargetsOperation, EditRendererOperation):
     operation_id = "edit_dataset_config"
-    label = "Edit"
     tooltip = "Edit dataset configuration"
     description = "Opens the configuration window of the selected datasets."
     side_effects = ("opens_config_window", "may_mutate_dataset_config")
-    confirmation_required = True
 
     @classmethod
     def available(cls, session, request) -> AgentError | None:
@@ -484,12 +484,10 @@ class SetDatasetPipeline(HeadlessOperation):
         return cls.completed(session, (request.scope_id,))
 
 
-class ShowDatasetCode(RequestForSelectionSessionOperation, RendererOperation):
+class ShowDatasetCode(RequestForSelectionSessionOperation, ShowCodeOperation):
     operation_id = "show_dataset_code"
-    label = "Code"
     tooltip = "Edit the selected datasets as Python code"
     description = "Opens the dataset code document."
-    side_effects = ("opens_code_document_window",)
     request = DatasetTargetsRequest
 
 

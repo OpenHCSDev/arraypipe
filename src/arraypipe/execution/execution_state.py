@@ -261,13 +261,18 @@ class ExecutionCompleted(TerminalExecutionStatus):
             logger.warning("No summary found for %s at %s", root, summary_path)
 
 
-class ExecutionFailed(TerminalExecutionStatus):
-    name = "failed"
+class FailedTerminalExecutionStatus(TerminalExecutionStatus):
+    """Terminal execution status that did not complete successfully."""
+
     counts_as_failed = True
+    auto_add_output_dataset = False
+
+
+class ExecutionFailed(FailedTerminalExecutionStatus):
+    name = "failed"
     orchestrator_state = OrchestratorExecFailed
     status_prefix = "❌ Exec Failed"
     emit_failure = True
-    auto_add_output_dataset = False
     serialized_aliases = frozenset({"error"})
 
     @classmethod
@@ -281,13 +286,11 @@ class ExecutionFailed(TerminalExecutionStatus):
         owner.publish(ErrorReported(f'Execution failed for {scope_id}{separator}{detail}'))
 
 
-class ExecutionCancelled(TerminalExecutionStatus):
+class ExecutionCancelled(FailedTerminalExecutionStatus):
     name = "cancelled"
-    counts_as_failed = True
     orchestrator_state = OrchestratorReady
     status_prefix = "✗ Cancelled"
     emit_failure = False
-    auto_add_output_dataset = False
 
     @classmethod
     def completion_payload(cls, *, execution_id, execution_payload):

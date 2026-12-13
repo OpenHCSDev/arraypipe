@@ -871,12 +871,20 @@ class PlaneLabelScope(ObjectLabelDomainScope):
         )
 
 
-@dataclass(frozen=True, slots=True)
-class ObjectLabelDomain:
-    """Declared object-label identity domain metadata."""
+@dataclass(frozen=True, kw_only=True)
+class DeclaredObjectLabelIdentityFields:
+    """Shared optional payload-wide declared object count and object IDs."""
+
+    __slots__ = ()
 
     declared_object_count: int | None = None
     declared_object_ids: tuple[int, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectLabelDomain(DeclaredObjectLabelIdentityFields):
+    """Declared object-label identity domain metadata."""
+
     declared_object_id_domains: tuple[tuple[int, ...], ...] = ()
     scope: type[ObjectLabelDomainScope] = PayloadLabelScope
 

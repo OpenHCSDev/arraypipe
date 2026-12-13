@@ -47,6 +47,7 @@ from arraypipe.agent.capability_declarations import (
     AgentCapabilityInvocation,
     AgentDataclassInputMixin,
     AgentFromFieldsInputMixin,
+    AgentOutputFileWritingCapability,
     AgentServiceInvocation,
     MainThreadProgressCapability,
     ProgressAcknowledgedCapability,
@@ -393,7 +394,7 @@ class UiCloseWindowCapability(UiWindowCapability):
     side_effects = ("closes_running_ui_window",)
 
 
-class UiSnapshotWindowCapability(UiWindowCapability):
+class UiSnapshotWindowCapability(AgentOutputFileWritingCapability, UiWindowCapability):
     wire_name = ToolName("ui_snapshot_window")
     cli_command = "window-snapshot"
     title = "Snapshot UI window"
@@ -406,8 +407,6 @@ class UiSnapshotWindowCapability(UiWindowCapability):
         "and paint frames across the bounded interval."
     )
     operation = UiBridgeSnapshotWindowOperation
-    mutating = True
-    side_effects = ("writes_agent_output_file",)
     data_exposure = ("ui_screenshot", "local_output_path")
     security_requirements = ("ui_bridge_auth_token", "agent_path_policy")
 

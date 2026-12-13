@@ -5,6 +5,7 @@ from __future__ import annotations
 from arraypipe.object_labels.label_declarations import ObjectLabelRepresentation
 from arraypipe.object_labels.object_label_variants import ObjectLabelSet
 from arraypipe.object_labels.runtime_object_label_domains import (
+    DeclaredObjectLabelIdentityFields,
     ObjectLabelDomain,
     ObjectLabelDomainScope,
     PresentObjectLabelIdsDomainDeclaration,
@@ -33,15 +34,13 @@ from arraypipe.payload import runtime_image_values
 
 
 @dataclass(frozen=True)
-class SourceImageObjectLabelBuildRequest:
+class SourceImageObjectLabelBuildRequest(DeclaredObjectLabelIdentityFields):
     """Build object-label runtime values from one source-image context."""
 
     image: runtime_image_values.ImagePayload
     labels: object
     domain_scope: type[ObjectLabelDomainScope] | None = None
     plane_projection: RuntimePlaneAxisValueProjection | None = None
-    declared_object_count: int | None = None
-    declared_object_ids: tuple[int, ...] = ()
     variants: ObjectLabelVariants = field(default_factory=lambda: MappingProxyType({}))
     parent_image_source_voxel_spacing: SourceVoxelSpacing | None = None
 

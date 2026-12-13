@@ -10,6 +10,14 @@ from arraypipe.source.source_projection_set import SourceProjectionMetadataSeria
 
 
 
+@dataclass(frozen=True, kw_only=True)
+class SpatialMetadataGeometryFields:
+    """Shared optional spatial grid dimensions and pixel size."""
+
+    grid_dimensions: tuple[int, int] | None = None
+    pixel_size: float | None = None
+
+
 @dataclass(frozen=True)
 class MetadataViewEntry:
     """One metadata object projected for UI/document consumers."""

@@ -13,7 +13,7 @@ from formbridge.contracts import (
     AgentResultEnvelope,
     AgentWarning,
 )
-from arraypipe.agent.dto.common import SCHEMA_VERSION
+from arraypipe.agent.dto.common import AgentDiagnosticsFields, SCHEMA_VERSION
 from arraypipe.agent.dto.dataset_inspection import (
     DatasetTarget,
     DatasetFileFilterOptionsMixin,
@@ -176,10 +176,8 @@ class SelectedDatasetFileStreamRequest(
 
 
 @dataclass(frozen=True, slots=True)
-class SelectedDatasetStateResolution:
+class SelectedDatasetStateResolution(AgentDiagnosticsFields):
     selected_dataset: Mapping[str, JsonValue] | None
-    warnings: tuple[AgentWarning, ...] = ()
-    errors: tuple[AgentError, ...] = ()
 
     @property
     def dataset_root(self) -> str | None:

@@ -20,7 +20,15 @@ class ViewerNavigationSelectionFields:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ViewerNavigationControlOptions(ViewerNavigationSelectionFields):
+class ViewerRouteAxisFields:
+    """Shared target route key and route-local semantic axis indices."""
+
+    route_key: str
+    axis_indices: Mapping[str, int] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, kw_only=True)
+class ViewerNavigationControlOptions(ViewerRouteAxisFields, ViewerNavigationSelectionFields):
     """Formal viewer navigation controls shared by agent and viewer runtimes."""
 
     DATA_INDEX_SEMANTICS: ClassVar[str] = (
@@ -28,8 +36,6 @@ class ViewerNavigationControlOptions(ViewerNavigationSelectionFields):
         "to remain visible and selected"
     )
 
-    route_key: str
-    axis_indices: Mapping[str, int] = field(default_factory=dict)
     display_axes: tuple[str, str] | None = None
 
     def requested_display_order(

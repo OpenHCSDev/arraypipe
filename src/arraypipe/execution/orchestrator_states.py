@@ -28,12 +28,24 @@ class OrchestratorState(KeyedAutoRegistry, registry_key="name"):
         return orchestrator
 
 
-class OrchestratorCreated(OrchestratorState):
+class UninitializedOrchestratorState(OrchestratorState):
+    """Orchestrator state before initialization has succeeded."""
+
+    has_completed_initialization = False
+    resets_to_ready_on_invalidation = False
+
+
+class ExecutableOrchestratorState(OrchestratorState):
+    """Initialized orchestrator state that may skip initialization and execute."""
+
+    skips_initialization = True
+    allows_execution = True
+
+
+class OrchestratorCreated(UninitializedOrchestratorState):
     """The orchestrator exists and is not initialized."""
 
     name = "created"
-    has_completed_initialization = False
-    resets_to_ready_on_invalidation = False
     status_prefix = ""
 
     @classmethod
@@ -51,10 +63,8 @@ class OrchestratorReady(OrchestratorState):
     status_prefix = "✓ Init"
 
 
-class OrchestratorCompiled(OrchestratorState):
+class OrchestratorCompiled(ExecutableOrchestratorState):
     name = "compiled"
-    skips_initialization = True
-    allows_execution = True
     status_prefix = "✓ Compiled"
 
 
@@ -63,17 +73,13 @@ class OrchestratorExecuting(OrchestratorState):
     status_prefix = "🔄 Executing"
 
 
-class OrchestratorCompleted(OrchestratorState):
+class OrchestratorCompleted(ExecutableOrchestratorState):
     name = "completed"
-    skips_initialization = True
-    allows_execution = True
     status_prefix = "✅ Complete"
 
 
-class OrchestratorInitFailed(OrchestratorState):
+class OrchestratorInitFailed(UninitializedOrchestratorState):
     name = "init_failed"
-    has_completed_initialization = False
-    resets_to_ready_on_invalidation = False
     counts_as_init_failed = True
     status_prefix = "❌ Init Failed"
 

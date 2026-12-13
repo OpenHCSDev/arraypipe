@@ -1145,14 +1145,22 @@ class ArtifactPatternGroupExecutionRequest(PatternGroupExecutionRequest):
         return records
 
 
+@dataclass(frozen=True, kw_only=True)
+class FunctionRuntimeProjectionFields:
+    """Shared artifact output plans and runtime plane projection."""
+
+    __slots__ = ()
+
+    artifact_outputs: ArtifactOutputPlans
+    plane_projection: RuntimePlaneProjection
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PatternGroupData(PatternGroupExecutionScope):
+class PatternGroupData(FunctionRuntimeProjectionFields, PatternGroupExecutionScope):
     """Complete loaded cohort and its original execution coordinates."""
 
     artifact_inputs: Mapping[ArtifactSpecRef, ArtifactInputPlan]
-    artifact_outputs: ArtifactOutputPlans
     component_index: int
-    plane_projection: RuntimePlaneProjection
     matching_files: list[str]
     main_data_stack: RuntimeArrayData
 
@@ -1302,8 +1310,8 @@ def _save_artifact_value(
 _NOOP_DEBUG_EVENT_SINK = NoOpDebugEventSink()
 
 
-@dataclass(frozen=True, slots=True)
-class FunctionCoreExecutor:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
     """Execute one scoped callable invocation and route declared artifact I/O."""
 
     group_data: PatternGroupData
@@ -1311,9 +1319,7 @@ class FunctionCoreExecutor:
     artifact_inputs: Mapping[
         InvocationArtifactInputProjectionKey, InvocationArtifactInputEdgePlan
     ]
-    artifact_outputs: ArtifactOutputPlans
     group_key: str | None
-    plane_projection: RuntimePlaneProjection
     main_data_arg: RuntimeArrayData
     source_memory_type: str
 

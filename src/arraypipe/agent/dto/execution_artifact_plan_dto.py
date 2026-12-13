@@ -6,18 +6,27 @@ from arraypipe.artifacts.plans import SourceStepReferenceMixin
 from arraypipe.callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
 from arraypipe.source.workspace_path_lookup import VirtualPathFieldsMixin
+from arraypipe.steps.function_artifact_materialization_preview import ArtifactMaterializationPathFields
 from python_introspect import JsonObject
 
 from formbridge.contracts import AgentResultEnvelope
 
 
-@dataclass(frozen=True, slots=True)
-class PipelineSourceArtifactPlanInspectionRequest:
-    """Compile pycodified pipeline source and inspect bounded artifact planning."""
+@dataclass(frozen=True, kw_only=True)
+class DatasetAxisFilterFields:
+    """Shared dataset path and optional axis filter for artifact-plan inspection DTOs."""
+
+    __slots__ = ()
 
     dataset_path: str
-    pipeline_source: str
     axis_filter: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineSourceArtifactPlanInspectionRequest(DatasetAxisFilterFields):
+    """Compile pycodified pipeline source and inspect bounded artifact planning."""
+
+    pipeline_source: str
     global_config_id: str | None = None
 
     @classmethod
@@ -38,9 +47,7 @@ class PipelineSourceArtifactPlanInspectionRequest:
 
 
 @dataclass(frozen=True, slots=True)
-class ArtifactMaterializationPathSummary:
-    group_key: str | None
-    shared_output_stem: str
+class ArtifactMaterializationPathSummary(ArtifactMaterializationPathFields):
     candidate_paths: tuple[str, ...] = ()
 
 
@@ -130,9 +137,7 @@ class SourceWorkspaceSummary:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ArtifactPlanInspection(AgentResultEnvelope):
-    dataset_path: str
-    axis_filter: tuple[str, ...] = ()
+class ArtifactPlanInspection(DatasetAxisFilterFields, AgentResultEnvelope):
     axis_count: int = 0
     axes: tuple[str, ...] = ()
     truncated_axis_count: int = 0

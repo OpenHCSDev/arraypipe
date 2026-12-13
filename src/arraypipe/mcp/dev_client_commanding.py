@@ -115,16 +115,14 @@ class ToolsCommandSpec(SessionOnlyCommandSpec):
         )
 
     def render_result(self, response, args: argparse.Namespace) -> str:
+        renderer = ToolListRenderer(response)
         if args.json:
             return json.dumps(
-                ToolListRenderer.project_response(
-                    response, contains=args.contains, limit=args.limit
-                ),
+                renderer.project_response(contains=args.contains, limit=args.limit),
                 indent=2,
                 sort_keys=True,
             )
-        return ToolListRenderer.render(
-            response,
+        return renderer.render(
             contains=args.contains,
             limit=args.limit,
             grouped=not args.flat,

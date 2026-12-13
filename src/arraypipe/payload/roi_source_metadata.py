@@ -94,50 +94,52 @@ class ROIPlaneMetadata:
         }
 
 
+@dataclass(frozen=True, slots=True)
 class ROIArchiveSourceMetadata:
-    """Native ROI sidecar projection, not a second source-metadata schema."""
+    """Native ROI sidecar projection bound to one ROI archive sequence."""
+
+    rois: Sequence[ROI]
 
     @classmethod
     def field_name(cls) -> str:
         """Application-qualified metadata key persisted inside ROI archives."""
         return f"{Application.active().name}_image_payload_metadata"
 
-    @classmethod
     def source_component_domain(
-        cls, rois: Sequence[ROI], metadata: ImagePayloadMetadata,
+        self,
+        metadata: ImagePayloadMetadata,
     ) -> tuple[SourceComponentMetadata, ...] | None:
-
-        point_domain = ROIFractionalZ.source_component_domain(rois, metadata)
+        point_domain = ROIFractionalZ.source_component_domain(self.rois, metadata)
         return (
-            point_domain if point_domain is not None
-            else ROIPlaneMetadata.source_component_domain(rois, metadata)
+            point_domain
+            if point_domain is not None
+            else ROIPlaneMetadata.source_component_domain(self.rois, metadata)
         )
 
-    @classmethod
     def stream_item_fields(
-        cls, rois: Sequence[ROI], metadata: ImagePayloadMetadata,
+        self,
+        metadata: ImagePayloadMetadata,
         image_fields: Mapping[str, ViewerWireValue],
     ) -> dict[str, ViewerWireValue]:
         fields = dict(image_fields)
-        if ROIPlaneMetadata.source_component_domain(rois, metadata) is not None:
+        if ROIPlaneMetadata.source_component_domain(self.rois, metadata) is not None:
             values = ROIPlaneMetadata.component_values(metadata)
             if values:
                 fields[ViewerWireField.PLANE_COMPONENT_VALUES.value] = values
         return fields
 
-    @classmethod
-    def bind(cls, rois: Sequence[ROI], metadata: ImagePayloadMetadata) -> list[ROI]:
+    def bind(self, metadata: ImagePayloadMetadata) -> list[ROI]:
         encoded = to_jsonable(metadata)
-        field_name = cls.field_name()
+        field_name = self.field_name()
         return [
-            replace(roi, metadata={**roi.metadata, field_name: encoded}) for roi in rois
+            replace(roi, metadata={**roi.metadata, field_name: encoded})
+            for roi in self.rois
         ]
 
-    @classmethod
-    def decode(cls, rois: Sequence[ROI]) -> ImagePayloadMetadata | None:
+    def decode(self) -> ImagePayloadMetadata | None:
         """Decode once; external ROI archives may have no application source binding."""
-        field_name = cls.field_name()
-        encoded = [roi.metadata.get(field_name) for roi in rois]
+        field_name = self.field_name()
+        encoded = [roi.metadata.get(field_name) for roi in self.rois]
         if not any(value is not None for value in encoded):
             return None
         if any(value is None or value != encoded[0] for value in encoded):
@@ -146,12 +148,11 @@ class ROIArchiveSourceMetadata:
             )
         return ImagePayloadMetadata.from_mapping(encoded[0])
 
-    @classmethod
-    def geometry(cls, rois: Sequence[ROI]) -> list[ROI]:
+    def geometry(self) -> list[ROI]:
         """Keep transport-only source declarations out of the ROI feature table."""
         return [
-            replace(roi, metadata=cls.feature_metadata(roi.metadata))
-            for roi in rois
+            replace(roi, metadata=self.feature_metadata(roi.metadata))
+            for roi in self.rois
         ]
 
     @classmethod

@@ -21,7 +21,6 @@ from arraypipe.config.pipeline_config import (
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.context.processing_context import CompilingContext
-from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.dataset_sources.workspace_metadata_generator import (
     WorkspaceMetadataGenerator,
 )
@@ -59,10 +58,7 @@ class OrchestratorContextAndCacheMixin(CompilationOrchestratorPort):
     workspace_path: Optional[Union[str, Path]]
     selected_pipeline_path: Path | None
     filemanager: FileManager
-    input_dir: Optional[Path]
-    source_handler: Optional[DatasetSource]
     _initialized: bool
-    _state: type[OrchestratorState]
     _component_keys_cache: Dict[type[Axis], List[str]]
     metadata_cache: MetadataCache
     _visualizers: dict[tuple[object, int], Any]

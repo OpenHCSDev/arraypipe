@@ -35,6 +35,11 @@ mcp = [
     "mcp>=1.28,<2",
     "tomlkit>=0.13.3",
 ]
+# Optional PySide6 / pyqt-reactive desktop widgets and dialogs (arraypipe.qt).
+qt = [
+    "PySide6>=6.5",
+    "pyqt-reactive",
+]
 
 [project.urls]
 Homepage = "https://github.com/OpenHCSDev/arraypipe"

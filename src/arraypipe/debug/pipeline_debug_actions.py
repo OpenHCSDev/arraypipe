@@ -29,6 +29,20 @@ from arraypipe.authoring.session.operations import SkipIfNoKeyLabelMixin
 from arraypipe.registry import KeyedAutoRegistry
 
 
+@dataclass(frozen=True, kw_only=True)
+class ActionIdLabelMixin:
+    """Shared action_id, label, enabled declarations."""
+
+    __slots__ = ()
+
+    action_id: str
+    label: str
+    enabled: bool
+    side_effects: tuple[str, ...]
+    confirmation_required: bool
+    requires_active_debug_session: bool
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DebugActionDisabledReason(AgentError):
     """Agent/UI facing disabled reason for one debug action."""

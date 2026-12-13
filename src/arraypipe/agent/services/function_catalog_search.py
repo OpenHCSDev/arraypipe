@@ -12,7 +12,7 @@ from arraypipe.agent.dto.functions import (
     FunctionCatalogEntryParametersFields,
 )
 from arraypipe.agent.services.parameter_documentation_policy import (
-    PARAMETER_DOCUMENTATION_POLICY,
+    CallableParameterDocumentation,
     SummaryView,
 )
 from arraypipe.callable.unified_registry import FunctionMetadata
@@ -214,8 +214,8 @@ class CatalogFilterText:
             (SummaryContains, entry.summary or ""),
             (
                 DocContains,
-                PARAMETER_DOCUMENTATION_POLICY.detail_doc(
-                    metadata.func, metadata.doc or ""
+                CallableParameterDocumentation.for_callable(metadata.func).detail_doc(
+                    metadata.doc or ""
                 )
                 or "",
             ),

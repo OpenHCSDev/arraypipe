@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 from collections.abc import Mapping
 from typing import TypeAlias
 
@@ -12,8 +11,9 @@ from arraypipe.agent.dto.config import ConfigPatch
 from arraypipe.agent.dto.pipeline import FunctionStepSpec, PipelineRef
 from arraypipe.agent.exceptions import AgentFacingErrorMixin
 from arraypipe.agent.services.config_patch_coercion import coerce_dataclass_patch_values
-from arraypipe.agent.services.parameter_documentation_policy import PARAMETER_DOCUMENTATION_POLICY
-from arraypipe.callable.callable_contract import CallableContract
+from arraypipe.agent.services.parameter_documentation_policy import (
+    CallableParameterDocumentation,
+)
 from arraypipe.callable.invocation_contract_providers import PipelineInvocationContractProviderAuthority
 from arraypipe.steps.abstract import AbstractStep
 from objectstate import get_base_type_for_lazy
@@ -126,11 +126,8 @@ def _validate_callable_kwargs(
     func,
     kwargs: Mapping[str, JsonValue],
 ) -> None:
-    signature = inspect.signature(func)
-    contract = CallableContract.from_callable(func)
-    accepted_kwargs = PARAMETER_DOCUMENTATION_POLICY.agent_parameter_names(
-        func, contract,
-    )
+    documentation = CallableParameterDocumentation.for_callable(func)
+    accepted_kwargs = documentation.agent_parameter_names()
     invalid_kwargs = tuple(kwarg for kwarg in kwargs if kwarg not in accepted_kwargs)
     if invalid_kwargs:
         raise InvalidFunctionKwargsError(
@@ -140,7 +137,7 @@ def _validate_callable_kwargs(
         )
     missing_kwargs = tuple(
         parameter.name
-        for parameter in PARAMETER_DOCUMENTATION_POLICY.parameter_specs(func)
+        for parameter in documentation.parameter_specs()
         if parameter.required and parameter.name not in kwargs
     )
     if missing_kwargs:
@@ -148,8 +145,10 @@ def _validate_callable_kwargs(
             function_id,
             missing_kwargs=missing_kwargs,
         )
-    compile_only = PipelineInvocationContractProviderAuthority.compile_time_parameter_names(contract)
-    signature.bind_partial(**{
+    compile_only = PipelineInvocationContractProviderAuthority.compile_time_parameter_names(
+        documentation.contract
+    )
+    documentation.signature.bind_partial(**{
         name: value for name, value in kwargs.items() if name not in compile_only
     })
 

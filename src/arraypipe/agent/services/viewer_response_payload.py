@@ -121,14 +121,6 @@ class ViewerResponsePayload:
             coordinates.append(tuple(value))
         return tuple(coordinates)
 
-    def sequence_length(self, field_name: str) -> int:
-        if field_name not in self.payload:
-            return 0
-        value = self.payload[field_name]
-        if not isinstance(value, (list, tuple)):
-            return 0
-        return len(value)
-
     def required_typed_tuple(
         self,
         field_name: str,
@@ -377,6 +369,15 @@ class ViewerResponsePayload:
     def layer_state(self) -> ViewerWindowLayerState:
         """Decode one layer state entry."""
         header = self.layer_descriptor()
+        component_values = self.required_mapping_tuple(
+            ViewerLayerField.COMPONENT_VALUES
+        )
+        payload_summaries = tuple(
+            ViewerPayloadSummary.from_wire_mapping(summary)
+            for summary in self.required_mapping_tuple(
+                ViewerLayerField.PAYLOAD_SUMMARIES
+            )
+        )
         return ViewerWindowLayerState(
             route_key=header.route_key,
             title=header.title,
@@ -386,28 +387,21 @@ class ViewerResponsePayload:
             data_types=self.required_typed_tuple(
                 ViewerLayerField.DATA_TYPES, str
             ),
-            component_values=self.required_mapping_tuple(
-                ViewerLayerField.COMPONENT_VALUES
-            ),
+            component_values=component_values,
             component_value_count=self.optional_typed(
                 ViewerLayerField.COMPONENT_VALUE_COUNT,
                 int,
-                default=self.sequence_length(ViewerLayerField.COMPONENT_VALUES),
+                default=len(component_values),
             ),
             component_values_truncated=self.optional_typed(
                 ViewerLayerField.COMPONENT_VALUES_TRUNCATED, bool
             )
             or False,
-            payload_summaries=tuple(
-                ViewerPayloadSummary.from_wire_mapping(summary)
-                for summary in self.required_mapping_tuple(
-                    ViewerLayerField.PAYLOAD_SUMMARIES
-                )
-            ),
+            payload_summaries=payload_summaries,
             payload_summary_count=self.optional_typed(
                 ViewerLayerField.PAYLOAD_SUMMARY_COUNT,
                 int,
-                default=self.sequence_length(ViewerLayerField.PAYLOAD_SUMMARIES),
+                default=len(payload_summaries),
             ),
             payload_summaries_truncated=self.optional_typed(
                 ViewerLayerField.PAYLOAD_SUMMARIES_TRUNCATED, bool

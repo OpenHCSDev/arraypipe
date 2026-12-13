@@ -68,12 +68,18 @@ class DatasetInspectionFileManagerFactory:
 
 
 @dataclass(frozen=True)
-class DatasetInspectionContext:
-    """Resolved dataset IO context shared by inspection, sampling, and streaming."""
+class DatasetHandlerContext:
+    """Resolved local dataset directory, file manager, and source handler."""
 
     dataset_path: Path
     filemanager: FileManager
     handler: DatasetSource
+
+
+@dataclass(frozen=True)
+class DatasetInspectionContext(DatasetHandlerContext):
+    """Resolved dataset IO context shared by inspection, sampling, and streaming."""
+
     parser: FilenameParser | None
     warnings: tuple[AgentWarning, ...] = ()
 

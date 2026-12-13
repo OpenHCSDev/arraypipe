@@ -150,8 +150,9 @@ class CustomFunctionManager:
                 f"admitted function {expected_function_name!r}."
             )
         lifetime = CustomFunctionLifetime.from_persist(persist)
+        publication = CustomFunctionRuntimeRegistry.for_metadata(metadata)
         with CustomFunctionRuntimeRegistry.lifecycle():
-            CustomFunctionRuntimeRegistry.ensure_can_publish(metadata)
+            publication.ensure_can_publish()
             if persist:
                 source_path = self.source_path_for_function(metadata.func)
                 if write_admission is not None:
@@ -164,7 +165,7 @@ class CustomFunctionManager:
                         "use update_custom_function() to replace it."
                     )
                 self._save_function_code(metadata.original_name, code)
-            CustomFunctionRuntimeRegistry.publish(metadata, lifetime)
+            publication.publish(lifetime)
 
         registered_functions = [metadata.func]
         contract = CallableContract.from_callable(metadata.func)
@@ -268,11 +269,10 @@ class CustomFunctionManager:
             self._require_snapshot(file_path, snapshot)
             if (
                 publish_only_if_missing
-                and CustomFunctionRuntimeRegistry.owns_published_export(func_name)
+                and CustomFunctionRuntimeRegistry.slot(func_name).owns_published_export()
             ):
                 return 1
-            CustomFunctionRuntimeRegistry.publish(
-                metadata,
+            CustomFunctionRuntimeRegistry.for_metadata(metadata).publish(
                 PersistedLifetime,
             )
 
@@ -307,7 +307,7 @@ class CustomFunctionManager:
                 logger.warning("Custom function file not found: %s", file_path)
                 return False
             file_path.unlink()
-            CustomFunctionRuntimeRegistry.remove(func_name)
+            CustomFunctionRuntimeRegistry.slot(func_name).remove()
         logger.info("Deleted custom function file: %s", file_path)
         self._notify_custom_functions_changed()
         return True
@@ -417,7 +417,8 @@ class CustomFunctionManager:
                     raise ValueError(
                         f"Custom function '{new_name}' already exists; rename aborted."
                     )
-                CustomFunctionRuntimeRegistry.ensure_can_replace(old_name, metadata)
+                publication = CustomFunctionRuntimeRegistry.for_metadata(metadata)
+                publication.ensure_can_replace(old_name)
 
                 os.replace(temp_path, new_file_path)
                 if new_name != old_name:
@@ -426,7 +427,7 @@ class CustomFunctionManager:
                     except OSError:
                         new_file_path.unlink(missing_ok=True)
                         raise
-                CustomFunctionRuntimeRegistry.replace(old_name, metadata)
+                publication.replace(old_name)
         finally:
             temp_path.unlink(missing_ok=True)
 

@@ -1,0 +1,66 @@
+"""Generic application-lifecycle renderer operations (desktop GUI only)."""
+
+from __future__ import annotations
+
+from formbridge.contracts import AgentWarning
+
+from arraypipe.application import FromActiveApplication
+from arraypipe.authoring.session.operations import RendererOperation
+
+
+class RestartApplication(RendererOperation):
+    operation_id = "restart_session"
+    label = FromActiveApplication(
+        lambda application: (
+            f"Restart {application.display_name} and restore session (reconnect required)"
+        )
+    )
+    tooltip = "Save every dataset and its history, then restart the application"
+    description = (
+        "Saves all dataset declarations and history and restarts the UI process. "
+        "It returns before the old UI exits: rediscover the new UI bridge and "
+        "verify restored state."
+    )
+    side_effects = (
+        "saves_all_plate_declarations_and_history",
+        "restarts_ui_process",
+        "requires_ui_bridge_rediscovery",
+    )
+    confirmation_required = True
+    warnings = (
+        AgentWarning(
+            code="ui_restart_reconnect_required",
+            message=(
+                "restart_session returns before the old UI exits. Rediscover the "
+                "new UI bridge and verify restored state; the old process's "
+                "operation status does not survive the restart."
+            ),
+        ),
+    )
+
+
+class ExitApplication(RendererOperation):
+    operation_id = "exit"
+    label = FromActiveApplication(
+        lambda application: f"Exit {application.display_name} (disconnect expected)"
+    )
+    tooltip = "Close the application"
+    description = (
+        "Runs the main window's close cleanup and exits; the UI bridge disconnects."
+    )
+    side_effects = (
+        "runs_main_window_close_cleanup",
+        "exits_ui_process",
+        "retires_ui_bridge_descriptor",
+    )
+    confirmation_required = True
+    warnings = (
+        AgentWarning(
+            code="ui_exit_disconnect_expected",
+            message=(
+                "exit returns before the UI process and bridge disconnect. Verify "
+                "process and descriptor retirement without polling the vanished "
+                "bridge."
+            ),
+        ),
+    )

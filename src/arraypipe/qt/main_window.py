@@ -13,6 +13,7 @@ from typing import ClassVar
 from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
 from formbridge.bridge.identities import UiLiveOverviewStateSurfaceIdentityDeclaration
 from formbridge.bridge.server import UiBridgeControlServer
+from formbridge.contracts import AgentError
 from formbridge.selection import AllItems, SelectedItems
 from formbridge.services.zmq_server_scan_service import EndpointObservationSnapshot
 from objectstate.object_state import ObjectState, ObjectStateRegistry
@@ -50,6 +51,10 @@ from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
 )
 from arraypipe.application import Application
+from arraypipe.authoring.session.operations.application import (
+    ExitApplication,
+    RestartApplication,
+)
 from arraypipe.authoring.ui_identities import (
     DatasetListWidgetIdentity,
     MainWindowWidgetIdentity,
@@ -64,9 +69,16 @@ from arraypipe.config.pipeline_config import (
     GlobalPipelineConfig,
     get_all_streaming_ports,
 )
+from arraypipe.desktop.restart import DesktopSessionRestart
+from arraypipe.desktop.zmq_version_restart import (
+    ZMQVersionRestartDialogPresenter,
+    ZMQVersionRestartWorkflow,
+)
 from arraypipe.execution.session_events import (
+    ExecutionStateChanged,
     ProgressEvent,
     RuntimeProjectionChanged,
+    ServerCompatibilityObserved,
     ServerConnectionChanged,
     SessionEventObserver,
 )
@@ -89,7 +101,7 @@ from arraypipe.qt.services.ui_bridge_composition_root import (
     ArrayPipeUiBridgeCompositionRoot,
 )
 from arraypipe.qt.services.window_config import WindowSpec
-from arraypipe.qt.session_rendering import GuiRenderer, QtSessionEventRelay
+from arraypipe.qt.session_rendering import GuiRenderer, OperationPresenter, QtSessionEventRelay
 from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from arraypipe.qt.widgets.pipeline_editor import PipelineEditorWidget
 from arraypipe.qt.widgets.shared.zmq_server_manager import ZMQServerManagerWidget
@@ -206,6 +218,9 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             dataset_manager_class=self.dataset_manager_class,
         )
         self.service_adapter = main_window_services
+        self.zmq_version_restart_presenter = ZMQVersionRestartDialogPresenter(
+            main_window_services,
+        )
         self._init_domain_services(main_window_services)
 
         self.session = self._create_session(main_window_services)
@@ -235,6 +250,14 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         self._apply_list_preview_config(runtime_context.ui_config)
         self.setup_menu_bar()
         self.setup_status_bar()
+        self.zmq_version_restart_workflow = ZMQVersionRestartWorkflow(
+            main_window=self,
+            client_service=self.session.client,
+            execution_state=lambda: self.session.execution_state,
+            execute_async=self.service_adapter.execute_async_operation,
+            publish_status=self.status_message.emit,
+            presenter=self.zmq_version_restart_presenter,
+        )
         self._init_post_status_bar_workflows()
         self.setup_connections()
         self.apply_initial_theme()
@@ -978,6 +1001,26 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     def on_server_connection_changed(self, event: ServerConnectionChanged) -> None:
         self._observe_zmq_startup_status(event.status)
 
+    def on_server_compatibility_observed(
+        self,
+        event: ServerCompatibilityObserved,
+    ) -> None:
+        self.zmq_version_restart_workflow.observe_compatibility(event.compatibility)
+
+    def on_execution_state_changed(self, event: ExecutionStateChanged) -> None:
+        self.zmq_version_restart_workflow.observe_execution_state(event.state)
+
+    def save_ui_config(self) -> bool:
+        """Persist UI configuration before a desktop session restart."""
+        return True
+
+    def session_restart_available(self) -> bool:
+        return DesktopSessionRestart.available(self)
+
+    def restart_session(self) -> None:
+        """Restart through the session/history-preserving desktop lifecycle."""
+        DesktopSessionRestart.request(self)
+
     def _on_create_custom_function(self) -> None:
         template = get_default_template()
         editor = CodeEditorDialog(
@@ -1007,3 +1050,41 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     def _on_manage_custom_functions(self) -> None:
         dialog = CustomFunctionManagerDialog(parent=self)
         dialog.exec()
+
+
+class RestartApplicationPresenter(OperationPresenter):
+    operation = RestartApplication
+
+    def present(self, renderer: GuiRenderer, request) -> None:
+        del request
+        renderer.main_window.restart_session()
+
+    def unavailable_reason(self, renderer: GuiRenderer, request) -> AgentError | None:
+        del request
+        if renderer.main_window.session_restart_available():
+            return None
+        return AgentError(
+            code="session_restart_unavailable",
+            message=(
+                "Finish dataset initialization, compilation and execution, and "
+                "recover any pending restart first."
+            ),
+        )
+
+
+class ExitApplicationPresenter(OperationPresenter):
+    operation = ExitApplication
+
+    def present(self, renderer: GuiRenderer, request) -> None:
+        del request
+        renderer.main_window.exit_action.trigger()
+
+    def unavailable_reason(self, renderer: GuiRenderer, request) -> AgentError | None:
+        del request
+        if renderer.main_window.exit_action.isEnabled():
+            return None
+        app_name = Application.active().display_name
+        return AgentError(
+            code="application_exit_unavailable",
+            message=f"The {app_name} Exit action is not currently available.",
+        )

@@ -6,6 +6,7 @@ from functools import lru_cache
 from types import MappingProxyType
 
 from arraypipe.equivalence.keys import (
+    EquivalencePolicySourceNameFields,
     RuntimeMeasurementFeatureKey,
     RuntimeMeasurementFeatureKeySourceContext,
     RuntimeMeasurementSourcePair,
@@ -147,11 +148,9 @@ def semantic_core_feature_and_source_name_projection(
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementFeatureNameProjection:
+class RuntimeMeasurementFeatureNameProjection(EquivalencePolicySourceNameFields):
     """Canonical feature/source projection under runtime equivalence policy."""
 
-    policy: RuntimeEquivalencePolicy
-    source_name: str | None
     semantic_projection: SemanticCoreFeatureAndSourceNameProjection
 
     @classmethod

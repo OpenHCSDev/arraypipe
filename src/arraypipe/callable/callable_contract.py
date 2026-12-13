@@ -30,6 +30,7 @@ from arraypipe.callable.callable_declarations import (
     CallableContractRuntimeCache,
     CallableImportIdentity,
     ImagePayloadConsumption,
+    OptionalModuleCallableNameFields,
 )
 from arraypipe.callable.callable_declared_fields import (
     DeclaredSignature,
@@ -61,7 +62,11 @@ from python_introspect import (
 
 
 @dataclass(frozen=True, kw_only=True)
-class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
+class CallableContract(
+    OptionalModuleCallableNameFields,
+    CallableDeclaration,
+    ArtifactPlanKeySelector,
+):
     """A callable's declaration bound to the callable it was read from.
 
     The declaration fields are inherited; this class adds the callable
@@ -70,8 +75,6 @@ class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
     """
 
     func: Callable[..., object] | FunctionReference
-    function_name: str
-    module_name: str | None
     runtime_batch_executors: Mapping[RuntimeBatchExecutionDomain, Callable] | None = (
         None
     )

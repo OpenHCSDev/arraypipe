@@ -13,6 +13,7 @@ from abc import abstractmethod
 from dataclasses import replace
 from typing import ClassVar
 
+from arraypipe.registry import DescribedSideEffectsMixin
 from arraypipe.session.session import Session
 from arraypipe.session.session_policies import Operation
 from metaclass_registry import AutoRegisterMeta, LazyDiscoveryDict, RegistryConfig
@@ -34,6 +35,7 @@ class SkipIfNoKeyLabelMixin:
 
 
 class SessionOperation(
+    DescribedSideEffectsMixin,
     SkipIfNoKeyLabelMixin,
     Operation,
     metaclass=AutoRegisterMeta,
@@ -46,10 +48,8 @@ class SessionOperation(
 
     operation_id: ClassVar[str]
     """Boundary id: the UI-bridge action id and the MCP tool's suffix."""
-    description: ClassVar[str]
     request: ClassVar[type] = NoArgumentsRequest
     result: ClassVar[type] = SessionOperationResult
-    side_effects: ClassVar[tuple[str, ...]] = ()
     warnings: ClassVar[tuple[AgentWarning, ...]] = ()
     """Caveats every result of this operation carries."""
     selection_mode: ClassVar[str] = "selected"

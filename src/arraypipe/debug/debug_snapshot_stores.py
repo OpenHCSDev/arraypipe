@@ -18,7 +18,7 @@ from arraypipe.debug.debug_types import (
     SnapshotStoreRefSnapshotStoreBackendMixin,
 )
 from arraypipe.execution.session_events import StatusReported
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.payload.vfs_protocol import FileManagerBackendFields, FileManagerLike
 from python_introspect import project_dataclass
 
 
@@ -215,13 +215,11 @@ class LocalDebugSnapshotStore(DebugSnapshotStore):
 
 
 @dataclass(frozen=True)
-class FileManagerDebugSnapshotStore(DebugSnapshotStore):
+class FileManagerDebugSnapshotStore(FileManagerBackendFields, DebugSnapshotStore):
     """FileManager/VFS-backed debug snapshot metadata store."""
 
     store_kind = "filemanager"
 
-    filemanager: FileManagerLike
-    backend: str
     root_path: str | Path
     debug_session_id: str
 

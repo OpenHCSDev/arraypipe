@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from arraypipe.callable.callable_contract import CallableProjection
+from arraypipe.callable.callable_declarations import OptionalModuleCallableNameFields
 from arraypipe.callable.callable_declared_fields import DeclaredCallable
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.callable.processing_preparation import (
@@ -131,10 +132,10 @@ class ModuleHookPreparation(DeclaredHookPreparation):
 
 
 @dataclass(frozen=True, slots=True)
-class CallableHookPreparation(DeclaredHookPreparation):
-    module_name: str | None
-    function_name: str
-
+class CallableHookPreparation(
+    OptionalModuleCallableNameFields,
+    DeclaredHookPreparation,
+):
     @property
     def identity(self) -> Hashable:
         module_label = "<unknown>" if self.module_name is None else self.module_name
@@ -172,7 +173,11 @@ class CallablePreparation:
             owner=f"{self.projection.name!r}.{FunctionContractAttribute.processing_prepare}",
         )
         if hook is not None:
-            yield CallableHookPreparation(hook, module_name, self.projection.name)
+            yield CallableHookPreparation(
+                hook,
+                module_name=module_name,
+                function_name=self.projection.name,
+            )
 
     def prepare(self) -> None:
         for operation in self.operations():

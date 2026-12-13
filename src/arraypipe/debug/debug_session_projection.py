@@ -23,14 +23,22 @@ from arraypipe.debug.debug_runtime import DebugSnapshot
 from arraypipe.execution.manager_execution_state import ManagerExecutionState
 
 
+@dataclass(frozen=True, kw_only=True)
+class TargetCompilationLifecycleFields:
+    """Shared initialized and compiled lifecycle flags for dataset targets."""
+
+    __slots__ = ()
+
+    initialized: bool
+    compiled: bool
+
+
 @dataclass(frozen=True)
-class DebugSessionTargetState:
+class DebugSessionTargetState(TargetCompilationLifecycleFields):
     """Current dataset/pipeline target state required by debug controls."""
 
     current_dataset_scope_id: str
     pipeline_scope_id: str
-    initialized: bool
-    compiled: bool
     terminal_status: str | None = None
 
     @property

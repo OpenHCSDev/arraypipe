@@ -43,7 +43,7 @@ from arraypipe.agent.capability_transport import (
 )
 from arraypipe.agent.profile import AgentProfile
 from arraypipe.application import Application
-from arraypipe.registry import KeyedAutoRegistry
+from arraypipe.registry import DescribedSideEffectsMixin, KeyedAutoRegistry
 from arraypipe.util.jsonable import Jsonable, JsonableTypeMeta
 
 
@@ -668,6 +668,7 @@ class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
 
 
 class AgentCapabilityDeclaration(
+    DescribedSideEffectsMixin,
     KeyedAutoRegistry,
     registry_key="wire_name",
     metaclass=AgentCapabilityDeclarationMeta,
@@ -682,7 +683,6 @@ class AgentCapabilityDeclaration(
     title: ClassVar[str]
 
     __registry__: ClassVar[dict[CapabilityWireName, type[AgentCapabilityDeclaration]]] = {}
-    description: ClassVar[str]
     service: ClassVar[str]
     cli_command: ClassVar[str | None] = None
     cli_aliases: ClassVar[tuple[str, ...]] = ()
@@ -690,7 +690,6 @@ class AgentCapabilityDeclaration(
         CapabilityTransport.LOCAL_STDIO,
     )
     mutating: ClassVar[bool] = False
-    side_effects: ClassVar[tuple[str, ...]] = ()
     requires_network: ClassVar[bool] = False
     required_extras: ClassVar[tuple[str, ...]] = ()
     runtime_requirements: ClassVar[tuple[str, ...]] = ()

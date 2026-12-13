@@ -86,3 +86,12 @@ class MethodKeyedStrategy(EnumKeyedStrategyMixin[_MethodEnumT], Generic[_MethodE
         """Instantiate the registered strategy for ``method``."""
         return cls.for_enum_member(method)
 
+
+class DescribedSideEffectsMixin:
+    """Shared ClassVar description and declared side-effect metadata."""
+
+    __slots__ = ()
+
+    description: ClassVar[str]
+    side_effects: ClassVar[tuple[str, ...]] = ()
+

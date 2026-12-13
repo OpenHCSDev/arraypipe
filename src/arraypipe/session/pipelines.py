@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from arraypipe.agent.dto.common import NamedDescriptionFields
 from arraypipe.dataset_sources.dataset_scopes import DatasetScope
 from arraypipe.session.datasets import (
     DATASET_LIST_SCOPE_ID,
@@ -30,11 +31,9 @@ FunctionPatternTokenTree = list[str] | dict[str, "FunctionPatternTokenTree"] | N
 
 
 @dataclass(frozen=True, slots=True)
-class PipelineEditorStateRoot(StateScopeOwner):
+class PipelineEditorStateRoot(NamedDescriptionFields, StateScopeOwner):
     """GUI-only text and child-scope state for one pipeline editor."""
 
-    name: str
-    description: str | None
     step_scope_ids: tuple[str, ...]
 
     @property

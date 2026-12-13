@@ -294,8 +294,23 @@ class DeclaredRelationsFields(DeclaredRelations):
     relations: tuple[ArtifactSpecRelation, ...] = ()
 
 
+@dataclass(frozen=True, kw_only=True)
+class PathVariableComponentsFields:
+    """Shared storage path and variable-component axis tuple fields."""
+
+    __slots__ = ()
+
+    path: str
+    variable_components: tuple[type[Axis], ...] = ()
+
+
 @dataclass(frozen=True)
-class ArtifactPlan(DeclaredRelationsFields, ABC, metaclass=AutoRegisterMeta):
+class ArtifactPlan(
+    PathVariableComponentsFields,
+    DeclaredRelationsFields,
+    ABC,
+    metaclass=AutoRegisterMeta,
+):
     """Compiled storage plan shared by produced and consumed artifacts."""
 
     __registry_key__ = "plan_role"
@@ -306,10 +321,8 @@ class ArtifactPlan(DeclaredRelationsFields, ABC, metaclass=AutoRegisterMeta):
     is_output_plan: ClassVar[bool] = False
 
     name: str
-    path: str
     artifact_type: type[ArtifactType] = SpecialArtifactType
     group_scope: ComponentGroupScope = field(default_factory=UngroupedScope)
-    variable_components: tuple[type[Axis], ...] = ()
     component_domains: tuple[ComponentGroupScope, ...] = ()
     paths_by_group: Mapping[str | None, str] | None = None
 

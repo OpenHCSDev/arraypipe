@@ -412,8 +412,8 @@ def write_image_file(
         options,
     )
     metadata_projection = RuntimePlaneStackAxisMetadataProjection(
-        context.variable_components,
-        context.artifact_source_identity,
+        variable_components=context.variable_components,
+        artifact_source_identity=context.artifact_source_identity,
     )
     projected_items = tuple(
         replace(

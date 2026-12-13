@@ -9,20 +9,19 @@ from arraypipe.progress.projection import (
     SubjectRuntimeProjection,
     SubjectRuntimeState,
 )
+from arraypipe.progress.types import OptionalStepIdentityFields
 from metaclass_registry import AutoRegisterMeta
 
 
 
 @dataclass(frozen=True)
-class RuntimeTreeNodeIdentity:
+class RuntimeTreeNodeIdentity(OptionalStepIdentityFields):
     """Typed identity inputs used by runtime tree node declarations."""
 
     node_id: str
     subject_name: str | None = None
     worker_slot: str | None = None
     axis_id: str | None = None
-    step_index: int | None = None
-    step_name: str | None = None
 
     @classmethod
     def for_worker_slot(cls, worker_slot: str) -> RuntimeTreeNodeIdentity:

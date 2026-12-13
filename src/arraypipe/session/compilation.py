@@ -41,14 +41,22 @@ def pipeline_fingerprint(steps: list) -> str:
     return hashlib.sha256(source.encode("utf-8")).hexdigest()[:12]
 
 
+@dataclass(frozen=True, kw_only=True)
+class NamedPipelinePathFields:
+    """Shared dataset name and optional bound pipeline path."""
+
+    __slots__ = ()
+
+    name: str
+    pipeline_path: str | None
+
+
 @dataclass(frozen=True)
-class DatasetPipelineRequest:
+class DatasetPipelineRequest(NamedPipelinePathFields):
     """One dataset's pipeline, configs and execution paths, ready to submit."""
 
     scope: DatasetScope
-    name: str
     execution_root: str
-    pipeline_path: str | None
     steps: list
     pipeline_config: PipelineConfig
     global_config: GlobalPipelineConfig

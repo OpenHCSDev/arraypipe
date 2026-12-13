@@ -38,8 +38,18 @@ from arraybridge.types import MemoryType
 from polystore.constants import Backend
 
 
+@dataclass(kw_only=True)
+class StepIndexNameFields:
+    """Shared mutable step_index and step_name fields."""
+
+    __slots__ = ()
+
+    step_index: int
+    step_name: str
+
+
 @dataclass(slots=True)
-class CompiledStepPlan:
+class CompiledStepPlan(StepIndexNameFields):
     """Mutable compile-time plan for one pipeline step.
 
     This object is intentionally the source of truth. Compiler phases should
@@ -48,8 +58,6 @@ class CompiledStepPlan:
 
     ARTIFACT_OUTPUT_KIND: ClassVar[str] = "artifact"
 
-    step_index: int
-    step_name: str
     axis_id: str
     step_scope_id: str | None = None
     input_dir: Path | None = None

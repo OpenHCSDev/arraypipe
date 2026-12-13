@@ -7,7 +7,10 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from arraypipe.equivalence.policy import RuntimeEquivalencePolicy
-from arraypipe.measurements.measurement_dialect import MeasurementDialect
+from arraypipe.measurements.measurement_dialect import (
+    MeasurementDialect,
+    SourceQualifiedFeatureNameFields,
+)
 from arraypipe.payload.runtime_identifier import (
     normalize_runtime_identifier,
     normalize_runtime_source_name,
@@ -176,13 +179,14 @@ class RuntimeMeasurementSourcePair:
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementFeatureKey(_CachedHashRecord):
+class RuntimeMeasurementFeatureKey(
+    SourceQualifiedFeatureNameFields,
+    _CachedHashRecord,
+):
     """Canonical measured feature on one semantic subject."""
 
     subject: RuntimeMeasurementSubjectKey
-    feature_name: str
     statistic: str = "value"
-    source_name: str | None = None
 
     def __post_init__(self) -> None:
         feature_name = self.feature_name.strip()
@@ -427,13 +431,21 @@ class RuntimeMeasurementFeatureKey(_CachedHashRecord):
         return None
 
 
+@dataclass(frozen=True, kw_only=True)
+class EquivalencePolicySourceNameFields:
+    """Shared equivalence policy and optional source-name fields."""
+
+    __slots__ = ()
+
+    policy: RuntimeEquivalencePolicy
+    source_name: str | None
+
+
 @dataclass(frozen=True)
-class RuntimeMeasurementFeatureKeySourceContext:
+class RuntimeMeasurementFeatureKeySourceContext(EquivalencePolicySourceNameFields):
     """Source context for deriving a runtime measurement feature key."""
 
     field_name: str
     subject: RuntimeMeasurementSubjectKey
-    policy: RuntimeEquivalencePolicy
     qualifiers: tuple[str, ...]
-    source_name: str | None
     known_source_names: tuple[str, ...]

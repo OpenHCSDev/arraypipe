@@ -18,6 +18,7 @@ from arraypipe.callable.completion_selection import CompletionSelection, Declare
 from arraypipe.callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.step_execution_observation import StepExecutionObservation
+from arraypipe.execution.compiled_step_plan import StepIndexNameFields
 from arraypipe.orchestrator.bundle_dataset_validation import validate_dataset_scoped_contexts
 from arraypipe.orchestrator.bundle_execution_results import (
     _dataset_artifact_batch,
@@ -297,13 +298,12 @@ def execute_dataset_scoped_steps(
 
 @dataclass(kw_only=True)
 class _DatasetStepProgressHeartbeat(
+    StepIndexNameFields,
     ProgressQueueObserverFields,
     BackgroundProgressHeartbeat,
 ):
     """Keep one compiler-owned dataset-scoped step visible while it is executing."""
 
-    step_index: int
-    step_name: str
     total_steps: int
     interval_seconds: float = DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS
 

@@ -21,8 +21,13 @@ from arraypipe.artifacts.plans import (
     require_registered_plan_type,
 )
 
-from arraypipe.artifacts.kinds import ArtifactType, NamedTypedArtifact
+from arraypipe.artifacts.kinds import (
+    ArtifactType,
+    ArtifactTypeValue,
+    NamedTypedArtifact,
+)
 from arraypipe.artifacts.relations import (
+    ArtifactGroupScopeSourceRelation,
     ArtifactSpecRelation,
     GroupLineageSourceRelation,
     SourceStackLineageSourceRelation,
@@ -397,13 +402,6 @@ class ArtifactSpecCollection(Sequence[ArtifactSpec]):
             spec for spec in self.specs if spec.plan_type is resolved_plan_type
         )
 
-    def names_for_plan_type(
-        self,
-        plan_type: type[ArtifactPlan],
-    ) -> tuple[str, ...]:
-        """Return names for specs with the requested artifact plan role."""
-        return self.for_plan_type(plan_type).names()
-
     def for_artifact_type(
         self,
         artifact_type: ArtifactTypeValue,
@@ -418,20 +416,6 @@ class ArtifactSpecCollection(Sequence[ArtifactSpec]):
     def name_set(self) -> frozenset[str]:
         """Return artifact names as a set."""
         return frozenset(self.names())
-
-    def names_of_artifact_type(
-        self,
-        artifact_type: ArtifactTypeValue,
-    ) -> tuple[str, ...]:
-        """Return names for specs with the requested artifact type."""
-        return ArtifactSpecCollection(self.of_artifact_type(artifact_type)).names()
-
-    def name_set_of_artifact_type(
-        self,
-        artifact_type: ArtifactTypeValue,
-    ) -> frozenset[str]:
-        """Return names for specs with the requested artifact type as a set."""
-        return frozenset(self.names_of_artifact_type(artifact_type))
 
     def by_name(self, name: str) -> ArtifactSpec | None:
         """Return the first spec with a matching artifact name."""

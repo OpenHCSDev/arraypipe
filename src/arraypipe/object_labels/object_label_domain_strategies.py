@@ -5,10 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from arraypipe.registry import (
-    BoundNominalTypeKeyedRegistry,
-    NominalTypeKeyedRegistry,
-)
+from arraypipe.registry import BoundNominalTypeKeyedRegistry
 
 
 
@@ -94,6 +91,7 @@ class DenseArrayObjectLabelIdDomainStrategy(ObjectLabelIdDomainStrategy):
 class ConsecutiveObjectLabelIdProjection:
     """Projection from arbitrary positive object IDs to consecutive IDs."""
 
+    labels: np.ndarray
     positive_label_ids: Any
 
     @classmethod
@@ -102,7 +100,10 @@ class ConsecutiveObjectLabelIdProjection:
     ) -> ConsecutiveObjectLabelIdProjection:
         label_array = np.asarray(labels)
         positive_ids = np.unique(label_array[label_array > 0])
-        return cls(positive_ids.astype(np.int64, copy=False))
+        return cls(
+            labels=label_array,
+            positive_label_ids=positive_ids.astype(np.int64, copy=False),
+        )
 
     @property
     def object_count(self) -> int:
@@ -113,18 +114,17 @@ class ConsecutiveObjectLabelIdProjection:
         return self.object_count > 0
 
     def relabel_numpy_array(
-        self, labels: np.ndarray, *, dtype: Any | None = None
+        self, *, dtype: Any | None = None
     ) -> np.ndarray:
-        """Apply this ID projection to one dense NumPy label array."""
-        label_array = np.asarray(labels)
-        output_dtype = np.dtype(dtype or label_array.dtype)
+        """Apply this ID projection to its bound dense NumPy label array."""
+        output_dtype = np.dtype(dtype or self.labels.dtype)
         if not self.has_objects:
-            return np.zeros_like(label_array, dtype=output_dtype)
+            return np.zeros_like(self.labels, dtype=output_dtype)
         if self.labels_are_already_consecutive:
-            return label_array.astype(output_dtype, copy=False)
-        if self.lookup_table_is_bounded(label_array):
-            return self.lookup_table_relabel(label_array, output_dtype)
-        return self.searchsorted_relabel(label_array, output_dtype)
+            return self.labels.astype(output_dtype, copy=False)
+        if self.lookup_table_is_bounded():
+            return self.lookup_table_relabel(output_dtype)
+        return self.searchsorted_relabel(output_dtype)
 
     @property
     def labels_are_already_consecutive(self) -> bool:
@@ -135,46 +135,36 @@ class ConsecutiveObjectLabelIdProjection:
             )
         )
 
-    def lookup_table_is_bounded(self, labels: Any) -> bool:
-        label_array = np.asarray(labels)
+    def lookup_table_is_bounded(self) -> bool:
         max_label = int(self.positive_label_ids[-1])
-        return max_label <= max(label_array.size * 2, self.object_count * 16)
+        return max_label <= max(self.labels.size * 2, self.object_count * 16)
 
-    def lookup_table_relabel(self, labels: np.ndarray, dtype: Any) -> np.ndarray:
-        label_array = np.asarray(labels)
+    def lookup_table_relabel(self, dtype: Any) -> np.ndarray:
         lookup = np.zeros(int(self.positive_label_ids[-1]) + 1, dtype=dtype)
         lookup[self.positive_label_ids] = np.arange(
             1, self.object_count + 1, dtype=dtype
         )
-        return lookup[label_array]
+        return lookup[self.labels]
 
-    def searchsorted_relabel(self, labels: np.ndarray, dtype: Any) -> np.ndarray:
-        label_array = np.asarray(labels)
-        flat = label_array.reshape(-1)
+    def searchsorted_relabel(self, dtype: Any) -> np.ndarray:
+        flat = self.labels.reshape(-1)
         remapped = np.zeros(flat.shape, dtype=dtype)
         foreground = flat > 0
         positions = np.searchsorted(self.positive_label_ids, flat[foreground])
         remapped[foreground] = positions.astype(dtype, copy=False) + 1
-        return remapped.reshape(label_array.shape)
+        return remapped.reshape(self.labels.shape)
 
 
 class DenseObjectLabelConsecutiveRelabelingStrategy(
-    NominalTypeKeyedRegistry, registry_family=True
+    BoundNominalTypeKeyedRegistry, registry_family=True
 ):
     """Registered backend strategy for consecutive dense object-label IDs."""
 
-    @classmethod
-    def for_labels(
-        cls, labels: object
-    ) -> DenseObjectLabelConsecutiveRelabelingStrategy:
-        return cls.require_nominal_value(
-            labels,
-            context="Dense object-label consecutive relabeling",
-        )
+    value_context = "Dense object-label consecutive relabeling"
 
     @abstractmethod
-    def relabel(self, labels: object, *, dtype: Any | None = None) -> object:
-        """Return labels with materially present positive IDs remapped to 1..N."""
+    def relabel(self, *, dtype: Any | None = None) -> object:
+        """Return the bound labels with positive IDs remapped to 1..N."""
 
 
 class NumpyDenseObjectLabelConsecutiveRelabelingStrategy(
@@ -184,10 +174,11 @@ class NumpyDenseObjectLabelConsecutiveRelabelingStrategy(
 
     value_type = np.ndarray
 
-    def relabel(self, labels: object, *, dtype: Any | None = None) -> np.ndarray:
-        if not isinstance(labels, np.ndarray):
+    def relabel(self, *, dtype: Any | None = None) -> np.ndarray:
+        if not isinstance(self.value, np.ndarray):
             raise TypeError(
-                f"NumpyDenseObjectLabelConsecutiveRelabelingStrategy requires ndarray, got {type(labels).__name__}."
+                f"NumpyDenseObjectLabelConsecutiveRelabelingStrategy requires ndarray, got {type(self.value).__name__}."
             )
-        projection = ConsecutiveObjectLabelIdProjection.from_dense_array(labels)
-        return projection.relabel_numpy_array(labels, dtype=dtype)
+        return ConsecutiveObjectLabelIdProjection.from_dense_array(
+            self.value
+        ).relabel_numpy_array(dtype=dtype)

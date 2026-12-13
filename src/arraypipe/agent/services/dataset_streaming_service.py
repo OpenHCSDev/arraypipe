@@ -31,7 +31,7 @@ from arraypipe.agent.services.dataset_inspection_filename_parser import DatasetI
 from arraypipe.agent.services.dataset_inspection_policies import DatasetInspectionContext
 
 import json
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 
@@ -55,6 +55,92 @@ from arraypipe.dataset_sources.file_records import DatasetFileRecord
 def _active_declared_axes() -> DeclaredAxes:
     """Declarations of the active axis family, as a producer sends them."""
     return DeclaredAxes.of(AxisFamily.active().axes)
+
+
+@dataclass(frozen=True, slots=True)
+class StreamableDatasetFileRecords:
+    """Resolved dataset file records bound for streaming projection and summaries."""
+
+    records: tuple[DatasetFileRecord, ...]
+
+    @staticmethod
+    def _is_streamable(record: DatasetFileRecord) -> bool:
+        return (
+            record.streamable_image_path is not None
+            or record.streamable_roi_path is not None
+        )
+
+    def streamable_count(self) -> int:
+        return sum(1 for record in self.records if self._is_streamable(record))
+
+    def limited(self, limit: int) -> tuple[DatasetFileRecord, ...]:
+        streamable_records = tuple(
+            record for record in self.records if self._is_streamable(record)
+        )
+        if streamable_records:
+            return streamable_records[:limit]
+        return self.records[:limit]
+
+    def paths(
+        self,
+    ) -> tuple[
+        tuple[str, ...],
+        tuple[str, ...],
+        dict[str, JsonObject],
+        tuple[DatasetFileRecord, ...],
+    ]:
+        image_paths: list[str] = []
+        roi_paths: list[str] = []
+        roi_component_metadata_by_path: dict[str, JsonObject] = {}
+        skipped_records: list[DatasetFileRecord] = []
+        for record in self.records:
+            if not self._is_streamable(record):
+                skipped_records.append(record)
+                continue
+            image_path = record.streamable_image_path
+            roi_path = record.streamable_roi_path
+            if image_path is not None:
+                image_paths.append(image_path)
+            elif roi_path is not None:
+                roi_paths.append(roi_path)
+                if record.metadata:
+                    roi_component_metadata_by_path[roi_path] = dict(record.metadata)
+        return (
+            tuple(image_paths),
+            tuple(roi_paths),
+            roi_component_metadata_by_path,
+            tuple(skipped_records),
+        )
+
+    def summaries(self):
+        return tuple(
+            DatasetInspectionFileQueryProjection.record(
+                record,
+                include_preview=False,
+                max_preview_lines=0,
+                max_preview_bytes=0,
+            )
+            for record in self.records
+        )
+
+    def inventory_source_projection(
+        self,
+        context: DatasetInspectionContext,
+    ) -> VirtualWorkspaceSourceProjection | None:
+        """Carry inventory-owned physical image identities into viewer loading."""
+        builder = DatasetStreamingService._new_source_projection_builder(context)
+        projections = {}
+        for record in self.records:
+            image_path = record.streamable_image_path
+            if image_path is None:
+                continue
+            record.for_record_inventory_source_projection(
+                image_path, builder, projections
+            )
+        projection = DatasetStreamingService._finalize_source_projection(
+            builder, projections
+        )
+        return projection if builder.workspace_source_refs else None
 
 
 class DatasetStreamingService:
@@ -131,24 +217,6 @@ class DatasetStreamingService:
             VirtualWorkspaceSourceProjectionEntries(projections)
         )
         return builder.projection()
-
-    @staticmethod
-    def _inventory_source_projection(
-        records: tuple[DatasetFileRecord, ...],
-        context: DatasetInspectionContext,
-    ) -> VirtualWorkspaceSourceProjection | None:
-        """Carry inventory-owned physical image identities into viewer loading."""
-        builder = DatasetStreamingService._new_source_projection_builder(context)
-        projections = {}
-        for record in records:
-            image_path = record.streamable_image_path
-            if image_path is None:
-                continue
-            record.for_record_inventory_source_projection(image_path, builder, projections)
-        projection = DatasetStreamingService._finalize_source_projection(
-            builder, projections
-        )
-        return projection if builder.workspace_source_refs else None
 
     def _receipt_source_projection(
         self,
@@ -291,6 +359,13 @@ class DatasetStreamingService:
         }
         return request.apply_display_config(config_type(**values))
 
+    @staticmethod
+    def streamable_records(
+        records: tuple[DatasetFileRecord, ...],
+    ) -> StreamableDatasetFileRecords:
+        """Bind resolved dataset file records for streaming projections and summaries."""
+        return StreamableDatasetFileRecords(records)
+
     @classmethod
     def _resolve_records(
         cls,
@@ -315,83 +390,13 @@ class DatasetStreamingService:
             limit=requested_limit,
         )
         query = inventory.query_files(inventory_query)
+        query_records = StreamableDatasetFileRecords(query.records)
         if (
-            cls._streamable_record_count(query.records) < requested_limit
+            query_records.streamable_count() < requested_limit
             and query.truncated_count
         ):
             query = inventory.query_files(
                 replace(inventory_query, limit=query.total_count)
             )
-        return cls._query_streamable_records(query.records, requested_limit)
-
-    @classmethod
-    def _query_streamable_records(
-        cls,
-        records: tuple[DatasetFileRecord, ...],
-        limit: int,
-    ) -> tuple[DatasetFileRecord, ...]:
-        streamable_records = tuple(
-            record for record in records if cls._is_streamable_record(record)
-        )
-        if streamable_records:
-            return streamable_records[:limit]
-        return records[:limit]
-
-    @classmethod
-    def _streamable_record_count(
-        cls,
-        records: tuple[DatasetFileRecord, ...],
-    ) -> int:
-        return sum(1 for record in records if cls._is_streamable_record(record))
-
-    @staticmethod
-    def _is_streamable_record(record: DatasetFileRecord) -> bool:
-        return (
-            record.streamable_image_path is not None
-            or record.streamable_roi_path is not None
-        )
-
-    @classmethod
-    def _streamable_paths(
-        cls,
-        records: tuple[DatasetFileRecord, ...],
-    ) -> tuple[
-        tuple[str, ...],
-        tuple[str, ...],
-        dict[str, JsonObject],
-        tuple[DatasetFileRecord, ...],
-    ]:
-        image_paths: list[str] = []
-        roi_paths: list[str] = []
-        roi_component_metadata_by_path: dict[str, JsonObject] = {}
-        skipped_records: list[DatasetFileRecord] = []
-        for record in records:
-            if not cls._is_streamable_record(record):
-                skipped_records.append(record)
-                continue
-            image_path = record.streamable_image_path
-            roi_path = record.streamable_roi_path
-            if image_path is not None:
-                image_paths.append(image_path)
-            elif roi_path is not None:
-                roi_paths.append(roi_path)
-                if record.metadata:
-                    roi_component_metadata_by_path[roi_path] = dict(record.metadata)
-        return (
-            tuple(image_paths),
-            tuple(roi_paths),
-            roi_component_metadata_by_path,
-            tuple(skipped_records),
-        )
-
-    @staticmethod
-    def _record_summaries(records: tuple[DatasetFileRecord, ...]):
-        return tuple(
-            DatasetInspectionFileQueryProjection.record(
-                record,
-                include_preview=False,
-                max_preview_lines=0,
-                max_preview_bytes=0,
-            )
-            for record in records
-        )
+            query_records = StreamableDatasetFileRecords(query.records)
+        return query_records.limited(requested_limit)

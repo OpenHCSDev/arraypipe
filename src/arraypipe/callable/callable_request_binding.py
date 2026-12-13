@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import inspect
-from abc import ABC, abstractmethod
+from abc import ABC
 from dataclasses import dataclass, fields
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Mapping, get_type_hints
+from typing import Any, ClassVar, Mapping, get_type_hints
 
 from arraypipe.axes.axis_declarations import AxisRole
 from arraypipe.payload.vfs_protocol import DatasetPathDeclaration
@@ -47,32 +47,47 @@ class PayloadAxisRequirement:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class PayloadAxisTransitionCheck:
+    """One payload-axis transition evaluated against one requirement."""
+
+    transition: PayloadAxisTransition
+    requirement: PayloadAxisRequirement
+
+    @property
+    def creates(self) -> bool:
+        """Return whether the call supplies the axis without source inheritance."""
+        created_role = self.transition.created_role
+        return created_role is not None and issubclass(
+            created_role, self.requirement.role
+        )
+
+    @property
+    def proves(self) -> bool:
+        """Return whether the call preserves or creates the required axis."""
+        return self.transition.preserves_input_axes or self.creates
+
+
 class PayloadAxisTransition(ABC):
     """Declared effect of a callable on its primary image's payload axes."""
 
-    @abstractmethod
-    def preserves(self, requirement: PayloadAxisRequirement) -> bool:
-        """Return whether input evidence for ``requirement`` survives the call."""
+    preserves_input_axes: ClassVar[bool] = False
 
-    @abstractmethod
-    def creates(self, requirement: PayloadAxisRequirement) -> bool:
-        """Return whether the call supplies the axis without source inheritance."""
+    @property
+    def created_role(self) -> type[AxisRole] | None:
+        """Return the payload-axis role created by this transition, if any."""
+        return None
 
-    def proves(self, requirement: PayloadAxisRequirement) -> bool:
-        return self.preserves(requirement) or self.creates(requirement)
+    def check(self, requirement: PayloadAxisRequirement) -> PayloadAxisTransitionCheck:
+        """Bind this transition to one required payload axis."""
+        return PayloadAxisTransitionCheck(transition=self, requirement=requirement)
 
 
 @dataclass(frozen=True)
 class PreservedPayloadAxes(PayloadAxisTransition):
     """The output declares the same payload axes as the input."""
 
-    def preserves(self, requirement: PayloadAxisRequirement) -> bool:
-        del requirement
-        return True
-
-    def creates(self, requirement: PayloadAxisRequirement) -> bool:
-        del requirement
-        return False
+    preserves_input_axes: ClassVar[bool] = True
 
 
 @dataclass(frozen=True)
@@ -81,12 +96,9 @@ class CreatedPayloadAxis(PayloadAxisTransition):
 
     role: type[AxisRole]
 
-    def preserves(self, requirement: PayloadAxisRequirement) -> bool:
-        del requirement
-        return False
-
-    def creates(self, requirement: PayloadAxisRequirement) -> bool:
-        return issubclass(self.role, requirement.role)
+    @property
+    def created_role(self) -> type[AxisRole]:
+        return self.role
 
 
 class CallableSignature(inspect.Signature):

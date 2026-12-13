@@ -230,10 +230,13 @@ class CompiledFunctionGroup:
             self.invocations if stop_before is None else self.invocations[:stop_before]
         )
         for invocation in reversed(invocations):
-            if not invocation.proves_payload_axis(requirement):
-                return UnprovedPayloadAxisProof(invocation)
             transition = invocation.contract.payload_axis_transition
-            if transition.creates(requirement):
+            if transition is None:
+                return UnprovedPayloadAxisProof(invocation)
+            check = transition.check(requirement)
+            if not check.proves:
+                return UnprovedPayloadAxisProof(invocation)
+            if check.creates:
                 return CreatedPayloadAxisProof()
         return InheritedPayloadAxisProof()
 

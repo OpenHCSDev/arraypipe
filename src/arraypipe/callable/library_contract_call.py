@@ -40,10 +40,16 @@ class CallableContractContractCall(ContractCall):
 class LibraryContractCall(CallableContractContractCall):
     """Registry wrappers: the callable's own contract binds its main flow."""
 
-    def __init__(self, func: Callable[..., Any], args: tuple[Any, ...]) -> None:
+    def __init__(
+        self,
+        func: Callable[..., Any],
+        args: tuple[Any, ...],
+        image: Any,
+    ) -> None:
 
         self.func = func
         self.args = tuple(args)
+        self.image = image
         self._callable_contract = CallableContract.from_callable(func)
 
     @property
@@ -73,8 +79,8 @@ class LibraryContractCall(CallableContractContractCall):
             self.func, (value, *self.args), kwargs,
         ).call()
 
-    def whole_output(self, image: Any, result: Any) -> Any:
-        return contextualize_main_image_output(image, result)
+    def whole_output(self, result: Any) -> Any:
+        return contextualize_main_image_output(self.image, result)
 
     def _positional_parameters(self) -> tuple[inspect.Parameter, ...]:
         return tuple(
@@ -101,7 +107,8 @@ class LibraryContractCall(CallableContractContractCall):
         )
         return {**positional, **kwargs}.get("labels") is not None
 
-    def plane_split(self, image: Any, kwargs: Mapping[str, Any]) -> PlaneSplit | None:
+    def plane_split(self, kwargs: Mapping[str, Any]) -> PlaneSplit | None:
+        image = self.image
         output_memory_type = MemoryContractAttribute.OUTPUT.read(self.func)
         input_memory_type = MemoryContractAttribute.INPUT.read(
             self.func,
@@ -138,10 +145,10 @@ class LibraryContractCall(CallableContractContractCall):
             source_aliases=input_metadata.source_image_names,
         )
 
-    def unsplit(self, image: Any, kwargs: Mapping[str, Any]) -> Any:
+    def unsplit(self, kwargs: Mapping[str, Any]) -> Any:
         if self._consumes_full_label_stack(kwargs):
-            return self.invoke_unbound(image, kwargs)
-        return super().unsplit(image, kwargs)
+            return self.invoke_unbound(self.image, kwargs)
+        return super().unsplit(kwargs)
 
     def slice_kwargs(
         self,

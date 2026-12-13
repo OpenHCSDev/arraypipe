@@ -38,8 +38,8 @@ def register_mcp_clients(
 
     for target_id in dict.fromkeys(required_target_ids):
         attempted_ids.add(target_id)
-        target = McpClientRegistrationTarget.target_for_id(target_id)
-        if target is None:
+        target_cls = McpClientRegistrationTarget.target_for_id(target_id)
+        if target_cls is None:
             results.append(
                 ClientRegistrationResult.failure(
                     target_id=target_id,
@@ -50,13 +50,14 @@ def register_mcp_clients(
                 )
             )
             continue
+        target = target_cls(host)
         detected = False
         try:
-            detected = target.detected(host)
-            mutation = target.register(launcher, host)
+            detected = target.detected()
+            mutation = target.register(launcher)
             results.append(
                 ClientRegistrationResult.from_mutation(
-                    target,
+                    target_cls,
                     mutation,
                     required=True,
                     detected=detected,
@@ -65,30 +66,31 @@ def register_mcp_clients(
         except (OSError, ValueError, TypeError, RuntimeError, KeyError, LookupError) as exc:
             results.append(
                 ClientRegistrationResult.failure(
-                    target_id=target.require_target_id(),
-                    display_name=target.display_name,
+                    target_id=target_cls.require_target_id(),
+                    display_name=target_cls.display_name,
                     required=True,
                     detected=detected,
-                    config_path=target.diagnostic_config_path(host),
+                    config_path=target.diagnostic_config_path(),
                     message=str(exc),
                 )
             )
 
     if register_detected:
-        for target in McpClientRegistrationTarget.registered_targets():
-            target_id = target.require_target_id()
+        for target_cls in McpClientRegistrationTarget.registered_targets():
+            target_id = target_cls.require_target_id()
             if target_id in attempted_ids:
                 continue
+            target = target_cls(host)
             try:
-                detected = target.detected(host)
+                detected = target.detected()
             except (OSError, ValueError, TypeError, RuntimeError, KeyError, LookupError) as exc:
                 results.append(
                     ClientRegistrationResult.failure(
                         target_id=target_id,
-                        display_name=target.display_name,
+                        display_name=target_cls.display_name,
                         required=False,
                         detected=False,
-                        config_path=target.diagnostic_config_path(host),
+                        config_path=target.diagnostic_config_path(),
                         message=f"Client detection failed: {exc}",
                     )
                 )
@@ -96,10 +98,10 @@ def register_mcp_clients(
             if not detected:
                 continue
             try:
-                mutation = target.register(launcher, host)
+                mutation = target.register(launcher)
                 results.append(
                     ClientRegistrationResult.from_mutation(
-                        target,
+                        target_cls,
                         mutation,
                         required=False,
                         detected=True,
@@ -109,10 +111,10 @@ def register_mcp_clients(
                 results.append(
                     ClientRegistrationResult.failure(
                         target_id=target_id,
-                        display_name=target.display_name,
+                        display_name=target_cls.display_name,
                         required=False,
                         detected=True,
-                        config_path=target.diagnostic_config_path(host),
+                        config_path=target.diagnostic_config_path(),
                         message=str(exc),
                     )
                 )
@@ -133,8 +135,8 @@ def refresh_managed_client_skills(
     """Refresh existing receipt-enrolled copies; never enrol a new client."""
     host = environment or ClientRegistrationEnvironment.current()
     results: list[ClientSkillSyncResult] = []
-    for target in McpClientRegistrationTarget.registered_targets():
-        result = target.synchronise_skills(host, managed_only=True)
+    for target_cls in McpClientRegistrationTarget.registered_targets():
+        result = target_cls(host).synchronise_skills(managed_only=True)
         if result is not None:
             results.append(result)
     return tuple(results)

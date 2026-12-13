@@ -21,7 +21,7 @@ from arraypipe.axes.component_set import ComponentSet
 from arraypipe.materialization.options import TabularExtractionOptions
 from arraypipe.measurements.runtime_spatial_graph import SpatialGraph
 from arraypipe.object_labels.runtime_object_labels import ObjectLabelValue
-from arraypipe.payload.image_file_serialization import ImageFileFormat
+from arraypipe.payload.image_file_serialization import ImageStorageWriteRequest
 from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
@@ -139,13 +139,7 @@ class RawBackendKwargs(BackendCallKwargs, Mapping[str, MaterializationValue]):
     ) -> tuple[tuple[tuple[Output, ...], dict], ...]:
         payloads = tuple(output.stored_content() for output in outputs)
         paths = tuple(output.path for output in outputs)
-        batches = (
-            ImageFileFormat.storage_write_batches(payloads, paths)
-            if self.tiff_config is None
-            else ImageFileFormat.storage_write_batches_with_config(
-                payloads, paths, self.tiff_config
-            )
-        )
+        batches = ImageStorageWriteRequest(payloads, paths).batches(self.tiff_config)
         return tuple(
             (
                 tuple(outputs[index] for index in indices),

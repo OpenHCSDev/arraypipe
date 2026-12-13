@@ -150,6 +150,7 @@ class ContractCall(ABC):
     """
 
     func: Callable[..., Any]
+    image: Any
     plane_projection: RuntimePlaneAxisValueProjection | None = None
 
     @property
@@ -187,17 +188,17 @@ class ContractCall(ABC):
         """Call once with the value as the stack holds it."""
 
     def full_stack_inputs(
-        self, image: Any, kwargs: Mapping[str, Any],
+        self, kwargs: Mapping[str, Any],
     ) -> tuple[Any, Mapping[str, Any]]:
         """Return the image and kwargs a whole-stack call receives."""
-        return image, kwargs
+        return self.image, kwargs
 
     def validate_full_stack_kwargs(
         self, contract: type[ProcessingContract], kwargs: Mapping[str, Any],
     ) -> None:
         """Reject whole-stack kwargs this environment cannot hand ``contract``."""
 
-    def whole_output(self, image: Any, result: Any) -> Any:
+    def whole_output(self, result: Any) -> Any:
         """Return one unsplit call's output in this environment."""
         return result
 
@@ -206,12 +207,12 @@ class ContractCall(ABC):
         return result
 
     @abstractmethod
-    def plane_split(self, image: Any, kwargs: Mapping[str, Any]) -> PlaneSplit | None:
+    def plane_split(self, kwargs: Mapping[str, Any]) -> PlaneSplit | None:
         """Split the image into planes, or ``None`` to call it unsplit."""
 
-    def unsplit(self, image: Any, kwargs: Mapping[str, Any]) -> Any:
+    def unsplit(self, kwargs: Mapping[str, Any]) -> Any:
         """Call a per-plane callable once on a value that does not split."""
-        return self.whole_output(image, self.invoke(image, kwargs))
+        return self.whole_output(self.invoke(self.image, kwargs))
 
     @abstractmethod
     def slice_kwargs(
@@ -251,7 +252,8 @@ class ProcessingContract(ProcessingContractBase, KeyedAutoRegistry, registry_key
         del owner, image
 
     @classmethod
-    def execute_aligned_stack(cls, call: ContractCall, image: Any, kwargs: dict[str, Any]) -> Any:
+    def execute_aligned_stack(cls, call: ContractCall, kwargs: dict[str, Any]) -> Any:
+        image = call.image
         callable_contract = call.callable_contract
         owner = (
             f"Callable {callable_contract.module_name!r}/"
@@ -536,18 +538,18 @@ class ProcessingContract(ProcessingContractBase, KeyedAutoRegistry, registry_key
     @classmethod
     @abstractmethod
     def execute(
-        cls, call: ContractCall, image: Any, kwargs: dict[str, Any],
+        cls, call: ContractCall, kwargs: dict[str, Any],
     ) -> Any:
-        """Execute ``call.func`` on ``image`` under this contract."""
+        """Execute ``call.func`` on ``call.image`` under this contract."""
 
     @classmethod
     def execute_whole_stack(
-        cls, call: ContractCall, image: Any, kwargs: dict[str, Any],
+        cls, call: ContractCall, kwargs: dict[str, Any],
     ) -> Any:
         """Call once on the whole stack."""
-        projected_image, projected_kwargs = call.full_stack_inputs(image, kwargs)
+        projected_image, projected_kwargs = call.full_stack_inputs(kwargs)
         call.validate_full_stack_kwargs(cls, projected_kwargs)
-        return call.whole_output(image, call.invoke(projected_image, projected_kwargs))
+        return call.whole_output(call.invoke(projected_image, projected_kwargs))
 
     @classmethod
     def validate_full_stack_kwargs(cls, kwargs, owner) -> None:
@@ -591,8 +593,8 @@ class Pure3DContract(WholeStackInputContract):
         return probe.works_on_stack and not probe.works_on_plane
 
     @classmethod
-    def execute(cls, call: ContractCall, image: Any, kwargs: dict[str, Any]) -> Any:
-        return cls.execute_whole_stack(call, image, kwargs)
+    def execute(cls, call: ContractCall, kwargs: dict[str, Any]) -> Any:
+        return cls.execute_whole_stack(call, kwargs)
 
     @classmethod
     def validate_full_stack_kwargs(cls, kwargs, owner) -> None:
@@ -625,17 +627,17 @@ class Pure2DContract(ProcessingContract):
         return callable_contract.per_plane_main_flow_call_argument(source_payload)
 
     @classmethod
-    def execute(cls, call: ContractCall, image: Any, kwargs: dict[str, Any]) -> Any:
-        return cls.execute_per_plane(call, image, kwargs)
+    def execute(cls, call: ContractCall, kwargs: dict[str, Any]) -> Any:
+        return cls.execute_per_plane(call, kwargs)
 
     @classmethod
     def execute_per_plane(
-        cls, call: ContractCall, image: Any, kwargs: dict[str, Any],
+        cls, call: ContractCall, kwargs: dict[str, Any],
     ) -> Any:
         """Call once per plane and restack the results."""
-        split = call.plane_split(image, kwargs)
+        split = call.plane_split(kwargs)
         if split is None:
-            return call.unsplit(image, kwargs)
+            return call.unsplit(kwargs)
 
         def execute_slice(
             slice_func: Callable[..., Any],
@@ -709,14 +711,14 @@ class FlexibleContract(Pure2DContract):
         )
 
     @classmethod
-    def execute(cls, call: ContractCall, image: Any, kwargs: dict[str, Any]) -> Any:
+    def execute(cls, call: ContractCall, kwargs: dict[str, Any]) -> Any:
         semantic_controls = cls.consume_semantic_controls(
             kwargs, parameters=call.parameters
         )
         kwargs.update(semantic_controls)
         if any(bool(value) for value in semantic_controls.values()):
-            return cls.execute_per_plane(call, image, kwargs)
-        return cls.execute_whole_stack(call, image, kwargs)
+            return cls.execute_per_plane(call, kwargs)
+        return cls.execute_whole_stack(call, kwargs)
 
 
 class VolumetricToSliceContract(WholeStackInputContract):
@@ -745,10 +747,10 @@ class VolumetricToSliceContract(WholeStackInputContract):
         return metadata.collapse_leading_plane_axis().attach_to(source_payload)
 
     @classmethod
-    def execute(cls, call: ContractCall, image: Any, kwargs: dict[str, Any]) -> Any:
-        result = call.stack_reduction_output(call.invoke_unbound(image, kwargs))
+    def execute(cls, call: ContractCall, kwargs: dict[str, Any]) -> Any:
+        result = call.stack_reduction_output(call.invoke_unbound(call.image, kwargs))
         return contextualize_main_image_output(
-            cls.main_flow_output_source_payload(image),
+            cls.main_flow_output_source_payload(call.image),
             result,
         )
 

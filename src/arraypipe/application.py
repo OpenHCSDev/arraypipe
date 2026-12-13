@@ -133,6 +133,9 @@ class Application(ProcessDeclaration["Application"]):
     viewer_visualizer_modules: ClassVar[tuple[str, ...]] = ()
     """Module names declaring managed viewer visualizers registered on ManagedViewerLifecycleMixin."""
 
+    github_repository: ClassVar[str | None] = None
+    """GitHub ``owner/repo`` hosting official desktop releases, or ``None`` if update checks are unused."""
+
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:
         """XDG data, cache, config and log locations under :attr:`name`."""
@@ -262,6 +265,22 @@ class Application(ProcessDeclaration["Application"]):
         """Environment variable carrying the installer-managed desktop pointer path."""
 
         return cls.environment_variable("MCP_INSTALLATION_POINTER")
+
+    @classmethod
+    def github_latest_release_api_url(cls) -> str | None:
+        """GitHub Releases API endpoint for latest stable release checks, if configured."""
+
+        if not cls.github_repository:
+            return None
+        return f"https://api.github.com/repos/{cls.github_repository}/releases/latest"
+
+    @classmethod
+    def github_official_release_path(cls) -> str | None:
+        """Trusted ``github.com`` path prefix for official release pages and installer assets."""
+
+        if not cls.github_repository:
+            return None
+        return f"/{cls.github_repository}/releases/"
 
     @classmethod
     def mcp_child_environment_keys(cls) -> tuple[str, ...]:

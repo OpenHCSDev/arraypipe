@@ -137,6 +137,6 @@ class MaterializationFlagPlanner:
             return True
         return any(
             output.artifact_type.participates_in_main_flow_output
-            and output.has_materialization
+            and output.has_materialization()
             for output in step_plan.artifact_outputs.values()
         )

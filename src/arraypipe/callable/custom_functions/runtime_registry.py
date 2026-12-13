@@ -40,8 +40,7 @@ def project_custom_function(
 def register_custom_function(func: Callable) -> Callable:
     """Project and publish one validated custom declaration."""
     metadata = project_custom_function(func)
-    CustomFunctionRuntimeRegistry.publish(
-        metadata,
+    CustomFunctionRuntimeRegistry.for_metadata(metadata).publish(
         EphemeralLifetime,
     )
     return metadata.func

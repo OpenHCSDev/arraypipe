@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import inspect
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from enum import Enum
+from types import MappingProxyType
+from typing import ClassVar
 
 from formbridge.services.help_document import HelpDocument
 from formbridge.services.parameter_help_service import (
@@ -42,19 +45,65 @@ class SummaryView(ABC):
         """Return ``text`` as this view shows it."""
 
 
-class ParameterDocumentationPolicy:
-    """Nominal policy for exposing callable parameters to agents."""
+@dataclass(frozen=True, slots=True)
+class CallableParameterDocumentation:
+    """Bound parameter and documentation projection for one callable."""
 
-    variadic_kinds = frozenset(
+    variadic_kinds: ClassVar[frozenset[inspect._ParameterKind]] = frozenset(
         {inspect.Parameter.VAR_POSITIONAL, inspect.Parameter.VAR_KEYWORD}
     )
 
-    def detail_doc(
-        self,
+    func: Callable
+    contract: CallableContract
+    signature: inspect.Signature
+    hidden_names: frozenset[str]
+    supplied_by: Mapping[str, type[FunctionParameterSource]]
+
+    @classmethod
+    def for_callable(
+        cls,
         func: Callable,
-        metadata_doc: str,
         contract: CallableContract | None = None,
-    ) -> str | None:
+    ) -> CallableParameterDocumentation:
+        """Bind signature, exclusions, contract, and parameter suppliers once."""
+        callable_contract = contract or CallableContract.from_callable(func)
+        signature = inspect.signature(func)
+        hidden_names = parameter_exclusions(func)
+        supplied_by: dict[str, type[FunctionParameterSource]] = {
+            name: SuppliedByAgent
+            for name, parameter in signature.parameters.items()
+            if cls._should_document(name, parameter)
+        }
+        for name in hidden_names:
+            if name in supplied_by:
+                supplied_by[name] = SuppliedByRuntime
+        primary_input_name = callable_contract.primary_input_parameter_name
+        if primary_input_name in supplied_by:
+            supplied_by[primary_input_name] = SuppliedFromPrimaryInput
+        for name in callable_contract.artifact_input_parameter_names:
+            if name in supplied_by:
+                supplied_by[name] = SuppliedFromArtifactInput
+        for name in callable_contract.runtime_bound_parameter_names:
+            if name in supplied_by:
+                supplied_by[name] = SuppliedByRuntime
+        runtime_context_parameter = callable_contract.runtime_context_parameter
+        if runtime_context_parameter in supplied_by:
+            supplied_by[runtime_context_parameter] = SuppliedByRuntime
+        runtime_adapter = callable_contract.runtime_adapter
+        if (
+            runtime_adapter is not None
+            and runtime_adapter.parameter_name in supplied_by
+        ):
+            supplied_by[runtime_adapter.parameter_name] = SuppliedAsRuntimeAdapter
+        return cls(
+            func=func,
+            contract=callable_contract,
+            signature=signature,
+            hidden_names=hidden_names,
+            supplied_by=MappingProxyType(supplied_by),
+        )
+
+    def detail_doc(self, metadata_doc: str = "") -> str | None:
         """Project authored prose from the original semantic callable owner.
 
         Runtime decorators can document controls that a host declaration removes.
@@ -62,8 +111,7 @@ class ParameterDocumentationPolicy:
         on the final signature's typed parameter projection; request bindings
         remain semantic boundaries rather than being unwrapped to implementations.
         """
-        callable_contract = contract or CallableContract.from_callable(func)
-        doc = inspect.getdoc(callable_contract.resolve_raw_runtime_callable())
+        doc = inspect.getdoc(self.contract.resolve_raw_runtime_callable())
         if doc is not None:
             return doc
         if metadata_doc.strip():
@@ -72,12 +120,10 @@ class ParameterDocumentationPolicy:
 
     def summary(
         self,
-        func: Callable,
         metadata_doc: str,
         view: type[SummaryView],
-        contract: CallableContract | None = None,
     ) -> str | None:
-        doc = self.detail_doc(func, metadata_doc, contract)
+        doc = self.detail_doc(metadata_doc)
         if doc is None:
             return None
         for line in doc.splitlines():
@@ -86,8 +132,9 @@ class ParameterDocumentationPolicy:
                 return view.bounded(stripped)
         return None
 
+    @classmethod
     def _should_document(
-        self,
+        cls,
         name: str,
         parameter: inspect.Parameter,
         *,
@@ -98,55 +145,41 @@ class ParameterDocumentationPolicy:
             return False
         if skip_keyword_bag and name == "kwargs":
             return False
-        return parameter.kind not in self.variadic_kinds
+        return parameter.kind not in cls.variadic_kinds
 
     def _agent_parameters(
         self,
-        func: Callable,
-        contract: CallableContract | None = None,
         *,
         skip_keyword_bag: bool = False,
-    ) -> tuple[inspect.Signature, frozenset[str], tuple[inspect.Parameter, ...]]:
-        sig = inspect.signature(func)
-        supplied_by = self.supplied_by(func, contract)
-        hidden_names = parameter_exclusions(func)
-        parameters = tuple(
+    ) -> tuple[inspect.Parameter, ...]:
+        return tuple(
             parameter
-            for name, parameter in sig.parameters.items()
+            for name, parameter in self.signature.parameters.items()
             if self._should_document(
                 name,
                 parameter,
                 skip_keyword_bag=skip_keyword_bag,
-                hidden_names=hidden_names,
+                hidden_names=self.hidden_names,
             )
-            and issubclass(supplied_by[name], SuppliedByAgent)
+            and issubclass(self.supplied_by[name], SuppliedByAgent)
         )
-        return sig, hidden_names, parameters
 
-    def visible_signature(
-        self, func: Callable, contract: CallableContract | None = None
-    ) -> inspect.Signature:
-        sig, _, parameters = self._agent_parameters(
-            func, contract, skip_keyword_bag=True
-        )
+    def visible_signature(self) -> inspect.Signature:
+        parameters = self._agent_parameters(skip_keyword_bag=True)
         visible_parameters = tuple(
             parameter.replace(annotation=inspect.Parameter.empty)
             for parameter in parameters
         )
-        return sig.replace(parameters=visible_parameters)
+        return self.signature.replace(parameters=visible_parameters)
 
-    def parameter_specs(
-        self, func: Callable, contract: CallableContract | None = None
-    ) -> tuple[FunctionParameterSpec, ...]:
-        sig = inspect.signature(func)
-        supplied_by = self.supplied_by(func, contract)
-        authored_descriptions = docstring_info_for_target(func).parameters or {}
-        analyzed_parameters = UnifiedParameterAnalyzer.analyze(func)
+    def parameter_specs(self) -> tuple[FunctionParameterSpec, ...]:
+        authored_descriptions = docstring_info_for_target(self.func).parameters or {}
+        analyzed_parameters = UnifiedParameterAnalyzer.analyze(self.func)
         specs = []
-        for name, parameter in sig.parameters.items():
+        for name, parameter in self.signature.parameters.items():
             if not self._should_document(name, parameter):
                 continue
-            supplier = supplied_by[name]
+            supplier = self.supplied_by[name]
             specs.append(
                 FunctionParameterSpec(
                     name=name,
@@ -172,63 +205,24 @@ class ParameterDocumentationPolicy:
             )
         return tuple(specs)
 
-    def agent_parameter_names(
-        self, func: Callable, contract: CallableContract | None = None
-    ) -> tuple[str, ...]:
-
-        contract = contract or CallableContract.from_callable(func)
-        _, hidden_names, parameters = self._agent_parameters(func, contract)
-        ordinary = tuple(parameter.name for parameter in parameters)
+    def agent_parameter_names(self) -> tuple[str, ...]:
+        ordinary = tuple(parameter.name for parameter in self._agent_parameters())
         runtime_names = (
-            contract.runtime_owned_parameter_names
-            | hidden_names
-            | {contract.primary_input_parameter_name}
+            self.contract.runtime_owned_parameter_names
+            | self.hidden_names
+            | {self.contract.primary_input_parameter_name}
         )
         compile_only = tuple(
             name
             for name in PipelineInvocationContractProviderAuthority.compile_time_parameter_names(
-                contract
+                self.contract
             )
             if name not in runtime_names
         )
         return tuple(dict.fromkeys((*ordinary, *compile_only)))
 
-    def supplied_by(
-        self, func: Callable, contract: CallableContract | None = None
-    ) -> dict[str, type[FunctionParameterSource]]:
-        sig = inspect.signature(func)
-        callable_contract = contract or CallableContract.from_callable(func)
-        hidden_names = parameter_exclusions(func)
-        supplied_by: dict[str, type[FunctionParameterSource]] = {
-            name: SuppliedByAgent
-            for name, parameter in sig.parameters.items()
-            if self._should_document(name, parameter)
-        }
-        for name in hidden_names:
-            if name in supplied_by:
-                supplied_by[name] = SuppliedByRuntime
-        primary_input_name = callable_contract.primary_input_parameter_name
-        if primary_input_name in supplied_by:
-            supplied_by[primary_input_name] = SuppliedFromPrimaryInput
-        for name in callable_contract.artifact_input_parameter_names:
-            if name in supplied_by:
-                supplied_by[name] = SuppliedFromArtifactInput
-        for name in callable_contract.runtime_bound_parameter_names:
-            if name in supplied_by:
-                supplied_by[name] = SuppliedByRuntime
-        runtime_context_parameter = callable_contract.runtime_context_parameter
-        if runtime_context_parameter in supplied_by:
-            supplied_by[runtime_context_parameter] = SuppliedByRuntime
-        runtime_adapter = callable_contract.runtime_adapter
-        if (
-            runtime_adapter is not None
-            and runtime_adapter.parameter_name in supplied_by
-        ):
-            supplied_by[runtime_adapter.parameter_name] = SuppliedAsRuntimeAdapter
-        return supplied_by
-
+    @staticmethod
     def _parameter_description(
-        self,
         authored_description: str | None,
         supplier: type[FunctionParameterSource],
         *,
@@ -247,9 +241,6 @@ class ParameterDocumentationPolicy:
         if authored_description and runtime_description:
             return f"{authored_description.rstrip()} {runtime_description}"
         return authored_description or runtime_description or None
-
-
-PARAMETER_DOCUMENTATION_POLICY = ParameterDocumentationPolicy()
 
 
 def _format_annotation(annotation) -> str | None:

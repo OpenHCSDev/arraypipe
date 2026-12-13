@@ -52,7 +52,7 @@ from arraypipe.agent.services.function_catalog_service_base import (
     UnknownFunctionIdError,
 )
 from arraypipe.agent.services.parameter_documentation_policy import (
-    PARAMETER_DOCUMENTATION_POLICY,
+    CallableParameterDocumentation,
     SummaryView,
 )
 from arraypipe.application import Application
@@ -389,26 +389,21 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
         for function_id, metadata in sorted(metadata_by_id.items()):
             if cancellation is not None and cancellation.requested():
                 raise CancelledError
-            contract = CallableContract.from_callable(metadata.func)
-            signature = PARAMETER_DOCUMENTATION_POLICY.visible_signature(
-                metadata.func, contract
-            )
+            documentation = CallableParameterDocumentation.for_callable(metadata.func)
+            signature = documentation.visible_signature()
             entry = self._entry(
                 function_id,
                 metadata,
                 FullSignature,
                 FullSummary,
-                contract=contract,
+                documentation=documentation,
                 visible_signature=signature,
             )
             projections.append(
                 CatalogSearchProjection(
                     metadata=metadata,
                     entry=entry,
-                    parameters=PARAMETER_DOCUMENTATION_POLICY.parameter_specs(
-                        metadata.func,
-                        contract,
-                    ),
+                    parameters=documentation.parameter_specs(),
                     compact_entry=entry.with_compact_presentation(
                         signature=CompactSignature.render(signature, entry.name),
                         summary_view=CompactSummary,
@@ -518,11 +513,9 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
     ) -> FunctionDetail:
         metadata = self._metadata(function_id)
         func = metadata.func
-        contract = CallableContract.from_callable(func)
-        runtime_contract = self._runtime_contract_summary(func, contract)
-        doc = PARAMETER_DOCUMENTATION_POLICY.detail_doc(
-            func, metadata.doc or "", contract
-        )
+        documentation = CallableParameterDocumentation.for_callable(func)
+        runtime_contract = self._runtime_contract_summary(func, documentation.contract)
+        doc = documentation.detail_doc(metadata.doc or "")
         if doc is None:
             bounded_doc, doc_truncated, effective_max_doc_chars = (
                 None,
@@ -544,9 +537,9 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
                     CompactSignature if compact_signature else FullSignature
                 ),
                 summary_view=CompactSummary,
-                contract=contract,
+                documentation=documentation,
             ),
-            parameters=PARAMETER_DOCUMENTATION_POLICY.parameter_specs(func, contract),
+            parameters=documentation.parameter_specs(),
             doc=bounded_doc,
             runtime_contract=runtime_contract,
             doc_truncated=doc_truncated,
@@ -560,21 +553,19 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
         metadata: FunctionMetadata,
         signature_view: type[SignatureView] = FullSignature,
         summary_view: type[SummaryView] = FullSummary,
-        contract: CallableContract | None = None,
+        documentation: CallableParameterDocumentation | None = None,
         visible_signature: inspect.Signature | None = None,
     ) -> FunctionCatalogEntry:
         name = metadata_display_name(function_id, metadata)
         module = metadata_module(metadata)
         library = metadata.get_registry_name()
-        callable_contract = contract or CallableContract.from_callable(metadata.func)
-        if visible_signature is None:
-            visible_signature = PARAMETER_DOCUMENTATION_POLICY.visible_signature(
-                metadata.func, callable_contract
-            )
-        signature = signature_view.render(visible_signature, name)
-        summary = PARAMETER_DOCUMENTATION_POLICY.summary(
-            metadata.func, metadata.doc or "", summary_view, callable_contract
+        callable_doc = documentation or CallableParameterDocumentation.for_callable(
+            metadata.func
         )
+        if visible_signature is None:
+            visible_signature = callable_doc.visible_signature()
+        signature = signature_view.render(visible_signature, name)
+        summary = callable_doc.summary(metadata.doc or "", summary_view)
         backend_tags = tuple(str(tag) for tag in (metadata.tags or ()))
         return FunctionCatalogEntry(
             function_id=function_id,

@@ -147,7 +147,9 @@ def load_each_source(
         name = snapshot.source.function_name
         try:
             metadata = prepare(snapshot)
-            CustomFunctionRuntimeRegistry.ensure_can_publish_persisted(metadata)
+            CustomFunctionRuntimeRegistry.for_metadata(
+                metadata
+            ).ensure_can_publish_persisted()
         except ValidationError as error:
             failures.append(
                 CustomFunctionValidationFailure(

@@ -13,7 +13,6 @@ from polystore.base import ImageSamplingRequest
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 
 from formbridge.contracts import AgentError, AgentWarning
-from python_introspect import JsonObject
 from arraypipe.agent.dto.dataset_inspection import (
     DatasetFileQueryRequest,
     DatasetFileQueryResult,
@@ -43,10 +42,10 @@ from arraypipe.agent.services.dataset_inspection_advice_policy import (
 from arraypipe.agent.services.dataset_inspection_components import (
     _DATASET_METADATA_ERRORS,
     DatasetInspectionBackendProjection,
-    DatasetInspectionComponentCollection,
     DatasetInspectionComponentMetadataAccess,
     DatasetInspectionComponentSummaryBuilder,
 )
+from arraypipe.agent.services.dataset_source_inspector import DatasetSourceInspector
 from arraypipe.agent.services.dataset_inspection_filename_parser import (
     DatasetInspectionFilenameParser,
     DatasetInspectionFileQueryProjection,
@@ -84,7 +83,6 @@ from arraypipe.dataset_sources.image_sampler import DatasetImageSampler
 from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
 from arraypipe.dataset_sources.result_preview import DatasetResultFilePreviewReader
 from arraypipe.dataset_sources.source import DatasetSource
-from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.dataset_sources.metadata_component_values import AnalysisResultDirectory
 
 from polystore.filemanager import FileManager
@@ -180,7 +178,8 @@ class DatasetInspectionService:
             )
 
         warnings: list[AgentWarning] = []
-        parser = self._parser(handler, warnings, warn=True)
+        inspector = self._source_inspector(handler, dataset_path, filemanager, warnings)
+        parser = inspector.parser(warn=True)
         return (
             DatasetInspectionContext(
                 dataset_path=dataset_path,
@@ -191,6 +190,22 @@ class DatasetInspectionService:
             ),
             (),
             tuple(warnings),
+        )
+
+    def _source_inspector(
+        self,
+        handler: DatasetSource,
+        dataset_path: Path,
+        filemanager: FileManager,
+        warnings: list[AgentWarning],
+    ) -> DatasetSourceInspector:
+        return DatasetSourceInspector(
+            handler=handler,
+            dataset_path=dataset_path,
+            filemanager=filemanager,
+            path_config=self._path_planning_config(),
+            metadata_access=self._metadata_access,
+            warnings=warnings,
         )
 
     def _resolve_dataset_path(
@@ -226,14 +241,13 @@ class DatasetInspectionService:
     ) -> tuple[DatasetFileInventory, tuple[AgentWarning, ...]]:
         """Build a file inventory from an already resolved dataset context."""
         warnings = list(context.warnings)
-        inventory = self._plate_file_inventory_for_query(
+        inspector = self._source_inspector(
             context.handler,
             context.dataset_path,
-            context.parser,
             context.filemanager,
-            kind,
             warnings,
         )
+        inventory = inspector.file_inventory(context.parser, kind)
         return inventory, tuple(warnings)
 
     def _query_files(
@@ -313,19 +327,11 @@ class DatasetInspectionService:
             )
 
         warnings: list[AgentWarning] = []
-        parser = self._parser(
-            handler,
-            warnings,
+        inspector = self._source_inspector(handler, dataset_path, filemanager, warnings)
+        parser = inspector.parser(
             warn=query_kind.admits(DatasetFileKind.IMAGE) or bool(request.component_filters),
         )
-        file_inventory = self._plate_file_inventory_for_query(
-            handler,
-            dataset_path,
-            parser,
-            filemanager,
-            query_kind,
-            warnings,
-        )
+        file_inventory = inspector.file_inventory(parser, query_kind)
         return self._query_files_from_inventory(
             request=request,
             dataset_path=dataset_path,
@@ -493,15 +499,11 @@ class DatasetInspectionService:
         try:
             handler = self._create_handler(request, dataset_path, filemanager)
             warnings: list[AgentWarning] = []
-            parser = self._parser(handler, warnings, warn=False)
-            inventory = self._plate_file_inventory_for_query(
-                handler,
-                dataset_path,
-                parser,
-                filemanager,
-                ImageFileSelection,
-                warnings,
+            inspector = self._source_inspector(
+                handler, dataset_path, filemanager, warnings
             )
+            parser = inspector.parser(warn=False)
+            inventory = inspector.file_inventory(parser, ImageFileSelection)
             record = inventory.image_inventory.require_record(request.image_path)
             source_path = self._path_policy.assert_readable(record.source_path)
             sample = DatasetImageSampler.from_storage_sample(
@@ -720,18 +722,15 @@ class DatasetInspectionService:
             )
 
         warnings: list[AgentWarning] = []
-        metadata_file_path = self._metadata_file_path(handler, dataset_path, warnings)
-        grid_dimensions = self._grid_dimensions(handler, dataset_path, warnings)
-        pixel_size = self._pixel_size(handler, dataset_path, warnings)
-        available_backends = self._available_backends(handler, dataset_path, warnings)
-        parser = self._parser(handler, warnings)
-        file_inventory = self._plate_file_inventory_for_query(
-            handler,
-            dataset_path,
+        inspector = self._source_inspector(handler, dataset_path, filemanager, warnings)
+        metadata_file_path = inspector.metadata_file_path()
+        grid_dimensions = inspector.grid_dimensions()
+        pixel_size = inspector.pixel_size()
+        available_backends = inspector.available_backends()
+        parser = inspector.parser()
+        file_inventory = inspector.file_inventory(
             parser,
-            filemanager,
             AllFileSelection,
-            warnings,
             warn_on_recovered_listing_failure=True,
         )
         image_files = tuple(
@@ -795,12 +794,8 @@ class DatasetInspectionService:
                 )
             )
 
-        metadata_values = self._metadata_values(handler, dataset_path, warnings)
-        source_diagnostics = self._source_diagnostics(
-            handler,
-            dataset_path,
-            warnings,
-        )
+        metadata_values = inspector.metadata_values()
+        source_diagnostics = inspector.source_diagnostics()
         components = self._component_builder.build(
             metadata_values=metadata_values,
             parsed_values=parsed.components,
@@ -978,184 +973,6 @@ class DatasetInspectionService:
         return handler
 
     @staticmethod
-    def _metadata_file_path(
-        handler: DatasetSource,
-        dataset_path: Path,
-        warnings: list[AgentWarning],
-    ) -> str | None:
-        try:
-            metadata_path = handler.metadata_handler.at(dataset_path).find_metadata_file()
-            return str(metadata_path)
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=DatasetInspectionIssueCode.METADATA_FILE_UNAVAILABLE.value,
-                    message=str(exc),
-                )
-            )
-            return None
-
-    @staticmethod
-    def _grid_dimensions(
-        handler: DatasetSource,
-        dataset_path: Path,
-        warnings: list[AgentWarning],
-    ) -> tuple[int, int] | None:
-        try:
-            return handler.metadata_handler.handle_grid_dimensions(dataset_path)
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=DatasetInspectionIssueCode.GRID_DIMENSIONS_UNAVAILABLE.value,
-                    message=str(exc),
-                )
-            )
-            return None
-
-    @staticmethod
-    def _pixel_size(
-        handler: DatasetSource,
-        dataset_path: Path,
-        warnings: list[AgentWarning],
-    ) -> float | None:
-        try:
-            mh = handler.metadata_handler
-            return mh.handle_pixel_size(dataset_path)
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=DatasetInspectionIssueCode.PIXEL_SIZE_UNAVAILABLE.value,
-                    message=str(exc),
-                )
-            )
-            return None
-
-    @staticmethod
-    def _available_backends(
-        handler: DatasetSource,
-        dataset_path: Path,
-        warnings: list[AgentWarning],
-    ) -> tuple[str, ...]:
-        try:
-            return DatasetInspectionBackendProjection.names(
-                handler.available_backends(dataset_path)
-            )
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=DatasetInspectionIssueCode.AVAILABLE_BACKENDS_UNAVAILABLE.value,
-                    message=str(exc),
-                )
-            )
-            return ()
-
-    def _plate_file_inventory_for_query(
-        self,
-        handler: DatasetSource,
-        dataset_path: Path,
-        parser: FilenameParser | None,
-        filemanager: FileManager,
-        query_kind: type[DatasetFileSelection],
-        warnings: list[AgentWarning],
-        *,
-        warn_on_recovered_listing_failure: bool = False,
-    ) -> DatasetFileInventory:
-        EndpointStartupStatus(
-            EndpointStartupPhase.PREPARING_CAPABILITIES,
-            "Reading dataset file inventory and native metadata",
-        ).publish()
-        image_inventory = DatasetImageInventory.empty(dataset_path)
-        if query_kind.admits(DatasetFileKind.IMAGE):
-            image_inventory = DatasetInspectionService._image_inventory(
-                handler,
-                dataset_path,
-                filemanager,
-                warnings,
-            )
-        result_inventory = DatasetResultFileInventory.empty(dataset_path)
-        if query_kind.admits(DatasetFileKind.RESULT) or not image_inventory.records:
-            found_results = self._result_file_inventory(
-                handler,
-                dataset_path,
-                parser,
-                warnings,
-                warn_on_recovered_listing_failure=warn_on_recovered_listing_failure,
-            )
-            if query_kind.admits(DatasetFileKind.RESULT):
-                result_inventory = found_results
-            elif found_results.records:
-                warnings.append(
-                    AgentWarning(
-                        code=DatasetInspectionIssueCode.RESULT_FILES_AVAILABLE.value,
-                        message=(
-                            "No image records were discoverable, but "
-                            f"{len(found_results.records)} analysis result "
-                            "artifact(s) were found."
-                        ),
-                        hint=DatasetInspectionText.RESULT_FILES_AVAILABLE_HINT,
-                    )
-                )
-        return DatasetFileInventory.from_inventories(image_inventory, result_inventory)
-
-    @staticmethod
-    def _image_inventory(
-        handler: DatasetSource,
-        dataset_path: Path,
-        filemanager: FileManager,
-        warnings: list[AgentWarning],
-    ) -> DatasetImageInventory:
-        try:
-            return DatasetImageInventory.from_read_only_handler(
-                dataset_root=dataset_path,
-                handler=handler,
-                filemanager=filemanager,
-            )
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=DatasetInspectionIssueCode.IMAGE_FILE_LISTING_FAILED.value,
-                    message=str(exc),
-                    hint=DatasetInspectionText.LISTING_HINT,
-                )
-            )
-            return DatasetImageInventory.empty(dataset_path)
-
-    def _result_file_inventory(
-        self,
-        handler: DatasetSource,
-        dataset_path: Path,
-        parser: FilenameParser | None,
-        warnings: list[AgentWarning],
-        *,
-        warn_on_recovered_listing_failure: bool = True,
-    ) -> DatasetResultFileInventory:
-        try:
-            return DatasetResultFileInventory.from_handler_and_configured_output_root(
-                dataset_root=dataset_path,
-                metadata_handler=handler.metadata_handler,
-                parser=parser,
-                path_config=self._path_planning_config(),
-            )
-        except _DATASET_METADATA_ERRORS as exc:
-            output_inventory = DatasetResultFileInventory.from_configured_output_root(
-                dataset_root=dataset_path,
-                path_config=self._path_planning_config(),
-                parser=parser,
-            )
-            if warn_on_recovered_listing_failure or not output_inventory.records:
-                warnings.append(
-                    AgentWarning(
-                        code=DatasetInspectionIssueCode.RESULT_FILE_LISTING_FAILED.value,
-                        message=str(exc),
-                        hint=(
-                            "The selected handler declared result directories that "
-                            "could not be scanned read-only."
-                        ),
-                    )
-                )
-            return output_inventory
-
-    @staticmethod
     def _sampled_image_records(
         inventory: DatasetImageInventory,
         max_sample_files: int,
@@ -1204,68 +1021,6 @@ class DatasetInspectionService:
         if preview is None:
             return None
         return DatasetInspectionResultFilePreview.from_preview(preview)
-
-    @staticmethod
-    def _parser(
-        handler: DatasetSource,
-        warnings: list[AgentWarning],
-        *,
-        warn: bool = True,
-    ) -> FilenameParser | None:
-        try:
-            return handler.parser
-        except _DATASET_METADATA_ERRORS as exc:
-            if warn:
-                warnings.append(
-                    AgentWarning(
-                        code=DatasetInspectionIssueCode.PARSER_UNAVAILABLE.value,
-                        message=str(exc),
-                        hint=DatasetInspectionText.PARSER_HINT,
-                    )
-                )
-            return None
-
-    def _metadata_values(
-        self,
-        handler: DatasetSource,
-        dataset_path: Path,
-        warnings: list[AgentWarning],
-    ) -> DatasetInspectionComponentCollection:
-        try:
-            return self._metadata_access.collect(handler.metadata_handler, dataset_path)
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=DatasetInspectionIssueCode.METADATA_FILE_UNAVAILABLE.value,
-                    message=str(exc),
-                )
-            )
-            return DatasetInspectionComponentCollection.empty()
-
-    @staticmethod
-    def _source_diagnostics(
-        handler: DatasetSource,
-        dataset_path: Path,
-        warnings: list[AgentWarning],
-    ) -> tuple[JsonObject, ...]:
-        """Read structured diagnostics through the metadata-handler owner."""
-
-        try:
-            return tuple(
-                dict(diagnostic)
-                for diagnostic in handler.metadata_handler.at(dataset_path).source_diagnostics(
-                    )
-            )
-        except _DATASET_METADATA_ERRORS as exc:
-            warnings.append(
-                AgentWarning(
-                    code=(
-                        DatasetInspectionIssueCode.SOURCE_DIAGNOSTICS_UNAVAILABLE.value
-                    ),
-                    message=str(exc),
-                )
-            )
-            return ()
 
     def _inspection_result(
         self,

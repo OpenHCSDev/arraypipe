@@ -158,7 +158,7 @@ class CustomFunctionMetadata(FunctionMetadata):
 
     def require_current_declaration(self) -> None:
         super().require_current_declaration()
-        CustomFunctionRuntimeRegistry.require_current_metadata(self)
+        CustomFunctionRuntimeRegistry.for_metadata(self).require_current()
 
 
 class CustomFunctionCanonicalLookup:
@@ -362,18 +362,14 @@ class CustomFunctionRuntimeRegistry:
         return cls._source_manager_type
 
     @classmethod
-    def _canonical_metadata_for_publication(
-        cls,
-        metadata: FunctionMetadata,
-    ) -> FunctionMetadata:
-        """Retain an exact source owner recreated after preparation selected it."""
-        revision = cls._declaration_revision(metadata)
-        if revision is None:
-            return metadata
-        declaration = cls.declaration_for_source(
-            CustomFunctionSource(metadata.original_name, revision)
-        )
-        return metadata if declaration is None else declaration.metadata
+    def slot(cls, function_name: str) -> CustomFunctionSlot:
+        """Bind runtime slot operations for one custom function name."""
+        return CustomFunctionSlot(function_name)
+
+    @classmethod
+    def for_metadata(cls, metadata: FunctionMetadata) -> CustomFunctionPublication:
+        """Bind publication and validation operations for one function metadata."""
+        return CustomFunctionPublication(metadata)
 
     @classmethod
     def declaration_for_source(
@@ -385,10 +381,10 @@ class CustomFunctionRuntimeRegistry:
             declaration = cls._declarations_by_name.get(source.function_name)
             if declaration is None:
                 return None
-            if cls._declaration_revision(
-                declaration.metadata
-            ) != source.content_sha256 or not cls.owns_published_export(
-                source.function_name
+            if (
+                cls.for_metadata(declaration.metadata).declaration_revision()
+                != source.content_sha256
+                or not cls.slot(source.function_name).owns_published_export()
             ):
                 return None
             return declaration
@@ -403,7 +399,8 @@ class CustomFunctionRuntimeRegistry:
                 CustomFunctionSource(name, content_sha256)
                 for name, declaration in cls._declarations_by_name.items()
                 if (function_name is None or name == function_name)
-                and cls._declaration_revision(declaration.metadata) == content_sha256
+                and cls.for_metadata(declaration.metadata).declaration_revision()
+                == content_sha256
             )
             return tuple(
                 source
@@ -444,25 +441,6 @@ class CustomFunctionRuntimeRegistry:
         with cls._lock:
             declaration = cls._declarations_by_name.get(name)
             return None if declaration is None else declaration.metadata
-
-    @classmethod
-    def require_current_metadata(cls, metadata: FunctionMetadata) -> None:
-        """Reject removed, replaced, displaced or changed-on-disk source claims."""
-        with cls._lock:
-            declaration = cls._declarations_by_name.get(metadata.original_name)
-            if declaration is None or declaration.metadata is not metadata:
-                raise RuntimeError(
-                    "Custom function declaration changed; recompile the pipeline."
-                )
-            if not cls.owns_published_export(metadata.original_name):
-                raise RuntimeError(
-                    "Custom function public export changed; recompile the pipeline."
-                )
-            revision = cls._declaration_revision(metadata)
-            if revision is not None:
-                declaration.lifetime.require_current_source(
-                    CustomFunctionSource(metadata.original_name, revision)
-                )
 
     @classmethod
     def metadata_for_callable(cls, func: Callable) -> FunctionMetadata | None:
@@ -524,88 +502,6 @@ class CustomFunctionRuntimeRegistry:
             return prepared if published is None else published.metadata
 
     @classmethod
-    def publish(
-        cls,
-        metadata: FunctionMetadata,
-        lifetime: type[CustomFunctionLifetime],
-    ) -> None:
-        """Publish one prepared declaration with its exact source lifetime."""
-        with cls._lock:
-            metadata = cls._canonical_metadata_for_publication(metadata)
-            cls._publish_locked(metadata, lifetime)
-            lifetime.handle_publish(cls)
-
-    @classmethod
-    def ensure_can_publish(cls, metadata: FunctionMetadata) -> None:
-        """Fail unless ``metadata`` may claim its public package export."""
-        with cls._lock:
-            cls._ensure_declaration_available_locked(metadata.original_name)
-            cls._ensure_export_available_locked(metadata.original_name)
-
-    @classmethod
-    def ensure_can_publish_persisted(cls, metadata: FunctionMetadata) -> None:
-        """Fail unless a persisted source may take its name when all are replaced."""
-        with cls._lock:
-            function_name = metadata.original_name
-            cls._ensure_export_available_locked(function_name)
-            existing = cls._declarations_by_name.get(function_name)
-            if (
-                existing is not None
-                and existing.lifetime is EphemeralLifetime
-                and cls._declaration_revision(existing.metadata)
-                != cls._declaration_revision(metadata)
-            ):
-                raise ValueError(
-                    f"Persisted custom function {function_name!r} conflicts with "
-                    "an ephemeral declaration in this process."
-                )
-
-    @classmethod
-    def ensure_can_replace(
-        cls,
-        old_name: str,
-        metadata: FunctionMetadata,
-    ) -> None:
-        """Fail unless a replacement can retain or claim its package export."""
-        with cls._lock:
-            cls._ensure_declaration_available_locked(
-                metadata.original_name,
-                replacing_name=old_name,
-            )
-            cls._ensure_export_available_locked(
-                metadata.original_name,
-                replacing_name=old_name,
-            )
-
-    @classmethod
-    def owns_published_export(cls, function_name: str) -> bool:
-        """Return whether the runtime owns the exact current package export."""
-        with cls._lock:
-            published = cls._published_exports.get(function_name)
-            if published is None:
-                return False
-            custom_functions = cls._require_export_module()
-            return vars(custom_functions).get(function_name) is published
-
-    @classmethod
-    def replace(cls, old_name: str, metadata: FunctionMetadata) -> None:
-        """Atomically replace one runtime declaration, including a rename."""
-        with cls._lock:
-            metadata = cls._canonical_metadata_for_publication(metadata)
-            new_name = metadata.original_name
-            cls._ensure_export_available_locked(
-                new_name,
-                replacing_name=old_name,
-            )
-            cls.release_prepared_catalog()
-            cls._declarations_by_name.pop(old_name, None)
-            if old_name != new_name:
-                cls._remove_preparation_outcomes_locked(old_name)
-                cls._remove_module_exports_locked((old_name,))
-            cls._publish_locked(metadata, PersistedLifetime)
-            cls._source_revision = None
-
-    @classmethod
     def replace_all(
         cls,
         metadata_by_name: Mapping[str, FunctionMetadata],
@@ -613,26 +509,30 @@ class CustomFunctionRuntimeRegistry:
     ) -> None:
         """Replace persisted declarations while retaining ephemeral owners."""
         with cls._lock:
-            metadata_by_name = {
-                name: cls._canonical_metadata_for_publication(metadata)
+            publications_by_name = {
+                name: cls.for_metadata(metadata).canonical()
                 for name, metadata in metadata_by_name.items()
             }
-            for metadata in metadata_by_name.values():
-                cls.ensure_can_publish_persisted(metadata)
+            for publication in publications_by_name.values():
+                publication.ensure_can_publish_persisted()
+            canonical_metadata_by_name = {
+                name: publication.metadata
+                for name, publication in publications_by_name.items()
+            }
             ephemeral_declarations: dict[str, CustomFunctionRuntimeDeclaration] = {}
             removed_persisted_names: set[str] = set()
             for name, declaration in cls._declarations_by_name.items():
                 declaration.lifetime.apply_persisted_reload(
                     name,
                     declaration,
-                    metadata_by_name,
+                    canonical_metadata_by_name,
                     retained_declarations=ephemeral_declarations,
                     removed_persisted_names=removed_persisted_names,
                 )
 
             previous_names = tuple(cls._declarations_by_name)
             for function_name in removed_persisted_names:
-                cls._remove_preparation_outcomes_locked(function_name)
+                cls.slot(function_name).remove_preparation_outcomes_locked()
             cls._remove_module_exports_locked(previous_names)
             cls._declarations_by_name = {
                 **ephemeral_declarations,
@@ -641,22 +541,12 @@ class CustomFunctionRuntimeRegistry:
                         metadata=metadata,
                         lifetime=PersistedLifetime,
                     )
-                    for name, metadata in metadata_by_name.items()
+                    for name, metadata in canonical_metadata_by_name.items()
                 },
             }
             for declaration in cls._declarations_by_name.values():
-                cls._publish_module_export_locked(declaration.metadata)
+                cls.for_metadata(declaration.metadata).publish_module_export_locked()
             cls._source_revision = revision
-
-    @classmethod
-    def remove(cls, function_name: str) -> None:
-        """Remove one runtime projection and its public module export."""
-        with cls._lock:
-            cls._remove_preparation_outcomes_locked(function_name)
-            cls._remove_module_exports_locked((function_name,))
-            declaration = cls._declarations_by_name.pop(function_name, None)
-            if declaration is not None:
-                declaration.lifetime.handle_remove(cls)
 
     @classmethod
     def clear(cls) -> None:
@@ -676,87 +566,6 @@ class CustomFunctionRuntimeRegistry:
             return cls._source_revision
 
     @classmethod
-    def _publish_locked(
-        cls,
-        metadata: FunctionMetadata,
-        lifetime: type[CustomFunctionLifetime],
-    ) -> None:
-        existing = cls._declarations_by_name.get(metadata.original_name)
-        replacing_name = (
-            metadata.original_name
-            if existing is not None and existing.metadata is metadata
-            else None
-        )
-        cls._ensure_declaration_available_locked(
-            metadata.original_name, replacing_name=replacing_name
-        )
-        cls._ensure_export_available_locked(metadata.original_name)
-        cls._declarations_by_name[metadata.original_name] = (
-            CustomFunctionRuntimeDeclaration(
-                metadata=metadata,
-                lifetime=lifetime,
-            )
-        )
-        cls._publish_module_export_locked(metadata)
-
-    @classmethod
-    def _ensure_declaration_available_locked(
-        cls,
-        function_name: str,
-        *,
-        replacing_name: str | None = None,
-    ) -> None:
-        existing = cls._declarations_by_name.get(function_name)
-        if existing is None or function_name == replacing_name:
-            return
-        raise ValueError(f"Custom function {function_name!r} already exists.")
-
-    @staticmethod
-    def _declaration_revision(metadata: FunctionMetadata) -> str | None:
-        return vars(metadata.func).get(FunctionContractAttribute.declaration_revision)
-
-    @classmethod
-    def _remove_preparation_outcomes_locked(cls, function_name: str) -> None:
-        """Forget source outcomes when their persisted declaration is removed."""
-        cls.release_prepared_catalog()
-
-        for key in tuple(cls._preparation_outcomes):
-            if key.function_name == function_name:
-                cls._preparation_outcomes.pop(key, None)
-                cls._preparation_threads.pop(key, None)
-
-    @classmethod
-    def _ensure_export_available_locked(
-        cls,
-        function_name: str,
-        *,
-        replacing_name: str | None = None,
-    ) -> None:
-        """Protect public attributes owned outside the custom runtime."""
-        custom_functions = cls._require_export_module()
-        namespace = vars(custom_functions)
-        if function_name not in namespace:
-            return
-        current = namespace[function_name]
-        published = cls._published_exports.get(function_name)
-        if published is not None and current is published:
-            return
-        if replacing_name == function_name:
-            replacing = cls._declarations_by_name.get(replacing_name)
-            if replacing is not None and current is replacing.metadata.func:
-                return
-        raise ValueError(
-            f"Custom function {function_name!r} conflicts with existing public "
-            "package export owned outside the custom-function runtime."
-        )
-
-    @classmethod
-    def _publish_module_export_locked(cls, metadata: FunctionMetadata) -> None:
-        custom_functions = cls._require_export_module()
-        setattr(custom_functions, metadata.original_name, metadata.func)
-        cls._published_exports[metadata.original_name] = metadata.func
-
-    @classmethod
     def _remove_module_exports_locked(cls, function_names: tuple[str, ...]) -> None:
         custom_functions = cls._require_export_module()
         cls.release_prepared_catalog()
@@ -765,3 +574,212 @@ class CustomFunctionRuntimeRegistry:
             published = cls._published_exports.pop(function_name, None)
             if published is not None and namespace.get(function_name) is published:
                 namespace.pop(function_name, None)
+
+
+@dataclass(frozen=True, slots=True)
+class CustomFunctionSlot:
+    """Runtime registry operations bound to one custom-function name."""
+
+    function_name: str
+
+    def owns_published_export(self) -> bool:
+        """Return whether the runtime owns the exact current package export."""
+        with CustomFunctionRuntimeRegistry._lock:
+            published = CustomFunctionRuntimeRegistry._published_exports.get(
+                self.function_name
+            )
+            if published is None:
+                return False
+            custom_functions = CustomFunctionRuntimeRegistry._require_export_module()
+            return vars(custom_functions).get(self.function_name) is published
+
+    def remove(self) -> None:
+        """Remove one runtime projection and its public module export."""
+        with CustomFunctionRuntimeRegistry._lock:
+            self.remove_preparation_outcomes_locked()
+            CustomFunctionRuntimeRegistry._remove_module_exports_locked(
+                (self.function_name,)
+            )
+            declaration = CustomFunctionRuntimeRegistry._declarations_by_name.pop(
+                self.function_name, None
+            )
+            if declaration is not None:
+                declaration.lifetime.handle_remove(CustomFunctionRuntimeRegistry)
+
+    def ensure_declaration_available_locked(
+        self,
+        *,
+        replacing_name: str | None = None,
+    ) -> None:
+        existing = CustomFunctionRuntimeRegistry._declarations_by_name.get(
+            self.function_name
+        )
+        if existing is None or self.function_name == replacing_name:
+            return
+        raise ValueError(f"Custom function {self.function_name!r} already exists.")
+
+    def ensure_export_available_locked(
+        self,
+        *,
+        replacing_name: str | None = None,
+    ) -> None:
+        """Protect public attributes owned outside the custom runtime."""
+        custom_functions = CustomFunctionRuntimeRegistry._require_export_module()
+        namespace = vars(custom_functions)
+        if self.function_name not in namespace:
+            return
+        current = namespace[self.function_name]
+        published = CustomFunctionRuntimeRegistry._published_exports.get(
+            self.function_name
+        )
+        if published is not None and current is published:
+            return
+        if replacing_name == self.function_name:
+            replacing = CustomFunctionRuntimeRegistry._declarations_by_name.get(
+                replacing_name
+            )
+            if replacing is not None and current is replacing.metadata.func:
+                return
+        raise ValueError(
+            f"Custom function {self.function_name!r} conflicts with existing public "
+            "package export owned outside the custom-function runtime."
+        )
+
+    def remove_preparation_outcomes_locked(self) -> None:
+        """Forget source outcomes when their persisted declaration is removed."""
+        CustomFunctionRuntimeRegistry.release_prepared_catalog()
+        for key in tuple(CustomFunctionRuntimeRegistry._preparation_outcomes):
+            if key.function_name == self.function_name:
+                CustomFunctionRuntimeRegistry._preparation_outcomes.pop(key, None)
+                CustomFunctionRuntimeRegistry._preparation_threads.pop(key, None)
+
+
+@dataclass(frozen=True, slots=True)
+class CustomFunctionPublication:
+    """Publication and validation operations bound to one custom function metadata."""
+
+    metadata: FunctionMetadata
+
+    @property
+    def slot(self) -> CustomFunctionSlot:
+        return CustomFunctionSlot(self.metadata.original_name)
+
+    def declaration_revision(self) -> str | None:
+        return vars(self.metadata.func).get(
+            FunctionContractAttribute.declaration_revision
+        )
+
+    def canonical(self) -> CustomFunctionPublication:
+        """Retain an exact source owner recreated after preparation selected it."""
+        revision = self.declaration_revision()
+        if revision is None:
+            return self
+        declaration = CustomFunctionRuntimeRegistry.declaration_for_source(
+            CustomFunctionSource(self.metadata.original_name, revision)
+        )
+        return (
+            self
+            if declaration is None
+            else CustomFunctionPublication(declaration.metadata)
+        )
+
+    def require_current(self) -> None:
+        """Reject removed, replaced, displaced or changed-on-disk source claims."""
+        with CustomFunctionRuntimeRegistry._lock:
+            declaration = CustomFunctionRuntimeRegistry._declarations_by_name.get(
+                self.metadata.original_name
+            )
+            if declaration is None or declaration.metadata is not self.metadata:
+                raise RuntimeError(
+                    "Custom function declaration changed; recompile the pipeline."
+                )
+            if not self.slot.owns_published_export():
+                raise RuntimeError(
+                    "Custom function public export changed; recompile the pipeline."
+                )
+            revision = self.declaration_revision()
+            if revision is not None:
+                declaration.lifetime.require_current_source(
+                    CustomFunctionSource(self.metadata.original_name, revision)
+                )
+
+    def ensure_can_publish(self) -> None:
+        """Fail unless this metadata may claim its public package export."""
+        with CustomFunctionRuntimeRegistry._lock:
+            slot = self.slot
+            slot.ensure_declaration_available_locked()
+            slot.ensure_export_available_locked()
+
+    def ensure_can_publish_persisted(self) -> None:
+        """Fail unless a persisted source may take its name when all are replaced."""
+        with CustomFunctionRuntimeRegistry._lock:
+            slot = self.slot
+            slot.ensure_export_available_locked()
+            existing = CustomFunctionRuntimeRegistry._declarations_by_name.get(
+                self.metadata.original_name
+            )
+            if (
+                existing is not None
+                and existing.lifetime is EphemeralLifetime
+                and CustomFunctionPublication(existing.metadata).declaration_revision()
+                != self.declaration_revision()
+            ):
+                raise ValueError(
+                    f"Persisted custom function {self.metadata.original_name!r} "
+                    "conflicts with an ephemeral declaration in this process."
+                )
+
+    def ensure_can_replace(self, old_name: str) -> None:
+        """Fail unless a replacement can retain or claim its package export."""
+        with CustomFunctionRuntimeRegistry._lock:
+            slot = self.slot
+            slot.ensure_declaration_available_locked(replacing_name=old_name)
+            slot.ensure_export_available_locked(replacing_name=old_name)
+
+    def publish(self, lifetime: type[CustomFunctionLifetime]) -> None:
+        """Publish one prepared declaration with its exact source lifetime."""
+        with CustomFunctionRuntimeRegistry._lock:
+            self.canonical().publish_locked(lifetime)
+            lifetime.handle_publish(CustomFunctionRuntimeRegistry)
+
+    def replace(self, old_name: str) -> None:
+        """Atomically replace one runtime declaration, including a rename."""
+        with CustomFunctionRuntimeRegistry._lock:
+            canonical = self.canonical()
+            new_name = canonical.metadata.original_name
+            canonical.slot.ensure_export_available_locked(replacing_name=old_name)
+            CustomFunctionRuntimeRegistry.release_prepared_catalog()
+            CustomFunctionRuntimeRegistry._declarations_by_name.pop(old_name, None)
+            if old_name != new_name:
+                CustomFunctionSlot(old_name).remove_preparation_outcomes_locked()
+                CustomFunctionRuntimeRegistry._remove_module_exports_locked((old_name,))
+            canonical.publish_locked(PersistedLifetime)
+            CustomFunctionRuntimeRegistry._source_revision = None
+
+    def publish_locked(self, lifetime: type[CustomFunctionLifetime]) -> None:
+        function_name = self.metadata.original_name
+        existing = CustomFunctionRuntimeRegistry._declarations_by_name.get(
+            function_name
+        )
+        replacing_name = (
+            function_name
+            if existing is not None and existing.metadata is self.metadata
+            else None
+        )
+        slot = self.slot
+        slot.ensure_declaration_available_locked(replacing_name=replacing_name)
+        slot.ensure_export_available_locked()
+        CustomFunctionRuntimeRegistry._declarations_by_name[function_name] = (
+            CustomFunctionRuntimeDeclaration(
+                metadata=self.metadata,
+                lifetime=lifetime,
+            )
+        )
+        self.publish_module_export_locked()
+
+    def publish_module_export_locked(self) -> None:
+        custom_functions = CustomFunctionRuntimeRegistry._require_export_module()
+        setattr(custom_functions, self.metadata.original_name, self.metadata.func)
+        CustomFunctionRuntimeRegistry._published_exports[
+            self.metadata.original_name
+        ] = self.metadata.func

@@ -306,7 +306,7 @@ class AgentServiceInvocation(AgentCapabilityInvocation):
         return self.method(self.service(context), *arguments)
 
 
-class AgentRequestInputMixin:
+class AgentRequestInputMixin(AgentCapabilityInvocation):
     """A typed request DTO declared as the capability's input contract."""
 
     __slots__ = ()

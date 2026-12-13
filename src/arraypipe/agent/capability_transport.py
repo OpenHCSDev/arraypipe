@@ -4,7 +4,6 @@ from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
 from collections.abc import Callable
 from dataclasses import dataclass
-from dataclasses import fields as dataclass_fields
 from functools import cache
 from importlib.metadata import distributions
 from inspect import Parameter
@@ -13,7 +12,6 @@ from typing import TypeAlias, get_args, get_type_hints
 
 from python_introspect import JsonValue
 
-from arraypipe.agent.dto.config import ConfigPatch
 from arraypipe.application import Application
 
 
@@ -116,48 +114,6 @@ def require_agent_type_contract(contract: AgentContract | None) -> type:
 
 def _keyword_parameter(name: str, annotation: object, default: object) -> Parameter:
     return Parameter(name, Parameter.KEYWORD_ONLY, default=default, annotation=annotation)
-
-
-class AgentConfigPatchInputMixin:
-    """``ConfigPatch`` input with its values supplied as one JSON object."""
-
-    __slots__ = ()
-
-    def tool_parameters(self, declaration, binder):
-        config_type_field, values_field = dataclass_fields(ConfigPatch)
-        return (
-            _keyword_parameter(config_type_field.name, str, Parameter.empty),
-            _keyword_parameter(values_field.name, dict | None, None),
-            *super().tool_parameters(declaration, binder),
-        )
-
-    def call_arguments(self, declaration, binder, arguments):
-        config_type_field, values_field = dataclass_fields(ConfigPatch)
-        values = arguments[values_field.name]
-        return (
-            ConfigPatch(
-                config_type=arguments[config_type_field.name],
-                values={} if values is None else dict(values),
-            ),
-            *super().call_arguments(declaration, binder, arguments),
-        )
-
-
-class AgentCompactActionsProjectionMixin:
-    """MCP-side action compaction owned by the widget-tree result DTO."""
-
-    __slots__ = ()
-
-    def tool_parameters(self, declaration, binder):
-        return (
-            *super().tool_parameters(declaration, binder),
-            _keyword_parameter("compact_actions", bool, True),
-        )
-
-    def invoke(self, declaration, binder, arguments):
-        return super().invoke(declaration, binder, arguments).as_jsonable(
-            compact_actions=bool(arguments["compact_actions"]),
-        )
 
 
 TOPIC_ID_INPUT = AgentScalarInputContract("topic_id", default_value="pipeline_model")

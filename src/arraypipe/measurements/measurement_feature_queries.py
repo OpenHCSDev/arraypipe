@@ -343,7 +343,6 @@ class ColumnarMeasurementTableSchema:
         cached = self.object_masks_by_name.get(object_name)
         if cached is not None:
             return cached
-        import numpy as np
 
         normalized_object_name = normalize_runtime_identifier(object_name)
         normalized_objects = np.asarray(
@@ -361,7 +360,6 @@ class ColumnarMeasurementTableSchema:
         cached = self.source_masks_by_candidates.get(source_candidates)
         if cached is not None:
             return cached
-        import numpy as np
 
         normalized_sources = np.asarray(
             [
@@ -767,13 +765,9 @@ class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
         """Return compact diagnostics for tables searched by this query."""
         summaries: list[str] = []
         for table in measurement_tables:
-            semantics = ColumnarMeasurementTableSchema.from_table(table)
-            features = tuple(sorted(semantics.feature_names(table)))
-            feature_column = None
-            row_count = "unknown"
-            object_match_count = "unknown"
-            axis_values = ()
             schema = ColumnarMeasurementTableSchema.from_table(table)
+            features = tuple(sorted(schema.feature_names(table)))
+            object_match_count = "unknown"
             feature_column = schema.matching_feature_column(self)
             row_count = str(table.rows.row_count())
             query_object_name = self.query_object_name
@@ -786,7 +780,7 @@ class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
             summaries.append(
                 f"{table.name}/object={_diagnostic_value(table.subject.object_name)}/"
                 f"source={_diagnostic_value(table.source_image_name)}/"
-                f"rows={type(table.rows).__name__}/objects={semantics.object_names(table)[:8]}/"
+                f"rows={type(table.rows).__name__}/objects={schema.object_names(table)[:8]}/"
                 f"feature_column={_diagnostic_value(feature_column)}/"
                 f"row_count={row_count}/object_matches={object_match_count}/"
                 f"axes={axis_values}/feature_count={len(features)}/features={features[:8]}"
@@ -827,12 +821,13 @@ class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
             if schema is None
             else schema
         )
-        if not table_semantics.feature_names(table):
+        feature_names = table_semantics.feature_names(table)
+        if not feature_names:
             return True
         candidates = frozenset(self.field_candidates)
         return any(
             normalize_measurement_token(feature_name) in candidates
-            for feature_name in table_semantics.feature_names(table)
+            for feature_name in feature_names
         )
 
     def table_source_matches_feature(self, table: MeasurementTable) -> bool:

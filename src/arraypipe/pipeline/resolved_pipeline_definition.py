@@ -6,7 +6,6 @@ from dataclasses import dataclass, field, replace
 from typing import Mapping, Sequence
 
 from arraypipe.artifacts.plans import ArtifactSpecRef
-from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepContext
 from arraypipe.callable.invocation_contract_providers import (
@@ -15,7 +14,7 @@ from arraypipe.callable.invocation_contract_providers import (
     PipelineInvocationContractProviderAuthority,
     callable_contract_artifact_declarations,
 )
-from arraypipe.components.validation import GenericValidator
+from arraypipe.components.validation import ValidationResult
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.pipeline.artifact_planning import (
     ArtifactGraph,
@@ -153,8 +152,6 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
     ) -> None:
         """Validate declaration-owned group keys once against the whole dataset."""
 
-        validator = GenericValidator(AxisFamily.active())
-
         for index, (graph, context) in enumerate(
             zip(self.artifact_graphs, self.artifact_contexts)
         ):
@@ -167,7 +164,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
                 (item.contract for item in pattern.iter_items())
             ).spans_dataset:
                 continue
-            result = validator.validate_dict_pattern_keys(
+            result = ValidationResult.validate_dict_pattern_keys(
                 pattern,
                 context.group_by,
                 context.step_name,

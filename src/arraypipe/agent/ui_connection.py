@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from inspect import Parameter
 
 from arraypipe.agent.capability_declarations import (
+    AgentCapabilityInvocation,
     AgentFromFieldsInputMixin,
     AgentServiceInvocation,
     CapabilityMcpBinder,
@@ -49,7 +50,7 @@ class UiBridgeCapabilityCliProjection(CapabilityCliProjection):
         ...
 
 
-class AgentUiConnectionMixin:
+class AgentUiConnectionMixin(AgentCapabilityInvocation):
     """Running-UI bridge connection resolved from the MCP connection request."""
 
     __slots__ = ()

@@ -27,7 +27,6 @@ from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
     workspace_metadata_config,
     MetadataWriteError,
-    VirtualWorkspaceMapping,
     WorkspaceMetadataSubdirectories,
     get_metadata_path,
 )
@@ -35,7 +34,6 @@ from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSource
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
-    VirtualWorkspaceSourceProjectionBuilder,
 )
 from polystore.exceptions import MetadataNotFoundError
 from polystore.filemanager import FileManager
@@ -379,15 +377,13 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         subdirectories = self._metadata_subdirectories(
             document.metadata, dataset_root, workspace_root=dataset_root,
         )
-        source_projection = None
-        if document.has_workspace_mapping():
-            builder = VirtualWorkspaceSourceProjectionBuilder(dataset_root)
-            for subdirectory, entries in accepted:
-                builder.ingest_workspace_mapping(
-                    VirtualWorkspaceMapping.from_subdirectory(subdirectory)
-                )
-                builder.ingest_accepted_subdirectory(subdirectory, entries)
-            source_projection = builder.projection()
+        source_projection = (
+            VirtualWorkspaceSourceProjection.from_accepted_subdirectories(
+                dataset_root, accepted
+            )
+            if document.has_workspace_mapping()
+            else None
+        )
         results = self.at(dataset_root)._analysis_result_directories(
             subdirectories, source_projection
         )

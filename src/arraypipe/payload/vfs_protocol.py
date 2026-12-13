@@ -58,21 +58,6 @@ class FileManagerLike(ABC):
     ) -> str | Path:
         """Resolve one backend-owned source address."""
 
-    def source_path(
-        self,
-        backend_address: str | Path,
-        backend: str,
-        *,
-        base_path: str | Path,
-    ) -> str | Path:
-        """Return the physical source path represented by a backend address."""
-
-        return self.resolve_address(
-            backend_address,
-            backend,
-            base_path=base_path,
-        )
-
     @abstractmethod
     def physical_source_path(
         self,

@@ -101,6 +101,30 @@ class VirtualWorkspaceSourceProjection:
         return builder.projection()
 
     @classmethod
+    def from_accepted_subdirectories(
+        cls,
+        dataset_root: Path,
+        accepted: Sequence[
+            tuple[
+                WorkspaceSubdirectoryPayload,
+                VirtualWorkspaceSourceProjectionEntries,
+            ]
+        ],
+        *,
+        base_projection: VirtualWorkspaceSourceProjection | None = None,
+    ) -> VirtualWorkspaceSourceProjection:
+        """Build a projection from already-accepted subdirectories and optional base."""
+        builder = VirtualWorkspaceSourceProjectionBuilder(dataset_root)
+        if base_projection is not None:
+            builder.ingest_projection(base_projection)
+        for subdirectory, entries in accepted:
+            builder.ingest_workspace_mapping(
+                VirtualWorkspaceMapping.from_subdirectory(subdirectory)
+            )
+            builder.ingest_accepted_subdirectory(subdirectory, entries)
+        return builder.projection()
+
+    @classmethod
     def workspace_metadata_has_mapping(
         cls,
         metadata: WorkspaceMetadataPayload,
@@ -175,7 +199,7 @@ class VirtualWorkspaceSourceProjection:
                 "Virtual workspace source resolution requires a workspace root."
             )
         return str(
-            filemanager.source_path(
+            filemanager.resolve_address(
                 source_ref.backend_address,
                 source_ref.backend,
                 base_path=self.workspace_root,
@@ -744,6 +768,23 @@ class VirtualWorkspaceSourceProjectionBuilder:
     source_projections_by_virtual_path: dict[str, SourceProjection] = field(
         default_factory=dict
     )
+
+    def ingest_projection(
+        self,
+        projection: VirtualWorkspaceSourceProjection,
+    ) -> None:
+        """Seed this builder from an existing immutable workspace projection."""
+        self.ingest_workspace_mapping(
+            VirtualWorkspaceMapping(projection.source_refs_by_virtual_path)
+        )
+        self.ingest_source_projections(
+            VirtualWorkspaceSourceProjectionEntries(
+                projection.source_projections_by_virtual_path
+            )
+        )
+        self.ingest_source_metadata(
+            VirtualWorkspaceSourceMetadataEntries(projection.source_metadata_by_path)
+        )
 
     def ingest_subdirectory(self, subdirectory: WorkspaceSubdirectoryPayload) -> None:
         workspace_mapping = VirtualWorkspaceMapping.from_subdirectory(subdirectory)

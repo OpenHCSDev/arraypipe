@@ -46,6 +46,7 @@ from arraypipe.progress.types import (
     StartedProgressStatus,
     SuccessProgressStatus,
 )
+from polystore.filemanager import FileManager
 from arraypipe.payload.vfs_protocol import FileManagerLike
 
 
@@ -1181,24 +1182,13 @@ class StepDebugInvocationExecutionStrategy(DebugInvocationExecutionStrategy):
 class DebugExecutionContext(ABC):
     """Execution context owned by a running pipeline worker."""
 
-    @property
-    @abstractmethod
-    def filemanager(self) -> FileManagerLike:
-        """Return the FileManager used by the active execution context."""
-
-    @property
-    @abstractmethod
-    def debug_event_sink(self) -> DebugEventSink:
-        """Return the debug sink installed for the active execution."""
+    filemanager: FileManagerLike | FileManager
+    debug_event_sink: DebugEventSink
+    runtime_value_store: RuntimeValueStore
 
     @abstractmethod
     def install_debug_event_sink(self, debug_event_sink: DebugEventSink) -> None:
         """Install the debug sink selected for this execution context."""
-
-    @property
-    @abstractmethod
-    def runtime_value_store(self) -> RuntimeValueStore:
-        """Return the RuntimeValueStore owned by the active execution context."""
 
 
 class DebugEventSink(SkipIfNoKeyShouldSkipInvocationMixin, metaclass=AutoRegisterMeta):

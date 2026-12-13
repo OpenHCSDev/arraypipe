@@ -1,0 +1,635 @@
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, cast
+
+import numpy as np
+from arraypipe.artifacts.payloads import NO_MAIN_FLOW_OUTPUT
+from arraypipe.axes.axis_declarations import AxisFamily, PartitionAxis
+from arraypipe.axes.component_group_scope import RuntimeFixedComponentValues
+from arraypipe.axes.component_set import ComponentSet
+from arraypipe.callable.callable_declarations import ImagePayloadConsumption
+from arraypipe.payload.aligned_image_contexts import ImagePayloadStackComposition
+from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
+from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata
+from arraypipe.payload.runtime_plane_projection import NoPlaneAxis
+from arraypipe.payload.runtime_profile import RuntimeProfileLogger
+from arraypipe.payload.runtime_slice_memory import unstack_runtime_slices
+from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
+from arraypipe.source.source_matching import source_component_metadata_value
+from arraypipe.steps.function_core_executor import PatternGroupData
+from arraypipe.steps.function_output_identity import (
+    FunctionOutputIdentity,
+    FunctionOutputPathRequest,
+)
+from arraypipe.steps.function_output_manifest import (
+    NoStepOutputManifestMatch,
+    ProducedOutputSemantics,
+    step_output_manifest,
+)
+from arraypipe.steps.pattern_group_input_loading import PatternGroupInputLoadingMixin
+from polystore.constants import Backend
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _ResolvedOutputSlice:
+    payload: ImagePayload
+    metadata: ImagePayloadMetadata
+    path: str
+    record: ProducedOutputSemantics
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PatternGroupExecutionRequest(PatternGroupInputLoadingMixin):
+    """All runtime data needed to process one pattern group."""
+
+    def loaded_plane_count(
+        self,
+        matching_files: Sequence[str],
+        payload: ImagePayload,
+    ) -> int:
+        """The source path roster declares the initial runtime plane count."""
+        return payload.metadata.source_spatial_domain.intrinsic_plane_count(
+            np.shape(payload.data),
+            len(matching_files),
+        )
+
+    def loaded_fixed_component_values(
+        self,
+        payload: ImagePayload,
+    ) -> RuntimeFixedComponentValues:
+        """Capture the source-selected cohort's common fixed coordinates."""
+        source_provenance = payload.metadata.source_provenance.with_common_scalar_identity_from_planes()
+        common_source_metadata = source_provenance.source_component_metadata or {}
+        variable_components = ComponentSet.of(
+            self.execution_plan.variable_components or ()
+        )
+        execution_group_component = self.execution_plan.execution_group_scope.component
+        fixed_components = tuple(
+            component
+            for component in AxisFamily.active().axes
+            if not issubclass(component, PartitionAxis)
+            and component is not execution_group_component
+            and component not in variable_components
+            and source_component_metadata_value(
+                common_source_metadata,
+                component,
+            )
+            is not None
+        )
+        return source_provenance.require_common_component_values(fixed_components)
+
+    def passthrough_producer_records(
+        self,
+        matching_files: Sequence[str],
+    ) -> tuple[ProducedOutputSemantics, ...] | None:
+        """Resolve the physical source paths selected by this request."""
+        return step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_output_records_for_paths(
+            matching_files,
+            self.context.require_source_handler().parser,
+        )
+
+    def run(self) -> None:
+        start_time = time.time() if logger.isEnabledFor(logging.DEBUG) else None
+        plan = self.execution_plan
+        logger.debug("Processing pattern %s for axis %s", self.pattern_repr, plan.axis_id)
+
+        try:
+            load_started_at = time.perf_counter()
+            matching_files, main_data_stack = self.load_input_stack()
+        except NoStepOutputManifestMatch:
+            logger.debug(
+                "Skipping stale pattern group %s for step %s (%s); no files "
+                "belong to producer manifest.",
+                self.pattern_repr,
+                plan.step_index,
+                plan.step_name,
+            )
+            return
+        try:
+            RuntimeProfileLogger.log(
+                logger,
+                "pattern_load_stack",
+                time.perf_counter() - load_started_at,
+                step=plan.step_index,
+                step_name=plan.step_name,
+                pattern=self.pattern_repr,
+            )
+            execute_started_at = time.perf_counter()
+            loaded = PatternGroupData.from_loaded_group(
+                self,
+                matching_files,
+                main_data_stack,
+            )
+            processed_stack = loaded.execute_chain()
+            RuntimeProfileLogger.log(
+                logger,
+                "pattern_execute_chain",
+                time.perf_counter() - execute_started_at,
+                step=plan.step_index,
+                step_name=plan.step_name,
+                pattern=self.pattern_repr,
+            )
+            if processed_stack is NO_MAIN_FLOW_OUTPUT:
+                self._record_main_flow_passthrough(loaded.matching_files)
+                RuntimeProfileLogger.log(
+                    logger,
+                    "pattern_no_main_flow_output",
+                    0.0,
+                    step=plan.step_index,
+                    step_name=plan.step_name,
+                    pattern=self.pattern_repr,
+                )
+                logger.debug(
+                    "Pattern group %s for step %s recorded artifacts without "
+                    "publishing main-flow output.",
+                    self.pattern_repr,
+                    plan.step_name,
+                )
+                return
+            if not plan.requires_main_flow_checkpoint(self.context.step_plans):
+                return
+            output_records = self._save_outputs(
+                cast(ImagePayload, processed_stack),
+                loaded.matching_files,
+            )
+            output_paths = [record.output_path for record in output_records]
+            cleanup_started_at = time.perf_counter()
+            self._cleanup_collapsed_domains(
+                output_records,
+                loaded.matching_files,
+                output_paths,
+            )
+            step_output_manifest(self.context, plan).record_outputs(
+                output_records,
+                collapsed_input_domain=(
+                    len(output_records) < len(loaded.matching_files)
+                ),
+            )
+            RuntimeProfileLogger.log(
+                logger,
+                "pattern_cleanup",
+                time.perf_counter() - cleanup_started_at,
+                step=plan.step_index,
+                step_name=plan.step_name,
+                pattern=self.pattern_repr,
+            )
+            if start_time is not None and logger.isEnabledFor(logging.DEBUG):
+                logger.debug(
+                    "Finished pattern group %s in %.2fs.",
+                    self.pattern_repr,
+                    time.time() - start_time,
+                )
+        except Exception as e:
+            logger.error(
+                "Error processing pattern group %s: %s", self.pattern_repr, e,
+                exc_info=True,
+            )
+            raise ValueError(
+                f"Failed to process pattern group {self.pattern_repr}: {e}"
+            ) from e
+
+    def _record_main_flow_passthrough(self, matching_files: Sequence[str]) -> None:
+        """Record existing main-flow anchors for artifact-only step outputs."""
+        if not matching_files:
+            return
+        plan = self.execution_plan
+        if not plan.requires_main_flow_checkpoint(self.context.step_plans):
+            return
+        parser = self.context.require_source_handler().parser
+        manifest = step_output_manifest(self.context, plan)
+        producer_records = self.passthrough_producer_records(matching_files)
+        if producer_records is None:
+            input_dir = plan.require_input_dir()
+            records = tuple(
+                ProducedOutputSemantics.from_existing_main_flow_path(
+                    plan,
+                    self._input_memory_path(input_dir, matching_file),
+                    parser,
+                )
+                for matching_file in matching_files
+            )
+        else:
+            records = tuple(record.passed_through(plan) for record in producer_records)
+        manifest.record_outputs(records)
+
+    def _producer_output_contexts(
+        self,
+        matching_files: Sequence[str],
+    ) -> tuple[AlignedImageSliceContext, ...]:
+        """Resolve exact producer contexts for the loaded main-flow paths."""
+
+        return step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_output_contexts_for_paths(
+            matching_files,
+            self.context.require_source_handler().parser,
+        )
+
+    def _project_output_slices(
+        self,
+        processed_stack: ImagePayload,
+        matching_files: Sequence[str],
+    ) -> tuple[tuple[ImagePayload, AlignedImageSliceContext | None], ...]:
+        """Split the function's main output into its published slices."""
+        if processed_stack.declares_whole_image_output:
+            output_context = self._unwrapped_main_flow_output_context()
+            if output_context is None and self._passes_producer_outputs_through(
+                1, len(matching_files)
+            ):
+                output_context = self._producer_output_contexts(matching_files)[0]
+            if output_context is None:
+                output_context = AlignedImageSliceContext.anonymous_main_flow()
+            return ((processed_stack, output_context),)
+        unstack_started_at = time.perf_counter()
+        projected = processed_stack.main_output_slices(
+            lambda data: self._unstack_main_output(data, len(matching_files))
+        )
+        RuntimeProfileLogger.log(
+            logger,
+            "pattern_source_unstack",
+            time.perf_counter() - unstack_started_at,
+            step=self.execution_plan.step_index,
+            step_name=self.execution_plan.step_name,
+            slices=len(projected),
+        )
+        return processed_stack.attach_main_output_contexts(
+            projected, self, matching_files
+        )
+
+    def _unstack_main_output(
+        self, processed_data: Any, expected_count: int,
+    ) -> tuple[Any, ...]:
+        """Split undeclared main-output pixels along their leading runtime-slice axis."""
+        try:
+            return unstack_runtime_slices(
+                processed_data,
+                self.execution_plan.require_output_memory_type(),
+                self.execution_plan.output_device,
+                expected_count=expected_count,
+            )
+        except ValueError as exc:
+            output_shape = np.shape(processed_data)
+            logger.error("Function output is not a valid image stack.")
+            logger.error("Output shape: %s", output_shape)
+            logger.error("Output ndim: %s", np.ndim(processed_data))
+            raise ValueError(
+                "Main processing must result in an image stack shaped "
+                f"(N, H, W) or (N, H, W, C), got "
+                f"{output_shape}"
+            ) from exc
+
+    @staticmethod
+    def _keep_output_identity(
+        identity: FunctionOutputIdentity,
+    ) -> FunctionOutputIdentity:
+        return identity
+
+    def _resolve_output_slice(
+        self,
+        index: int,
+        img_slice: ImagePayload,
+        output_context: AlignedImageSliceContext,
+        *,
+        matching_files: list[str],
+        num_outputs: int,
+        num_inputs: int,
+        qualify_passthrough: Callable[
+            [FunctionOutputIdentity], FunctionOutputIdentity
+        ],
+        processed_stack: ImagePayload,
+    ) -> _ResolvedOutputSlice:
+        context = self.context
+        input_filename = matching_files[index] if index < len(matching_files) else None
+        output_path_request = FunctionOutputPathRequest(
+            parser=context.require_source_handler().require_parser(),
+            output_dir=self.execution_plan.require_output_dir(),
+            output_payload=img_slice,
+            input_path=input_filename,
+            variable_components=self.execution_plan.require_variable_components(),
+            input_aligned_output=num_outputs == num_inputs,
+            identity_cache=context.runtime_function_output_identity_cache,
+        )
+        try:
+            output_identity = FunctionOutputIdentity.from_request(output_path_request)
+        except ValueError as exc:
+            if input_filename is None:
+                raise ValueError(
+                    f"Function returned {num_outputs} output slices but only "
+                    f"{num_inputs} input files were available, and output slice "
+                    f"{index} does not carry payload component identity."
+                ) from exc
+            raise
+        passthrough_identity = qualify_passthrough(output_identity)
+        output_identity = processed_stack.qualify_output_identity(
+            output_identity, output_context, passthrough_identity
+        )
+        output_path_text = str(output_identity.path_for_request(output_path_request))
+        img_slice = ImagePayload.of(output_context.contextualize_image_payload(img_slice))
+        output_metadata = img_slice.metadata
+        output_component_metadata = output_identity.component_metadata(
+            output_metadata.source_provenance.source_component_metadata,
+        )
+        if output_metadata.source_provenance.source_component_metadata != output_component_metadata:
+            output_metadata = output_metadata.with_source_component_metadata(
+                output_component_metadata
+            )
+            img_slice = output_metadata.attach_to(img_slice)
+        output_record = ProducedOutputSemantics.from_output(
+            self.execution_plan,
+            output_path_text,
+            output_identity,
+            output_context=output_context,
+            image_metadata=output_metadata,
+            main_flow_plane_axis=processed_stack.plane_axis_for_output_context(output_context),
+        )
+        return _ResolvedOutputSlice(
+            payload=img_slice,
+            metadata=output_metadata,
+            path=output_path_text,
+            record=output_record,
+        )
+
+    def _save_outputs(
+        self,
+        processed_stack: ImagePayload,
+        matching_files: list[str],
+    ) -> list[ProducedOutputSemantics]:
+        context = self.context
+        unstack_started_at = time.perf_counter()
+        projected_outputs = self._project_output_slices(processed_stack, matching_files)
+        plan = self.execution_plan
+        output_memory_type = plan.require_output_memory_type()
+        stack_payload = processed_stack.output_stack_copy(
+            projected_outputs,
+            memory_type=output_memory_type,
+            device=plan.output_device,
+        )
+        RuntimeProfileLogger.log(
+            logger,
+            "pattern_validate_unstack",
+            time.perf_counter() - unstack_started_at,
+            step=plan.step_index,
+            step_name=plan.step_name,
+            pattern=self.pattern_repr,
+        )
+        output_contexts = tuple(
+            (
+                context
+                if context is not None
+                else AlignedImageSliceContext.anonymous_main_flow()
+            )
+            for _payload, context in projected_outputs
+        )
+        save_started_at = time.perf_counter()
+
+        output_slices = tuple(payload for payload, _context in projected_outputs)
+        num_outputs = len(output_slices)
+        num_inputs = len(matching_files)
+        passed_through_records = processed_stack.resolve_passed_through_records(
+            self, matching_files, num_outputs
+        )
+        passed_through_qualifiers: tuple[
+            Callable[[FunctionOutputIdentity], FunctionOutputIdentity], ...
+        ] = (
+            (self._keep_output_identity,) * num_outputs
+            if passed_through_records is None
+            else tuple(
+                record.apply_filename_qualifier for record in passed_through_records
+            )
+        )
+
+        if num_outputs < num_inputs:
+            logger.debug(
+                "Function returned %d images from %d inputs - likely "
+                "flattening operation",
+                num_outputs,
+                num_inputs,
+            )
+        elif num_outputs > num_inputs:
+            logger.debug(
+                "Function returned %s output slices from %s positional input "
+                "files; extra slices must carry payload component identity.",
+                num_outputs,
+                num_inputs,
+            )
+
+        output_payloads = []
+        output_payload_metadata = []
+        output_paths_batch = []
+        output_records = []
+
+        overwritten_output_paths: list[str] = []
+        output_directory_exists = context.filemanager.exists(
+            str(self.execution_plan.output_dir),
+            Backend.MEMORY.value,
+        )
+        for i, img_slice in enumerate(output_slices):
+            resolved = self._resolve_output_slice(
+                i, img_slice, output_contexts[i],
+                matching_files=matching_files,
+                num_outputs=num_outputs,
+                num_inputs=num_inputs,
+                qualify_passthrough=passed_through_qualifiers[i],
+                processed_stack=processed_stack,
+            )
+            if output_directory_exists and context.filemanager.exists(
+                resolved.path, Backend.MEMORY.value,
+            ):
+                overwritten_output_paths.append(resolved.path)
+            output_payloads.append(resolved.payload)
+            output_payload_metadata.append(resolved.metadata)
+            output_paths_batch.append(resolved.path)
+            output_records.append(resolved.record)
+
+        FunctionOutputIdentity.validate_output_paths(
+            output_paths_batch,
+            input_paths=matching_files,
+            step_name=self.execution_plan.step_name,
+            pattern_repr=self.pattern_repr,
+            identities=output_records,
+        )
+
+        if overwritten_output_paths:
+            for output_path_text in overwritten_output_paths:
+                context.filemanager.delete(output_path_text, Backend.MEMORY.value)
+            context.runtime_image_stack_cache.discard_paths(
+                tuple(overwritten_output_paths)
+            )
+
+        context.filemanager.ensure_directory(
+            str(self.execution_plan.output_dir),
+            Backend.MEMORY.value,
+        )
+        context.filemanager.save_batch(
+            output_payloads,
+            list[str | Path](output_paths_batch),
+            Backend.MEMORY.value,
+        )
+        if stack_payload is not None:
+            stack_payload = ImagePayload.of(
+                ImagePayloadStackComposition.with_saved_output_context(
+                    stack_payload,
+                    output_payloads,
+                    output_payload_metadata,
+                    single_output_plane_axis=(
+                        processed_stack.plane_axis_for_output_context(output_contexts[0])
+                        if len(output_payloads) == 1
+                        else NoPlaneAxis
+                    ),
+                )
+            )
+            context.runtime_image_stack_cache.store(
+                tuple(output_paths_batch),
+                memory_type=output_memory_type,
+                stack=stack_payload,
+            )
+            RuntimeProfileLogger.log(
+                logger,
+                "runtime_stack_cache_store",
+                0.0,
+                step=self.execution_plan.step_index,
+                step_name=self.execution_plan.step_name,
+                paths=len(output_paths_batch),
+                memory_type=output_memory_type,
+            )
+        RuntimeProfileLogger.log(
+            logger,
+            "pattern_save_outputs",
+            time.perf_counter() - save_started_at,
+            step=plan.step_index,
+            step_name=plan.step_name,
+            pattern=self.pattern_repr,
+        )
+        return output_records
+
+    def _cleanup_collapsed_domains(
+        self,
+        output_records: Sequence[ProducedOutputSemantics],
+        matching_files: list[str],
+        output_paths: Sequence[str],
+    ) -> None:
+        context = self.context
+        num_outputs = len(output_records)
+        num_inputs = len(matching_files)
+
+        if num_outputs >= num_inputs:
+            return
+
+        if self.execution_plan.input_dir == self.execution_plan.output_dir:
+            return
+
+        retained_paths = {Path(path).as_posix() for path in output_paths}
+        retained_paths.update(
+            Path(record.output_path).as_posix()
+            for record in step_output_manifest(
+                context, self.execution_plan
+            ).produced_records()
+        )
+        input_dir = self.execution_plan.require_input_dir()
+        output_dir = self.execution_plan.require_output_dir()
+        for j in range(num_outputs, num_inputs):
+            unused_filename = matching_files[j]
+            unused_relative_path = self._input_relative_path(
+                input_dir,
+                unused_filename,
+            )
+            unused_path = output_dir / unused_relative_path
+            if unused_path.as_posix() in retained_paths:
+                continue
+            if context.filemanager.exists(
+                str(unused_path),
+                Backend.MEMORY.value,
+            ):
+                context.runtime_image_stack_cache.discard_paths((str(unused_path),))
+                context.filemanager.delete(
+                    str(unused_path),
+                    Backend.MEMORY.value,
+                )
+                logger.debug(
+                    "Deleted unused collapsed-domain file after reduced "
+                    "output cardinality: %s",
+                    unused_path,
+                )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ArtifactPatternGroupExecutionRequest(PatternGroupExecutionRequest):
+    """Admit exact canonical producer values into an independent cohort."""
+
+    def load_input_stack(
+        self,
+    ) -> tuple[list[str], ImagePayload]:
+        edges = self.execution_plan.stored_primary_input_edges_for_group(
+            self.compiled_group,
+            self.component_key,
+        )
+        if not edges:
+            raise ValueError("Artifact cohort requires complete stored primary inputs.")
+        payloads: list[ImagePayload] = []
+        matching_files: list[str] = []
+        for edge in edges:
+            artifact_input = self.runtime_artifact_input(edge)
+            records = artifact_input.records(self.context.runtime_value_store)
+            source_payload = (
+                edge.spec.artifact_type.source_image_payload_from_runtime_value(
+                    artifact_input.composed_value(records),
+                )
+            )
+            if source_payload is None:
+                raise ValueError(
+                    f"Artifact cohort source {edge.spec.ref()!r} has no image context."
+                )
+            payloads.append(
+                source_payload.copied(
+                    memory_type=self.execution_plan.input_memory_type,
+                    device=self.execution_plan.input_device,
+                )
+            )
+            matching_files.extend(record.location.path for record in records)
+        main_data_stack = ImagePayloadConsumption.NATURAL.compose_image_payload(
+            self.execution_plan.step_name,
+            tuple(payloads),
+        ).payload
+        return matching_files, main_data_stack
+
+    def loaded_plane_count(
+        self,
+        matching_files: Sequence[str],
+        payload: ImagePayload,
+    ) -> int:
+        """Canonical payloads declare their runtime axis independently of paths."""
+        count = RuntimeSliceProjection.slice_count_from_values((payload,))
+        return 1 if count is None else count
+
+    def loaded_fixed_component_values(
+        self,
+        payload: ImagePayload,
+    ) -> RuntimeFixedComponentValues:
+        """Retain exact producer coordinates admitted by typed discovery."""
+        return self.fixed_component_values
+
+    def passthrough_producer_records(
+        self,
+        matching_files: Sequence[str],
+    ) -> tuple[ProducedOutputSemantics, ...]:
+        """Preserve input transport independently of artifact context admission."""
+        records = step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_records()
+        if records is None:
+            raise ValueError("Artifact input passthrough requires producer lineage.")
+        return records
+
+
+def _process_single_pattern_group(request: PatternGroupExecutionRequest) -> None:
+    """Process one image pattern group through its assigned callable pattern."""
+    request.run()

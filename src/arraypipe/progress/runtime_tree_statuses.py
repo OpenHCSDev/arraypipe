@@ -12,7 +12,7 @@ from arraypipe.progress.projection import (
     QueuedSubjectRuntimeState,
     SubjectRuntimeState,
 )
-from arraypipe.progress.types import ProgressEvent
+from arraypipe.progress.types import ExecutionSubjectIdentityMixin, ProgressEvent
 from metaclass_registry.strategies import (
     AlwaysMatchesContextMixin,
     MostDerivedContextStrategyMixin,
@@ -247,9 +247,7 @@ class FailedStepStatus(ActiveStepStatus):
 
 
 @dataclass(frozen=True)
-class RuntimeTreeExecutionModeContext:
-    execution_id: str
-    subject_id: str
+class RuntimeTreeExecutionModeContext(ExecutionSubjectIdentityMixin):
     events: Sequence[ProgressEvent]
     worker_assignments: Mapping[tuple[str, str], Mapping[str, Sequence[str]]]
 

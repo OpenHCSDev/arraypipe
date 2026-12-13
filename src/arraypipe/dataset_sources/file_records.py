@@ -20,6 +20,7 @@ from arraypipe.dataset_sources.file_inventory import (
 from arraypipe.io.result_file_formats import ResultFileFormat
 from arraypipe.payload.image_file_serialization import ImageFileFormat
 from arraypipe.source.source_projection import SourceProjection
+from arraypipe.source.workspace_path_lookup import VirtualPathFieldsMixin
 
 FILE_NAME_FIELD = "filename"
 """Metadata field of every file record that holds the name a file table shows."""
@@ -49,11 +50,9 @@ class MetadataSourceRefMixin:
 
 
 @dataclass(frozen=True, kw_only=True)
-class DatasetVirtualPathFieldsMixin:
+class DatasetVirtualPathFieldsMixin(VirtualPathFieldsMixin):
     """Shared required virtual and physical source paths for dataset image records."""
 
-    virtual_path: str
-    full_virtual_path: str
     source_path: str
 
 

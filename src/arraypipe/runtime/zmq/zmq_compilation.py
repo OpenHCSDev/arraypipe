@@ -12,10 +12,9 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import ProcessingContext
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.execution_state import ExecutionOutputSummary
-from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.orchestrator.pipeline_compilation import PipelineCompilation
 from arraypipe.orchestrator.compiled_invocation import CompiledBundleInvocation, CompiledInvocation
-from arraypipe.progress.types import set_progress_queue
+from arraypipe.progress.types import ExecutionSubjectIdentityMixin, set_progress_queue
 from arraypipe.runtime.zmq.zmq_execution_signature import ExecutionConfigBundle
 from arraypipe.runtime.zmq.zmq_progress import (
     ZMQCompileProgressHeartbeat,
@@ -80,13 +79,11 @@ class ZMQCompilationResult:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ExecutionIdSubjectIdMixin:
+class ExecutionIdSubjectIdMixin(ExecutionSubjectIdentityMixin):
     """Shared execution_id, subject_id, compilation_signature declarations."""
 
     __slots__ = ()
 
-    execution_id: str
-    subject_id: str
     compilation_signature: str
     debug_replay_signature: str
 

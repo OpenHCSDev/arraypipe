@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from typing import ClassVar, Iterable, Tuple
 
 from arraypipe.progress.types import (
+    AxisStepFieldsMixin,
     CompileProgressStream,
+    ExecutionSubjectIdentityMixin,
     PipelineProgressStream,
     ProgressEvent,
     ProgressStream,
@@ -238,11 +240,9 @@ class FailedSubjectRuntimeState(TerminalSubjectRuntimeState):
         return subject.state_stream.failed_status_label(cls.status_label)
 
 
-@dataclass(frozen=True)
-class AxisRuntimeProjection:
-    axis_id: str
+@dataclass(frozen=True, kw_only=True)
+class AxisRuntimeProjection(AxisStepFieldsMixin):
     percent: float
-    step_name: str
     is_complete: bool
     is_failed: bool
 
@@ -261,10 +261,7 @@ class AxisRuntimeProjection:
 
 
 @dataclass(frozen=True)
-class SubjectRuntimeIdentity:
-    execution_id: str
-    subject_id: str
-
+class SubjectRuntimeIdentity(ExecutionSubjectIdentityMixin):
     @classmethod
     def from_generic_subject(
         cls,

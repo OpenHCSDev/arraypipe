@@ -266,13 +266,31 @@ class AxisErrorProgressPhase(FailureProgressEvent, PipelineStreamProgressPhase):
 # =============================================================================
 
 
+@dataclass(frozen=True)
+class ExecutionSubjectIdentityMixin:
+    """Shared execution and subject identifiers."""
+
+    __slots__ = ()
+
+    execution_id: str
+    subject_id: str
+
+
 @dataclass(frozen=True, kw_only=True)
-class ProgressScopeFields:
+class AxisStepFieldsMixin:
+    """Shared axis and step-name identifiers."""
+
+    __slots__ = ()
+
+    axis_id: str
+    step_name: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProgressScopeFields(AxisStepFieldsMixin):
     """Shared subject, axis, and step identifiers for progress identities and events."""
 
     subject_id: str
-    axis_id: str
-    step_name: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -460,11 +478,8 @@ def emit_event(event: ProgressEvent) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class ProgressExecutionContext:
+class ProgressExecutionContext(ExecutionSubjectIdentityMixin):
     """The execution a progress event belongs to; builds and emits its events."""
-
-    execution_id: str
-    subject_id: str
 
     def event_fields(self) -> dict[str, object]:
         """The event fields this context fixes for every event it emits."""

@@ -475,7 +475,9 @@ class DebugArtifactRef:
 
     def for_candidate_for_artifact_ref_matching_snapshot_ref(self, caller: DebugArtifactRef):
         """Handle candidate presence for DebugArtifactRef.for_artifact_ref_matching_snapshot_ref."""
-        if self.identity is not None and caller.identity == self.identity and (self.storage_ref != caller.storage_ref):
+        if self.identity is None:
+            return None
+        if caller.identity == self.identity and self.storage_ref != caller.storage_ref:
             return self
         return None
 
@@ -876,7 +878,9 @@ class DebugArtifactHydrationContext:
 
     def for_owner_for_destination_ref_hydrate(self, source_ref: DebugArtifactRef, caller: DebugArtifactRef):
         """Handle owner presence for DebugArtifactRef.for_destination_ref_hydrate."""
-        if self.filemanager is not None and self.content_matches(source_ref) and self._hydrate_vfs_artifact(source_ref=source_ref, destination_ref=caller):
+        if self.filemanager is None:
+            return None
+        if self.content_matches(source_ref) and self._hydrate_vfs_artifact(source_ref=source_ref, destination_ref=caller):
             return True
         return None
 

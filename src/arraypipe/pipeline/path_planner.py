@@ -411,29 +411,33 @@ class PathPlannerExecutionGroups:
             )
         return execution_scope
 
+    @staticmethod
+    def _resolve_group_by_axis(
+        group_by: type[GroupingDeclaration],
+    ) -> type[Axis] | None:
+        group_by_component = PathPlannerComponentScopes.component_from_group_by(group_by)
+        if group_by_component is None:
+            return None
+        return AxisFamily.active().require(group_by_component)
+
     def dynamic_execution_scope_for_group_by(
         self,
         step: AbstractStep,
         group_by: type[GroupingDeclaration],
     ) -> ComponentGroupScope:
         """Return a typed runtime-discovered scope for a concrete group axis."""
-        group_by_component = PathPlannerComponentScopes.component_from_group_by(group_by)
-        if group_by_component is None:
+        component = self._resolve_group_by_axis(group_by)
+        if component is None:
             return UngroupedScope()
         source_keys = step.processing_config.input_source.source_component_keys(
             lambda: self.planner.orchestrator.get_component_keys(
-                group_by_component,
+                component,
                 resolved_config=self.planner.session.global_config,
             )
         )
         if source_keys:
-            return ComponentGroupScope.of(
-                source_keys,
-                component=AxisFamily.active().require(group_by_component),
-            )
-        return DynamicGroupScope(
-            AxisFamily.active().require(group_by_component)
-        )
+            return ComponentGroupScope.of(source_keys, component=component)
+        return DynamicGroupScope(component)
 
     def source_binding_scope_for_group_by(
         self,
@@ -443,15 +447,14 @@ class PathPlannerExecutionGroups:
         source_bindings: SourceBindingDeclarationsMixin | None = None,
     ) -> ComponentGroupScope:
         """Derive execution groups declared by source-binding component identity."""
-        group_by_component = PathPlannerComponentScopes.component_from_group_by(group_by)
-        if group_by_component is None:
+        component = self._resolve_group_by_axis(group_by)
+        if component is None:
             return UngroupedScope()
 
         if source_bindings is None:
             source_bindings = step.source_bindings
         if not source_bindings.binding_declarations:
             return UngroupedScope()
-        component = AxisFamily.active().require(group_by_component)
         group_keys = source_binding_group_keys_for_group_by(
             source_bindings,
             group_by,

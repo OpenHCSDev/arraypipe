@@ -115,14 +115,20 @@ class DatasetStreamingService:
         self._report_progress(message)
 
     @staticmethod
+    def _new_source_projection_builder(
+        context: DatasetInspectionContext,
+    ) -> VirtualWorkspaceSourceProjectionBuilder:
+        return VirtualWorkspaceSourceProjectionBuilder(
+            context.handler.metadata_handler.at(context.dataset_path).source_workspace_root()
+        )
+
+    @staticmethod
     def _inventory_source_projection(
         records: tuple[DatasetFileRecord, ...],
         context: DatasetInspectionContext,
     ) -> VirtualWorkspaceSourceProjection | None:
         """Carry inventory-owned physical image identities into viewer loading."""
-        builder = VirtualWorkspaceSourceProjectionBuilder(
-            context.handler.metadata_handler.at(context.dataset_path).source_workspace_root()
-        )
+        builder = DatasetStreamingService._new_source_projection_builder(context)
         projections = {}
         for record in records:
             image_path = record.streamable_image_path
@@ -164,9 +170,7 @@ class DatasetStreamingService:
                 "Image source receipt byte count conflicts with its resource."
             )
         state = ViewerWindowStateResult.from_mapping(json.loads(data))
-        builder = VirtualWorkspaceSourceProjectionBuilder(
-            context.handler.metadata_handler.at(context.dataset_path).source_workspace_root()
-        )
+        builder = self._new_source_projection_builder(context)
         projections = {}
         producers = []
         image_records = tuple(

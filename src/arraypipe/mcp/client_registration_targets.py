@@ -10,8 +10,8 @@ from formbridge.runtime_platform import MacOSRuntimePlatform, WindowsRuntimePlat
 from arraypipe.application import Application
 from arraypipe.mcp.client_config_io import (
     HomeJsonMcpClientRegistrationMixin,
-    _update_codex_toml,
-    _update_json_mcp_servers,
+    JsonMcpClientConfigFormat,
+    TomlMcpClientConfigFormat,
 )
 from arraypipe.mcp.client_registration_models import (
     ClaudeDesktopPlatformSemanticsABC,
@@ -137,7 +137,7 @@ class CodexClientRegistrationTarget(ConfigPathDiagnosticMixin):
         launcher: McpLauncherSpec,
         environment: ClientRegistrationEnvironment,
     ) -> ClientConfigMutation:
-        return _update_codex_toml(cls.config_path(environment), launcher)
+        return TomlMcpClientConfigFormat.update(cls.config_path(environment), launcher)
 
 
 class ClaudeDesktopClientRegistrationTarget(ConfigPathDiagnosticMixin):
@@ -203,7 +203,7 @@ class ClaudeDesktopClientRegistrationTarget(ConfigPathDiagnosticMixin):
                 "Claude Desktop local MCP configuration is supported on "
                 "Windows and macOS."
             )
-        return _update_json_mcp_servers(config_path, launcher)
+        return JsonMcpClientConfigFormat.update(config_path, launcher)
 
 
 class CursorClientRegistrationTarget(HomeJsonMcpClientRegistrationMixin):

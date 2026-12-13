@@ -1014,12 +1014,12 @@ class PipelineCompiler:
                 metadata_writer,
             )
             compiler = PipelineCompiler(session)
-            compiler.declare_zarr_stores()
-            compiler.plan_materialization_flags(request.materialization_planner)
-            compiler._run_post_plan_compile_stages(
-                enable_visualizer_override=request.enable_visualizer_override,
+            compiled_contexts[f"{axis_id}__combo_{combo_idx}"] = (
+                compiler._compile_single_axis_context(
+                    materialization_planner=request.materialization_planner,
+                    enable_visualizer_override=request.enable_visualizer_override,
+                )
             )
-            compiled_contexts[f"{axis_id}__combo_{combo_idx}"] = context.freeze()
         return compiled_contexts
 
     def _compile_single_axis_context(

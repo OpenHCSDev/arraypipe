@@ -116,24 +116,36 @@ class MaterializationInput:
         default_factory=SourcePlaneProjectionContract
     )
 
+    @staticmethod
+    def _project_source_payloads(
+        value: MaterializationValue,
+        options: SourceOptions,
+    ) -> tuple[
+        tuple[MaterializationValue, ...],
+        tuple[MaterializationInputItem, ...],
+        type | None,
+    ]:
+        projected = MaterializationSourceProjection.from_source(options.source).project(
+            value
+        )
+        source_payloads = _materialization_sequence(projected)
+        unprojected_items = tuple(
+            MaterializationInputItem.from_payload(source_payload)
+            for source_payload in source_payloads
+        )
+        return source_payloads, unprojected_items, _materialization_sequence_type(projected)
+
     @classmethod
     def from_value(
         cls,
         value: MaterializationValue,
         options: SourceOptions,
     ) -> MaterializationInput:
-        projected = MaterializationSourceProjection.from_source(options.source).project(
-            value
-        )
-        source_payloads = _materialization_sequence(projected)
-        items = tuple(
-            MaterializationInputItem.from_payload(item)
-            for item in source_payloads
-        )
+        _, items, sequence_type = cls._project_source_payloads(value, options)
         return cls.classified(
             items=items,
             unprojected_items=items,
-            sequence_type=_materialization_sequence_type(projected),
+            sequence_type=sequence_type,
         )
 
     @classmethod
@@ -166,10 +178,9 @@ class MaterializationInput:
         value: MaterializationValue,
         options: SourceOptions,
     ) -> MaterializationInput:
-        projected = MaterializationSourceProjection.from_source(options.source).project(
-            value
+        source_payloads, unprojected_items, sequence_type = cls._project_source_payloads(
+            value, options
         )
-        source_payloads = _materialization_sequence(projected)
         return cls.classified(
             items=tuple(
                 item
@@ -179,11 +190,8 @@ class MaterializationInput:
                     source_description="materialization payload",
                 )
             ),
-            unprojected_items=tuple(
-                MaterializationInputItem.from_payload(source_payload)
-                for source_payload in source_payloads
-            ),
-            sequence_type=_materialization_sequence_type(projected),
+            unprojected_items=unprojected_items,
+            sequence_type=sequence_type,
             source_plane_projection=SourcePlaneProjectionContract.from_payloads(
                 source_payloads
             ),

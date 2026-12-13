@@ -24,6 +24,14 @@ class RuntimeTreeNodeIdentity:
     step_index: int | None = None
     step_name: str | None = None
 
+    @classmethod
+    def for_worker_slot(cls, worker_slot: str) -> RuntimeTreeNodeIdentity:
+        return cls(node_id=worker_slot, worker_slot=worker_slot)
+
+    @classmethod
+    def for_axis(cls, axis_id: str) -> RuntimeTreeNodeIdentity:
+        return cls(node_id=axis_id, axis_id=axis_id)
+
     def for_identity_label_for(self) -> str:
         """Handle identity presence for StepProgressTreeNode.label_for."""
         if self.step_index is None:

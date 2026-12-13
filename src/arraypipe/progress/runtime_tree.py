@@ -11,8 +11,6 @@ from arraypipe.progress.execution_runtime_projection import (
     build_execution_runtime_projection,
 )
 from arraypipe.progress.projection import (
-    CompiledSubjectRuntimeState,
-    CompilingSubjectRuntimeState,
     CompleteSubjectRuntimeState,
     ExecutingSubjectRuntimeState,
     FailedSubjectRuntimeState,
@@ -42,6 +40,7 @@ from arraypipe.progress.types import (
     CompileProgressStream,
     PipelineProgressStream,
     ProgressEvent,
+    ProgressStream,
     StepProgressStream,
 )
 
@@ -323,6 +322,17 @@ class RuntimeTreeProjectionBuilder:
             key=lambda node: node.node_id,
         )
 
+    @staticmethod
+    def _latest_events_by_axis(
+        channels: Mapping[type[ProgressStream], Sequence[ProgressEvent]],
+        stream: type[ProgressStream],
+    ) -> Dict[str, ProgressEvent]:
+        return {
+            event.axis_id: event
+            for event in channels[stream]
+            if event.axis_id
+        }
+
     def _build_worker_children(
         self,
         *,
@@ -339,16 +349,10 @@ class RuntimeTreeProjectionBuilder:
             )
 
         channels = self._partition_events_by_stream(events)
-        pipeline_by_axis: Dict[str, ProgressEvent] = {
-            event.axis_id: event
-            for event in channels[PipelineProgressStream]
-            if event.axis_id
-        }
-        step_by_axis: Dict[str, ProgressEvent] = {
-            event.axis_id: event
-            for event in channels[StepProgressStream]
-            if event.axis_id
-        }
+        pipeline_by_axis = self._latest_events_by_axis(
+            channels, PipelineProgressStream
+        )
+        step_by_axis = self._latest_events_by_axis(channels, StepProgressStream)
 
         worker_nodes: List[RuntimeTreeNode] = []
         execution_started = any(
@@ -378,10 +382,7 @@ class RuntimeTreeProjectionBuilder:
             worker_nodes.append(
                 self.node_factory.make_runtime_node(
                     declaration=WorkerProgressTreeNode,
-                    identity=RuntimeTreeNodeIdentity(
-                        node_id=worker_slot,
-                        worker_slot=worker_slot,
-                    ),
+                    identity=RuntimeTreeNodeIdentity.for_worker_slot(worker_slot),
                     status=worker_status,
                     info="",
                     children=partition_nodes,
@@ -398,11 +399,9 @@ class RuntimeTreeProjectionBuilder:
         known_partition_values: Mapping[tuple[str, str], Sequence[str]],
     ) -> List[RuntimeTreeNode]:
         channels = self._partition_events_by_stream(events)
-        compile_by_axis: Dict[str, ProgressEvent] = {
-            event.axis_id: event
-            for event in channels[CompileProgressStream]
-            if event.axis_id
-        }
+        compile_by_axis = self._latest_events_by_axis(
+            channels, CompileProgressStream
+        )
         known_axis_ids = list(known_partition_values.get((execution_id, subject_id), []))
         axis_ids = known_axis_ids if known_axis_ids else sorted(compile_by_axis.keys())
         extra_axis_ids = [
@@ -413,14 +412,8 @@ class RuntimeTreeProjectionBuilder:
         compilation_nodes: List[RuntimeTreeNode] = []
         for axis_id in axis_ids:
             compile_event = compile_by_axis.get(axis_id)
-            status_context = RuntimeTreeEventStatusContext(
-                event=compile_event,
-                missing_status="⏳ Compiling",
-                active_status="⏳ Compiling",
-                success_status="✅ Compiled",
-                missing_state=CompilingSubjectRuntimeState,
-                active_state=CompilingSubjectRuntimeState,
-                success_state=CompiledSubjectRuntimeState,
+            status_context = RuntimeTreeEventStatusContext.for_compilation(
+                compile_event
             )
             status, percent, runtime_state = RuntimeTreeEventStatusStrategy.for_context(
                 status_context
@@ -429,10 +422,7 @@ class RuntimeTreeProjectionBuilder:
             compilation_nodes.append(
                 self.node_factory.make_runtime_node(
                     declaration=CompilationProgressTreeNode,
-                    identity=RuntimeTreeNodeIdentity(
-                        node_id=axis_id,
-                        axis_id=axis_id,
-                    ),
+                    identity=RuntimeTreeNodeIdentity.for_axis(axis_id),
                     status=status,
                     info="",
                     runtime_state=runtime_state,
@@ -473,15 +463,7 @@ class RuntimeTreeProjectionBuilder:
         step_event: Optional[ProgressEvent],
         step_names: Mapping[int, str],
     ) -> RuntimeTreeNode:
-        status_context = RuntimeTreeEventStatusContext(
-            event=pipeline_event,
-            missing_status="⏳ Queued",
-            active_status=f"⚙️ {pipeline_event.step_name}",
-            success_status="✅ Complete",
-            missing_state=QueuedSubjectRuntimeState,
-            active_state=ExecutingSubjectRuntimeState,
-            success_state=CompleteSubjectRuntimeState,
-        )
+        status_context = RuntimeTreeEventStatusContext.for_partition(pipeline_event)
         status, percent, runtime_state = RuntimeTreeEventStatusStrategy.for_context(
             status_context
         ).status_percent_state(status_context)

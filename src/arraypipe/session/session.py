@@ -15,7 +15,8 @@ import inspect
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
 from typing import ClassVar
@@ -580,6 +581,18 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
 
         self.set_pipeline_source(scope_id, inspect.getsource(self.example_pipeline))
 
+    @contextmanager
+    def _atomic_pipeline_step_mutation(
+        self,
+        scope_id: str,
+        label: str,
+    ) -> Iterator[list[FunctionStep]]:
+        self.require_definition_mutation_allowed(scope_id)
+        steps = self.pipeline_steps(scope_id)
+        with ObjectStateRegistry.atomic(label):
+            yield steps
+        self.pipeline_changed(scope_id)
+
     def add_step(
         self,
         scope_id: str,
@@ -589,15 +602,13 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
     ) -> None:
         """Append a step staged for editing, under the staged step's scope."""
 
-        self.require_definition_mutation_allowed(scope_id)
         label = f"add step {edited_step.name}"
-        with ObjectStateRegistry.atomic(label):
+        with self._atomic_pipeline_step_mutation(scope_id, label) as steps:
             ScopeTokenService.transfer_token(scope_id, staged_step, edited_step)
             PipelineObjectStateBinding.update_dataset_steps(
-                scope_id, [*self.pipeline_steps(scope_id), edited_step]
+                scope_id, [*steps, edited_step]
             )
             ObjectStateRegistry.record_snapshot(label, staged_scope_id)
-        self.pipeline_changed(scope_id)
         self.publish(StatusReported(f"Added new step: {edited_step.name}"))
 
     def replace_step(
@@ -625,15 +636,14 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         index: int,
         new_steps: list[FunctionStep],
     ) -> None:
-        self.require_definition_mutation_allowed(scope_id)
-        steps = self.pipeline_steps(scope_id)
         names = ", ".join(step.name for step in new_steps)
-        with ObjectStateRegistry.atomic(f"paste {len(new_steps)} step(s): {names}"):
+        with self._atomic_pipeline_step_mutation(
+            scope_id, f"paste {len(new_steps)} step(s): {names}"
+        ) as steps:
             for step in new_steps:
                 ScopeTokenService.ensure_token(scope_id, step)
             steps[index:index] = new_steps
             PipelineObjectStateBinding.update_dataset_steps(scope_id, steps)
-        self.pipeline_changed(scope_id)
 
     def delete_steps(self, scope_id: str, step_scope_ids: Iterable[str]) -> None:
         doomed = set(step_scope_ids)
@@ -641,11 +651,12 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         steps = self.pipeline_steps(scope_id)
         kept = [step for step in steps if self.step_scope_id(scope_id, step) not in doomed]
         names = [step.name for step in steps if step not in kept]
-        with ObjectStateRegistry.atomic(f"delete steps {', '.join(names)}"):
+        with self._atomic_pipeline_step_mutation(
+            scope_id, f"delete steps {', '.join(names)}"
+        ):
             for step_scope_id in doomed:
                 ObjectStateRegistry.unregister_scope_and_descendants(step_scope_id)
             PipelineObjectStateBinding.update_dataset_steps(scope_id, kept)
-        self.pipeline_changed(scope_id)
 
     def set_pipeline(self, scope_id: str, steps: list[FunctionStep]) -> None:
         """Replace one dataset's pipeline steps."""

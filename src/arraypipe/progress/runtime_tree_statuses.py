@@ -4,7 +4,12 @@ from dataclasses import dataclass
 from typing import Mapping, Sequence
 
 from arraypipe.progress.projection import (
+    CompiledSubjectRuntimeState,
+    CompilingSubjectRuntimeState,
+    CompleteSubjectRuntimeState,
+    ExecutingSubjectRuntimeState,
     FailedSubjectRuntimeState,
+    QueuedSubjectRuntimeState,
     SubjectRuntimeState,
 )
 from arraypipe.progress.types import ProgressEvent
@@ -24,6 +29,36 @@ class RuntimeTreeEventStatusContext:
     missing_state: type[SubjectRuntimeState]
     active_state: type[SubjectRuntimeState]
     success_state: type[SubjectRuntimeState]
+
+    @classmethod
+    def for_compilation(
+        cls,
+        event: ProgressEvent | None,
+    ) -> RuntimeTreeEventStatusContext:
+        return cls(
+            event=event,
+            missing_status="⏳ Compiling",
+            active_status="⏳ Compiling",
+            success_status="✅ Compiled",
+            missing_state=CompilingSubjectRuntimeState,
+            active_state=CompilingSubjectRuntimeState,
+            success_state=CompiledSubjectRuntimeState,
+        )
+
+    @classmethod
+    def for_partition(
+        cls,
+        event: ProgressEvent,
+    ) -> RuntimeTreeEventStatusContext:
+        return cls(
+            event=event,
+            missing_status="⏳ Queued",
+            active_status=f"⚙️ {event.step_name}",
+            success_status="✅ Complete",
+            missing_state=QueuedSubjectRuntimeState,
+            active_state=ExecutingSubjectRuntimeState,
+            success_state=CompleteSubjectRuntimeState,
+        )
 
     @property
     def missing_event(self) -> bool:

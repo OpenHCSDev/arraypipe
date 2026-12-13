@@ -43,14 +43,14 @@ from arraypipe.authoring.ui_identities import (
 )
 from arraypipe.callable.function_reference import FunctionReference
 from arraypipe.session.code_document import (
-    PlateManagerCodeDocumentAuthority,
-    PlateManagerCodeNamespace,
-    PlateManagerDocumentAssignments,
-    PlateManagerOrchestratorCodePayload,
+    DatasetManagerCodeDocumentAuthority,
+    DatasetManagerCodeNamespace,
+    DatasetManagerDocumentAssignments,
+    DatasetManagerOrchestratorCodePayload,
 )
 from arraypipe.session.session import Session
 
-_ORCHESTRATOR_CODE_DOCUMENT_EXAMPLE = PlateManagerDocumentAssignments(
+_ORCHESTRATOR_CODE_DOCUMENT_EXAMPLE = DatasetManagerDocumentAssignments(
     plate_paths="['/path/to/dataset']",
     global_config="GlobalPipelineConfig(...)",
     per_plate_configs="{'/path/to/dataset': PipelineConfig(...)}",
@@ -62,7 +62,7 @@ ORCHESTRATOR_CODE_DOCUMENT_PAYLOAD_HINT = (
     "Use the dataset-manager orchestrator code document shape: "
     + "; ".join(
         f"{name} = {getattr(_ORCHESTRATOR_CODE_DOCUMENT_EXAMPLE, name)}"
-        for name in PlateManagerDocumentAssignments.names()
+        for name in DatasetManagerDocumentAssignments.names()
     )
     + ". "
     f"Read {DatasetListCodeDocumentIdentity.require_value()} "
@@ -71,13 +71,13 @@ ORCHESTRATOR_CODE_DOCUMENT_PAYLOAD_HINT = (
 
 
 @dataclass(frozen=True, slots=True)
-class CodeDocumentExecutionResult(PlateManagerOrchestratorCodePayload):
+class CodeDocumentExecutionResult(DatasetManagerOrchestratorCodePayload):
     """Parsed and normalized payload from one declarative UI code document."""
 
     @classmethod
     def from_payload(
         cls,
-        payload: PlateManagerOrchestratorCodePayload,
+        payload: DatasetManagerOrchestratorCodePayload,
     ) -> CodeDocumentExecutionResult:
         return cls(
             plate_paths=payload.plate_paths,
@@ -92,8 +92,8 @@ class CodeDocumentExecutionResult(PlateManagerOrchestratorCodePayload):
             return None
         return self.plate_paths[0]
 
-    def apply_namespace(self) -> PlateManagerCodeNamespace:
-        return PlateManagerCodeDocumentAuthority.to_namespace(self)
+    def apply_namespace(self) -> DatasetManagerCodeNamespace:
+        return DatasetManagerCodeDocumentAuthority.to_namespace(self)
 
 
 class UiCodeDocumentSourcePolicy:
@@ -144,7 +144,7 @@ class UiCodeDocumentSourcePolicy:
         visitor = DeclarativeCodeDocumentAstValidator(
             allowed_import_roots=self.resolved_allowed_import_roots(),
             allowed_external_value_types=(
-                PlateManagerCodeDocumentAuthority.declared_external_value_types()
+                DatasetManagerCodeDocumentAuthority.declared_external_value_types()
             ),
             allowed_builtin_references=self.allowed_builtin_references,
             function_catalog=self._function_catalog,
@@ -225,7 +225,7 @@ class UiCodeDocumentExecutionService:
             "<dataset-manager-code>",
             "exec",
         )
-        namespace = PlateManagerCodeNamespace()
+        namespace = DatasetManagerCodeNamespace()
         namespace[projection.namespace_key] = {
             identity: reference.resolve()
             for identity, reference in (
@@ -237,7 +237,7 @@ class UiCodeDocumentExecutionService:
             exec(executable, namespace)
 
         try:
-            payload = PlateManagerCodeDocumentAuthority.from_namespace(namespace)
+            payload = DatasetManagerCodeDocumentAuthority.from_namespace(namespace)
         except UiCodeDocumentValidationError:
             raise
         except Exception as exc:

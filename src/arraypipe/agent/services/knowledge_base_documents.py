@@ -24,6 +24,7 @@ from arraypipe.agent.services.knowledge_document_projection import (
 )
 from python_introspect import JsonObject, JsonValue
 
+from arraypipe.agent.knowledge_layout import KnowledgeLayoutBase
 from arraypipe.application import Application
 
 
@@ -69,12 +70,16 @@ def load_document_specs_from_manifest(
     return specs
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=8)
+def _cached_document_specs_for_layout(
+    layout: KnowledgeLayoutBase,
+) -> tuple[KnowledgeBaseDocumentSpec, ...]:
+    return layout.load_document_specs(load_document_specs_from_manifest)
+
+
 def default_document_specs() -> tuple[KnowledgeBaseDocumentSpec, ...]:
     """Return the source-backed default knowledge-base document specs."""
-    return load_document_specs_from_manifest(
-        Application.active().knowledge_layout.manifest_path()
-    )
+    return _cached_document_specs_for_layout(Application.active().knowledge_layout)
 
 
 def _manifest_document_spec(document: JsonObject) -> KnowledgeBaseDocumentSpec:

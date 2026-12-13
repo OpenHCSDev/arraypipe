@@ -11,7 +11,7 @@ from arraypipe.callable.function_reference import (
     FunctionReference,
     RegistryFunctionReference,
 )
-from arraypipe.session.code_document import PlateManagerDocumentAssignments
+from arraypipe.session.code_document import DatasetManagerDocumentAssignments
 from formbridge.contracts import AgentError
 
 
@@ -93,7 +93,7 @@ class DeclarativeCodeDocumentAstValidator(ast.NodeVisitor):
             self._error("unsafe_assignment", "Only one named assignment is allowed.")
             return
         target = node.targets[0]
-        if target.id in PlateManagerDocumentAssignments.names():
+        if target.id in DatasetManagerDocumentAssignments.names():
             self.visit(node.value)
             return
         if target.id in self._helper_bindings:

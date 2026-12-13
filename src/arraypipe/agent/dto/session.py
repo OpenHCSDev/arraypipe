@@ -216,7 +216,7 @@ class DatasetRowState(DatasetExecutionLifecycleFields, OutputRelation):
         return self.terminal_status is not None
 
     def for_row_overview_sections(self):
-        """Handle row presence for PlateManagerStateSurfaceProvider.overview_sections."""
+        """Handle row presence for DatasetManagerStateSurfaceProvider.overview_sections."""
         if self.queue_position is not None:
             return 1
         return 0

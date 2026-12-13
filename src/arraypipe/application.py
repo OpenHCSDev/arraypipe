@@ -14,7 +14,7 @@ from formbridge.core.log_utils import LogFileInfo
 from packaging.requirements import Requirement
 from zmqruntime.messages import EndpointApplication
 
-from arraypipe.agent.knowledge_layout import KnowledgeLayout
+from arraypipe.agent.knowledge_layout import KnowledgeLayoutBase, NoKnowledgeLayout
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.util.process_declaration import ProcessDeclaration
@@ -100,8 +100,8 @@ class Application(ProcessDeclaration["Application"]):
     agent_profile_module: ClassVar[str | None] = None
     """Module declaring the application's ``AgentProfile``; ``None`` presents the kernel's own."""
 
-    knowledge_layout: ClassVar[KnowledgeLayout | None] = None
-    """Where the application keeps the documents its agents read; ``None`` has none."""
+    knowledge_layout: ClassVar[KnowledgeLayoutBase] = NoKnowledgeLayout()
+    """Where the application keeps the documents its agents read; defaults to empty."""
 
     basic_interface_document_id: ClassVar[str | None] = None
     """Knowledge-base document id opened by manager context-help buttons; ``None`` omits deep links."""

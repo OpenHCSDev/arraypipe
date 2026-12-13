@@ -86,10 +86,9 @@ def _verify_directory_identity(path: Path, expected: os.stat_result) -> None:
 def installed_skill_bundle() -> AgentSkillBundle:
     """Resolve the skill declaration carried by the active application."""
     app = Application.active()
-    if app.knowledge_layout is None:
-        raise ValueError(f"{app.__name__} does not declare knowledge_layout.")
     return AgentSkillBundle.from_manifest(
-        app.knowledge_layout.repo_root() / app.require_agent_plugin_manifest_path()
+        app.knowledge_layout.require_skill_repo_root(app.__name__)
+        / app.require_agent_plugin_manifest_path()
     )
 
 

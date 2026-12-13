@@ -2,15 +2,71 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeVar
 
 from arraypipe.agent.knowledge_manifest_schema import knowledge_source_projections
 
+SpecT = TypeVar("SpecT")
+
+
+class KnowledgeLayoutBase(ABC):
+    """Polymorphic knowledge-document layout owned by an application."""
+
+    @abstractmethod
+    def resolve_repo_root(self, fallback_root: Path) -> Path:
+        """Return the active knowledge root, or ``fallback_root`` when undeclared."""
+
+    @abstractmethod
+    def python_source_root(self, knowledge_root: Path) -> Path:
+        """Resolve Python source references against the owning checkout or install."""
+
+    @abstractmethod
+    def source_paths(self, manifest_path: Path | None = None) -> tuple[Path, ...]:
+        """Return every declared knowledge source path tracked for freshness."""
+
+    @abstractmethod
+    def load_document_specs(
+        self,
+        loader: Callable[[Path], tuple[SpecT, ...]],
+    ) -> tuple[SpecT, ...]:
+        """Load the layout's declared knowledge-base document specs."""
+
+    @abstractmethod
+    def require_skill_repo_root(self, app_name: str) -> Path:
+        """Return the root hosting agent skill bundles, or fail if undeclared."""
+
+
+@dataclass(frozen=True, slots=True)
+class NoKnowledgeLayout(KnowledgeLayoutBase):
+    """Default layout for applications that do not bundle knowledge-base docs."""
+
+    def resolve_repo_root(self, fallback_root: Path) -> Path:
+        return fallback_root
+
+    def python_source_root(self, knowledge_root: Path) -> Path:
+        return knowledge_root.resolve()
+
+    def source_paths(self, manifest_path: Path | None = None) -> tuple[Path, ...]:
+        del manifest_path
+        return ()
+
+    def load_document_specs(
+        self,
+        loader: Callable[[Path], tuple[SpecT, ...]],
+    ) -> tuple[SpecT, ...]:
+        del loader
+        return ()
+
+    def require_skill_repo_root(self, app_name: str) -> Path:
+        raise ValueError(f"{app_name} does not declare knowledge_layout.")
+
 
 @dataclass(frozen=True)
-class KnowledgeLayout:
+class KnowledgeLayout(KnowledgeLayoutBase):
     """An application's knowledge manifest, in its source checkout or installed package.
 
     Documents are read from the checkout when it is present and from the
@@ -28,6 +84,10 @@ class KnowledgeLayout:
         if (self.packaged_root / self.manifest_relative_path).is_file():
             return self.packaged_root
         return self.source_checkout_root
+
+    def resolve_repo_root(self, fallback_root: Path) -> Path:
+        del fallback_root
+        return self.repo_root()
 
     def manifest_path(self) -> Path:
         return self.repo_root() / self.manifest_relative_path
@@ -76,3 +136,13 @@ class KnowledgeLayout:
         except FileNotFoundError:
             return (selected_manifest_path,)
         return tuple(dict.fromkeys(path.resolve() for path in projections.values()))
+
+    def load_document_specs(
+        self,
+        loader: Callable[[Path], tuple[SpecT, ...]],
+    ) -> tuple[SpecT, ...]:
+        return loader(self.manifest_path())
+
+    def require_skill_repo_root(self, app_name: str) -> Path:
+        del app_name
+        return self.repo_root()

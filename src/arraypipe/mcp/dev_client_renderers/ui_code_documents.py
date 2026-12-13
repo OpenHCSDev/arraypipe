@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from arraypipe.mcp.dev_client_render_options import (
     CatalogRenderOptions,
     CodeDocumentRenderOptions,
@@ -22,6 +24,92 @@ from formbridge.bridge.dto import (
 )
 
 
+@dataclass(frozen=True, slots=True)
+class _WidgetTreeNodeOutline:
+    """Outline rendering operations bound to one widget-tree node."""
+
+    node: UiWidgetTreeNode
+
+    def first_with_class(self, class_name: str) -> UiWidgetTreeNode | None:
+        if self.node.class_name == class_name:
+            return self.node
+        return next(
+            (
+                match
+                for child in self.node.children
+                if (match := _WidgetTreeNodeOutline(child).first_with_class(class_name))
+                is not None
+            ),
+            None,
+        )
+
+    def lines(
+        self,
+        prefix: str,
+        options: WidgetTreeRenderOptions,
+        actions: dict[str, UiWidgetActionSummary],
+    ) -> list[str]:
+        rendered = [f"{prefix}{self.label(actions)}"]
+        for child in self.node.children:
+            child_outline = _WidgetTreeNodeOutline(child)
+            if not child_outline.is_hidden_technical(options):
+                rendered.extend(child_outline.lines(f"{prefix}  ", options, actions))
+        return rendered
+
+    def is_hidden_technical(self, options: WidgetTreeRenderOptions) -> bool:
+        if options.include_technical_widgets:
+            return False
+        return (
+            self.node.class_name in WidgetTreeOutlineRenderer.TECHNICAL_WIDGET_CLASSES
+            or not self.node.visible
+            or self.node.object_name.startswith(
+                WidgetTreeOutlineRenderer.TECHNICAL_OBJECT_NAME_PREFIX
+            )
+        )
+
+    def label(self, actions: dict[str, UiWidgetActionSummary]) -> str:
+        node = self.node
+        parts = [part for part in (node.class_name,) if part]
+        if node.object_name:
+            parts.append(f"#{node.object_name}")
+        addressable = node.actionable or (
+            node.visible and any(node.action_kinds)
+        )
+        path_id = node.path_id if addressable else ""
+        action = actions[path_id] if path_id in actions else None
+        semantic_parts = (
+            []
+            if action is None
+            else WidgetTreeOutlineRenderer._semantic_parts(action)
+        )
+        if not semantic_parts:
+            label = next((text for text in (node.text, node.title) if text), None)
+            if label:
+                parts.append(f'"{WidgetTreeOutlineRenderer._compact_text(label)}"')
+            if node.current_text:
+                parts.append(
+                    f'current="{WidgetTreeOutlineRenderer._compact_text(node.current_text)}"'
+                )
+        if path_id:
+            parts.append(f"path={path_id}")
+            parts.extend(semantic_parts)
+            parts.extend(self.interaction_state_parts())
+        return " ".join(parts)
+
+    def interaction_state_parts(self) -> list[str]:
+        node = self.node
+        if node.actionable:
+            return []
+        parts: list[str] = []
+        if not node.visible:
+            parts.append("hidden")
+        if not node.enabled:
+            parts.append("disabled")
+        elif not node.clickable:
+            parts.append("not-clickable")
+        return parts
+
+
 class WidgetTreeOutlineRenderer(McpDevOutputRenderer):
     """Human-readable outline of a widget tree."""
 
@@ -41,7 +129,9 @@ class WidgetTreeOutlineRenderer(McpDevOutputRenderer):
         if root is None:
             lines.append("Tree: <not returned; use --include-tree or outline mode>")
         else:
-            root, missing_notice = options.resolve_outline_root(root, cls)
+            root, missing_notice = options.resolve_outline_root(
+                _WidgetTreeNodeOutline(root)
+            )
             if missing_notice is not None:
                 lines.append(missing_notice)
                 return "\n".join(lines)
@@ -49,27 +139,12 @@ class WidgetTreeOutlineRenderer(McpDevOutputRenderer):
                 lines.append("")
             lines.append("Tree:")
             actions = {action.path_id: action for action in payload.actionable_widgets}
-            lines.extend(cls._node_lines(root, "  ", options, actions))
+            lines.extend(_WidgetTreeNodeOutline(root).lines("  ", options, actions))
         if payload.tree_truncated:
             lines.extend(("", "Tree truncated by max depth/node limits."))
         if payload.actionable_widgets_truncated:
             lines.append("Actionable widget list truncated by max node limits.")
         return "\n".join(lines)
-
-    @classmethod
-    def _first_node_with_class(
-        cls, node: UiWidgetTreeNode, class_name: str
-    ) -> UiWidgetTreeNode | None:
-        if node.class_name == class_name:
-            return node
-        return next(
-            (
-                match
-                for child in node.children
-                if (match := cls._first_node_with_class(child, class_name)) is not None
-            ),
-            None,
-        )
 
     @classmethod
     def _summary_lines(cls, summary: UiWindowSummary) -> list[str]:
@@ -84,70 +159,6 @@ class WidgetTreeOutlineRenderer(McpDevOutputRenderer):
         if summary.error_dialog:
             status_parts.append("error_dialog")
         return [f"Window: {summary.title}", "Status: " + " ".join(status_parts)]
-
-    @classmethod
-    def _node_lines(
-        cls,
-        node: UiWidgetTreeNode,
-        prefix: str,
-        options: WidgetTreeRenderOptions,
-        actions: dict[str, UiWidgetActionSummary],
-    ) -> list[str]:
-        lines = [f"{prefix}{cls._node_label(node, actions)}"]
-        for child in node.children:
-            if not cls._is_hidden_technical_node(child, options):
-                lines.extend(cls._node_lines(child, f"{prefix}  ", options, actions))
-        return lines
-
-    @classmethod
-    def _is_hidden_technical_node(
-        cls, node: UiWidgetTreeNode, options: WidgetTreeRenderOptions
-    ) -> bool:
-        if options.include_technical_widgets:
-            return False
-        return (
-            node.class_name in cls.TECHNICAL_WIDGET_CLASSES
-            or not node.visible
-            or node.object_name.startswith(cls.TECHNICAL_OBJECT_NAME_PREFIX)
-        )
-
-    @classmethod
-    def _node_label(
-        cls, node: UiWidgetTreeNode, actions: dict[str, UiWidgetActionSummary]
-    ) -> str:
-        parts = [part for part in (node.class_name,) if part]
-        if node.object_name:
-            parts.append(f"#{node.object_name}")
-        addressable = node.actionable or (
-            node.visible and any(node.action_kinds)
-        )
-        path_id = node.path_id if addressable else ""
-        action = actions[path_id] if path_id in actions else None
-        semantic_parts = [] if action is None else cls._semantic_parts(action)
-        if not semantic_parts:
-            label = next((text for text in (node.text, node.title) if text), None)
-            if label:
-                parts.append(f'"{cls._compact_text(label)}"')
-            if node.current_text:
-                parts.append(f'current="{cls._compact_text(node.current_text)}"')
-        if path_id:
-            parts.append(f"path={path_id}")
-            parts.extend(semantic_parts)
-            parts.extend(cls._interaction_state_parts(node))
-        return " ".join(parts)
-
-    @staticmethod
-    def _interaction_state_parts(node: UiWidgetTreeNode) -> list[str]:
-        if node.actionable:
-            return []
-        parts: list[str] = []
-        if not node.visible:
-            parts.append("hidden")
-        if not node.enabled:
-            parts.append("disabled")
-        elif not node.clickable:
-            parts.append("not-clickable")
-        return parts
 
     @classmethod
     def _semantic_parts(cls, action: UiWidgetActionSummary) -> list[str]:

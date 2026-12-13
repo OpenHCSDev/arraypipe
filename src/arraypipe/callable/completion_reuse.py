@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import ClassVar
+from typing import Any, ClassVar
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,11 +45,12 @@ class CompletionIdentity:
         hasher.update(inspect.getsource(declared).encode())
         # A closure's behaviour includes what it captured (a class-declared stage's step
         # captures its stage class), so the captured values join the identity.
+        arg_digest = ArgumentDigest(hasher)
         for name, value in sorted(inspect.getclosurevars(declared).nonlocals.items()):
             hasher.update(name.encode())
-            ArgumentDigest.update(hasher, value)
+            arg_digest.update(value)
         for name in sorted(self.arguments):
-            ArgumentDigest.update_declarations(hasher, self.arguments[name])
+            arg_digest.update_declarations(self.arguments[name])
         return hasher.hexdigest()
 
     def data_digest(self) -> str:
@@ -60,9 +61,10 @@ class CompletionIdentity:
 
     def _update_data(self, hasher) -> None:
         hasher.update(self.declaration.encode())
+        arg_digest = ArgumentDigest(hasher)
         for name in sorted(self.arguments):
             hasher.update(name.encode())
-            ArgumentDigest.update_value(hasher, self.arguments[name])
+            arg_digest.update_value(self.arguments[name])
         for parameter in sorted(self.inputs):
             hasher.update(parameter.encode())
             for axis_id in sorted(self.inputs[parameter]):
@@ -84,6 +86,7 @@ class IdentityNeutralField:
     metadata: ClassVar[Mapping[str, bool]] = MappingProxyType({key: True})
 
 
+@dataclass(frozen=True, slots=True)
 class ArgumentDigest:
     """Digest of one argument: its pickled value and the declarations that give it behaviour.
 
@@ -95,23 +98,22 @@ class ArgumentDigest:
     :class:`IdentityNeutralField`.
     """
 
-    @staticmethod
-    def update(hasher, argument: object) -> None:
-        ArgumentDigest.update_value(hasher, argument)
-        ArgumentDigest.update_declarations(hasher, argument)
+    hasher: Any
 
-    @staticmethod
-    def update_value(hasher, argument: object) -> None:
-        hasher.update(pickle.dumps(ArgumentDigest._identity_value(argument)))
+    def update(self, argument: object) -> None:
+        self.update_value(argument)
+        self.update_declarations(argument)
 
-    @staticmethod
-    def update_declarations(hasher, argument: object) -> None:
+    def update_value(self, argument: object) -> None:
+        self.hasher.update(pickle.dumps(self._identity_value(argument)))
+
+    def update_declarations(self, argument: object) -> None:
         declaration = argument if isinstance(argument, type) else type(argument)
         for klass in declaration.__mro__:
-            source = ArgumentDigest._declaration_source(klass)
+            source = self._declaration_source(klass)
             if source is not None:
-                hasher.update(f"{klass.__module__}.{klass.__qualname__}".encode())
-                hasher.update(source.encode())
+                self.hasher.update(f"{klass.__module__}.{klass.__qualname__}".encode())
+                self.hasher.update(source.encode())
 
     @staticmethod
     def _identity_value(argument: object) -> object:

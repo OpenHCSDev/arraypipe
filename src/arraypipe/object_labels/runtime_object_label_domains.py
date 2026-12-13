@@ -101,44 +101,18 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
         """Resolve the runtime row projection represented by label semantics."""
 
     @abstractmethod
-    def measurement_axis_values(
+    def projected_for(
         self,
         projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[int, ...]:
-        """Return exact measurement-row axis values represented by labels."""
+    ) -> ProjectedObjectLabelDomainScope:
+        """Bind measurement-axis and plane projection operations to one projection."""
 
-    def required_measurement_axis_values(
+    def for_projector(
         self,
-        projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[int, ...]:
-        """Return row-axis values required by nonempty declared label planes."""
-
-        axis_values = self.measurement_axis_values(projection)
-        plane_domains = self.plane_domains(
-            domain=self.labels.object_label_domain(),
-        )
-        if len(axis_values) != len(plane_domains):
-            raise ValueError(
-                "Object-label measurement axis and declared plane domains have "
-                f"different cardinalities: {len(axis_values)} != "
-                f"{len(plane_domains)}."
-            )
-        return tuple(
-            axis_value
-            for axis_value, object_ids in zip(
-                axis_values,
-                plane_domains,
-                strict=True,
-            )
-            if object_ids
-        )
-
-    @abstractmethod
-    def measurement_planes(
-        self,
-        projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[ObjectLabelValue, ...]:
-        """Return label values in the same order as measurement axis values."""
+        projector: RuntimePlaneAxisProjector,
+    ) -> ProjectedObjectLabelDomainScope:
+        """Resolve and bind the runtime row projection represented by label semantics."""
+        return self.projected_for(self.measurement_projection(projector))
 
     @abstractmethod
     def declared_measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
@@ -568,27 +542,11 @@ class PayloadLabelScope(ObjectLabelDomainScope):
         )
         return projection.require_single_plane_for_payload_measurement()
 
-    def measurement_axis_values(
+    def projected_for(
         self,
         projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[int, ...]:
-        return projection.measurement_axis_values_for_payload()
-
-    def required_measurement_axis_values(
-        self,
-        projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[int, ...]:
-        """Payload-scoped measurements need no per-plane row coordinate."""
-
-        del projection
-        return ()
-
-    def measurement_planes(
-        self,
-        projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[ObjectLabelValue, ...]:
-        del projection
-        return (self.labels,)
+    ) -> ProjectedPayloadLabelScope:
+        return ProjectedPayloadLabelScope(scope=self, projection=projection)
 
     def declared_measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
         return (self.labels,)
@@ -741,26 +699,14 @@ class PlaneLabelScope(ObjectLabelDomainScope):
             self.labels.source_aliases,
         )
 
-    def measurement_axis_values(
+    def projected_for(
         self,
         projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[int, ...]:
-        return projection.selected_planes()
-
-    def measurement_planes(
-        self,
-        projection: RuntimePlaneAxisValueProjection,
-    ) -> tuple[ObjectLabelValue, ...]:
-        scope_cls = type(self)
-        if scope_cls._project_plane_fn is None:
-            raise RuntimeError("PlaneLabelScope plane operations not registered.")
-        return projection.measurement_planes_for_labels(
-            self.labels,
-            scope_cls._project_plane_fn,
-        )
+    ) -> ProjectedPlaneLabelScope:
+        return ProjectedPlaneLabelScope(scope=self, projection=projection)
 
     def declared_measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
-        return self.measurement_planes(self.value_projection())
+        return self.projected_for(self.value_projection()).measurement_planes()
 
     def measurement_reference_source_provenance(self) -> SourceImageProvenance:
         """Preserve the projectable source planes declared by plane scope."""
@@ -1101,6 +1047,77 @@ class DenseObjectLabelExtentDomainDeclaration(ObjectLabelDomainDeclaration):
             declared_object_count=ObjectLabelIdDomainStrategy.for_value(
                 labels
             ).max_present_id()
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectedObjectLabelDomainScope(ABC):
+    """Measurement-axis and plane queries bound to one label scope and projection."""
+
+    scope: ObjectLabelDomainScope
+    projection: RuntimePlaneAxisValueProjection
+
+    @abstractmethod
+    def measurement_axis_values(self) -> tuple[int, ...]:
+        """Return exact measurement-row axis values represented by labels."""
+
+    def required_measurement_axis_values(self) -> tuple[int, ...]:
+        """Return row-axis values required by nonempty declared label planes."""
+
+        axis_values = self.measurement_axis_values()
+        plane_domains = self.scope.plane_domains(
+            domain=self.scope.labels.object_label_domain(),
+        )
+        if len(axis_values) != len(plane_domains):
+            raise ValueError(
+                "Object-label measurement axis and declared plane domains have "
+                f"different cardinalities: {len(axis_values)} != "
+                f"{len(plane_domains)}."
+            )
+        return tuple(
+            axis_value
+            for axis_value, object_ids in zip(
+                axis_values,
+                plane_domains,
+                strict=True,
+            )
+            if object_ids
+        )
+
+    @abstractmethod
+    def measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
+        """Return label values in the same order as measurement axis values."""
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectedPayloadLabelScope(ProjectedObjectLabelDomainScope):
+    """Payload-scoped label projection operations."""
+
+    def measurement_axis_values(self) -> tuple[int, ...]:
+        return self.projection.measurement_axis_values_for_payload()
+
+    def required_measurement_axis_values(self) -> tuple[int, ...]:
+        """Payload-scoped measurements need no per-plane row coordinate."""
+        return ()
+
+    def measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
+        return (self.scope.labels,)
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectedPlaneLabelScope(ProjectedObjectLabelDomainScope):
+    """Plane-scoped label projection operations."""
+
+    def measurement_axis_values(self) -> tuple[int, ...]:
+        return self.projection.selected_planes()
+
+    def measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
+        scope_cls = type(self.scope)
+        if scope_cls._project_plane_fn is None:
+            raise RuntimeError("PlaneLabelScope plane operations not registered.")
+        return self.projection.measurement_planes_for_labels(
+            self.scope.labels,
+            scope_cls._project_plane_fn,
         )
 
 

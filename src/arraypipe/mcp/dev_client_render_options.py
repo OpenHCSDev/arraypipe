@@ -21,9 +21,9 @@ _OutlineNodeT = TypeVar("_OutlineNodeT")
 
 
 class _OutlineRootFinder(Protocol[_OutlineNodeT]):
-    def _first_node_with_class(
-        self, root: _OutlineNodeT, class_name: str
-    ) -> _OutlineNodeT | None: ...
+    node: _OutlineNodeT
+
+    def first_with_class(self, class_name: str) -> _OutlineNodeT | None: ...
 
 
 class WidgetTreeOutputFormat(KeyedAutoRegistry, registry_key="name"):
@@ -260,13 +260,12 @@ class WidgetTreeRenderOptions(McpDevOutputRenderOptions):
 
     def resolve_outline_root(
         self,
-        root: _OutlineNodeT,
-        renderer: _OutlineRootFinder[_OutlineNodeT],
+        root_outline: _OutlineRootFinder[_OutlineNodeT],
     ) -> tuple[_OutlineNodeT | None, str | None]:
         """Select the requested outline root node, or return a missing-class notice."""
         if self.outline_root_class is None:
-            return root, None
-        matched = renderer._first_node_with_class(root, self.outline_root_class)
+            return root_outline.node, None
+        matched = root_outline.first_with_class(self.outline_root_class)
         if matched is None:
             return None, f'Tree: <no node with class "{self.outline_root_class}">'
         return matched, None

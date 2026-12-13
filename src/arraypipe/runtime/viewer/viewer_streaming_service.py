@@ -461,7 +461,8 @@ class StreamingService:
                 logger.warning(f"No ROIs found in {file_path.name}")
                 continue
 
-            metadata = ROIArchiveSourceMetadata.decode(rois)
+            roi_archive = ROIArchiveSourceMetadata(rois)
+            metadata = roi_archive.decode()
             if request.require_source_metadata and (
                 metadata is None
                 or not metadata.source_provenance.represented_source_identities
@@ -472,7 +473,7 @@ class StreamingService:
                 )
             archive_metadata.append(metadata)
             if metadata is not None:
-                geometric_domain = ROIArchiveSourceMetadata.source_component_domain(rois, metadata)
+                geometric_domain = roi_archive.source_component_domain(metadata)
                 if geometric_domain is not None:
                     geometric_domains[filename] = geometric_domain
             data_list.append(rois)
@@ -575,8 +576,8 @@ class StreamingService:
         ]
         component_order = message_authority.layout.component_order
         item_fields_by_archive = tuple(
-            ROIArchiveSourceMetadata.stream_item_fields(
-                rois, metadata,
+            ROIArchiveSourceMetadata(rois).stream_item_fields(
+                metadata,
                 StreamImagePayloadMetadataProjector.item_fields(metadata, component_order),
             )
             for rois, metadata in zip(data_list, payload_metadata, strict=True)

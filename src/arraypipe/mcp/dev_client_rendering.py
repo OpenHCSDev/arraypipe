@@ -11,9 +11,9 @@ from __future__ import annotations
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import fields, is_dataclass, replace
+from dataclasses import dataclass, fields, is_dataclass, replace
 from enum import Enum
-from typing import ClassVar, Generic, TypeAlias, TypeVar, cast
+from typing import Any, ClassVar, Generic, TypeAlias, TypeVar, cast
 
 from arraypipe.agent.capabilities import get_agent_capability
 from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
@@ -279,29 +279,27 @@ def diagnostic_lines(errors) -> tuple[str, ...]:
     return tuple(lines)
 
 
+@dataclass(frozen=True, slots=True)
 class ToolListRenderer:
-    """Compact renderer for the MCP ``tools/list`` response."""
+    """Compact renderer for one MCP ``tools/list`` response."""
 
-    @classmethod
+    response: Any
+
     def selected_tools(
-        cls,
-        response,
+        self,
         *,
         contains: str | None,
         limit: int,
     ):
         return CatalogRenderOptions(contains=contains, limit=limit).select(
-            response.tools,
+            self.response.tools,
             lambda tool: f"{tool.name} {tool.description or ''}",
         )
 
-    @classmethod
-    def project_response(cls, response, *, contains: str | None, limit: int):
+    def project_response(self, *, contains: str | None, limit: int):
         """The JSON view keeps full metadata for the selected tools only."""
-        matched, visible = cls.selected_tools(
-            response, contains=contains, limit=limit
-        )
-        projected = to_jsonable(replace(response, tools=visible))
+        matched, visible = self.selected_tools(contains=contains, limit=limit)
+        projected = to_jsonable(replace(self.response, tools=visible))
         if not isinstance(projected, dict):
             raise TypeError(
                 f"Expected serialized tool list response mapping; received {type(projected).__name__}."
@@ -316,22 +314,18 @@ class ToolListRenderer:
         )
         return projected
 
-    @classmethod
     def render(
-        cls,
-        response,
+        self,
         *,
         contains: str | None = None,
         limit: int = 80,
         grouped: bool = True,
     ) -> str:
-        if response.errors:
-            return "\n".join(("Tools: failed", *diagnostic_lines(response.errors)))
-        tools, visible_tools = cls.selected_tools(
-            response, contains=contains, limit=limit
-        )
+        if self.response.errors:
+            return "\n".join(("Tools: failed", *diagnostic_lines(self.response.errors)))
+        tools, visible_tools = self.selected_tools(contains=contains, limit=limit)
         lines = [
-            f"Tools: matched={len(tools)} total={response.tool_count} "
+            f"Tools: matched={len(tools)} total={self.response.tool_count} "
             f"shown={len(visible_tools)}"
         ]
         if contains:
@@ -339,9 +333,9 @@ class ToolListRenderer:
         if visible_tools:
             lines.append("Tool names:")
             lines.extend(
-                cls._grouped_tool_lines(visible_tools)
+                self._grouped_tool_lines(visible_tools)
                 if grouped
-                else cls._tool_lines(visible_tools)
+                else self._tool_lines(visible_tools)
             )
         if len(visible_tools) < len(tools):
             lines.append(f"...<truncated {len(tools) - len(visible_tools)} tools>")

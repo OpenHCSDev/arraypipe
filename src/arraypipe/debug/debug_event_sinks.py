@@ -29,6 +29,7 @@ from arraypipe.debug.debug_types import (
 from arraypipe.progress.types import (
     PatternGroupProgressPhase,
     ProgressContextPayload,
+    ProgressEvent,
     ProgressExecutionContext,
 )
 
@@ -245,12 +246,18 @@ class ProgressDebugEventSink(InvocationStrategyDebugEventSink):
         )
         self.pause_controller = pause_controller
 
-    def record(self, event: DebugEvent) -> None:
+    def _emit_progress_event(
+        self,
+        event: DebugEvent,
+        *,
+        snapshot_id: str | None = None,
+    ) -> None:
         self.emit_progress(
             DebugProgressEventRequest(
                 debug_session_id=self.debug_session_id,
                 debug_event=event,
                 progress_context=self.progress_context,
+                snapshot_id=snapshot_id,
                 snapshot_store_ref=self.snapshot_store_ref,
                 snapshot_store_backend=self.snapshot_store_backend,
             ).to_progress_event()
@@ -258,10 +265,11 @@ class ProgressDebugEventSink(InvocationStrategyDebugEventSink):
         if self.pause_controller is not None:
             self.pause_controller.wait_at_boundary(event)
 
+    def record(self, event: DebugEvent) -> None:
+        self._emit_progress_event(event)
 
-class LocalSnapshotProgressDebugEventSink(
-    InvocationStrategyDebugEventSink,
-):
+
+class LocalSnapshotProgressDebugEventSink(ProgressDebugEventSink):
     """Debug sink that writes local snapshots and emits lightweight progress."""
 
     sink_kind = "local_snapshot_progress"
@@ -282,32 +290,21 @@ class LocalSnapshotProgressDebugEventSink(
             raise ValueError(
                 "snapshot_store.debug_session_id must match debug_session_id."
             )
-        self.debug_session_id = debug_session_id
-        self.progress_context = progress_context
-        self.emit_progress = emit_progress
-        self.snapshot_store = snapshot_store
-        self.snapshot_store_ref = snapshot_store_ref
-        self.snapshot_store_backend = snapshot_store_backend
-        self.invocation_strategy = (
-            invocation_strategy or NeverStopDebugInvocationExecutionStrategy()
+        super().__init__(
+            debug_session_id=debug_session_id,
+            progress_context=progress_context,
+            emit_progress=emit_progress,
+            snapshot_store_ref=snapshot_store_ref,
+            snapshot_store_backend=snapshot_store_backend,
+            invocation_strategy=invocation_strategy,
+            pause_controller=pause_controller,
         )
-        self.pause_controller = pause_controller
+        self.snapshot_store = snapshot_store
 
     def record(self, event: DebugEvent) -> None:
         snapshot_id = str(uuid4())
         self.snapshot_store.write_snapshot(event.to_snapshot(snapshot_id=snapshot_id))
-        self.emit_progress(
-            DebugProgressEventRequest(
-                debug_session_id=self.debug_session_id,
-                debug_event=event,
-                progress_context=self.progress_context,
-                snapshot_id=snapshot_id,
-                snapshot_store_ref=self.snapshot_store_ref,
-                snapshot_store_backend=self.snapshot_store_backend,
-            ).to_progress_event()
-        )
-        if self.pause_controller is not None:
-            self.pause_controller.wait_at_boundary(event)
+        self._emit_progress_event(event, snapshot_id=snapshot_id)
 
 
 NO_OP_DEBUG_EVENT_SINK = NoOpDebugEventSink()

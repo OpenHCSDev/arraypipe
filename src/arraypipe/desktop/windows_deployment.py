@@ -7,6 +7,7 @@ import json
 import os
 import struct
 import subprocess
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from importlib.resources import files
 from pathlib import Path, PureWindowsPath
@@ -343,6 +344,35 @@ class WindowsDesktopDeployment(DesktopDeployment):
             return tuple(str(target) for _candidate, target in pairs)
         return ()
 
+    def _run_temporary_powershell_script(
+        self,
+        *,
+        powershell_executable: Path,
+        anchor_path: Path,
+        tag: str,
+        script: str,
+        script_args: Sequence[str],
+    ) -> None:
+        script_path = anchor_path.with_name(
+            f".{anchor_path.stem}.{tag}-{uuid4().hex}.ps1"
+        )
+        script_path.write_text(script, encoding="utf-8")
+        try:
+            self._run_powershell(
+                powershell_executable,
+                [
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(script_path),
+                    *script_args,
+                ],
+            )
+        finally:
+            script_path.unlink(missing_ok=True)
+
     def _compile_native_launcher(
         self,
         *,
@@ -354,12 +384,13 @@ class WindowsDesktopDeployment(DesktopDeployment):
         source_path = output_path.with_name(
             f".{output_path.stem}.source-{uuid4().hex}.cs"
         )
-        script_path = output_path.with_name(
-            f".{output_path.stem}.compile-{uuid4().hex}.ps1"
-        )
         source_path.write_text(source, encoding="utf-8")
-        script_path.write_text(
-            """param(
+        try:
+            self._run_temporary_powershell_script(
+                powershell_executable=powershell_executable,
+                anchor_path=output_path,
+                tag="compile",
+                script="""param(
     [Parameter(Mandatory = $true)][string]$SourcePath,
     [Parameter(Mandatory = $true)][string]$IconPath,
     [Parameter(Mandatory = $true)][string]$OutputPath
@@ -378,25 +409,14 @@ foreach ($reference in $references) {
 }
 Add-Type -Path $SourcePath -CompilerParameters $compilerParameters
 """,
-            encoding="utf-8",
-        )
-        try:
-            self._run_powershell(
-                powershell_executable,
-                [
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script_path),
+                script_args=(
                     "-SourcePath",
                     str(source_path),
                     "-IconPath",
                     str(icon_path),
                     "-OutputPath",
                     str(output_path),
-                ],
+                ),
             )
             if self._pe_subsystem(output_path) != _WINDOWS_GUI_PE_SUBSYSTEM:
                 raise DesktopDeploymentError(
@@ -408,7 +428,6 @@ Add-Type -Path $SourcePath -CompilerParameters $compilerParameters
             raise
         finally:
             source_path.unlink(missing_ok=True)
-            script_path.unlink(missing_ok=True)
 
     @staticmethod
     def _run_powershell(
@@ -462,11 +481,11 @@ Add-Type -Path $SourcePath -CompilerParameters $compilerParameters
         icon_path: Path,
         product_name: str,
     ) -> None:
-        script_path = shortcut_path.with_name(
-            f".{shortcut_path.stem}.create-{uuid4().hex}.ps1"
-        )
-        script_path.write_text(
-            """param(
+        self._run_temporary_powershell_script(
+            powershell_executable=powershell_executable,
+            anchor_path=shortcut_path,
+            tag="create",
+            script="""param(
     [Parameter(Mandatory = $true)][string]$ShortcutPath,
     [Parameter(Mandatory = $true)][string]$TargetPath,
     [Parameter(Mandatory = $true)][string]$WorkingDirectory,
@@ -496,32 +515,19 @@ finally {
     [Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) | Out-Null
 }
 """,
-            encoding="utf-8",
+            script_args=(
+                "-ShortcutPath",
+                str(shortcut_path),
+                "-TargetPath",
+                str(target_path),
+                "-WorkingDirectory",
+                str(working_directory),
+                "-IconPath",
+                str(icon_path),
+                "-ProductName",
+                product_name,
+            ),
         )
-        try:
-            self._run_powershell(
-                powershell_executable,
-                [
-                    "-NoProfile",
-                    "-NonInteractive",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script_path),
-                    "-ShortcutPath",
-                    str(shortcut_path),
-                    "-TargetPath",
-                    str(target_path),
-                    "-WorkingDirectory",
-                    str(working_directory),
-                    "-IconPath",
-                    str(icon_path),
-                    "-ProductName",
-                    product_name,
-                ],
-            )
-        finally:
-            script_path.unlink(missing_ok=True)
 
     def _refresh_platform(
         self,

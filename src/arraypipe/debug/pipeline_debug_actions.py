@@ -90,6 +90,31 @@ class DebugActionDisabledReason(AgentError):
             hint=f"Run or step the compiled pipeline in debug mode before invoking {label!r}.",
         )
 
+    @classmethod
+    def for_pending_execution(cls) -> DebugActionDisabledReason:
+        return cls(
+            code="debug_execution_pending",
+            message=(
+                "A debug execution is queued or running, but no paused debug "
+                "session is available yet."
+            ),
+            hint=(
+                "Poll pipeline_debug_toolbar.session and datasets.state; use "
+                "Stop debug session if the queued execution is stuck."
+            ),
+        )
+
+    @classmethod
+    def for_missing_pause_boundary(cls) -> DebugActionDisabledReason:
+        return cls(
+            code="debug_pause_boundary_required",
+            message="Run to Pause requires at least one debug-pause step.",
+            hint=(
+                "Enable debug_pause on a pipeline step before invoking "
+                "Run to Pause."
+            ),
+        )
+
 
 class DebugToolbarPlacement(KeyedAutoRegistry, registry_key="name"):
     """Where the debug toolbar shows an action; ``name`` is its UI-bridge spelling."""
@@ -281,7 +306,7 @@ class PipelineDebugActionDeclarationBase(
     @classmethod
     def answer_enabled_during_pending_execution(cls) -> DebugActionDisabledReason | None:
         """Answer enabled_during_pending_execution branch on arraypipe.debug.pipeline_debug_actions.PipelineDebugActionDeclarationBase."""
-        return DebugActionDisabledReason(code='debug_execution_pending', message='A debug execution is queued or running, but no paused debug session is available yet.', hint='Poll pipeline_debug_toolbar.session and datasets.state; use Stop debug session if the queued execution is stuck.')
+        return DebugActionDisabledReason.for_pending_execution()
 
     @classmethod
     def answer_requires_active_or_pending_execution(cls, context: DebugSessionProjectionContext) -> DebugActionDisabledReason | None:
@@ -366,14 +391,7 @@ class RunToPauseDebugAction(PipelineDebugCommandActionDeclaration):
         context: DebugSessionProjectionContext,
     ) -> DebugActionDisabledReason | None:
         if not context.pause_boundaries.has_pause_boundaries:
-            return DebugActionDisabledReason(
-                code="debug_pause_boundary_required",
-                message="Run to Pause requires at least one debug-pause step.",
-                hint=(
-                    "Enable debug_pause on a pipeline step before invoking "
-                    "Run to Pause."
-                ),
-            )
+            return DebugActionDisabledReason.for_missing_pause_boundary()
         return None
 
 

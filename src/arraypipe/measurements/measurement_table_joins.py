@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from typing import TypeVar
+
 from arraypipe.measurements.concatenated_columnar_rows import ConcatenatedColumnarRows
 from arraypipe.measurements.measurement_row_materialization import MeasurementRowsAxisProjection
 from arraypipe.measurements.qualified_measurement_rows import MeasurementRowOwnership
@@ -156,6 +159,22 @@ def shared_measurement_row_axis_domain(
     return tuple(sorted({value for domain in domains for value in domain}))
 
 
+_JoinedValueT = TypeVar("_JoinedValueT")
+
+
+def _require_unique_table_value(
+    tables: tuple[MeasurementTable, ...],
+    label: str,
+    getter: Callable[[MeasurementTable], _JoinedValueT],
+) -> _JoinedValueT:
+    values = tuple(dict.fromkeys(getter(table) for table in tables))
+    if len(values) != 1:
+        raise ValueError(
+            f"Measurement table unions require one exact {label}; got {values!r}."
+        )
+    return values[0]
+
+
 def join_measurement_tables(
     name: str, tables: tuple[MeasurementTable, ...]
 ) -> MeasurementTable:
@@ -163,32 +182,23 @@ def join_measurement_tables(
     _require_measurement_join(name, tables)
     if len(tables) == 1:
         return tables[0]
-    subjects = tuple(dict.fromkeys(table.subject for table in tables))
-    if len(subjects) != 1:
-        raise ValueError(
-            "Measurement table unions require one exact nominal subject; "
-            f"got {subjects!r}."
-        )
-    owners = tuple(
-        dict.fromkeys(table.measurement_feature_owner for table in tables)
+    subject = _require_unique_table_value(
+        tables, "nominal subject", lambda table: table.subject
     )
-    if len(owners) != 1:
-        raise ValueError(
-            "Measurement table unions require one exact nominal measurement "
-            f"feature owner; got {owners!r}."
-        )
-    source_names = tuple(dict.fromkeys(table.source_image_name for table in tables))
-    if len(source_names) != 1:
-        raise ValueError(
-            "Measurement table unions require one exact source-image owner; "
-            f"got {source_names!r}."
-        )
+    owner = _require_unique_table_value(
+        tables,
+        "nominal measurement feature owner",
+        lambda table: table.measurement_feature_owner,
+    )
+    source_name = _require_unique_table_value(
+        tables, "source-image owner", lambda table: table.source_image_name
+    )
     return MeasurementTable(
         name=name,
         rows=ConcatenatedColumnarRows(tuple(table.rows for table in tables)),
-        source_image_name=source_names[0],
-        subject=subjects[0],
-        measurement_feature_owner=owners[0],
+        source_image_name=source_name,
+        subject=subject,
+        measurement_feature_owner=owner,
         source_provenance=joined_measurement_source_provenance(name, tables),
     )
 

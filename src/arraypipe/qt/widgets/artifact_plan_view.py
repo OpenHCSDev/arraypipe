@@ -39,6 +39,23 @@ class ArtifactPlanViewRow:
     runtime_location: str = ""
     value_type: str = ""
 
+    @classmethod
+    def for_step(
+        cls,
+        step: CompiledArtifactStepInspection,
+        *,
+        callable_name: str,
+        spec: ArtifactSpec | None,
+        plan: ArtifactPlan | None,
+    ) -> ArtifactPlanViewRow:
+        return cls(
+            context_id=step.context_id,
+            axis_id=step.axis_id,
+            callable_name=callable_name,
+            spec=spec,
+            plan=plan,
+        )
+
     @property
     def direction(self) -> str:
         if self.spec is not None:
@@ -140,9 +157,8 @@ class ArtifactPlanViewModel:
             for edge in invocation.input_edges:
                 edge.for_edge_rows_for_step(claimed_plans)
                 rows.append(
-                    ArtifactPlanViewRow(
-                        context_id=step.context_id,
-                        axis_id=step.axis_id,
+                    ArtifactPlanViewRow.for_step(
+                        step,
                         callable_name=invocation.function_name,
                         spec=edge.spec,
                         plan=edge.storage_plan,
@@ -155,18 +171,16 @@ class ArtifactPlanViewModel:
             ):
                 claimed_plans.append(plan)
                 rows.append(
-                    ArtifactPlanViewRow(
-                        context_id=step.context_id,
-                        axis_id=step.axis_id,
+                    ArtifactPlanViewRow.for_step(
+                        step,
                         callable_name=invocation.function_name,
                         spec=spec,
                         plan=plan,
                     )
                 )
         rows.extend(
-            ArtifactPlanViewRow(
-                context_id=step.context_id,
-                axis_id=step.axis_id,
+            ArtifactPlanViewRow.for_step(
+                step,
                 callable_name="Step plan",
                 spec=None,
                 plan=plan,

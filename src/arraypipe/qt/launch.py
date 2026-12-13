@@ -152,7 +152,7 @@ Examples:
 
 def restore_desktop_restart_session(app, args: argparse.Namespace) -> None:
     """Restore any captured desktop restart session once the main window is ready."""
-    restore_update_session = getattr(args, "restore_update_session", None)
+    restore_update_session = args.restore_update_session
     session = (
         DesktopRestartSession(restore_update_session)
         if restore_update_session is not None

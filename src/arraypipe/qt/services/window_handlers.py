@@ -85,39 +85,48 @@ class ArrayPipeWindowCreationAuthority:
         """Persist updated process UI configuration."""
         return save_ui_config_sync_for(new_config, self.ui_config_type)
 
+    def _require_dataset_manager(
+        self, config_type: type[object]
+    ) -> ArrayPipeDatasetManagerWidget:
+        dataset_manager = self._dataset_manager()
+        if dataset_manager is None:
+            raise RuntimeError(
+                f"{config_type.__name__} window creation requires the running dataset manager."
+            )
+        return dataset_manager
+
+    @staticmethod
+    def _require_typed_object_state(
+        scope_id: str,
+        expected_type: type[object],
+        *,
+        label: str,
+    ) -> ObjectState:
+        state = ObjectStateRegistry.get_by_scope(scope_id)
+        if state is None:
+            raise RuntimeError(
+                f"Application {expected_type.__name__} ObjectState is not registered."
+            )
+        if type(state.saved_object) is not expected_type:
+            raise TypeError(
+                f"Application {label} ObjectState must contain {expected_type.__name__}; "
+                f"got {type(state.saved_object).__name__}."
+            )
+        return state
+
     def create_global_config_window(
         self,
         request: ScopeWindowCreationRequest,
     ) -> QWidget | None:
         """Create GlobalPipelineConfig + UIConfig editor window."""
-        dataset_manager = self._dataset_manager()
-        if dataset_manager is None:
-            raise RuntimeError(
-                "GlobalPipelineConfig window creation requires the running dataset manager."
-            )
-        global_state = ObjectStateRegistry.get_by_scope("")
-        if global_state is None:
-            raise RuntimeError(
-                "Application GlobalPipelineConfig ObjectState is not registered."
-            )
-        if type(global_state.saved_object) is not GlobalPipelineConfig:
-            raise TypeError(
-                "Application global ObjectState must contain GlobalPipelineConfig; "
-                f"got {type(global_state.saved_object).__name__}."
-            )
-
+        dataset_manager = self._require_dataset_manager(GlobalPipelineConfig)
+        global_state = self._require_typed_object_state(
+            "", GlobalPipelineConfig, label="global"
+        )
         ui_config_type = self.ui_config_type
-        ui_scope_id = ui_config_type.object_state_scope_id()
-        ui_state = ObjectStateRegistry.get_by_scope(ui_scope_id)
-        if ui_state is None:
-            raise RuntimeError(
-                f"Application {ui_config_type.__name__} ObjectState is not registered."
-            )
-        if type(ui_state.saved_object) is not ui_config_type:
-            raise TypeError(
-                f"Application UI ObjectState must contain {ui_config_type.__name__}; "
-                f"got {type(ui_state.saved_object).__name__}."
-            )
+        ui_state = self._require_typed_object_state(
+            ui_config_type.object_state_scope_id(), ui_config_type, label="UI"
+        )
 
         def handle_save(new_config: GlobalPipelineConfig) -> None:
             if not save_global_config_sync(new_config):
@@ -182,11 +191,7 @@ class ArrayPipeWindowCreationAuthority:
         request: ScopeWindowCreationRequest,
     ) -> QWidget | None:
         """Create PipelineConfig editor window for one dataset."""
-        dataset_manager = self._dataset_manager()
-        if dataset_manager is None:
-            raise RuntimeError(
-                "PipelineConfig window creation requires the running dataset manager."
-            )
+        dataset_manager = self._require_dataset_manager(PipelineConfig)
         scope_id = request.scope_id
         state = ObjectStateRegistry.get_by_scope(scope_id)
         if state is None:

@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-from abc import ABC
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar, TypeVar
 
 _ReasonT = TypeVar("_ReasonT")
-
-from metaclass_registry import AutoRegisterMeta
 
 from arraypipe.execution.execution_state import (
     ExecutionCancelled,
@@ -36,6 +32,10 @@ class DebugSessionTargetState:
     initialized: bool
     compiled: bool
     terminal_status: str | None = None
+
+    @property
+    def is_compiled_ready(self) -> bool:
+        return self.initialized and self.compiled
 
 
 @dataclass(frozen=True)
@@ -169,7 +169,7 @@ class DebugSessionProjectionContext:
         if self.active_session is not None:
             return 'Continue'
         target = self.target
-        if target is not None and target.initialized and target.compiled:
+        if target is not None and target.is_compiled_ready:
             return 'Start Debug'
         return owner.label
 

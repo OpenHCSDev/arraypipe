@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import threading
-from dataclasses import dataclass
 from collections.abc import Callable
 from typing import ClassVar
 
@@ -19,6 +18,7 @@ from arraypipe.runtime.zmq.zmq_auxiliary_params import ZMQAuxiliaryExecutionPara
 from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
 from arraypipe.session.compilation import DatasetPipelineRequest
+from arraypipe.session.session_policies import SubmittedExecution
 from arraypipe.session.session_state import SessionState
 from zmqruntime.execution import (
     CallbackExecutionStatusPollPolicy,
@@ -26,18 +26,6 @@ from zmqruntime.execution import (
 )
 from zmqruntime.messages import MessageFields
 
-
-from zmqruntime.messages import PongResponse
-
-
-
-@dataclass(frozen=True, slots=True)
-class SubmittedExecution:
-    """What the session submitted for one ordinary execution."""
-
-    scope_id: str
-    request: ZMQExecutionRequestBuilder
-    endpoint: PongResponse | None
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +41,9 @@ class ExecutionSubmission(SessionState):
         *,
         compile_artifact_id: str,
         auxiliary_params: ZMQAuxiliaryExecutionParams | None,
-        submit_prepared: Callable[[object, object], object] = ZMQExecutionClient.submit_prepared_pipeline,
+        submit_prepared: Callable[
+            [ZMQExecutionClient, ZMQExecutionRequestBuilder], dict
+        ] = ZMQExecutionClient.submit_prepared_pipeline,
     ) -> None:
         """Submit an ordinary execution and keep what was submitted, for evidence."""
 

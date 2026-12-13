@@ -101,6 +101,19 @@ class ZMQAuxiliaryExecutionParams:
         )
 
     @classmethod
+    def for_observation_export(
+        cls,
+        export_path: Path,
+        export_scope: type[observation_export_scope.ZMQRuntimeObservationExportScope],
+    ) -> ZMQAuxiliaryExecutionParams:
+        """Build auxiliary execution parameters for a validated runtime observation export."""
+
+        return cls(
+            runtime_observation_export_path=export_path,
+            runtime_observation_export_scope=export_scope,
+        )
+
+    @classmethod
     def compilation_config_params(
         cls, config_params: Mapping[str, Any]
     ) -> dict[str, Any] | None:

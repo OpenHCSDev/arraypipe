@@ -2,29 +2,12 @@
 
 from __future__ import annotations
 
-import pickle
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
-from typing import ClassVar, TypeVar
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import TypeVar
 
-import zmq
 from arraypipe.agent.dto.common import SCHEMA_VERSION
-from arraypipe.agent.dto.execution import ExecutionConnectionSpec
-from arraypipe.agent.dto.viewer import (
-    ViewerWindowCloseRequest,
-    ViewerWindowLayerIsolationResult,
-    ViewerWindowLayerState,
-    ViewerWindowLayerVisibilityRecord,
-    ViewerWindowNavigationResult,
-    ViewerWindowPayloadRecord,
-    ViewerWindowPayloadResult,
-    ViewerWindowPresentationRequest,
-    ViewerWindowPresentationResult,
-    ViewerWindowSnapshotRequest,
-    ViewerWindowSnapshotResult,
-    ViewerWindowStateRequest,
-    ViewerWindowStateResult,
-)
+from arraypipe.agent.dto.viewer import ViewerWindowStateRequest
 from arraypipe.agent.dto.viewer_measurement_dto import (
     ViewerWindowImageIntensityRequest,
     ViewerWindowImageIntensityResult,
@@ -50,25 +33,17 @@ from arraypipe.agent.dto.viewer_validation_dto import (
     ViewerWindowValidationRequest,
     ViewerWindowValidationSummaryResult,
 )
-from arraypipe.agent.dto.viewer_window_requests import (
-    ViewerWindowLayerIsolationRequest,
-    ViewerWindowNavigationRequest,
-    ViewerWindowPayloadRequest,
-    ViewerWindowProbeResult,
-    viewer_window_probe_from_state,
-)
-from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
 from arraypipe.agent.services.viewer_response_payload import (
     ViewerControlResponsePayload,
     ViewerResponsePayload,
 )
-from arraypipe.agent.services.viewer_window_gateway import (
-    ViewerWindowGatewayABC,
-    ZMQViewerWindowGateway,
+from arraypipe.agent.services.viewer_window_core import ViewerWindowCoreService
+from arraypipe.agent.services.viewer_window_response_decoding import (
+    _VIEWER_BOUNDARY_ERRORS,
+    _VIEWER_GATEWAY_ERRORS,
+    _VIEWER_RESPONSE_ERRORS,
 )
 from arraypipe.agent.services.viewer_window_validation import ViewerWindowValidationAuthority
-from arraypipe.runtime.viewer.viewer_control_options import ViewerNativeDimensions
-from arraypipe.runtime.viewer.viewer_control_protocol import ViewerControlField
 from arraypipe.runtime.viewer.viewer_payload_summary import (
     ViewerPayloadContent,
     semantic_roi_identity_from_metadata,
@@ -76,18 +51,13 @@ from arraypipe.runtime.viewer.viewer_payload_summary import (
 from arraypipe.runtime.viewer.viewer_protocol import (
     ViewerControlResponseField,
     ViewerIntensityWindowField,
-    ViewerLayerIsolationField,
 )
+from formbridge.contracts import AgentError, AgentWarning
 from python_introspect import (
-    JsonObject,
     JsonValue,
     dataclass_from_mapping,
     project_dataclass,
 )
-from formbridge.services.window_snapshot import WindowSnapshotCaptureSpec, WindowVisualObservation
-from zmqruntime.client import EndpointShutdownResult
-from zmqruntime.viewer_protocol import ViewerNativeViewportPresentation
-from formbridge.contracts import AgentError, AgentResourceRef, AgentWarning
 
 MeasurementRequestT = TypeVar(
     "MeasurementRequestT",
@@ -98,24 +68,6 @@ MeasurementResultT = TypeVar(
     "MeasurementResultT",
     ViewerWindowPolylineMeasurementResult,
     ViewerWindowRegionMeasurementResult,
-)
-_VIEWER_GATEWAY_ERRORS: tuple[type[Exception], ...] = (
-    zmq.ZMQError,
-    OSError,
-    TimeoutError,
-    RuntimeError,
-    ValueError,
-    pickle.PickleError,
-)
-_VIEWER_RESPONSE_ERRORS: tuple[type[Exception], ...] = (
-    KeyError,
-    TypeError,
-    ValueError,
-    RuntimeError,
-)
-_VIEWER_BOUNDARY_ERRORS: tuple[type[Exception], ...] = (
-    *_VIEWER_GATEWAY_ERRORS,
-    *_VIEWER_RESPONSE_ERRORS,
 )
 
 
@@ -136,199 +88,8 @@ class _ViewerWindowRoiMetadata(ViewerWindowRoiMetadataFields):
         )
 
 
-class ViewerWindowService:
+class ViewerWindowService(ViewerWindowCoreService):
     """Expose running viewer windows through bounded agent resources."""
-
-    SUCCESS_STATUS = "success"
-    payload_record_type: ClassVar[type[ViewerWindowPayloadRecord]] = ViewerWindowPayloadRecord
-
-    def __init__(
-        self,
-        gateway: ViewerWindowGatewayABC | None = None,
-        path_policy: AgentPathPolicy | None = None,
-    ) -> None:
-        if gateway is None:
-            self._gateway = ZMQViewerWindowGateway()
-        else:
-            self._gateway = gateway
-        self._path_policy = path_policy or AgentPathPolicy.from_environment()
-
-    def snapshot_window(
-        self,
-        request: ViewerWindowSnapshotRequest,
-    ) -> ViewerWindowSnapshotResult:
-        try:
-            request = self._writable_snapshot_request(request)
-        except AgentPathPolicyError as exc:
-            return ViewerWindowSnapshotResult.from_request_error(
-                request=request,
-                error=exc.to_agent_error(),
-            )
-        connection = request.connection
-        try:
-            response = self._gateway.snapshot_window(request)
-        except _VIEWER_GATEWAY_ERRORS as exc:
-            return ViewerWindowSnapshotResult.from_request_error(
-                request=request,
-                error=AgentError.from_exception("viewer_window_snapshot_failed", exc),
-            )
-
-        try:
-            return self._snapshot_result_from_response(
-                connection=connection,
-                request=request,
-                response=response,
-            )
-        except _VIEWER_RESPONSE_ERRORS as exc:
-            return ViewerWindowSnapshotResult.from_request_error(
-                request=request,
-                error=AgentError.from_exception(
-                    "viewer_window_snapshot_response_invalid", exc
-                ),
-            )
-
-    def close_window(self, request: ViewerWindowCloseRequest) -> EndpointShutdownResult:
-        """Close one explicitly confirmed viewer through the generic endpoint owner."""
-
-        return self._gateway.close_window(request)
-
-    def _writable_snapshot_request(
-        self,
-        request: ViewerWindowSnapshotRequest,
-    ) -> ViewerWindowSnapshotRequest:
-        return replace(
-            request,
-            output_dir_path=str(
-                self._path_policy.assert_writable(request.output_dir_path)
-            ),
-        )
-
-    def _snapshot_result_from_response(
-        self,
-        *,
-        connection: ExecutionConnectionSpec,
-        request: ViewerWindowSnapshotRequest,
-        response: JsonObject,
-    ) -> ViewerWindowSnapshotResult:
-        reader = ViewerControlResponsePayload(response)
-        observation = reader.optional_typed("observation", WindowVisualObservation)
-        if reader.status != self.SUCCESS_STATUS:
-            return ViewerWindowSnapshotResult.from_request_error(
-                request=request,
-                error=AgentError(
-                    code="viewer_window_snapshot_failed",
-                    message=reader.error_message(),
-                ),
-                observation=observation,
-            )
-        response_snapshot = response.get(ViewerControlField.SNAPSHOT.value)
-        if not isinstance(response_snapshot, WindowSnapshotCaptureSpec):
-            raise TypeError(
-                "Viewer screenshot response must carry its nominal snapshot contract."
-            )
-        if not response_snapshot.same_capture_contract(request):
-            return ViewerWindowSnapshotResult.from_request_error(
-                request=request,
-                error=AgentError(
-                    code="viewer_window_snapshot_contract_mismatch",
-                    message=(
-                        "Viewer screenshot response snapshot contract did not match "
-                        "the request snapshot contract."
-                    ),
-                ),
-                observation=observation,
-            )
-
-        request.frame_condition.validate_observation(observation)
-        viewer = reader.required_child(ViewerControlField.VIEWER).viewer_descriptor()
-        resource_payload = reader.required_mapping(ViewerControlField.RESOURCE)
-        return ViewerWindowSnapshotResult(
-            schema_version=SCHEMA_VERSION,
-            connection=connection,
-            **request.capture_fields(),
-            captured=True,
-            observation=observation,
-            resource=dataclass_from_mapping(AgentResourceRef, resource_payload),
-            viewer=viewer,
-            width=reader.optional_typed(ViewerControlField.WIDTH, int),
-            height=reader.optional_typed(ViewerControlField.HEIGHT, int),
-            response=response,
-        )
-
-    def window_state(
-        self,
-        request: ViewerWindowStateRequest,
-    ) -> ViewerWindowStateResult:
-        connection = request.connection
-        try:
-            response = self._gateway.window_state(request)
-        except _VIEWER_GATEWAY_ERRORS as exc:
-            return ViewerWindowStateResult.from_error(
-                connection=connection,
-                error=AgentError.from_exception("viewer_window_state_failed", exc),
-            )
-
-        try:
-            return self._state_result_from_response(
-                connection=connection,
-                response=response,
-                include_response=request.include_response,
-            )
-        except _VIEWER_RESPONSE_ERRORS as exc:
-            return ViewerWindowStateResult.from_error(
-                connection=connection,
-                error=AgentError.from_exception(
-                    "viewer_window_state_response_invalid", exc
-                ),
-            )
-
-    def probe_window(
-        self,
-        request: ViewerWindowStateRequest,
-    ) -> ViewerWindowProbeResult:
-        state = self.window_state(request)
-        return viewer_window_probe_from_state(state)
-
-    def window_payloads(
-        self,
-        request: ViewerWindowPayloadRequest,
-    ) -> ViewerWindowPayloadResult:
-        connection = request.connection
-        try:
-            response = self._gateway.window_payloads(request)
-        except _VIEWER_GATEWAY_ERRORS as exc:
-            return ViewerWindowPayloadResult.from_error(
-                connection=connection,
-                error=AgentError.from_exception("viewer_window_payloads_failed", exc),
-            )
-
-        try:
-            return self._payload_result_from_response(
-                connection=connection,
-                response=response,
-                include_response=request.include_response,
-            )
-        except _VIEWER_RESPONSE_ERRORS as exc:
-            return ViewerWindowPayloadResult.from_error(
-                connection=connection,
-                error=AgentError.from_exception(
-                    "viewer_window_payloads_response_invalid", exc
-                ),
-            )
-
-    def presentation(
-        self, request: ViewerWindowPresentationRequest
-    ) -> ViewerWindowPresentationResult:
-        try:
-            response = self._gateway.presentation_control(request)
-            return request.result_type.from_native_response(
-                request.connection, response,
-            ).admit_request(request)
-        except _VIEWER_BOUNDARY_ERRORS as error:
-            return request.result_type.from_error(
-                connection=request.connection,
-                error=AgentError.from_exception("viewer_presentation_failed", error),
-            )
 
     def image_intensity(
         self,
@@ -371,118 +132,6 @@ class ViewerWindowService:
             return ViewerWindowImageIntensityResult.from_error(
                 connection=request.connection,
                 error=AgentError.from_exception("viewer_image_intensity_failed", exc),
-            )
-
-    def navigate_window(
-        self,
-        request: ViewerWindowNavigationRequest,
-    ) -> ViewerWindowNavigationResult:
-        connection = request.connection
-        try:
-            response = self._gateway.navigate_window(request)
-        except _VIEWER_GATEWAY_ERRORS as exc:
-            return ViewerWindowNavigationResult.from_error(
-                connection=connection,
-                error=AgentError.from_exception("viewer_window_navigation_failed", exc),
-            )
-
-        try:
-            return self._navigation_result_from_response(
-                connection=connection,
-                request=request,
-                response=response,
-            )
-        except _VIEWER_RESPONSE_ERRORS as exc:
-            return ViewerWindowNavigationResult.from_error(
-                connection=connection,
-                error=AgentError.from_exception(
-                    "viewer_window_navigation_response_invalid", exc
-                ),
-            )
-
-    def isolate_layers(
-        self,
-        request: ViewerWindowLayerIsolationRequest,
-    ) -> ViewerWindowLayerIsolationResult:
-        try:
-            response = self._gateway.isolate_layers(request)
-        except _VIEWER_GATEWAY_ERRORS as exc:
-            return ViewerWindowLayerIsolationResult.from_error(
-                connection=request.connection,
-                error=AgentError.from_exception(
-                    "viewer_layer_isolation_failed",
-                    exc,
-                ),
-            )
-
-        try:
-            state = self._state_result_from_response(
-                connection=request.connection,
-                response=response,
-                include_response=False,
-            )
-            if state.errors:
-                return ViewerWindowLayerIsolationResult.from_state(
-                    connection=request.connection,
-                    state=state,
-                )
-            reader = ViewerControlResponsePayload(response)
-            mounted_layers = tuple(layer for layer in state.layers if layer.mounted)
-            missing_routes = reader.required_typed_tuple(
-                ViewerLayerIsolationField.MISSING_ROUTE_KEYS,
-                str,
-            )
-            errors = (
-                (
-                    AgentError(
-                        code="viewer_layer_route_missing",
-                        message=(
-                            "Viewer layer route key(s) are not mounted: "
-                            + ", ".join(missing_routes)
-                        ),
-                    ),
-                )
-                if missing_routes
-                else ()
-            )
-            return ViewerWindowLayerIsolationResult.from_state(
-                connection=request.connection,
-                state=state,
-                applied=reader.required_scalar(
-                    ViewerLayerIsolationField.APPLIED,
-                    bool,
-                    "a boolean",
-                ),
-                selected_route_key=request.isolation.selected_route,
-                visible_route_keys=tuple(
-                    layer.route_key for layer in mounted_layers if layer.visible
-                ),
-                hidden_route_keys=tuple(
-                    layer.route_key for layer in mounted_layers if not layer.visible
-                ),
-                missing_route_keys=missing_routes,
-                changed_route_count=reader.required_scalar(
-                    ViewerLayerIsolationField.CHANGED_ROUTE_COUNT,
-                    int,
-                    "an integer",
-                ),
-                layer_count=len(mounted_layers),
-                active_dimension_label_route=state.active_dimension_label_route,
-                current_step=state.current_step,
-                axis_labels=state.axis_labels,
-                available_layers=self._layer_visibility_records(mounted_layers),
-                visible_layers=self._layer_visibility_records(
-                    tuple(layer for layer in mounted_layers if layer.visible)
-                ),
-                errors=errors,
-            )
-        except _VIEWER_RESPONSE_ERRORS as exc:
-            return ViewerWindowLayerIsolationResult.from_error(
-                connection=request.connection,
-                error=AgentError.from_exception(
-                    "viewer_layer_isolation_response_invalid",
-                    exc,
-                ),
             )
 
     def measure_polyline(
@@ -659,6 +308,7 @@ class ViewerWindowService:
 
         auto_selected_route_key, resolved_route_key, route_selection_failed = request.for_request_sample_image(auto_selected_route_key, image_layer_route_keys, local_warnings, local_errors, result, resolved_route_key, route_selection_failed)
 
+        image_records: tuple[ViewerWindowImageSampleRecord, ...]
         if route_selection_failed:
             image_records = ()
         elif resolved_route_key is None:
@@ -863,7 +513,7 @@ class ViewerWindowService:
     def _semantic_shape_payloads(
         shape_payloads: tuple[Mapping[str, JsonValue], ...],
     ) -> tuple[Mapping[str, JsonValue], ...]:
-        unique = {}
+        unique: dict[object, Mapping[str, JsonValue]] = {}
         for shape_payload in shape_payloads:
             metadata = shape_payload.get("metadata")
             if isinstance(metadata, Mapping) and metadata:
@@ -913,182 +563,4 @@ class ViewerWindowService:
             connection=connection,
             request=request,
             state=state,
-        )
-
-    def _state_result_from_response(
-        self,
-        *,
-        connection: ExecutionConnectionSpec,
-        response: JsonObject,
-        include_response: bool = True,
-    ) -> ViewerWindowStateResult:
-        reader = ViewerControlResponsePayload(response)
-        errors: tuple[AgentError, ...] = ()
-        if reader.status != self.SUCCESS_STATUS:
-            error = AgentError(
-                code="viewer_window_state_failed",
-                message=reader.error_message(),
-            )
-            if ViewerControlField.VIEWER.value not in response:
-                return ViewerWindowStateResult.from_error(
-                    connection=connection, error=error
-                )
-            errors = (error,)
-
-        header = reader.window_header()
-        return ViewerWindowStateResult(
-            schema_version=SCHEMA_VERSION,
-            connection=connection,
-            observed=True,
-            errors=errors,
-            viewer=header.viewer,
-            layer_count=header.layer_count,
-            layers=tuple(
-                ViewerResponsePayload.from_value(
-                    layer_payload,
-                    entry_label="Viewer layer state entries",
-                ).layer_state()
-                for layer_payload in header.layer_payloads
-            ),
-            native_viewport=(
-                None
-                if response.get(ViewerControlField.NATIVE_VIEWPORT.value) is None
-                else ViewerNativeViewportPresentation.from_wire_mapping(
-                    reader.required_mapping(ViewerControlField.NATIVE_VIEWPORT)
-                )
-            ),
-            native_dimensions=dataclass_from_mapping(
-                ViewerNativeDimensions,
-                reader.required_mapping(ViewerControlField.NATIVE_DIMENSIONS),
-            ),
-            active_dimension_label_route=reader.optional_typed(
-                ViewerControlField.ACTIVE_DIMENSION_LABEL_ROUTE,
-                str,
-            ),
-            viewer_ndim=reader.required_scalar(
-                ViewerControlField.VIEWER_NDIM, int, "an integer"
-            ),
-            current_step=reader.required_typed_tuple(
-                ViewerControlField.CURRENT_STEP,
-                int,
-            ),
-            axis_labels=reader.required_typed_tuple(
-                ViewerControlField.AXIS_LABELS,
-                str,
-            ),
-            component_group_count=reader.required_scalar(
-                ViewerControlField.COMPONENT_GROUP_COUNT,
-                int,
-                "an integer",
-            ),
-            component_item_count=reader.required_scalar(
-                ViewerControlField.COMPONENT_ITEM_COUNT,
-                int,
-                "an integer",
-            ),
-            response=response if include_response else {},
-        )
-
-    def _navigation_result_from_response(
-        self,
-        *,
-        connection: ExecutionConnectionSpec,
-        request: ViewerWindowNavigationRequest,
-        response: JsonObject,
-    ) -> ViewerWindowNavigationResult:
-        reader = ViewerControlResponsePayload(response)
-        if reader.status != self.SUCCESS_STATUS:
-            return ViewerWindowNavigationResult.from_error(
-                connection=connection,
-                error=AgentError(
-                    code="viewer_window_navigation_failed",
-                    message=reader.error_message(),
-                ),
-            )
-
-        state = self._state_result_from_response(
-            connection=connection,
-            response=response,
-        )
-        target_layer = next(
-            (
-                layer
-                for layer in state.layers
-                if layer.route_key == request.navigation.route_key
-            ),
-            None,
-        )
-        return ViewerWindowNavigationResult(
-            schema_version=SCHEMA_VERSION,
-            connection=connection,
-            observed=state.observed,
-            viewer=state.viewer,
-            route_key=request.navigation.route_key,
-            visible=target_layer.visible if target_layer is not None else None,
-            selected=target_layer.selected if target_layer is not None else None,
-            data_index=request.navigation.data_index,
-            native_dimensions=state.native_dimensions,
-            feature_row_count=(
-                target_layer.feature_row_count if target_layer is not None else 0
-            ),
-            selected_data_indices=(
-                target_layer.selected_data_indices if target_layer is not None else ()
-            ),
-            active_dimension_label_route=state.active_dimension_label_route,
-            current_step=state.current_step,
-            axis_labels=state.axis_labels,
-            available_layers=self._layer_visibility_records(state.layers),
-            errors=state.errors,
-            warnings=state.warnings,
-        )
-
-    @staticmethod
-    def _layer_visibility_records(
-        layers: Sequence[ViewerWindowLayerState],
-    ) -> tuple[ViewerWindowLayerVisibilityRecord, ...]:
-        """Project the viewer-owned mounted layer graph for mutation results."""
-
-        return tuple(
-            ViewerWindowLayerVisibilityRecord(
-                route_key=layer.route_key,
-                title=layer.title,
-                visible=layer.visible,
-                selected=layer.selected,
-            )
-            for layer in layers
-            if layer.mounted
-        )
-
-    def _payload_result_from_response(
-        self,
-        *,
-        connection: ExecutionConnectionSpec,
-        response: JsonObject,
-        include_response: bool = True,
-    ) -> ViewerWindowPayloadResult:
-        reader = ViewerControlResponsePayload(response)
-        if reader.status != self.SUCCESS_STATUS:
-            return ViewerWindowPayloadResult.from_error(
-                connection=connection,
-                error=AgentError(
-                    code="viewer_window_payloads_failed",
-                    message=reader.error_message(),
-                ),
-            )
-
-        header = reader.window_header()
-        return ViewerWindowPayloadResult(
-            schema_version=SCHEMA_VERSION,
-            connection=connection,
-            observed=True,
-            viewer=header.viewer,
-            layer_count=header.layer_count,
-            layers=tuple(
-                ViewerResponsePayload.from_value(
-                    layer_payload,
-                    entry_label="Viewer layer payload entries",
-                ).layer_payloads(payload_record_type=self.payload_record_type)
-                for layer_payload in header.layer_payloads
-            ),
-            response=response if include_response else {},
         )

@@ -142,6 +142,9 @@ class BaseShortcutConfig:
     time_travel_to_head: QtKeySequenceText = "Ctrl+Shift+Y"
     """Return to the current ObjectState history head."""
 
+    show_dataset_manager: QtKeySequenceText = "Ctrl+P"
+    """Show the Dataset Manager."""
+
     show_pipeline_editor: QtKeySequenceText = "Ctrl+E"
     """Show the Pipeline Editor."""
 

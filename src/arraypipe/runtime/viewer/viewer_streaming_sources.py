@@ -34,10 +34,11 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
 
     filemanager: FileManager
     source_handler: DatasetSource
+    dataset_root: Path
 
     def source_workspace_projection(self) -> VirtualWorkspaceSourceProjection:
         return WorkspaceSourceProjections.from_dataset_metadata(
-            dataset_root=Path(self.plate_path),
+            dataset_root=Path(self.dataset_root),
             metadata_handler=self.source_handler.metadata_handler,
             filemanager=self.filemanager,
         ).projection_or_empty()
@@ -48,7 +49,7 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
         if not isinstance(metadata_handler, ImageMetadataHandler):
             raise TypeError(f'Expected ImageMetadataHandler, got {type(metadata_handler).__name__}')
         return ImagePayloadMetadata(
-            source_voxel_spacing=metadata_handler.at(self.plate_path).source_voxel_spacing(
+            source_voxel_spacing=metadata_handler.at(self.dataset_root).source_voxel_spacing(
                 )
         )
 
@@ -70,7 +71,7 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
         source_projection: VirtualWorkspaceSourceProjection,
         component_metadata: ViewerWireMapping,
     ):
-        workspace_root = Path(source_projection.workspace_root or self.plate_path)
+        workspace_root = Path(source_projection.workspace_root or self.dataset_root)
         lookup = VirtualWorkspacePathLookup.from_paths(
             filename, str(workspace_root / filename)
         )
@@ -151,7 +152,7 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
             if (
                 metadata := source_projection.source_metadata_for(
                     VirtualWorkspacePathLookup.from_paths(
-                        path, str(Path(self.plate_path) / path)
+                        path, str(Path(self.dataset_root) / path)
                     )
                 )
             )
@@ -172,7 +173,7 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
         """Validate a request-authored full-window binding against loaded pixels."""
         projection = source_projection.source_projection_for(
             VirtualWorkspacePathLookup.from_paths(
-                filename, str(Path(self.plate_path) / filename)
+                filename, str(Path(self.dataset_root) / filename)
             )
         )
         if projection is None:
@@ -190,7 +191,7 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
         for path in paths:
             projection = source_projection.source_projection_for(
                 VirtualWorkspacePathLookup.from_paths(
-                    path, str(Path(self.plate_path) / path)
+                    path, str(Path(self.dataset_root) / path)
                 )
             )
             metadata = None if projection is None else projection.image_metadata

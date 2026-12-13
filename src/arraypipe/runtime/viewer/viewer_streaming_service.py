@@ -125,13 +125,13 @@ class StreamingService:
         self,
         filemanager: FileManager,
         source_handler: DatasetSource,
-        plate_path: Path,
+        dataset_path: Path,
         transport_config: ZMQConfig | None = None,
     ):
         self.source = ViewerStreamingSource(
             filemanager=filemanager,
             source_handler=source_handler,
-            plate_path=plate_path,
+            dataset_root=dataset_path,
         )
         self.transport_config = (
             Application.active().zmq_config
@@ -275,7 +275,7 @@ class StreamingService:
         )
         producer = request.producer or ViewerStreamProducer.from_identity(
             ManualImageStreamProjectionIdentity(
-                plate_path=str(self.source.plate_path),
+                plate_path=str(self.source.dataset_root),
                 filenames=request.filenames,
             ).producer_identity()
         )
@@ -354,13 +354,10 @@ class StreamingService:
         logger.info("Successfully %s", message.lower())
         messages.append(message)
         request.status_callback(message)
-        return ViewerStreamingResult(
-            viewer_type=request.config.viewer_family.viewer_type(),
-            port=request.viewer.port,
-            display_name=display_name,
+        return ViewerStreamingResult.for_request(
+            request,
             payload_kind="image",
             requested_count=total_images,
-            streamed_count=total_images,
             streamed_paths=tuple(request.filenames),
             messages=tuple(messages),
         )
@@ -390,13 +387,10 @@ class StreamingService:
 
         total = len(request.roi_filenames)
         if total == 0:
-            return ViewerStreamingResult(
-                viewer_type=request.config.viewer_family.viewer_type(),
-                port=request.viewer.port,
-                display_name=display_name,
+            return ViewerStreamingResult.for_request(
+                request,
                 payload_kind="rois",
                 requested_count=0,
-                streamed_count=0,
                 streamed_paths=(),
             )
 
@@ -411,7 +405,7 @@ class StreamingService:
         geometric_domains: dict[str, tuple[SourceComponentMetadata, ...]] = {}
 
         for i, filename in enumerate(request.roi_filenames, 1):
-            file_path = Path(self.source.plate_path) / filename
+            file_path = Path(self.source.dataset_root) / filename
             rois = load_rois_from_zip(file_path)
             if not rois:
                 logger.warning(f"No ROIs found in {file_path.name}")
@@ -445,13 +439,10 @@ class StreamingService:
             logger.warning(message)
             messages.append(message)
             request.status_callback(message)
-            return ViewerStreamingResult(
-                viewer_type=request.config.viewer_family.viewer_type(),
-                port=request.viewer.port,
-                display_name=display_name,
+            return ViewerStreamingResult.for_request(
+                request,
                 payload_kind="rois",
                 requested_count=total,
-                streamed_count=0,
                 streamed_paths=(),
                 messages=tuple(messages),
             )
@@ -563,13 +554,10 @@ class StreamingService:
         logger.info(message)
         messages.append(message)
         request.status_callback(message)
-        return ViewerStreamingResult(
-            viewer_type=request.config.viewer_family.viewer_type(),
-            port=request.viewer.port,
-            display_name=display_name,
+        return ViewerStreamingResult.for_request(
+            request,
             payload_kind="rois",
             requested_count=total,
-            streamed_count=len(paths),
             streamed_paths=tuple(paths),
             messages=tuple(messages),
         )

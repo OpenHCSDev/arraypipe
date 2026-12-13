@@ -125,12 +125,8 @@ class DenseObjectRelationshipPayloadStrategy(ObjectRelationshipPayloadStrategy):
         """Return the plane count for plane-scoped label relationships."""
 
         domains = tuple(
-            (
-                ObjectLabelDomainMetadataStrategy.for_value(labels).object_label_domain(
-                    labels
-                )
-                for labels in (context.parent_labels, context.child_labels)
-            )
+            ObjectLabelDomainMetadataStrategy.for_value(labels).object_label_domain()
+            for labels in (context.parent_labels, context.child_labels)
         )
         return ObjectLabelDomainScope.common(
             domain.scope for domain in domains

@@ -23,7 +23,6 @@ from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.source.source_projection import SourceProjection
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 
 
 @dataclass(frozen=True)
@@ -251,17 +250,14 @@ class DatasetImageInventory(DatasetRecordInventory[DatasetImageRecord]):
     ) -> DatasetImageRecord:
         resolved_dataset_root = projection.resolve_dataset_root(dataset_root)
         full_virtual_path = str(resolved_dataset_root / image_file)
-        lookup = VirtualWorkspacePathLookup.from_paths(
-            image_file,
-            full_virtual_path,
-        )
-        source_metadata = projection.source_metadata_for(lookup)
+        entry = projection.for_paths(image_file, full_virtual_path)
+        source_metadata = entry.source_metadata()
         resolved_metadata = (
             dict(source_metadata)
             if source_metadata is not None
             else cls._parsed_image_metadata(handler, image_file)
         )
-        source_ref = projection.source_ref_for(lookup) or SourcePixelRef(
+        source_ref = entry.source_ref() or SourcePixelRef(
             backend=backend,
             backend_address=image_file,
         )
@@ -273,7 +269,7 @@ class DatasetImageInventory(DatasetRecordInventory[DatasetImageRecord]):
             backend=backend,
             source_ref=source_ref,
             resolved_metadata=resolved_metadata,
-            source_projection=projection.source_projection_for(lookup),
+            source_projection=entry.source_projection(),
         )
 
     @classmethod

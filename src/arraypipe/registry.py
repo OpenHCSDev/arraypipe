@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import copy
 from abc import ABC
 from collections.abc import Mapping
 from enum import Enum
-from typing import Any, ClassVar, Generic, TypeVar, cast
+from typing import Any, ClassVar, Generic, Self, TypeVar, cast
 
 from metaclass_registry import AutoRegisterMeta, RegistryKeyAttribute
 from metaclass_registry.strategies import (
@@ -65,6 +66,27 @@ class NominalTypeKeyedRegistry(
             cls.__skip_if_no_key__ = True
             if "__registry__" not in cls.__dict__:
                 cls.__registry__ = {}
+
+
+class BoundNominalTypeKeyedRegistry(NominalTypeKeyedRegistry):
+    """Nominal-type-keyed strategy family whose instances bind their dispatched value."""
+
+    value: Any
+    value_context: ClassVar[str]
+
+    def at(self, value: Any) -> Self:
+        """Return a copy of this strategy bound to ``value``."""
+        bound = copy.copy(self)
+        bound.value = value
+        return bound
+
+    @classmethod
+    def for_value(cls, value: Any) -> Self:
+        """Select the registered strategy for ``value`` and bind it to ``value``."""
+        return cls.require_nominal_value(
+            value,
+            context=cls.value_context,
+        ).at(value)
 
 
 class MethodKeyedStrategy(EnumKeyedStrategyMixin[_MethodEnumT], Generic[_MethodEnumT]):

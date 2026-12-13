@@ -10,7 +10,7 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimeSlicePlaneAxis,
 )
 from arraypipe.payload.runtime_tabular_values import MeasurementObjectRowIdentity
-from arraypipe.registry import NominalTypeKeyedRegistry
+from arraypipe.registry import BoundNominalTypeKeyedRegistry
 from arraypipe.source.source_image_provenance import SourceImageProvenance
 from arraypipe.source.source_provenance_requirements import SourcePlaneIndexedProvenanceExpansion
 from arraypipe.source.source_spatial_domain_adapters import SourceSpatialDomainAdapter
@@ -584,7 +584,7 @@ class PayloadLabelScope(ObjectLabelDomainScope):
 
     @classmethod
     def present_domain(cls, labels: Any) -> ObjectLabelDomain:
-        object_ids = ObjectLabelIdDomainStrategy.for_value(labels).present_ids(labels)
+        object_ids = ObjectLabelIdDomainStrategy.for_value(labels).present_ids()
         return ObjectLabelDomain.declared(
             scope=cls,
             declared_object_count=0 if not object_ids else None,
@@ -781,7 +781,7 @@ class PlaneLabelScope(ObjectLabelDomainScope):
         return ObjectLabelDomain.declared(
             scope=cls,
             declared_object_id_domains=tuple(
-                ObjectLabelIdDomainStrategy.for_value(plane).present_ids(plane)
+                ObjectLabelIdDomainStrategy.for_value(plane).present_ids()
                 for plane in (
                     _project_plane(labels, index, plane_count=plane_projection.axis_size)
                     for index in range(plane_projection.axis_size)
@@ -1054,20 +1054,15 @@ class ObjectLabelDomainMetadata(ABC):
 
 
 class ObjectLabelDomainMetadataStrategy(
-    NominalTypeKeyedRegistry, registry_family=True
+    BoundNominalTypeKeyedRegistry, registry_family=True
 ):
     """Registered extractor for nominal object-label domain metadata."""
 
-    @classmethod
-    def for_value(cls, value: object) -> ObjectLabelDomainMetadataStrategy:
-        return cls.require_nominal_value(
-            value,
-            context="Object-label domain metadata",
-        )
+    value_context = "Object-label domain metadata"
 
     @abstractmethod
-    def object_label_domain(self, value: object) -> ObjectLabelDomain:
-        """Return the declared object-label identity domain for ``value``."""
+    def object_label_domain(self) -> ObjectLabelDomain:
+        """Return the declared object-label identity domain for the bound value."""
 
 
 class NominalObjectLabelDomainMetadataStrategy(ObjectLabelDomainMetadataStrategy):
@@ -1075,12 +1070,12 @@ class NominalObjectLabelDomainMetadataStrategy(ObjectLabelDomainMetadataStrategy
 
     value_type = ObjectLabelDomainMetadata
 
-    def object_label_domain(self, value: object) -> ObjectLabelDomain:
-        if not isinstance(value, ObjectLabelDomainMetadata):
+    def object_label_domain(self) -> ObjectLabelDomain:
+        if not isinstance(self.value, ObjectLabelDomainMetadata):
             raise TypeError(
-                f"NominalObjectLabelDomainMetadataStrategy requires ObjectLabelDomainMetadata, got {type(value).__name__}."
+                f"NominalObjectLabelDomainMetadataStrategy requires ObjectLabelDomainMetadata, got {type(self.value).__name__}."
             )
-        return value.object_label_domain()
+        return self.value.object_label_domain()
 
 
 def dense_object_label_id_domain(
@@ -1089,7 +1084,7 @@ def dense_object_label_id_domain(
     """Return the explicitly declared semantic object-ID domain."""
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
-    ).object_label_domain(labels)
+    ).object_label_domain()
     return payload_domain.require_explicit_id_domain(context="Object-label consumers")
 
 
@@ -1099,13 +1094,11 @@ def dense_object_label_measurement_row_domain(
     """Return the declared row domain after validating material label IDs."""
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
-    ).object_label_domain(labels)
+    ).object_label_domain()
     declared_domain = payload_domain.require_explicit_id_domain(
         context="Object-label measurement rows"
     )
-    present_ids = ObjectLabelIdDomainStrategy.for_value(dense_labels).present_ids(
-        dense_labels
-    )
+    present_ids = ObjectLabelIdDomainStrategy.for_value(dense_labels).present_ids()
     undeclared_ids = tuple(
         object_id for object_id in present_ids if object_id not in declared_domain
     )
@@ -1145,9 +1138,7 @@ class PreserveSourceObjectLabelDomainDeclaration(ObjectLabelDomainDeclaration):
 
     def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
         del labels
-        return ObjectLabelDomainMetadataStrategy.for_value(source).object_label_domain(
-            source
-        )
+        return ObjectLabelDomainMetadataStrategy.for_value(source).object_label_domain()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1182,7 +1173,7 @@ class DenseObjectLabelExtentDomainDeclaration(ObjectLabelDomainDeclaration):
         return ObjectLabelDomain(
             declared_object_count=ObjectLabelIdDomainStrategy.for_value(
                 labels
-            ).max_present_id(labels)
+            ).max_present_id()
         )
 
 
@@ -1192,7 +1183,7 @@ def dense_object_label_plane_id_domains(
     """Return declared object-ID domains for each measurement plane."""
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
-    ).object_label_domain(labels)
+    ).object_label_domain()
     return payload_domain.scope.plane_domains(
         labels,
         domain=payload_domain,
@@ -1205,7 +1196,7 @@ def dense_object_label_identity_domains(
     """Return object-id domains for object identity rows represented by labels."""
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
-    ).object_label_domain(labels)
+    ).object_label_domain()
     return payload_domain.scope.plane_domains(
         labels,
         domain=payload_domain,

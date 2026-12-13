@@ -41,7 +41,6 @@ from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingC
 from arraypipe.payload.runtime_stack_cache import RuntimeImageStackCache
 from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 from arraypipe.steps.function_output_identity import FunctionOutputIdentityCache
 from polystore.filemanager import FileManager
 
@@ -440,9 +439,8 @@ class ExecutingContext(CompiledContext):
             return Path(source_path).resolve(strict=False)
         raw_path = str(source_path)
         return Path(
-            projection.resolved_source_path_for(
-                VirtualWorkspacePathLookup.from_paths(raw_path, raw_path),
-                self.filemanager,
+            projection.for_paths(raw_path, raw_path).resolved_source_path(
+                self.filemanager
             )
         ).resolve(strict=False)
 

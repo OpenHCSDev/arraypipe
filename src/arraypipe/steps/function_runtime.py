@@ -576,7 +576,7 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
         return tuple(
             lookup
             for lookup in lookups
-            for projection in (source_projection.source_projection_for(lookup),)
+            for projection in (source_projection.for_lookup(lookup).source_projection(),)
             if projection is not None
             and any(projection.matches_binding(binding) for binding in bindings)
         )
@@ -679,21 +679,21 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
     ) -> RuntimeArrayData:
         """Attach workspace-owned source identity without requiring a binding."""
 
-        source_ref = source_projection.source_ref_for(lookup)
+        entry = source_projection.for_lookup(lookup)
+        source_ref = entry.source_ref()
         if source_ref is None:
             return payload
         source_context = ImagePayloadSourceMetadataContext(
             SourceImageIdentity(
                 lookup.full_virtual_path,
-                source_projection.source_metadata_for(lookup),
+                entry.source_metadata(),
             ),
             source_ref.backend,
             self.context.filemanager,
             source_ref.backend_address,
         )
         metadata = source_context.metadata(payload)
-        return source_projection.project_unbound_payload(
-            lookup,
+        return entry.project_unbound_payload(
             metadata.payload_with(
                 payload.data,
                 payload.mask,
@@ -707,12 +707,13 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
         source_projection: VirtualWorkspaceSourceProjection,
         lookup: VirtualWorkspacePathLookup,
     ) -> RuntimeArrayData:
-        projection = source_projection.require_source_projection_for(lookup)
-        payload = source_projection.project_payload(lookup, payload)
+        entry = source_projection.for_lookup(lookup)
+        projection = entry.require_source_projection()
+        payload = entry.project_payload(payload)
         return self._apply_source_binding_payload(
             payload,
-            source_metadata=source_projection.source_metadata_for(lookup),
-            source_path=source_projection.logical_path_for(lookup),
+            source_metadata=entry.source_metadata(),
+            source_path=entry.logical_path(),
             source_address=projection.ref.backend_address,
             read_backend=projection.ref.backend,
         )

@@ -55,6 +55,156 @@ from polystore.virtual_workspace import SourcePixelRef
 LookupValueT = TypeVar("LookupValueT")
 
 
+@dataclass(frozen=True, slots=True)
+class VirtualWorkspaceLookupView:
+    """One virtual-workspace path lookup bound to its source projection."""
+
+    projection: VirtualWorkspaceSourceProjection
+    lookup: VirtualWorkspacePathLookup
+
+    def first_value(
+        self,
+        mapping: Mapping[str, LookupValueT],
+    ) -> LookupValueT | None:
+        """Return the first mapped value for this virtual/full path pair."""
+        for key in self.lookup.candidates():
+            value = mapping.get(key)
+            if value is not None:
+                return value
+        return None
+
+    def source_ref(self) -> SourcePixelRef | None:
+        """Return the complete backend-owned source reference for this path."""
+        return self.first_value(self.projection.source_refs_by_virtual_path)
+
+    def source_path(self) -> str:
+        """Return the opaque backend address represented by this virtual path."""
+        source_ref = self.source_ref()
+        if source_ref is None:
+            return self.lookup.full_virtual_path
+        return source_ref.backend_address
+
+    def logical_path(self) -> str:
+        """Use the declared workspace identity independently of I/O spelling."""
+        source_projection = self.require_source_projection()
+        projections_by_path = self.projection.source_projections_by_virtual_path
+        workspace_root = self.projection.workspace_root
+        for path in self.lookup.candidates():
+            if projections_by_path.get(path) is not source_projection:
+                continue
+            declared_path = source_path_identity(path)
+            if workspace_root is not None and declared_path.is_relative_to(
+                workspace_root
+            ):
+                relative_path = str(declared_path.relative_to(workspace_root))
+                if projections_by_path.get(relative_path) is source_projection:
+                    return relative_path
+            return path
+        raise RuntimeError("Admitted workspace projection has no declared path.")
+
+    def resolved_source_path(self, filemanager: FileManagerLike) -> str:
+        """Resolve one mapped source through its declared storage backend."""
+        source_ref = self.source_ref()
+        if source_ref is None:
+            return self.lookup.full_virtual_path
+        if self.projection.workspace_root is None:
+            raise ValueError(
+                "Virtual workspace source resolution requires a workspace root."
+            )
+        return str(
+            filemanager.resolve_address(
+                source_ref.backend_address,
+                source_ref.backend,
+                base_path=self.projection.workspace_root,
+            )
+        )
+
+    def source_projection(self) -> SourceProjection | None:
+        """Return the nominal source projection represented by this virtual path."""
+        return self.first_value(self.projection.source_projections_by_virtual_path)
+
+    def require_source_projection(self) -> SourceProjection:
+        """Return the nominal projection or fail at the workspace boundary."""
+        source_projection = self.source_projection()
+        if source_projection is None:
+            raise ValueError(
+                "Virtual workspace source path has no declared source_projection: "
+                f"{self.lookup.virtual_path!r}."
+            )
+        return source_projection
+
+    def project_payload(self, payload: RuntimeArrayData) -> RuntimeArrayData:
+        """Carry one nominal source projection into runtime payload provenance."""
+        source_projection = self.require_source_projection()
+        source_metadata = self.source_metadata()
+        return VirtualWorkspaceImagePayloadProjection(
+            source_metadata=source_metadata,
+            source_alias=source_projection.source_alias,
+            persisted_metadata=source_projection.image_metadata,
+        ).apply(payload)
+
+    def project_unbound_payload(self, payload: RuntimeArrayData) -> RuntimeArrayData:
+        """Carry workspace source metadata without requiring a step binding."""
+        source_metadata = self.source_metadata()
+        source_projection = self.source_projection()
+        source_alias = (
+            None
+            if source_metadata is None
+            else source_metadata_value(
+                source_metadata,
+                SOURCE_BINDING_ALIAS_METADATA_FIELD,
+            )
+        )
+        return VirtualWorkspaceImagePayloadProjection(
+            source_metadata=source_metadata,
+            source_alias=source_alias,
+            persisted_metadata=(
+                None if source_projection is None else source_projection.image_metadata
+            ),
+        ).apply(payload)
+
+    def source_metadata(self) -> SourceMetadataMapping | None:
+        """Return source metadata represented by this virtual workspace path."""
+        metadata_by_path = self.projection.source_metadata_by_path
+        metadata = self.first_value(metadata_by_path)
+        if metadata is not None:
+            return metadata
+        source_path = self.source_path()
+        metadata = metadata_by_path.get(source_path)
+        if metadata is not None:
+            return metadata
+        for virtual_path in self.virtual_paths_for_source_path():
+            metadata = metadata_by_path.get(virtual_path)
+            if metadata is not None:
+                return metadata
+            metadata = metadata_by_path.get(
+                self.projection._loadable_virtual_path(virtual_path)
+            )
+            if metadata is not None:
+                return metadata
+            metadata = source_schema_filename_metadata(virtual_path)
+            if metadata is not None:
+                return metadata
+        for key in self.lookup.candidates():
+            metadata = source_schema_filename_metadata(key)
+            if metadata is not None:
+                return metadata
+        return None
+
+    def virtual_paths_for_source_path(self) -> tuple[str, ...]:
+        """Return virtual paths whose physical source path matches this lookup."""
+        source_path_identities = frozenset(
+            source_path_identity_key(candidate) for candidate in self.lookup.candidates()
+        )
+        return tuple(
+            virtual_path
+            for virtual_path, source_ref in self.projection.source_refs_by_virtual_path.items()
+            if not source_path_identity(virtual_path).is_absolute()
+            and source_path_identity_key(source_ref.backend_address)
+            in source_path_identities
+        )
+
+
 @dataclass(frozen=True)
 class VirtualWorkspaceSourceProjection:
     """Source-binding projection derived from OpenHCS virtual-workspace metadata."""
@@ -131,103 +281,23 @@ class VirtualWorkspaceSourceProjection:
     ) -> bool:
         return WorkspaceMetadataSubdirectories(metadata).has_workspace_mapping()
 
-    def first_virtual_path_value(
-        self,
-        mapping: Mapping[str, LookupValueT],
-        lookup: VirtualWorkspacePathLookup,
-    ) -> LookupValueT | None:
-        """Return the first mapped value for a virtual/full path pair."""
-        for key in lookup.candidates():
-            value = mapping.get(key)
-            if value is not None:
-                return value
-        return None
-
-    def source_path_for(
+    def for_lookup(
         self,
         lookup: VirtualWorkspacePathLookup,
-    ) -> str:
-        """Return the opaque backend address represented by a virtual path."""
-        source_ref = self.source_ref_for(lookup)
-        if source_ref is None:
-            return lookup.full_virtual_path
-        return source_ref.backend_address
+    ) -> VirtualWorkspaceLookupView:
+        """Bind one workspace path lookup to this projection."""
+        return VirtualWorkspaceLookupView(self, lookup)
 
-    def source_ref_for(
+    def for_paths(
         self,
-        lookup: VirtualWorkspacePathLookup,
-    ) -> SourcePixelRef | None:
-        """Return the complete backend-owned source reference for a virtual path."""
-
-        return self.first_virtual_path_value(
-            self.source_refs_by_virtual_path,
-            lookup,
+        virtual_path: str,
+        full_virtual_path: str,
+    ) -> VirtualWorkspaceLookupView:
+        """Bind one virtual/full path pair to this projection."""
+        return VirtualWorkspaceLookupView(
+            self,
+            VirtualWorkspacePathLookup.from_paths(virtual_path, full_virtual_path),
         )
-
-    def logical_path_for(self, lookup: VirtualWorkspacePathLookup) -> str:
-        """Use the declared workspace identity independently of I/O spelling."""
-
-        projection = self.require_source_projection_for(lookup)
-        for path in lookup.candidates():
-            if self.source_projections_by_virtual_path.get(path) is not projection:
-                continue
-            declared_path = source_path_identity(path)
-            if self.workspace_root is not None and declared_path.is_relative_to(
-                self.workspace_root
-            ):
-                relative_path = str(declared_path.relative_to(self.workspace_root))
-                if (
-                    self.source_projections_by_virtual_path.get(relative_path)
-                    is projection
-                ):
-                    return relative_path
-            return path
-        raise RuntimeError("Admitted workspace projection has no declared path.")
-
-    def resolved_source_path_for(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-        filemanager: FileManagerLike,
-    ) -> str:
-        """Resolve one mapped source through its declared storage backend."""
-
-        source_ref = self.source_ref_for(lookup)
-        if source_ref is None:
-            return lookup.full_virtual_path
-        if self.workspace_root is None:
-            raise ValueError(
-                "Virtual workspace source resolution requires a workspace root."
-            )
-        return str(
-            filemanager.resolve_address(
-                source_ref.backend_address,
-                source_ref.backend,
-                base_path=self.workspace_root,
-            )
-        )
-
-    def source_projection_for(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-    ) -> SourceProjection | None:
-        """Return the nominal source projection represented by a virtual path."""
-        return self.first_virtual_path_value(
-            self.source_projections_by_virtual_path,
-            lookup,
-        )
-
-    def require_source_projection_for(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-    ) -> SourceProjection:
-        """Return the nominal projection or fail at the workspace boundary."""
-        projection = self.source_projection_for(lookup)
-        if projection is None:
-            raise ValueError(
-                "Virtual workspace source path has no declared source_projection: "
-                f"{lookup.virtual_path!r}."
-            )
-        return projection
 
     @staticmethod
     def _has_distinct_source_aliases(
@@ -244,101 +314,12 @@ class VirtualWorkspaceSourceProjection:
     ) -> type[RuntimePlaneAxis]:
         """Return the leading-axis topology declared by workspace projections."""
         projections = tuple(
-            self.require_source_projection_for(lookup) for lookup in lookups
+            self.for_lookup(lookup).require_source_projection() for lookup in lookups
         )
         source_aliases = tuple(_item for projection in projections for _item in projection.for_projection_payload_composition_mode())
         if self._has_distinct_source_aliases(source_aliases, len(projections)):
             return SourceBindingPlaneAxis
         return RuntimeSlicePlaneAxis
-
-    def project_payload(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-        payload: RuntimeArrayData,
-    ) -> RuntimeArrayData:
-        """Carry one nominal source projection into runtime payload provenance."""
-        projection = self.require_source_projection_for(lookup)
-        source_metadata = self.source_metadata_for(lookup)
-        return VirtualWorkspaceImagePayloadProjection(
-            source_metadata=source_metadata,
-            source_alias=projection.source_alias,
-            persisted_metadata=projection.image_metadata,
-        ).apply(payload)
-
-    def project_unbound_payload(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-        payload: RuntimeArrayData,
-    ) -> RuntimeArrayData:
-        """Carry workspace source metadata without requiring a step binding."""
-
-        source_metadata = self.source_metadata_for(lookup)
-        projection = self.source_projection_for(lookup)
-        source_alias = (
-            None
-            if source_metadata is None
-            else source_metadata_value(
-                source_metadata,
-                SOURCE_BINDING_ALIAS_METADATA_FIELD,
-            )
-        )
-        return VirtualWorkspaceImagePayloadProjection(
-            source_metadata=source_metadata,
-            source_alias=source_alias,
-            persisted_metadata=(
-                None if projection is None else projection.image_metadata
-            ),
-        ).apply(payload)
-
-    def source_metadata_for(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-    ) -> SourceMetadataMapping | None:
-        """Return source metadata represented by a virtual workspace path."""
-        metadata = self.first_virtual_path_value(
-            self.source_metadata_by_path,
-            lookup,
-        )
-        if metadata is not None:
-            return metadata
-        source_path = self.source_path_for(lookup)
-        metadata = self.source_metadata_by_path.get(source_path)
-        if metadata is not None:
-            return metadata
-        for virtual_path in self.virtual_paths_for_source_path(lookup):
-            metadata = self.source_metadata_by_path.get(virtual_path)
-            if metadata is not None:
-                return metadata
-            metadata = self.source_metadata_by_path.get(
-                self._loadable_virtual_path(virtual_path)
-            )
-            if metadata is not None:
-                return metadata
-            metadata = source_schema_filename_metadata(virtual_path)
-            if metadata is not None:
-                return metadata
-        for key in lookup.candidates():
-            metadata = source_schema_filename_metadata(key)
-            if metadata is not None:
-                return metadata
-        return None
-
-    def virtual_paths_for_source_path(
-        self,
-        lookup: VirtualWorkspacePathLookup,
-    ) -> tuple[str, ...]:
-        """Return virtual paths whose physical source path matches the lookup."""
-
-        source_path_identities = frozenset(
-            source_path_identity_key(candidate) for candidate in lookup.candidates()
-        )
-        return tuple(
-            virtual_path
-            for virtual_path, source_ref in self.source_refs_by_virtual_path.items()
-            if not source_path_identity(virtual_path).is_absolute()
-            and source_path_identity_key(source_ref.backend_address)
-            in source_path_identities
-        )
 
     def all_pipeline_start_files(self) -> tuple[str, ...]:
         """Return all loadable virtual source paths across every runtime axis."""
@@ -387,9 +368,9 @@ class VirtualWorkspaceSourceProjection:
             self._loadable_virtual_path(virtual_path)
             for virtual_path in self.relative_virtual_paths()
             if self._path_belongs_to_axis(virtual_path, axis_id)
-            and self.require_source_projection_for(
+            and self.for_lookup(
                 self._loadable_lookup(virtual_path)
-            ).projection_role
+            ).require_source_projection().projection_role
             is projection_role
         )
 
@@ -405,9 +386,7 @@ class VirtualWorkspaceSourceProjection:
         for path in self.files_for_projection_role(
             binding.projection_role, axis_id=axis_id
         ):
-            projection = self.require_source_projection_for(
-                VirtualWorkspacePathLookup.from_paths(path, path)
-            )
+            projection = self.for_paths(path, path).require_source_projection()
             if projection.matches_binding(
                 binding
             ) and projection.belongs_to_execution_axis(axis_id):
@@ -431,18 +410,18 @@ class VirtualWorkspaceSourceProjection:
             )
         projected_payloads = []
         for path, payload in zip(paths, payloads, strict=True):
-            lookup = VirtualWorkspacePathLookup.from_paths(path, path)
-            projection = self.require_source_projection_for(lookup)
+            entry = self.for_paths(path, path)
+            projection = entry.require_source_projection()
             if not projection.matches_binding(binding):
                 raise ValueError(
                     f"Workspace projection for {path!r} does not match compiled "
                     f"source artifact {binding.input_spec().ref()!r}."
                 )
             projected_payloads.append(binding.apply_loaded_payload(
-                self.project_payload(lookup, payload),
+                entry.project_payload(payload),
                 ImagePayloadSourceMetadataContext(
                     SourceImageIdentity(
-                        self.logical_path_for(lookup), self.source_metadata_for(lookup),
+                        entry.logical_path(), entry.source_metadata(),
                     ),
                     projection.ref.backend,
                     filemanager,
@@ -469,12 +448,10 @@ class VirtualWorkspaceSourceProjection:
             )
             if not expected_metadata:
                 continue
-            runtime_metadata = self.source_metadata_for(
-                VirtualWorkspacePathLookup.from_paths(
-                    loadable_path,
-                    loadable_path,
-                )
-            )
+            runtime_metadata = self.for_paths(
+                loadable_path,
+                loadable_path,
+            ).source_metadata()
             if runtime_metadata is None:
                 failures.append(f"{loadable_path}: missing source metadata")
                 continue
@@ -526,7 +503,7 @@ class VirtualWorkspaceSourceProjection:
         )
 
     def _partition_axis_values(self, virtual_path: str) -> tuple[str, ...]:
-        metadata = self.source_metadata_for(self._loadable_lookup(virtual_path))
+        metadata = self.for_lookup(self._loadable_lookup(virtual_path)).source_metadata()
         if metadata is None:
             return ()
         return source_component_metadata_values(
@@ -554,7 +531,7 @@ class VirtualWorkspaceSourceProjection:
             value
             for path in self.relative_virtual_paths()
             for value in source_component_metadata_values(
-                self.source_metadata_for(self._loadable_lookup(path)) or {},
+                self.for_lookup(self._loadable_lookup(path)).source_metadata() or {},
                 component,
             )
         ))
@@ -569,9 +546,7 @@ class VirtualWorkspaceSourceProjection:
         selected_paths: set[str] = set()
         selected_metadata_paths: set[str] = set()
         for path, ref in self.source_refs_by_virtual_path.items():
-            metadata = self.source_metadata_for(
-                VirtualWorkspacePathLookup.from_paths(path, path)
-            )
+            metadata = self.for_paths(path, path).source_metadata()
             filter_paths = (
                 ()
                 if metadata is None

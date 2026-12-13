@@ -41,7 +41,7 @@ from formbridge.contracts import (
     AGENT_PARAMETER_PRODUCER_OUTPUT_CONTRACT_METADATA_KEY,
     AgentCliRequest,
     AgentError,
-    AgentWarning,
+    AgentResultEnvelope,
 )
 from formbridge.selection import SelectedScopeIdsArgument, SelectedScopeIdsCarrier
 from python_introspect import JsonObject
@@ -408,11 +408,8 @@ class UiSelectedDatasetWorkflowRequest(
         }
 
 
-@dataclass(frozen=True, slots=True)
-class UiSelectedDatasetWorkflowResult:
-    schema_version: str
+@dataclass(frozen=True, slots=True, kw_only=True)
+class UiSelectedDatasetWorkflowResult(AgentResultEnvelope):
     workflow: UiSelectedDatasetWorkflowKind
     action_result: UiActionInvokeResult
     state_surface_id: str = DatasetListStateSurfaceIdentity.require_value()
-    errors: tuple[AgentError, ...] = ()
-    warnings: tuple[AgentWarning, ...] = ()

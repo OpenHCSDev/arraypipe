@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from functools import wraps
 
+from arraypipe.agent.dto.common import SchemaVersionedErrorsFields
 from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionFields,
     ExecutionConnectionSpec,
@@ -25,7 +26,6 @@ from formbridge.contracts import (
     AgentCliArgumentSpec,
     AgentCliRequest,
     AgentDataclassCliRequest,
-    AgentError,
     CliArgument,
 )
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
@@ -98,12 +98,10 @@ class RuntimeServerExecutionStatusRequest(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RuntimeDebugResult(ExecutionConnectionFields):
+class RuntimeDebugResult(ExecutionConnectionFields, SchemaVersionedErrorsFields):
     """Shared schema, session, connection, and error fields for debug results."""
 
-    schema_version: str
     debug_session_id: str
-    errors: tuple[AgentError, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -32,6 +32,7 @@ from arraypipe.agent.ui_connection import AgentConnectionRequestServiceInvocatio
 class DatasetPathCapability(AgentCapabilityDeclaration):
     """Capability that works from an explicit local dataset path."""
 
+    service = "dataset_inspection"
     security_requirements = ("AgentPathPolicy readable root",)
     exposition = AgentCapabilityExposition(
         workflow_group=CapabilityWorkflowGroup.DATASET_DATA,
@@ -55,7 +56,6 @@ class InspectDatasetPathCapability(ProgressAcknowledgedCapability, DatasetPathCa
         "when the result must remain visible in the desktop. Dataset contents "
         "remain read-only."
     )
-    service = "dataset_inspection"
     mutating = True
     side_effects = (
         "may_prepare_source_reader_runtime",
@@ -89,7 +89,6 @@ class QueryDatasetFilesCapability(MainThreadProgressCapability, DatasetPathCapab
         "persisted files and bounded native previews without handler detection "
         "or inferred acquisition identity; it does not attest writer success."
     )
-    service = "dataset_inspection"
     data_exposure = (
         "local_dataset_path",
         "dataset_virtual_image_path",
@@ -116,7 +115,6 @@ class SampleDatasetImageCapability(MainThreadProgressCapability, DatasetPathCapa
         "resolution, and downsampling provenance. Omit resolution_index for safe "
         "automatic selection or pass 0 for exact full-resolution pixels."
     )
-    service = "dataset_inspection"
     data_exposure = (
         "local_dataset_path",
         "dataset_virtual_image_path",

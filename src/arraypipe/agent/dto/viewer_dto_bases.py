@@ -77,14 +77,41 @@ class ViewerWindowActiveDimensionsMixin(ViewerWindowObservedErrorResultMixin):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ObservedRouteKeyMixin:
-    """Shared observed, route_key, axis_indices declarations."""
+class RouteKeyFields:
+    """Shared optional route_key selector for viewer requests and results."""
 
-    __slots__ = ()
+    route_key: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class RouteAxisIndexFields(RouteKeyFields):
+    """Shared optional route_key and axis_indices selectors for viewer DTOs."""
+
+    axis_indices: tuple[int, ...] | dict[str, int] | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ObservedResultFields:
+    """Shared observed flag for viewer window result DTOs."""
 
     observed: bool
-    route_key: str | None = None
-    axis_indices: tuple[int, ...] | dict[str, int] | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ObservedAppliedResultFields(ObservedResultFields):
+    """Shared observed and applied flags for mutating viewer window results."""
+
+    applied: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class ObservedRouteFields(ObservedResultFields, RouteKeyFields):
+    """Shared observed flag and optional route key for viewer window results."""
+
+
+@dataclass(frozen=True, kw_only=True)
+class ObservedRouteKeyMixin(ObservedResultFields, RouteAxisIndexFields):
+    """Shared observed, route_key, axis_indices declarations."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

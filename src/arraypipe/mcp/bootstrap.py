@@ -19,6 +19,7 @@ def _active_app() -> type[Application]:
 from arraypipe.agent.capabilities import DesktopLocalCapabilitySurfaceProfile
 from arraypipe.agent.capability_declarations import LocalCapabilitySurfaceProfile
 from arraypipe.agent.capability_transport import ToolName
+from arraypipe.agent.dto.common import ExceptionDiagnosticFields
 from arraypipe.mcp.execution import McpMainThreadDispatcher
 from arraypipe.mcp.socket import (
     MCP_SOCKET_IDLE_EXIT_SECONDS_DEFAULT,
@@ -103,24 +104,23 @@ class McpBootstrapFailurePayloadAuthority:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class McpBootstrapFailure:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpBootstrapFailure(ExceptionDiagnosticFields):
     """Structured startup failure exposed over MCP instead of closing stdio."""
 
     phase: McpBootstrapFailurePhase
-    exception_type: str
-    message: str
 
     @classmethod
-    def from_exception(
+    def for_bootstrap_phase(
         cls,
         exception: BaseException,
         phase: McpBootstrapFailurePhase,
     ) -> McpBootstrapFailure:
+        diagnostic = ExceptionDiagnosticFields.from_exception(exception)
         return cls(
             phase=phase,
-            exception_type=type(exception).__name__,
-            message=str(exception),
+            exception_type=diagnostic.exception_type,
+            message=diagnostic.message,
         )
 
     def payload(self) -> McpBootstrapFailurePayloadWire:
@@ -134,7 +134,7 @@ def build_bootstrap_failure_server(
     """Build a minimal MCP server that reports startup failure through health."""
     from mcp.server.fastmcp import FastMCP
 
-    failure = McpBootstrapFailure.from_exception(exception, phase)
+    failure = McpBootstrapFailure.for_bootstrap_phase(exception, phase)
     app = _active_app()
     server = FastMCP(app.display_name, instructions=mcp_bootstrap_server_instructions())
 

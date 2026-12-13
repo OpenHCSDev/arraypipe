@@ -10,6 +10,7 @@ from arraypipe.agent.capability_declarations import (
     FullLocalCapabilitySurfaceProfile,
     LocalCapabilitySurfaceProfile,
 )
+from arraypipe.agent.dto.common import ExceptionDiagnosticFields
 from arraypipe.agent.dto.mcp import McpFailurePayload
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.application import Application
@@ -154,35 +155,23 @@ class McpDevServerIdentity:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class McpDevTransportCause:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpDevTransportCause(ExceptionDiagnosticFields):
     """One exception node from an MCP dev-client transport failure."""
-
-    exception_type: str
-    message: str
-
-    @classmethod
-    def from_exception(cls, exception: BaseException) -> McpDevTransportCause:
-        return cls(
-            exception_type=type(exception).__name__,
-            message=str(exception),
-        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class McpDevTransportFailure:
+class McpDevTransportFailure(ExceptionDiagnosticFields):
     """Structured dev-client transport failure reported as JSON."""
 
     code: str
-    message: str
     hint: str
     phase: McpDevClientPhase
-    exception_type: str
     causes: tuple[McpDevTransportCause, ...]
     server_stderr_tail: str | None = None
 
     @classmethod
-    def from_exception(
+    def for_transport_phase(
         cls,
         phase: McpDevClientPhase,
         exception: BaseException,
@@ -193,11 +182,12 @@ class McpDevTransportFailure:
             McpDevTransportCause.from_exception(cause)
             for cause in _transport_failure_leaf_causes(exception)
         )
+        diagnostic = ExceptionDiagnosticFields.from_exception(exception)
         return cls(
             code="mcp_transport_failed",
             phase=phase,
-            exception_type=type(exception).__name__,
-            message=str(exception),
+            exception_type=diagnostic.exception_type,
+            message=diagnostic.message,
             causes=causes,
             hint=MCP_DEV_TRANSPORT_FAILURE_HINT,
             server_stderr_tail=server_stderr_tail,

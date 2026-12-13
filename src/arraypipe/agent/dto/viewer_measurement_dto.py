@@ -5,7 +5,11 @@ from typing import ClassVar, Self
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionFields
-from arraypipe.agent.dto.viewer_dto_bases import ViewerWindowObservedErrorResultMixin
+from arraypipe.agent.dto.viewer_dto_bases import (
+    ObservedAppliedResultFields,
+    ObservedRouteFields,
+    ViewerWindowObservedErrorResultMixin,
+)
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
 from arraypipe.runtime.viewer.viewer_controls import (
     ViewerIntensityWindowControlOptions,
@@ -86,17 +90,16 @@ class ViewerWindowRegionMeasurementResult(
     coordinates: ViewerMeasurementCoordinates | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ViewerWindowImageIntensityResult(
+    ObservedAppliedResultFields,
+    ObservedRouteFields,
     ViewerWindowObservedErrorResultMixin,
     AgentResultEnvelope,
     ExecutionConnectionFields,
 ):
     registry_key: ClassVar[str] = "image_intensity"
 
-    observed: bool
-    applied: bool = False
-    route_key: str | None = None
     native_intensity: ViewerNativeImageIntensityPresentation | None = None
 
 

@@ -14,6 +14,8 @@ from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionSpec,
 )
 from arraypipe.agent.dto.viewer_dto_bases import (
+    ObservedAppliedResultFields,
+    ObservedRouteFields,
     ViewerWindowActiveDimensionsMixin,
     ViewerWindowErrorContext,
     ViewerWindowErrorResultFactory,
@@ -487,8 +489,9 @@ class ViewerWindowPayloadResult(
     response: JsonObject = field(default_factory=dict)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ViewerWindowPresentationResult(
+    ObservedAppliedResultFields,
     ViewerWindowObservedErrorResultMixin,
     AgentResultEnvelope,
     ExecutionConnectionFields,
@@ -497,8 +500,6 @@ class ViewerWindowPresentationResult(
 
     response_field: ClassVar[ViewerControlField]
     snapshot_type: ClassVar[type]
-    observed: bool
-    applied: bool = False
 
     @classmethod
     def from_native_response(cls, connection, response: Mapping[str, object]):
@@ -545,8 +546,9 @@ class ViewerWindowNativePresentationResult(ViewerWindowPresentationResult):
     native_window: ViewerNativeWindowState | None = None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ViewerWindowNavigationResult(
+    ObservedRouteFields,
     FeatureSelectionFields,
     ViewerWindowActiveDimensionsMixin,
     ViewerNavigationSelectionFields,
@@ -555,9 +557,7 @@ class ViewerWindowNavigationResult(
 ):
     registry_key: ClassVar[str] = "navigation"
 
-    observed: bool
     viewer: ViewerWindowDescriptor | None = None
-    route_key: str | None = None
     native_dimensions: ViewerNativeDimensions | None = None
     available_layers: tuple[ViewerWindowLayerVisibilityRecord, ...] = ()
 
@@ -603,14 +603,13 @@ class ViewerWindowLayerRetirementResult(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ViewerWindowLayerIsolationResult(
+    ObservedAppliedResultFields,
     ViewerWindowActiveDimensionsMixin,
     AgentResultEnvelope,
     ExecutionConnectionFields,
 ):
     registry_key: ClassVar[str] = "layer_isolation"
 
-    observed: bool
-    applied: bool = False
     selected_route_key: str | None = None
     visible_route_keys: tuple[str, ...] = ()
     hidden_route_keys: tuple[str, ...] = ()

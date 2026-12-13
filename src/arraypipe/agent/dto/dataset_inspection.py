@@ -549,8 +549,6 @@ class DatasetFileQueryResult(DatasetPathRequestedSourceFormatMixin, AgentResultE
     limit: int = 0
     truncated_count: int = 0
     records: tuple[DatasetFileQueryRecordSummary, ...] = ()
-    errors: tuple[AgentError, ...] = ()
-    warnings: tuple[AgentWarning, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -643,8 +641,6 @@ class DatasetPathInspectionResult(
     workflow_advice: DatasetInspectionWorkflowAdvice = field(
         default_factory=DatasetInspectionWorkflowAdvice
     )
-    errors: tuple[AgentError, ...] = ()
-    warnings: tuple[AgentWarning, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

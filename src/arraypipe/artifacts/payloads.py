@@ -135,29 +135,28 @@ class ArtifactMaterializationPayload(ABC):
         del context, plan, output_key, output_plan, build_path_preview, preview_cls
         return None
 
+    @abstractmethod
     def observed_runtime_export_contents(
         self,
         contents: Iterable[tuple[Path, str]],
     ) -> tuple[tuple[Path, Path, str], ...]:
         """Project `(output_dir, output_path, text)` entries when exported at runtime."""
-        del contents
-        return ()
 
+    @abstractmethod
     def for_participates_in_runtime_export_observation_from_output_specs(self, spec):
         """Answer participates_in_runtime_export_observation branch for RuntimeExportExpectation.from_output_specs."""
-        return ()
 
+    @abstractmethod
     def for_participates_in_runtime_export_observation_observation(self, outputs):
         """Answer participates_in_runtime_export_observation branch for MaterializedRuntimeArtifact.observation."""
-        return ()
 
+    @abstractmethod
     def for_participates_in_runtime_export_observation_post_init(self, spec) -> None:
         """Answer participates_in_runtime_export_observation branch for RuntimeExportExpectation.__post_init__."""
-        raise TypeError(f'RuntimeExportExpectation.output_specs must contain pipeline-declared exports; {spec.name!r} is terminal persistence.')
 
+    @abstractmethod
     def for_participates_in_runtime_export_observation_reused_observation(self, outputs):
         """Answer participates_in_runtime_export_observation branch for RuntimeArtifactMaterialization.reused_observation."""
-        return ()
 
     def for_participates_in_persistent_materialization_backend_kwargs(self, persistent_backend_kwargs):
         """Answer participates_in_persistent_materialization branch for ArtifactMaterializationTargetPlan.backend_kwargs."""

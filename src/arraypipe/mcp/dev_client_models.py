@@ -161,7 +161,7 @@ class McpDevResponse(ABC):
         return cls(
             server=McpDevServerIdentity.from_spec(server_spec),
             errors=(
-                McpDevTransportFailure.from_exception(
+                McpDevTransportFailure.for_transport_phase(
                     phase,
                     exception,
                     server_stderr_tail=server_stderr_tail,

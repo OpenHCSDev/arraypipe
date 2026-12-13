@@ -4,12 +4,18 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Mapping
-from typing import Any, ClassVar, TypeVar, cast
+from enum import Enum
+from typing import Any, ClassVar, Generic, TypeVar, cast
 
 from metaclass_registry import AutoRegisterMeta, RegistryKeyAttribute
-from metaclass_registry.strategies import NominalTypeKeyedStrategyMixin
+from metaclass_registry.strategies import (
+    EnumKeyedStrategyMixin,
+    NominalTypeKeyedStrategyMixin,
+)
 
 _KeyedRegistryT = TypeVar("_KeyedRegistryT", bound="KeyedAutoRegistry")
+_MethodEnumT = TypeVar("_MethodEnumT", bound=Enum)
+_MethodStrategyT = TypeVar("_MethodStrategyT", bound="MethodKeyedStrategy[Any]")
 
 
 class KeyedAutoRegistry(ABC, metaclass=AutoRegisterMeta):
@@ -61,14 +67,22 @@ class NominalTypeKeyedRegistry(
                 cls.__registry__ = {}
 
 
-class MethodKeyedStrategy:
+class MethodKeyedStrategy(EnumKeyedStrategyMixin[_MethodEnumT], Generic[_MethodEnumT]):
     """Strategy families keyed by a ``method`` enum member.
 
-    Declares ``__enum_member_attr__`` once so each strategy base inherits it
-    instead of redeclaring it per family.
+    Declares ``__enum_member_attr__`` and ``for_method`` once so each strategy
+    base inherits both instead of redeclaring them per family.
     """
 
     __enum_member_attr__: ClassVar[str] = "method"
     method: ClassVar[Any] = None
     method_label: ClassVar[str | None] = None
+
+    @classmethod
+    def for_method(
+        cls: type[_MethodStrategyT],
+        method: _MethodEnumT,
+    ) -> _MethodStrategyT:
+        """Instantiate the registered strategy for ``method``."""
+        return cls.for_enum_member(method)
 

@@ -21,6 +21,7 @@ from arraypipe.agent.dto.dataset_inspection import (
     DatasetImageSampleResult,
     DatasetPathInspectionRequest,
     DatasetPathInspectionResult,
+    LocalDatasetTarget,
 )
 from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetInspectionBounds,
@@ -33,6 +34,7 @@ from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetInspectionResultFileRecordSummary,
     DatasetInspectionResultFileSummary,
     DatasetInspectionStatus,
+    DatasetInspectionWorkflowAdvice,
 )
 from arraypipe.agent.services.dataset_inspection_advice_policy import (
     DatasetInspectionHandlerCandidateProjection,
@@ -291,15 +293,7 @@ class DatasetInspectionService:
                 return result_only
 
         try:
-            handler = self._create_handler(
-                DatasetPathInspectionRequest(
-                    dataset_path=str(dataset_path),
-                    source_format=request.source_format,
-                    pattern_format=request.pattern_format,
-                ),
-                dataset_path,
-                filemanager,
-            )
+            handler = self._create_handler(request, dataset_path, filemanager)
         except _DATASET_INSPECTION_ERRORS as exc:
             if query_kind.admits(DatasetFileKind.RESULT):
                 result_only = self._result_only_query_files(
@@ -411,7 +405,7 @@ class DatasetInspectionService:
         if not result_path.is_dir():
             raise ValueError(f"Result path is not a directory: {result_path}")
         return DatasetFileInventory.from_inventories(
-            image_inventory=DatasetImageInventory(dataset_root=result_path, records=()),
+            image_inventory=DatasetImageInventory.empty(result_path),
             result_inventory=DatasetResultFileInventory.from_directory_files(
                 dataset_root=result_path,
                 result_directory=AnalysisResultDirectory(
@@ -499,15 +493,7 @@ class DatasetInspectionService:
 
         filemanager = self._filemanager_factory.create()
         try:
-            handler = self._create_handler(
-                DatasetPathInspectionRequest(
-                    dataset_path=str(dataset_path),
-                    source_format=request.source_format,
-                    pattern_format=request.pattern_format,
-                ),
-                dataset_path,
-                filemanager,
-            )
+            handler = self._create_handler(request, dataset_path, filemanager)
             warnings: list[AgentWarning] = []
             parser = self._parser(handler, warnings, warn=False)
             inventory = self._plate_file_inventory_for_query(
@@ -622,7 +608,7 @@ class DatasetInspectionService:
                 )
             )
         file_inventory = DatasetFileInventory.from_inventories(
-            DatasetImageInventory(dataset_root=dataset_path, records=()),
+            DatasetImageInventory.empty(dataset_path),
             result_inventory,
         )
         return DatasetInspectionService._query_files_from_inventory(
@@ -891,13 +877,12 @@ class DatasetInspectionService:
             parse_coverage=parse_coverage,
         )
 
-        return DatasetPathInspectionResult(
-            schema_version=SCHEMA_VERSION,
-            dataset_path=str(dataset_path),
-            requested_source_format=request.source_format,
+        return self._inspection_result(
+            request=request,
+            available_types=available_types,
+            dataset_path=dataset_path,
             status=status,
             confidence=confidence,
-            available_source_formats=available_types,
             detected_source_format=detected_type,
             handler_class=type(handler).__name__,
             parser_class=None if parser is None else type(parser).__name__,
@@ -955,18 +940,15 @@ class DatasetInspectionService:
                 hint=DatasetInspectionText.RESULT_FILES_AVAILABLE_HINT,
             ),
         ]
-        return DatasetPathInspectionResult(
-            schema_version=SCHEMA_VERSION,
-            dataset_path=str(dataset_path),
-            requested_source_format=request.source_format,
+        return self._inspection_result(
+            request=request,
+            available_types=available_types,
+            dataset_path=dataset_path,
             status=DatasetInspectionStatus.PARTIAL,
-            confidence=DatasetInspectionConfidence.NONE,
-            available_source_formats=available_types,
             result_files=DatasetInspectionService._result_file_summary(
                 result_inventory,
                 bounds.max_sample_files,
             ),
-            workflow_advice=self._workflow_advice_policy.unresolved(),
             warnings=tuple(warnings),
         )
 
@@ -977,7 +959,7 @@ class DatasetInspectionService:
 
     @staticmethod
     def _create_handler(
-        request: DatasetPathInspectionRequest,
+        request: LocalDatasetTarget,
         dataset_path: Path,
         filemanager: FileManager,
     ) -> DatasetSource:
@@ -1084,7 +1066,7 @@ class DatasetInspectionService:
             EndpointStartupPhase.PREPARING_CAPABILITIES,
             "Reading dataset file inventory and native metadata",
         ).publish()
-        image_inventory = DatasetImageInventory(dataset_root=dataset_path, records=())
+        image_inventory = DatasetImageInventory.empty(dataset_path)
         if query_kind.admits(DatasetFileKind.IMAGE):
             image_inventory = DatasetInspectionService._image_inventory(
                 handler,
@@ -1092,7 +1074,7 @@ class DatasetInspectionService:
                 filemanager,
                 warnings,
             )
-        result_inventory = DatasetResultFileInventory(dataset_root=dataset_path, records=())
+        result_inventory = DatasetResultFileInventory.empty(dataset_path)
         if query_kind.admits(DatasetFileKind.RESULT) or not image_inventory.records:
             found_results = self._result_file_inventory(
                 handler,
@@ -1138,7 +1120,7 @@ class DatasetInspectionService:
                     hint=DatasetInspectionText.LISTING_HINT,
                 )
             )
-            return DatasetImageInventory(dataset_root=dataset_path, records=())
+            return DatasetImageInventory.empty(dataset_path)
 
     def _result_file_inventory(
         self,
@@ -1149,20 +1131,12 @@ class DatasetInspectionService:
         *,
         warn_on_recovered_listing_failure: bool = True,
     ) -> DatasetResultFileInventory:
-        records_by_path: dict[str, DatasetResultFileRecord] = {}
-        scanned_file_count = 0
         try:
-            handler_inventory = (
-                DatasetResultFileInventory.from_handler_and_configured_output_root(
-                    dataset_root=dataset_path,
-                    metadata_handler=handler.metadata_handler,
-                    parser=parser,
-                    path_config=self._path_planning_config(),
-                )
-            )
-            scanned_file_count += handler_inventory.scanned_file_count
-            records_by_path.update(
-                (record.full_path, record) for record in handler_inventory.records
+            return DatasetResultFileInventory.from_handler_and_configured_output_root(
+                dataset_root=dataset_path,
+                metadata_handler=handler.metadata_handler,
+                parser=parser,
+                path_config=self._path_planning_config(),
             )
         except _DATASET_METADATA_ERRORS as exc:
             output_inventory = DatasetResultFileInventory.from_configured_output_root(
@@ -1181,19 +1155,7 @@ class DatasetInspectionService:
                         ),
                     )
                 )
-            scanned_file_count += output_inventory.scanned_file_count
-            records_by_path.update(
-                (record.full_path, record) for record in output_inventory.records
-            )
-        return DatasetResultFileInventory(
-            dataset_root=dataset_path,
-            records=tuple(
-                sorted(
-                    records_by_path.values(), key=lambda record: record.relative_path
-                )
-            ),
-            scanned_file_count=scanned_file_count,
-        )
+            return output_inventory
 
     @staticmethod
     def _sampled_image_records(
@@ -1320,6 +1282,32 @@ class DatasetInspectionService:
             )
             return ()
 
+    def _inspection_result(
+        self,
+        *,
+        request: DatasetPathInspectionRequest,
+        available_types: tuple[str, ...],
+        status: DatasetInspectionStatus,
+        dataset_path: Path | None = None,
+        confidence: DatasetInspectionConfidence = DatasetInspectionConfidence.NONE,
+        workflow_advice: DatasetInspectionWorkflowAdvice | None = None,
+        **fields: object,
+    ) -> DatasetPathInspectionResult:
+        return DatasetPathInspectionResult(
+            schema_version=SCHEMA_VERSION,
+            dataset_path=(
+                str(dataset_path) if dataset_path is not None else request.dataset_path
+            ),
+            requested_source_format=request.source_format,
+            status=status,
+            confidence=confidence,
+            available_source_formats=available_types,
+            workflow_advice=(
+                workflow_advice or self._workflow_advice_policy.unresolved()
+            ),
+            **fields,  # type: ignore[arg-type]
+        )
+
     def _error_result(
         self,
         *,
@@ -1328,16 +1316,11 @@ class DatasetInspectionService:
         error: AgentError,
         dataset_path: Path | None = None,
     ) -> DatasetPathInspectionResult:
-        return DatasetPathInspectionResult(
-            schema_version=SCHEMA_VERSION,
-            dataset_path=(
-                str(dataset_path) if dataset_path is not None else request.dataset_path
-            ),
-            requested_source_format=request.source_format,
+        return self._inspection_result(
+            request=request,
+            available_types=available_types,
+            dataset_path=dataset_path,
             status=DatasetInspectionStatus.ERROR,
-            confidence=DatasetInspectionConfidence.NONE,
-            available_source_formats=available_types,
-            workflow_advice=self._workflow_advice_policy.unresolved(),
             errors=(error,),
         )
 

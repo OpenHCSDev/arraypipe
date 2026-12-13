@@ -50,7 +50,7 @@ from arraypipe.agent.dto.execution import ExecutionConnectionSpec
 from polystore.constants import Backend
 from arraypipe.axes.component_filters import ComponentFilters
 from arraypipe.agent.capability_transport import tool_name
-from arraypipe.dataset_sources.source import AutoDetectedSource, DatasetSourceChoice
+from arraypipe.dataset_sources.source import DatasetSourceChoice
 from arraypipe.runtime.viewer.viewer_streaming_lifecycle import (
     RoiStreamingRequest,
     StreamingViewerLifecycle,
@@ -209,7 +209,10 @@ class DatasetTarget:
     (``"auto"`` detects the format).
     """
 
-    source_format: str = field(default=AutoDetectedSource.source_name, kw_only=True)
+    source_format: str = field(
+        default_factory=DatasetSourceChoice.default_source_name,
+        kw_only=True,
+    )
 
     def __post_init__(self) -> None:
         DatasetSourceChoice.named(self.source_format)
@@ -217,6 +220,14 @@ class DatasetTarget:
     @property
     def detects_source_format(self) -> bool:
         return DatasetSourceChoice.named(self.source_format).auto_detected
+
+
+@dataclass(frozen=True, kw_only=True)
+class LocalDatasetTarget(DatasetTarget):
+    """Local dataset folder opened with an optional filename pattern override."""
+
+    dataset_path: str
+    pattern_format: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -255,12 +266,10 @@ class DatasetFileQueryOptionsMixin(
 
 
 @dataclass(frozen=True, kw_only=True)
-class DatasetFileTargetFieldsMixin:
-    """Shared local dataset target, optional result directory, and pattern format."""
+class DatasetFileTargetFieldsMixin(LocalDatasetTarget):
+    """Shared local dataset target with an optional result directory override."""
 
-    dataset_path: str
     result_directory: str | None = None
-    pattern_format: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -287,12 +296,10 @@ class DatasetImageSampleOptionsMixin(ImageSampleWindowFields):
     include_array_values: bool = True
 
 
-@dataclass(frozen=True)
-class DatasetPathInspectionRequest(DatasetTarget, AgentDataclassCliRequest):
+@dataclass(frozen=True, kw_only=True)
+class DatasetPathInspectionRequest(LocalDatasetTarget, AgentDataclassCliRequest):
     """Read-only inspection request for a local dataset folder."""
 
-    dataset_path: str
-    pattern_format: str | None = None
     bounds: DatasetInspectionBounds = field(
         default_factory=DatasetInspectionBounds,
         metadata={AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY: True},
@@ -317,13 +324,15 @@ class DatasetPathInspectionRequest(DatasetTarget, AgentDataclassCliRequest):
         )
 
 
-@dataclass(frozen=True)
-class DatasetImageSampleRequest(DatasetImageSampleOptionsMixin, DatasetTarget, AgentDataclassCliRequest):
+@dataclass(frozen=True, kw_only=True)
+class DatasetImageSampleRequest(
+    DatasetImageSampleOptionsMixin,
+    LocalDatasetTarget,
+    AgentDataclassCliRequest,
+):
     """Request a bounded pixel sample from an image exposed by a dataset."""
 
-    dataset_path: str
     image_path: str
-    pattern_format: str | None = None
 
 
 @dataclass(frozen=True)

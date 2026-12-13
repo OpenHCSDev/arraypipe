@@ -32,9 +32,9 @@ class DatasetManagerDocumentAssignments:
     The field names are the assigned names; nothing else may be assigned.
     """
 
-    plate_paths: object
+    dataset_paths: object
     global_config: object
-    per_plate_configs: object
+    per_dataset_configs: object
     pipeline_data: object
 
     @classmethod
@@ -58,9 +58,9 @@ class DatasetManagerDocumentAssignments:
 class DatasetManagerOrchestratorCodePayload:
     """Validated semantic contents of one DatasetManager code document."""
 
-    plate_paths: tuple[str, ...]
+    dataset_paths: tuple[str, ...]
     global_pipeline_config: GlobalPipelineConfig
-    per_plate_configs: dict[str, PipelineConfig]
+    per_dataset_configs: dict[str, PipelineConfig]
     pipeline_data: dict[str, list[FunctionStep]]
 
 
@@ -85,16 +85,16 @@ class DatasetManagerCodeDocumentAuthority:
     def from_values(
         cls,
         *,
-        plate_paths: Sequence[str | Path],
+        dataset_paths: Sequence[str | Path],
         global_pipeline_config: GlobalPipelineConfig,
-        per_plate_configs: Mapping[_ScopeKeyT, PipelineConfig],
+        per_dataset_configs: Mapping[_ScopeKeyT, PipelineConfig],
         pipeline_data: Mapping[_ScopeKeyT, Sequence[FunctionStep]],
     ) -> DatasetManagerOrchestratorCodePayload:
         return cls._payload(
             DatasetManagerDocumentAssignments(
-                plate_paths=list(plate_paths),
+                dataset_paths=list(dataset_paths),
                 global_config=global_pipeline_config,
-                per_plate_configs=dict(per_plate_configs),
+                per_dataset_configs=dict(per_dataset_configs),
                 pipeline_data={path: list(steps) for path, steps in pipeline_data.items()},
             )
         )
@@ -110,38 +110,39 @@ class DatasetManagerCodeDocumentAuthority:
     def _payload(
         cls, assignments: DatasetManagerDocumentAssignments
     ) -> DatasetManagerOrchestratorCodePayload:
-        plate_paths_value = assignments.plate_paths
+        dataset_paths_value = assignments.dataset_paths
         global_config_value = assignments.global_config
-        per_plate_configs_value = assignments.per_plate_configs
+        per_dataset_configs_value = assignments.per_dataset_configs
         pipeline_data_value = assignments.pipeline_data
 
-        if not isinstance(plate_paths_value, list):
-            raise TypeError("plate_paths must be a list of strings or Paths.")
-        plate_paths = tuple(
-            cls._scope_id(path, field_name="plate_paths") for path in plate_paths_value
+        if not isinstance(dataset_paths_value, list):
+            raise TypeError("dataset_paths must be a list of strings or Paths.")
+        dataset_paths = tuple(
+            cls._scope_id(path, field_name="dataset_paths")
+            for path in dataset_paths_value
         )
-        if len(set(plate_paths)) != len(plate_paths):
-            raise ValueError("plate_paths must not contain duplicate plate scopes.")
+        if len(set(dataset_paths)) != len(dataset_paths):
+            raise ValueError("dataset_paths must not contain duplicate dataset scopes.")
 
         if not isinstance(global_config_value, GlobalPipelineConfig):
             raise TypeError("global_config must be a GlobalPipelineConfig.")
 
-        if not isinstance(per_plate_configs_value, dict):
+        if not isinstance(per_dataset_configs_value, dict):
             raise TypeError(
-                "per_plate_configs must be a dict of PipelineConfig values."
+                "per_dataset_configs must be a dict of PipelineConfig values."
             )
-        per_plate_configs: dict[str, PipelineConfig] = {}
-        for path, pipeline_config in per_plate_configs_value.items():
-            scope_id = cls._scope_id(path, field_name="per_plate_configs key")
+        per_dataset_configs: dict[str, PipelineConfig] = {}
+        for path, pipeline_config in per_dataset_configs_value.items():
+            scope_id = cls._scope_id(path, field_name="per_dataset_configs key")
             if not isinstance(pipeline_config, PipelineConfig):
                 raise TypeError(
-                    "per_plate_configs values must be PipelineConfig instances."
+                    "per_dataset_configs values must be PipelineConfig instances."
                 )
-            per_plate_configs[scope_id] = pipeline_config
+            per_dataset_configs[scope_id] = pipeline_config
 
         if not isinstance(pipeline_data_value, dict):
             raise TypeError(
-                "pipeline_data must be a dict of plate paths to FunctionStep lists."
+                "pipeline_data must be a dict of dataset paths to FunctionStep lists."
             )
         pipeline_data: dict[str, list[FunctionStep]] = {}
         for path, steps in pipeline_data_value.items():
@@ -152,16 +153,16 @@ class DatasetManagerCodeDocumentAuthority:
                 steps
             )
 
-        plate_scope_ids = frozenset(plate_paths)
-        if frozenset(per_plate_configs) != plate_scope_ids:
-            raise ValueError("per_plate_configs keys must exactly match plate_paths.")
-        if frozenset(pipeline_data) != plate_scope_ids:
-            raise ValueError("pipeline_data keys must exactly match plate_paths.")
+        dataset_scope_ids = frozenset(dataset_paths)
+        if frozenset(per_dataset_configs) != dataset_scope_ids:
+            raise ValueError("per_dataset_configs keys must exactly match dataset_paths.")
+        if frozenset(pipeline_data) != dataset_scope_ids:
+            raise ValueError("pipeline_data keys must exactly match dataset_paths.")
 
         return DatasetManagerOrchestratorCodePayload(
-            plate_paths=plate_paths,
+            dataset_paths=dataset_paths,
             global_pipeline_config=global_config_value,
-            per_plate_configs=per_plate_configs,
+            per_dataset_configs=per_dataset_configs,
             pipeline_data=pipeline_data,
         )
 
@@ -177,15 +178,15 @@ class DatasetManagerCodeDocumentAuthority:
         payload: DatasetManagerOrchestratorCodePayload,
     ) -> DatasetManagerCodeNamespace:
         normalized = cls.from_values(
-            plate_paths=payload.plate_paths,
+            dataset_paths=payload.dataset_paths,
             global_pipeline_config=payload.global_pipeline_config,
-            per_plate_configs=payload.per_plate_configs,
+            per_dataset_configs=payload.per_dataset_configs,
             pipeline_data=payload.pipeline_data,
         )
         return DatasetManagerDocumentAssignments(
-            plate_paths=list(normalized.plate_paths),
+            dataset_paths=list(normalized.dataset_paths),
             global_config=normalized.global_pipeline_config,
-            per_plate_configs=dict(normalized.per_plate_configs),
+            per_dataset_configs=dict(normalized.per_dataset_configs),
             pipeline_data={
                 path: list(steps) for path, steps in normalized.pipeline_data.items()
             },
@@ -199,23 +200,23 @@ class DatasetManagerCodeDocumentAuthority:
         clean_mode: bool = True,
     ) -> str:
         normalized = cls.from_values(
-            plate_paths=payload.plate_paths,
+            dataset_paths=payload.dataset_paths,
             global_pipeline_config=payload.global_pipeline_config,
-            per_plate_configs=payload.per_plate_configs,
+            per_dataset_configs=payload.per_dataset_configs,
             pipeline_data=payload.pipeline_data,
         )
         code_value_by_scope = {
             scope_id: DatasetScope.parse(scope_id).code_value()
-            for scope_id in normalized.plate_paths
+            for scope_id in normalized.dataset_paths
         }
         document = DatasetManagerDocumentAssignments(
-            plate_paths=[
-                code_value_by_scope[scope_id] for scope_id in normalized.plate_paths
+            dataset_paths=[
+                code_value_by_scope[scope_id] for scope_id in normalized.dataset_paths
             ],
             global_config=normalized.global_pipeline_config,
-            per_plate_configs={
+            per_dataset_configs={
                 code_value_by_scope[scope_id]: config
-                for scope_id, config in normalized.per_plate_configs.items()
+                for scope_id, config in normalized.per_dataset_configs.items()
             },
             pipeline_data={
                 code_value_by_scope[scope_id]: steps

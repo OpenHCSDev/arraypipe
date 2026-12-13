@@ -252,6 +252,11 @@ class DatasetSourceChoice(ABC):
         return AutoDetectedSource
 
     @classmethod
+    def default_source_name(cls) -> str:
+        """Boundary spelling of the active axis family's default dataset source."""
+        return cls.default_choice().source_name
+
+    @classmethod
     def coerce(cls, value: object) -> type[DatasetSourceChoice]:
         """Accept a choice class or its boundary spelling."""
 

@@ -22,6 +22,7 @@ from arraypipe.dataset_sources.file_records import (
     DatasetFileRecordAmbiguityError,
     DatasetFileRecordNotFoundError,
     DatasetImageRecord,
+    DatasetRecordInventory,
     DatasetResultFileRecord,
     file_modified_label,
     file_size_label,
@@ -36,11 +37,8 @@ from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 
 
 @dataclass(frozen=True)
-class DatasetImageInventory:
+class DatasetImageInventory(DatasetRecordInventory[DatasetImageRecord]):
     """Inventory of dataset images resolved through dataset metadata authority."""
-
-    dataset_root: Path
-    records: tuple[DatasetImageRecord, ...]
 
     @classmethod
     def from_read_only_handler(

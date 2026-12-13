@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Generic, Self, TypeVar
 
 from polystore.base import ImageSamplingRequest, ImageSamplingResult
 from polystore.filemanager import FileManager
@@ -22,6 +23,20 @@ from arraypipe.source.source_projection import SourceProjection
 
 FILE_NAME_FIELD = "filename"
 """Metadata field of every file record that holds the name a file table shows."""
+
+RecordT = TypeVar("RecordT")
+
+
+@dataclass(frozen=True)
+class DatasetRecordInventory(Generic[RecordT]):
+    """Shared root and records contract for dataset file inventories."""
+
+    dataset_root: Path
+    records: tuple[RecordT, ...]
+
+    @classmethod
+    def empty(cls, dataset_root: Path) -> Self:
+        return cls(dataset_root=dataset_root, records=())
 
 
 @dataclass(frozen=True, kw_only=True)

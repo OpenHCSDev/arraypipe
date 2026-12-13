@@ -91,6 +91,9 @@ class Application(ProcessDeclaration["Application"]):
     knowledge_layout: ClassVar[KnowledgeLayout | None] = None
     """Where the application keeps the documents its agents read; ``None`` has none."""
 
+    basic_interface_document_id: ClassVar[str | None] = None
+    """Knowledge-base document id opened by manager context-help buttons; ``None`` omits deep links."""
+
     agent_plugin_manifest_path: ClassVar[Path | None] = None
     """Repository-relative path to the application's agent skill plugin manifest."""
 

@@ -4,7 +4,7 @@ from arraypipe.application import Application
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION
+from arraypipe.agent.dto.common import SCHEMA_VERSION, SchemaVersionedErrorsFields
 from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionFields,
     ExecutionConnectionSpec,
@@ -17,13 +17,11 @@ from formbridge.contracts import AgentError
 MAX_EXECUTION_STATUS_TRACEBACK_CHARS = 3000
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeExecutionStatus(ExecutionConnectionFields):
-    schema_version: str
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeExecutionStatus(ExecutionConnectionFields, SchemaVersionedErrorsFields):
     execution_id: str | None
     status: str
     response: JsonObject = field(default_factory=dict)
-    errors: tuple[AgentError, ...] = ()
 
     @classmethod
     def create(

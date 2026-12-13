@@ -53,10 +53,17 @@ class KnowledgeCapability(AgentCapabilityDeclaration):
     )
 
 
-class KnowledgeResourceCapability(
+class KnowledgeCatalogCapability(
     HostedTransportCapabilityMixin,
     KnowledgeCapability,
 ):
+    """Hosted capability returning the bounded knowledge-base document catalog."""
+
+    data_exposure = ("local_documentation_paths",)
+    output_contract = KnowledgeBaseCatalog
+
+
+class KnowledgeResourceCapability(KnowledgeCatalogCapability):
     wire_name = ResourceName("knowledge")
     title = FromActiveApplication(
         lambda application: f"{application.display_name} agent knowledge base"
@@ -66,18 +73,13 @@ class KnowledgeResourceCapability(
             f"Lists source-backed {application.display_name} documentation available to agents."
         )
     )
-    data_exposure = ("local_documentation_paths",)
-    output_contract = KnowledgeBaseCatalog
     invocation = AgentResourceServiceInvocation(
         service=lambda context: context.knowledge_base_service,
         method=lambda service: service.list_documents(),
     )
 
 
-class ListKnowledgeDocumentsCapability(
-    HostedTransportCapabilityMixin,
-    KnowledgeCapability,
-):
+class ListKnowledgeDocumentsCapability(KnowledgeCatalogCapability):
     wire_name = ToolName("list_knowledge_documents")
     cli_command = "knowledge"
     title = "List knowledge documents"
@@ -86,8 +88,6 @@ class ListKnowledgeDocumentsCapability(
             f"Lists source-backed {application.display_name} documentation available through the MCP knowledge base."
         )
     )
-    data_exposure = ("local_documentation_paths",)
-    output_contract = KnowledgeBaseCatalog
     invocation = AgentServiceInvocation(
         service=lambda context: context.knowledge_base_service,
         method=lambda service: service.list_documents(),

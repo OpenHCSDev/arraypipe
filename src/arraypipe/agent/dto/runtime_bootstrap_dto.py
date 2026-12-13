@@ -4,7 +4,11 @@ import dataclasses
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION, FromCliFieldsAgentCliRequest
+from arraypipe.agent.dto.common import (
+    SCHEMA_VERSION,
+    FromCliFieldsAgentCliRequest,
+    SchemaVersionedErrorsFields,
+)
 from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionFields,
     ExecutionConnectionSpec,
@@ -27,9 +31,8 @@ from formbridge.contracts import AgentCliArgumentSpec, AgentError, AgentResultEn
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeServerInfo(ExecutionConnectionFields):
-    schema_version: str
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeServerInfo(ExecutionConnectionFields, SchemaVersionedErrorsFields):
     reachable: bool
     ready: bool | None = None
     server: str | None = None
@@ -41,7 +44,6 @@ class RuntimeServerInfo(ExecutionConnectionFields):
     workers: tuple[WorkerState, ...] = ()
     uptime: float | None = None
     log_file_path: str | None = None
-    errors: tuple[AgentError, ...] = ()
 
     @classmethod
     def from_pong(

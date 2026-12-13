@@ -123,17 +123,23 @@ class SessionEventsRequest(AgentDataclassCliRequest):
     timeout_seconds: float = 0.0
 
 
-@dataclass(frozen=True, slots=True)
-class SessionOperationResult:
+@dataclass(frozen=True, kw_only=True)
+class SessionStateFields:
+    """Shared event sequence and schema version for headless session state DTOs."""
+
+    event_sequence: int = 0
+    schema_version: str = SCHEMA_VERSION
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SessionOperationResult(SessionStateFields):
     """What one operation did: completed, accepted (work continues) or rejected."""
 
     operation_id: str
     status: str
     target_scope_ids: tuple[str, ...] = ()
-    event_sequence: int = 0
     errors: tuple[AgentError, ...] = ()
     warnings: tuple[AgentWarning, ...] = ()
-    schema_version: str = SCHEMA_VERSION
 
     @property
     def accepted(self) -> bool:
@@ -222,16 +228,14 @@ class DatasetRowState(DatasetExecutionLifecycleFields, OutputRelation):
         return 0
 
 
-@dataclass(frozen=True, slots=True)
-class DatasetListState:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DatasetListState(SessionStateFields):
     """The session's dataset list."""
 
     rows: tuple[DatasetRowState, ...]
     selected_scope_ids: tuple[str, ...]
     execution_state: str
     available_operation_ids: tuple[str, ...] = ()
-    event_sequence: int = 0
-    schema_version: str = SCHEMA_VERSION
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -246,15 +250,13 @@ class PipelineStepState(NamedStepDescriptorFields):
     function_ids: tuple[str, ...] = ()
 
 
-@dataclass(frozen=True, slots=True)
-class PipelineStepsState:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PipelineStepsState(SessionStateFields):
     """The current dataset's pipeline steps."""
 
     scope_id: str | None
     pipeline_scope_id: str | None
     steps: tuple[PipelineStepState, ...] = field(default=())
-    event_sequence: int = 0
-    schema_version: str = SCHEMA_VERSION
 
 
 @dataclass(frozen=True, slots=True)

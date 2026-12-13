@@ -67,6 +67,7 @@ class PipelineDraftCapability(AgentCapabilityDeclaration):
         target_context=CapabilityTargetContext.PIPELINE_DRAFT,
         visibility=CapabilityVisibility.STANDARD,
     )
+    service = "pipeline_authoring"
 
 
 class HeadlessExecutionCapability(AgentCapabilityDeclaration):
@@ -174,7 +175,6 @@ class CreatePipelineCapability(PipelineDraftCapability):
             "default PipelineConfig."
         )
     )
-    service = "pipeline_authoring"
     mutating = True
     side_effects = ("creates_in_memory_pipeline_ref",)
     output_contract = PipelineRef
@@ -194,7 +194,6 @@ class AddFunctionStepCapability(PipelineDraftCapability):
             "function registry."
         )
     )
-    service = "pipeline_authoring"
     mutating = True
     side_effects = ("mutates_in_memory_pipeline_ref",)
     input_contract = FunctionStepAddRequest
@@ -214,7 +213,6 @@ class ValidatePipelineCapability(PipelineDraftCapability):
             f"{application.display_name} PipelineDocument owned by the draft."
         )
     )
-    service = "pipeline_authoring"
     exposition = PipelineDraftCapability.exposition.refine(
         workflow_stage=CapabilityWorkflowStage.VALIDATION,
     )
@@ -233,7 +231,6 @@ class RenderPipelineSourceCapability(PipelineDraftCapability):
         "Renders an authored PipelineDocument as Python source containing its "
         "PipelineConfig and FunctionStep declarations."
     )
-    service = "pipeline_authoring"
     input_contract = PipelineSourceRenderRequest
     output_contract = RenderedSource
     invocation = AgentDataclassRequestServiceInvocation(

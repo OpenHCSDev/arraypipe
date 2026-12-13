@@ -7,7 +7,7 @@ from arraypipe.callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
 from python_introspect import JsonObject
 
-from formbridge.contracts import AgentError, AgentResultEnvelope
+from formbridge.contracts import AgentResultEnvelope
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,7 +132,6 @@ class SourceWorkspaceSummary:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ArtifactPlanInspection(AgentResultEnvelope):
-    schema_version: str
     dataset_path: str
     axis_filter: tuple[str, ...] = ()
     axis_count: int = 0
@@ -146,4 +145,3 @@ class ArtifactPlanInspection(AgentResultEnvelope):
         default_factory=SourceWorkspaceSummary
     )
     progress_event_count: int = 0
-    errors: tuple[AgentError, ...] = ()

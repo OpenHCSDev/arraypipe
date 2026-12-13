@@ -37,6 +37,7 @@ from arraypipe.application import FromActiveApplication
 class FunctionCatalogCapability(ProgressAcknowledgedCapability):
     """Capability that reads or extends the processing-function catalog."""
 
+    service = "function_catalog"
     exposition = AgentCapabilityExposition(
         workflow_group=CapabilityWorkflowGroup.FUNCTION_AUTHORING,
         workflow_stage=CapabilityWorkflowStage.AUTHORING,
@@ -59,7 +60,6 @@ class SearchFunctionsCapability(
             "or an exact declaration-owned backend tag."
         )
     )
-    service = "function_catalog"
     input_contract = FunctionSearchRequest
     output_contract = FunctionCatalogPage
     invocation = AgentDataclassRequestServiceInvocation(
@@ -84,7 +84,6 @@ class DescribeFunctionCapability(
         "Returns signature, parameter, and bounded documentation details "
         "for one registry function."
     )
-    service = "function_catalog"
     input_contract = FunctionDetailRequest
     output_contract = FunctionDetail
     invocation = AgentDataclassRequestServiceInvocation(
@@ -159,7 +158,6 @@ class RegisterCustomFunctionCapability(FunctionCatalogCapability):
         "catalog preparation handle first; not-ready registration rejects before source dispatch. A transport timeout "
         "is uncertain, not proof that no source or registry mutation occurred."
     )
-    service = "function_catalog"
     exposition = FunctionCatalogCapability.exposition.refine(
         visibility=CapabilityVisibility.STANDARD,
     )
@@ -178,7 +176,6 @@ class ObserveCustomFunctionRegistrationCapability(FunctionCatalogCapability):
     cli_command = "get-custom-function-registration-status"
     title = "Observe custom registration source"
     description = "Read exact publication/persistence proofs through the original native owners using observation_handle. Does not evaluate/load source or prepare a catalog. Missing evidence stays not_observed; it never authorizes registration replay or proves original mutation did not occur."
-    service = "function_catalog"
     exposition = FunctionCatalogCapability.exposition.refine(
         visibility=CapabilityVisibility.STANDARD,
     )

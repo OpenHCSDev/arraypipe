@@ -112,6 +112,8 @@ class DeclaredObjectMeasurementDomainFlagColumnarRows(ColumnarRows):
 class DirectColumnMappingRowsMixin(ColumnarRows):
     """Columnar measurement rows yielding row mappings directly from ``_columns``."""
 
+    __slots__ = ()
+
     def iter_row_mappings(self):
         columns = self._columns
         for row_index in range(len(self)):
@@ -230,7 +232,7 @@ class MeasurementRowsAxisProjection(
     ABC,
     metaclass=AutoRegisterMeta,
 ):
-    """Project measurement rows along the OpenHCS runtime slice axis."""
+    """Project measurement rows along the ArrayPipe runtime slice axis."""
 
     @classmethod
     def from_rows(
@@ -299,8 +301,8 @@ def dataclass_init_field_names(row_type: type[object]) -> frozenset[str]:
 
 
 @dataclass(slots=True)
-class MeasurementColumnarRowsView(ColumnarRows):
-    """Base for columnar measurement views that derive columns from another table."""
+class AliasBackedColumnarRows(ColumnarRows):
+    """Columnar measurement rows backed by ``_columns`` and ``_fields`` slots."""
 
     _columns: Mapping[str, Sequence[object]] = field(
         init=False,
@@ -312,15 +314,21 @@ class MeasurementColumnarRowsView(ColumnarRows):
         repr=False,
         compare=False,
     )
-    object_row_identity: MeasurementObjectRowIdentity | None = field(
-        default=None,
-        init=False,
-    )
 
     columns: ClassVar[AliasProperty[Mapping[str, Sequence[object]]]] = AliasProperty(
         "_columns"
     )
     fields: ClassVar[AliasProperty[tuple[FieldSpec, ...]]] = AliasProperty("_fields")
+
+
+@dataclass(slots=True)
+class MeasurementColumnarRowsView(AliasBackedColumnarRows):
+    """Base for columnar measurement views that derive columns from another table."""
+
+    object_row_identity: MeasurementObjectRowIdentity | None = field(
+        default=None,
+        init=False,
+    )
 
     def iter_row_mappings(self) -> Iterator[Mapping[str, object]]:
         columns = tuple(str(column) for column in self.columns)
@@ -337,25 +345,12 @@ class MeasurementColumnarRowsView(ColumnarRows):
 class DataclassMeasurementColumnarRows(
     RuntimeSliceProjectedMeasurementColumnarRows,
     DirectColumnMappingRowsMixin,
+    AliasBackedColumnarRows,
 ):
     """Columnar view over homogeneous dataclass measurement rows."""
 
     rows: Sequence[object]
     row_type: type[object] | None = None
-    _columns: Mapping[str, Sequence[object]] = field(
-        init=False,
-        repr=False,
-        compare=False,
-    )
-    columns: ClassVar[AliasProperty[Mapping[str, Sequence[object]]]] = AliasProperty(
-        "_columns"
-    )
-    _fields: tuple[FieldSpec, ...] = field(
-        init=False,
-        repr=False,
-        compare=False,
-    )
-    fields: ClassVar[AliasProperty[tuple[FieldSpec, ...]]] = AliasProperty("_fields")
 
     def __post_init__(self) -> None:
         row_type = self.row_type

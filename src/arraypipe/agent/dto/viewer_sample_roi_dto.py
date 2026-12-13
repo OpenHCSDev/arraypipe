@@ -4,7 +4,10 @@ from dataclasses import dataclass, field
 
 from arraypipe.agent.dto.common import ImageSampleWindowFields
 from arraypipe.agent.dto.viewer import ViewerWindowLayerPayloadAssociation
-from arraypipe.agent.dto.viewer_dto_bases import ObservedRouteKeyMixin
+from arraypipe.agent.dto.viewer_dto_bases import (
+    ObservedRouteKeyMixin,
+    RouteAxisIndexFields,
+)
 from arraypipe.agent.dto.viewer_window_requests import ViewerWindowPayloadRequest
 from arraypipe.application import Application
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
@@ -86,9 +89,7 @@ class ViewerWindowImageSampleRequest(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowRoiSummaryRequest(ViewerWindowControlRequest):
-    route_key: str | None = None
-    axis_indices: tuple[int, ...] | dict[str, int] | None = None
+class ViewerWindowRoiSummaryRequest(RouteAxisIndexFields, ViewerWindowControlRequest):
     max_rois: int = 512
     max_examples: int = 5
 

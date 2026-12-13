@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Self, cast
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION
+from arraypipe.agent.dto.common import SCHEMA_VERSION, SchemaVersionedErrorsFields
 from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionFields,
     ExecutionConnectionSpec,
@@ -38,7 +38,6 @@ from zmqruntime.viewer_protocol import ViewerNativeViewportPresentation
 from formbridge.contracts import (
     AGENT_REQUEST_FACTORY_FLATTENED_DEFAULTS_METADATA_KEY,
     AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY,
-    AgentError,
     AgentResultEnvelope,
 )
 
@@ -214,10 +213,8 @@ def viewer_window_probe_from_state(
     )
 
 
-@dataclass(frozen=True, slots=True)
-class ViewerEndpointDiscoveryResult:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ViewerEndpointDiscoveryResult(SchemaVersionedErrorsFields):
     """One viewer-endpoint sweep's classification."""
 
-    schema_version: str
     endpoints: tuple[dict[str, JsonValue], ...] = ()
-    errors: tuple[AgentError, ...] = ()

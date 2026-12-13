@@ -14,7 +14,7 @@ from pyqt_reactive.forms.object_form_document_renderer import (
 )
 from pyqt_reactive.services.scope_color_service import ScopeColorService
 from pyqt_reactive.theming import ColorScheme
-from pyqt_reactive.widgets.shared import BaseFormDialog
+from pyqt_reactive.widgets.shared import BaseManagedWindow
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
@@ -56,10 +56,10 @@ class DatasetViewerTab(TabLabelDeclarationMixin, str, Enum):
     METADATA = ("metadata", "Metadata")
 
 
-class DatasetViewerWindow(BaseFormDialog):
+class DatasetViewerWindow(BaseManagedWindow):
     """Tabbed window combining a dataset file browser and lazy-loaded metadata viewer.
 
-    Inherits singleton-per-scope behavior from ``BaseFormDialog`` so only one
+    Inherits singleton-per-scope behavior from ``BaseManagedWindow`` so only one
     viewer per dataset scope is open at a time.
     """
 

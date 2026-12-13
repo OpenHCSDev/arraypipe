@@ -23,11 +23,11 @@ from arraypipe.callable.custom_functions import CustomFunctionManager
 from arraypipe.qt.custom_functions.signals import custom_function_signals
 from pyqt_reactive.theming import ColorScheme
 from pyqt_reactive.widgets.editors.simple_code_editor import CodeEditorDialog
-from pyqt_reactive.widgets.shared import BaseFormDialog
+from pyqt_reactive.widgets.shared import BaseManagedWindow
 from arraypipe.callable.custom_functions.templates import get_default_template
 
 
-class CustomFunctionManagerDialog(BaseFormDialog):
+class CustomFunctionManagerDialog(BaseManagedWindow):
     """
     Dialog for managing custom functions.
 

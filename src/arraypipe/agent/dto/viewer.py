@@ -67,6 +67,7 @@ from formbridge.services.window_snapshot import (
     WindowVisualObservation,
 )
 from python_introspect import (
+    JsonDecodable,
     JsonObject,
     JsonValue,
     dataclass_from_mapping,
@@ -94,7 +95,13 @@ from zmqruntime.viewer_protocol import ViewerProtocolStatus
 
 
 @dataclass(frozen=True, slots=True)
-class ViewerWindowDescriptor:
+class _ViewerWindowDescriptorWire:
+    viewer_type: str
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
+class ViewerWindowDescriptor(JsonDecodable):
     """Agent-facing identity for the viewer window that produced a resource."""
 
     viewer_type: Enum
@@ -110,6 +117,17 @@ class ViewerWindowDescriptor:
         return cls(
             viewer_type=ViewerFamily.viewer_type_enum()(viewer_wire_value),
             title=title,
+        )
+
+    @classmethod
+    def from_jsonable(cls, value: JsonValue) -> Self:
+        wire = dataclass_from_mapping(
+            _ViewerWindowDescriptorWire,
+            cast(Mapping[str, object], value),
+        )
+        return cls.from_wire_fields(
+            viewer_wire_value=wire.viewer_type,
+            title=wire.title,
         )
 
 

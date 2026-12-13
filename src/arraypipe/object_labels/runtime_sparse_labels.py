@@ -334,8 +334,8 @@ class SparseIJVLabelRowsIdDomainStrategy(ObjectLabelIdDomainStrategy):
 
     value_type = SparseIJVLabelRows
 
-    def present_ids(self, labels: Any) -> tuple[int, ...]:
-        sparse_labels = cast(SparseIJVLabelRows, labels)
+    def present_ids(self) -> tuple[int, ...]:
+        sparse_labels = cast(SparseIJVLabelRows, self.value)
         array = sparse_labels.as_array()
         if array.size == 0:
             return ()

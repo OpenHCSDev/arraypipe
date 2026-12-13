@@ -5,32 +5,27 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
-from arraypipe.registry import NominalTypeKeyedRegistry
+from arraypipe.registry import (
+    BoundNominalTypeKeyedRegistry,
+    NominalTypeKeyedRegistry,
+)
 
 
 
 class ObjectLabelIdDomainStrategy(
-    NominalTypeKeyedRegistry, registry_family=True
+    BoundNominalTypeKeyedRegistry, registry_family=True
 ):
     """Registered extractor for materially present positive object-label IDs."""
 
-    @classmethod
-    def for_value(cls, labels: Any) -> ObjectLabelIdDomainStrategy:
-        strategy = cls.for_nominal_value(labels)
-        if strategy is None:
-            raise TypeError(
-                "Object-label ID extraction requires a registered nominal payload "
-                f"type, got {type(labels).__name__}."
-            )
-        return strategy
+    value_context = "Object-label ID extraction"
 
     @abstractmethod
-    def present_ids(self, labels: Any) -> tuple[int, ...]:
-        """Return positive object IDs materially present in the label payload."""
+    def present_ids(self) -> tuple[int, ...]:
+        """Return positive object IDs materially present in the bound label payload."""
 
-    def max_present_id(self, labels: Any) -> int:
+    def max_present_id(self) -> int:
         """Return the largest materially present positive object ID."""
-        ids = self.present_ids(labels)
+        ids = self.present_ids()
         return max(ids) if ids else 0
 
     @staticmethod
@@ -91,8 +86,8 @@ class DenseArrayObjectLabelIdDomainStrategy(ObjectLabelIdDomainStrategy):
 
     value_type = np.ndarray
 
-    def present_ids(self, labels: Any) -> tuple[int, ...]:
-        return self.positive_ids_from_array(labels)
+    def present_ids(self) -> tuple[int, ...]:
+        return self.positive_ids_from_array(self.value)
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,7 +7,6 @@ from typing import Mapping, Union
 
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.components.component_values import AxisValues
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 from polystore.filemanager import FileManager
 
 from polystore.constants import Backend
@@ -127,9 +126,9 @@ class AnalysisResultDirectory:
         """Resolve a file through the source bindings this directory's metadata declares."""
         if self.source_projection is None:
             return None
-        return self.source_projection.source_projection_for(
-            VirtualWorkspacePathLookup.from_paths(virtual_path, full_path)
-        )
+        return self.source_projection.for_paths(
+            virtual_path, full_path
+        ).source_projection()
 
 
 def list_relative_disk_image_files(

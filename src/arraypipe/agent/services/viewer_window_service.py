@@ -5,18 +5,14 @@ from __future__ import annotations
 import pickle
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from math import isfinite
-from typing import ClassVar, TypeVar, cast
+from typing import ClassVar, TypeVar
 
 import zmq
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.execution import ExecutionConnectionSpec
 from arraypipe.agent.dto.viewer import (
     ViewerWindowCloseRequest,
-    ViewerWindowDescriptor,
-    ViewerWindowLayerDescriptor,
     ViewerWindowLayerIsolationResult,
-    ViewerWindowLayerPayloads,
     ViewerWindowLayerState,
     ViewerWindowLayerVisibilityRecord,
     ViewerWindowNavigationResult,
@@ -32,7 +28,6 @@ from arraypipe.agent.dto.viewer import (
 from arraypipe.agent.dto.viewer_measurement_dto import (
     ViewerWindowImageIntensityRequest,
     ViewerWindowImageIntensityResult,
-    ViewerWindowIntensityPayloadIdentity,
     ViewerWindowIntensityWindowRequest,
     ViewerWindowIntensityWindowResult,
     ViewerWindowPolylineMeasurementRequest,
@@ -63,24 +58,21 @@ from arraypipe.agent.dto.viewer_window_requests import (
     viewer_window_probe_from_state,
 )
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
+from arraypipe.agent.services.viewer_response_payload import ViewerResponsePayload
 from arraypipe.agent.services.viewer_window_gateway import (
     ViewerWindowGatewayABC,
     ZMQViewerWindowGateway,
 )
 from arraypipe.agent.services.viewer_window_validation import ViewerWindowValidationAuthority
-from arraypipe.runtime.viewer.viewer_array_summary import ViewerArrayValueSummary
 from arraypipe.runtime.viewer.viewer_control_options import ViewerNativeDimensions
 from arraypipe.runtime.viewer.viewer_control_protocol import ViewerControlField
 from arraypipe.runtime.viewer.viewer_payload_summary import (
     ViewerPayloadContent,
-    ViewerPayloadField,
-    ViewerPayloadSummary,
+    semantic_roi_identity_from_metadata,
 )
 from arraypipe.runtime.viewer.viewer_protocol import (
     ViewerControlResponseField,
-    ViewerDescriptorField,
     ViewerIntensityWindowField,
-    ViewerLayerField,
     ViewerLayerIsolationField,
 )
 from python_introspect import (
@@ -89,31 +81,11 @@ from python_introspect import (
     dataclass_from_mapping,
     project_dataclass,
 )
-from python_introspect.validation import validate_annotation_value
-from polystore.streaming.identity import StreamProducerIdentity
 from formbridge.services.window_snapshot import WindowSnapshotCaptureSpec, WindowVisualObservation
 from zmqruntime.client import EndpointShutdownResult
-from zmqruntime.viewer_protocol import (
-    ViewerNativeImageIntensityPresentation,
-    ViewerNativeLayerTransform,
-    ViewerNativeViewportPresentation,
-)
-
-from arraypipe.runtime.viewer.viewer_payload_summary import (
-    semantic_roi_identity_from_metadata,
-)
+from zmqruntime.viewer_protocol import ViewerNativeViewportPresentation
 from formbridge.contracts import AgentError, AgentResourceRef, AgentWarning
 
-@dataclass(frozen=True, slots=True)
-class _ViewerWindowHeader:
-    """Decoded viewer window header shared across state and payload responses."""
-
-    viewer: ViewerWindowDescriptor
-    layer_count: int
-    layer_payloads: tuple[JsonValue, ...]
-
-
-OptionalViewerFieldT = TypeVar("OptionalViewerFieldT")
 MeasurementRequestT = TypeVar(
     "MeasurementRequestT",
     ViewerWindowPolylineMeasurementRequest,
@@ -235,17 +207,15 @@ class ViewerWindowService:
         request: ViewerWindowSnapshotRequest,
         response: JsonObject,
     ) -> ViewerWindowSnapshotResult:
-        observation = self._optional_typed(response, "observation", WindowVisualObservation)
-        status = self._required_scalar(
-            response, ViewerControlResponseField.STATUS, str, "a string"
-        )
-        if status != self.SUCCESS_STATUS:
-            message = self._required_scalar(
-                response, ViewerControlResponseField.MESSAGE, str, "a string"
-            )
+        reader = ViewerResponsePayload(response)
+        observation = reader.optional_typed("observation", WindowVisualObservation)
+        if reader.status() != self.SUCCESS_STATUS:
             return ViewerWindowSnapshotResult.from_request_error(
                 request=request,
-                error=AgentError(code="viewer_window_snapshot_failed", message=message),
+                error=AgentError(
+                    code="viewer_window_snapshot_failed",
+                    message=reader.error_message(),
+                ),
                 observation=observation,
             )
         response_snapshot = response.get(ViewerControlField.SNAPSHOT.value)
@@ -267,8 +237,8 @@ class ViewerWindowService:
             )
 
         request.frame_condition.validate_observation(observation)
-        viewer_payload = self._required_mapping(response, ViewerControlField.VIEWER)
-        resource_payload = self._required_mapping(response, ViewerControlField.RESOURCE)
+        viewer = reader.required_child(ViewerControlField.VIEWER).viewer_descriptor()
+        resource_payload = reader.required_mapping(ViewerControlField.RESOURCE)
         return ViewerWindowSnapshotResult(
             schema_version=SCHEMA_VERSION,
             connection=connection,
@@ -276,22 +246,9 @@ class ViewerWindowService:
             captured=True,
             observation=observation,
             resource=dataclass_from_mapping(AgentResourceRef, resource_payload),
-            viewer=ViewerWindowDescriptor.from_wire_fields(
-                viewer_wire_value=self._required_scalar(
-                    viewer_payload,
-                    ViewerDescriptorField.TYPE,
-                    str,
-                    "a string",
-                ),
-                title=self._required_scalar(
-                    viewer_payload,
-                    ViewerDescriptorField.TITLE,
-                    str,
-                    "a string",
-                ),
-            ),
-            width=self._optional_typed(response, ViewerControlField.WIDTH, int),
-            height=self._optional_typed(response, ViewerControlField.HEIGHT, int),
+            viewer=viewer,
+            width=reader.optional_typed(ViewerControlField.WIDTH, int),
+            height=reader.optional_typed(ViewerControlField.HEIGHT, int),
             response=response,
         )
 
@@ -466,9 +423,9 @@ class ViewerWindowService:
                     connection=request.connection,
                     state=state,
                 )
+            reader = ViewerResponsePayload(response)
             mounted_layers = tuple(layer for layer in state.layers if layer.mounted)
-            missing_routes = self._required_typed_tuple(
-                response,
+            missing_routes = reader.required_typed_tuple(
                 ViewerLayerIsolationField.MISSING_ROUTE_KEYS,
                 str,
             )
@@ -488,8 +445,7 @@ class ViewerWindowService:
             return ViewerWindowLayerIsolationResult.from_state(
                 connection=request.connection,
                 state=state,
-                applied=self._required_scalar(
-                    response,
+                applied=reader.required_scalar(
                     ViewerLayerIsolationField.APPLIED,
                     bool,
                     "a boolean",
@@ -502,8 +458,7 @@ class ViewerWindowService:
                     layer.route_key for layer in mounted_layers if not layer.visible
                 ),
                 missing_route_keys=missing_routes,
-                changed_route_count=self._required_scalar(
-                    response,
+                changed_route_count=reader.required_scalar(
                     ViewerLayerIsolationField.CHANGED_ROUTE_COUNT,
                     int,
                     "an integer",
@@ -594,42 +549,38 @@ class ViewerWindowService:
             )
 
         try:
-            status = self._required_scalar(
-                response, ViewerControlResponseField.STATUS, str, "a string"
-            )
-            if status != self.SUCCESS_STATUS:
-                message = self._required_scalar(
-                    response, ViewerControlResponseField.MESSAGE, str, "a string"
-                )
+            reader = ViewerResponsePayload(response)
+            if reader.status() != self.SUCCESS_STATUS:
                 return ViewerWindowIntensityWindowResult.from_request_error(
                     request=request,
                     error=AgentError(
-                        code="viewer_intensity_window_failed", message=message
+                        code="viewer_intensity_window_failed",
+                        message=reader.error_message(),
                     ),
                 )
-            identity_payloads = self._required_sequence(
-                response, ViewerIntensityWindowField.MATCHED_PAYLOAD_IDENTITIES
+            identity_payloads = reader.required_sequence(
+                ViewerIntensityWindowField.MATCHED_PAYLOAD_IDENTITIES
             )
-            route_key = self._required_scalar(
-                response, ViewerIntensityWindowField.ROUTE_KEY, str, "a string"
+            route_key = reader.required_scalar(
+                ViewerIntensityWindowField.ROUTE_KEY, str, "a string"
             )
-            axis_indices = self._required_axis_indices(
-                response, ViewerIntensityWindowField.AXIS_INDICES
+            axis_indices = reader.required_axis_indices(
+                ViewerIntensityWindowField.AXIS_INDICES
             )
-            requested_percentiles = self._required_numeric_pair(
-                response, ViewerIntensityWindowField.REQUESTED_PERCENTILES
+            requested_percentiles = reader.required_numeric_pair(
+                ViewerIntensityWindowField.REQUESTED_PERCENTILES
             )
-            resolved_limits = self._required_numeric_pair(
-                response, ViewerIntensityWindowField.RESOLVED_LIMITS
+            resolved_limits = reader.required_numeric_pair(
+                ViewerIntensityWindowField.RESOLVED_LIMITS
             )
-            matched_payload_count = self._required_nonnegative_count(
-                response, ViewerIntensityWindowField.MATCHED_PAYLOAD_COUNT
+            matched_payload_count = reader.required_nonnegative_count(
+                ViewerIntensityWindowField.MATCHED_PAYLOAD_COUNT
             )
-            contributing_payload_count = self._required_nonnegative_count(
-                response, ViewerIntensityWindowField.CONTRIBUTING_PAYLOAD_COUNT
+            contributing_payload_count = reader.required_nonnegative_count(
+                ViewerIntensityWindowField.CONTRIBUTING_PAYLOAD_COUNT
             )
-            contributing_pixel_count = self._required_nonnegative_count(
-                response, ViewerIntensityWindowField.CONTRIBUTING_PIXEL_COUNT
+            contributing_pixel_count = reader.required_nonnegative_count(
+                ViewerIntensityWindowField.CONTRIBUTING_PIXEL_COUNT
             )
             controls = request.intensity_window
             if route_key != controls.route_key:
@@ -659,7 +610,10 @@ class ViewerWindowService:
                 resolved_limits=resolved_limits,
                 matched_payload_count=matched_payload_count,
                 matched_payload_identities=tuple(
-                    self._intensity_payload_identity(payload)
+                    ViewerResponsePayload.from_value(
+                        payload,
+                        entry_label="Viewer intensity payload identities",
+                    ).intensity_payload_identity()
                     for payload in identity_payloads
                 ),
                 contributing_payload_count=contributing_payload_count,
@@ -672,85 +626,6 @@ class ViewerWindowService:
                     "viewer_intensity_window_response_invalid", exc
                 ),
             )
-
-    def _intensity_payload_identity(
-        self,
-        payload: JsonValue,
-    ) -> ViewerWindowIntensityPayloadIdentity:
-        if not isinstance(payload, Mapping):
-            raise TypeError("Viewer intensity payload identities must be mappings.")
-        return ViewerWindowIntensityPayloadIdentity(
-            path=self._required_scalar(
-                payload, ViewerPayloadField.PATH, str, "a string"
-            ),
-            components=self._required_mapping(payload, ViewerPayloadField.COMPONENTS),
-            axis_indices=self._required_typed_tuple(
-                payload, ViewerPayloadField.AXIS_INDICES, int
-            ),
-            aggregate_axis_indices=self._required_typed_tuple(
-                payload, ViewerPayloadField.AGGREGATE_AXIS_INDICES, int
-            ),
-        )
-
-    @classmethod
-    def _required_numeric_pair(
-        cls,
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> tuple[float, float]:
-        values = cls._required_sequence(payload, field_name)
-        if len(values) != 2 or any(
-            isinstance(value, bool) or not isinstance(value, (int, float))
-            for value in values
-        ):
-            raise TypeError(
-                f"Viewer response field {field_name!r} must be " "a numeric pair."
-            )
-        pair = (
-            float(cast(int | float, values[0])),
-            float(cast(int | float, values[1])),
-        )
-        if not all(isfinite(value) for value in pair):
-            raise ValueError(
-                f"Viewer response field {field_name!r} values must be finite."
-            )
-        return pair
-
-    @classmethod
-    def _required_axis_indices(
-        cls,
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> dict[str, int]:
-        mapping = cls._required_mapping(payload, field_name)
-        if any(
-            not isinstance(axis_name, str)
-            or not axis_name
-            or isinstance(index, bool)
-            or not isinstance(index, int)
-            or index < 0
-            for axis_name, index in mapping.items()
-        ):
-            raise TypeError(
-                f"Viewer response field {field_name!r} must map non-empty axis "
-                "names to nonnegative integers."
-            )
-        return {
-            str(axis_name): cast(int, index) for axis_name, index in mapping.items()
-        }
-
-    @classmethod
-    def _required_nonnegative_count(
-        cls,
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> int:
-        value = cls._required_scalar(payload, field_name, int, "an integer")
-        if isinstance(value, bool) or value < 0:
-            raise ValueError(
-                f"Viewer response field {field_name!r} must be nonnegative."
-            )
-        return value
 
     def sample_image(
         self,
@@ -1037,81 +912,6 @@ class ViewerWindowService:
             state=state,
         )
 
-    def _viewer_window_header_from_response(
-        self,
-        response: JsonObject,
-    ) -> _ViewerWindowHeader:
-        viewer_payload = self._required_mapping(response, ViewerControlField.VIEWER)
-        layer_payloads = self._required_sequence(
-            response,
-            ViewerControlField.LAYERS,
-        )
-        return _ViewerWindowHeader(
-            viewer=ViewerWindowDescriptor.from_wire_fields(
-                viewer_wire_value=self._required_scalar(
-                    viewer_payload,
-                    ViewerDescriptorField.TYPE,
-                    str,
-                    "a string",
-                ),
-                title=self._required_scalar(
-                    viewer_payload,
-                    ViewerDescriptorField.TITLE,
-                    str,
-                    "a string",
-                ),
-            ),
-            layer_count=self._required_scalar(
-                response, ViewerControlField.LAYER_COUNT, int, "an integer"
-            ),
-            layer_payloads=layer_payloads,
-        )
-
-    def _layer_header_from_payload(
-        self,
-        payload: JsonValue,
-        *,
-        entry_label: str,
-    ) -> tuple[Mapping[str, JsonValue], ViewerWindowLayerDescriptor]:
-        if not isinstance(payload, Mapping):
-            raise TypeError(f"{entry_label} must be mappings.")
-        producer_payloads = self._required_mapping_tuple(
-            payload,
-            ViewerLayerField.PRODUCER_IDENTITIES,
-        )
-        return (
-            payload,
-            ViewerWindowLayerDescriptor(
-                route_key=self._required_scalar(
-                    payload, ViewerLayerField.ROUTE_KEY, str, "a string"
-                ),
-                title=self._optional_typed(payload, ViewerLayerField.TITLE, str),
-                mounted=self._required_scalar(
-                    payload, ViewerLayerField.MOUNTED, bool, "a boolean"
-                ),
-                item_count=self._required_scalar(
-                    payload, ViewerLayerField.ITEM_COUNT, int, "an integer"
-                ),
-                producer_identities=tuple(
-                    StreamProducerIdentity.from_payload(producer_payload)
-                    for producer_payload in producer_payloads
-                ),
-                axis_labels=self._required_typed_tuple(
-                    payload,
-                    ViewerLayerField.AXIS_LABELS,
-                    str,
-                ),
-                stack_axes=self._required_typed_tuple(
-                    payload,
-                    ViewerLayerField.STACK_AXES,
-                    str,
-                ),
-                pending_update=self._required_scalar(
-                    payload, ViewerLayerField.PENDING_UPDATE, bool, "a boolean"
-                ),
-            ),
-        )
-
     def _state_result_from_response(
         self,
         *,
@@ -1119,22 +919,20 @@ class ViewerWindowService:
         response: JsonObject,
         include_response: bool = True,
     ) -> ViewerWindowStateResult:
-        status = self._required_scalar(
-            response, ViewerControlResponseField.STATUS, str, "a string"
-        )
+        reader = ViewerResponsePayload(response)
         errors: tuple[AgentError, ...] = ()
-        if status != self.SUCCESS_STATUS:
-            message = self._required_scalar(
-                response, ViewerControlResponseField.MESSAGE, str, "a string"
+        if reader.status() != self.SUCCESS_STATUS:
+            error = AgentError(
+                code="viewer_window_state_failed",
+                message=reader.error_message(),
             )
-            error = AgentError(code="viewer_window_state_failed", message=message)
             if ViewerControlField.VIEWER.value not in response:
                 return ViewerWindowStateResult.from_error(
                     connection=connection, error=error
                 )
             errors = (error,)
 
-        header = self._viewer_window_header_from_response(response)
+        header = reader.window_header()
         return ViewerWindowStateResult(
             schema_version=SCHEMA_VERSION,
             connection=connection,
@@ -1143,46 +941,44 @@ class ViewerWindowService:
             viewer=header.viewer,
             layer_count=header.layer_count,
             layers=tuple(
-                self._layer_state_from_payload(layer_payload)
+                ViewerResponsePayload.from_value(
+                    layer_payload,
+                    entry_label="Viewer layer state entries",
+                ).layer_state()
                 for layer_payload in header.layer_payloads
             ),
             native_viewport=(
                 None
                 if response.get(ViewerControlField.NATIVE_VIEWPORT.value) is None
                 else ViewerNativeViewportPresentation.from_wire_mapping(
-                    self._required_mapping(response, ViewerControlField.NATIVE_VIEWPORT)
+                    reader.required_mapping(ViewerControlField.NATIVE_VIEWPORT)
                 )
             ),
             native_dimensions=dataclass_from_mapping(
                 ViewerNativeDimensions,
-                self._required_mapping(response, ViewerControlField.NATIVE_DIMENSIONS),
+                reader.required_mapping(ViewerControlField.NATIVE_DIMENSIONS),
             ),
-            active_dimension_label_route=self._optional_typed(
-                response,
+            active_dimension_label_route=reader.optional_typed(
                 ViewerControlField.ACTIVE_DIMENSION_LABEL_ROUTE,
                 str,
             ),
-            viewer_ndim=self._required_scalar(
-                response, ViewerControlField.VIEWER_NDIM, int, "an integer"
+            viewer_ndim=reader.required_scalar(
+                ViewerControlField.VIEWER_NDIM, int, "an integer"
             ),
-            current_step=self._required_typed_tuple(
-                response,
+            current_step=reader.required_typed_tuple(
                 ViewerControlField.CURRENT_STEP,
                 int,
             ),
-            axis_labels=self._required_typed_tuple(
-                response,
+            axis_labels=reader.required_typed_tuple(
                 ViewerControlField.AXIS_LABELS,
                 str,
             ),
-            component_group_count=self._required_scalar(
-                response,
+            component_group_count=reader.required_scalar(
                 ViewerControlField.COMPONENT_GROUP_COUNT,
                 int,
                 "an integer",
             ),
-            component_item_count=self._required_scalar(
-                response,
+            component_item_count=reader.required_scalar(
                 ViewerControlField.COMPONENT_ITEM_COUNT,
                 int,
                 "an integer",
@@ -1197,17 +993,13 @@ class ViewerWindowService:
         request: ViewerWindowNavigationRequest,
         response: JsonObject,
     ) -> ViewerWindowNavigationResult:
-        status = self._required_scalar(
-            response, ViewerControlResponseField.STATUS, str, "a string"
-        )
-        if status != self.SUCCESS_STATUS:
-            message = self._required_scalar(
-                response, ViewerControlResponseField.MESSAGE, str, "a string"
-            )
+        reader = ViewerResponsePayload(response)
+        if reader.status() != self.SUCCESS_STATUS:
             return ViewerWindowNavigationResult.from_error(
                 connection=connection,
                 error=AgentError(
-                    code="viewer_window_navigation_failed", message=message
+                    code="viewer_window_navigation_failed",
+                    message=reader.error_message(),
                 ),
             )
 
@@ -1271,19 +1063,17 @@ class ViewerWindowService:
         response: JsonObject,
         include_response: bool = True,
     ) -> ViewerWindowPayloadResult:
-        status = self._required_scalar(
-            response, ViewerControlResponseField.STATUS, str, "a string"
-        )
-        if status != self.SUCCESS_STATUS:
-            message = self._required_scalar(
-                response, ViewerControlResponseField.MESSAGE, str, "a string"
-            )
+        reader = ViewerResponsePayload(response)
+        if reader.status() != self.SUCCESS_STATUS:
             return ViewerWindowPayloadResult.from_error(
                 connection=connection,
-                error=AgentError(code="viewer_window_payloads_failed", message=message),
+                error=AgentError(
+                    code="viewer_window_payloads_failed",
+                    message=reader.error_message(),
+                ),
             )
 
-        header = self._viewer_window_header_from_response(response)
+        header = reader.window_header()
         return ViewerWindowPayloadResult(
             schema_version=SCHEMA_VERSION,
             connection=connection,
@@ -1291,356 +1081,11 @@ class ViewerWindowService:
             viewer=header.viewer,
             layer_count=header.layer_count,
             layers=tuple(
-                self._layer_payloads_from_payload(layer_payload)
+                ViewerResponsePayload.from_value(
+                    layer_payload,
+                    entry_label="Viewer layer payload entries",
+                ).layer_payloads(payload_record_type=self.payload_record_type)
                 for layer_payload in header.layer_payloads
             ),
             response=response if include_response else {},
         )
-
-    def _layer_payloads_from_payload(
-        self,
-        payload: JsonValue,
-    ) -> ViewerWindowLayerPayloads:
-        mapping, header = self._layer_header_from_payload(
-            payload,
-            entry_label="Viewer layer payload entries",
-        )
-        payload_records = self._required_sequence(mapping, ViewerLayerField.PAYLOADS)
-        return ViewerWindowLayerPayloads(
-            route_key=header.route_key,
-            title=header.title,
-            mounted=header.mounted,
-            item_count=header.item_count,
-            producer_identities=header.producer_identities,
-            axis_labels=header.axis_labels,
-            stack_axes=header.stack_axes,
-            pending_update=header.pending_update,
-            payloads=tuple(
-                self._payload_record_from_payload(payload_record)
-                for payload_record in payload_records
-            ),
-        )
-
-    def _payload_record_from_payload(
-        self,
-        payload: JsonValue,
-    ) -> ViewerWindowPayloadRecord:
-        if not isinstance(payload, Mapping):
-            raise TypeError("Viewer payload records must be mappings.")
-        return self.payload_record_type(
-            route_key=self._required_scalar(
-                payload, ViewerPayloadField.ROUTE_KEY, str, "a string"
-            ),
-            data_type=self._required_scalar(
-                payload, ViewerPayloadField.DATA_TYPE, str, "a string"
-            ),
-            path=self._required_scalar(
-                payload, ViewerPayloadField.PATH, str, "a string"
-            ),
-            components=self._required_mapping(payload, ViewerPayloadField.COMPONENTS),
-            axis_indices=self._required_typed_tuple(
-                payload,
-                ViewerPayloadField.AXIS_INDICES,
-                int,
-            ),
-            aggregate_axis_indices=self._required_typed_tuple(
-                payload,
-                ViewerPayloadField.AGGREGATE_AXIS_INDICES,
-                int,
-            ),
-            summary=ViewerPayloadSummary.from_wire_mapping(
-                self._required_mapping(payload, ViewerPayloadField.SUMMARY)
-            ),
-            array_values=self._required_sequence(
-                payload,
-                ViewerPayloadField.ARRAY_VALUES,
-            ),
-            array_value_summary=ViewerArrayValueSummary.from_wire_mapping(
-                self._optional_mapping(payload, ViewerPayloadField.ARRAY_VALUE_SUMMARY)
-            ),
-            shape_payloads=self._required_mapping_tuple(
-                payload,
-                ViewerPayloadField.SHAPE_PAYLOADS,
-            ),
-        )
-
-    def _layer_state_from_payload(
-        self,
-        payload: JsonValue,
-    ) -> ViewerWindowLayerState:
-        mapping, header = self._layer_header_from_payload(
-            payload,
-            entry_label="Viewer layer state entries",
-        )
-        return ViewerWindowLayerState(
-            route_key=header.route_key,
-            title=header.title,
-            mounted=header.mounted,
-            item_count=header.item_count,
-            producer_identities=header.producer_identities,
-            data_types=self._required_typed_tuple(
-                mapping,
-                ViewerLayerField.DATA_TYPES,
-                str,
-            ),
-            component_values=self._required_mapping_tuple(
-                mapping,
-                ViewerLayerField.COMPONENT_VALUES,
-            ),
-            component_value_count=self._optional_typed(
-                mapping,
-                ViewerLayerField.COMPONENT_VALUE_COUNT,
-                int,
-                default=self._sequence_length(mapping, ViewerLayerField.COMPONENT_VALUES),
-            ),
-            component_values_truncated=self._optional_typed(
-                mapping,
-                ViewerLayerField.COMPONENT_VALUES_TRUNCATED,
-                bool,
-            )
-            or False,
-            payload_summaries=tuple(
-                ViewerPayloadSummary.from_wire_mapping(summary)
-                for summary in self._required_mapping_tuple(
-                    mapping, ViewerLayerField.PAYLOAD_SUMMARIES,
-                )
-            ),
-            payload_summary_count=self._optional_typed(
-                mapping,
-                ViewerLayerField.PAYLOAD_SUMMARY_COUNT,
-                int,
-                default=self._sequence_length(mapping, ViewerLayerField.PAYLOAD_SUMMARIES),
-            ),
-            payload_summaries_truncated=self._optional_typed(
-                mapping,
-                ViewerLayerField.PAYLOAD_SUMMARIES_TRUNCATED,
-                bool,
-            )
-            or False,
-            axis_labels=header.axis_labels,
-            stack_axes=header.stack_axes,
-            axis_offsets=self._required_typed_tuple(
-                mapping,
-                ViewerLayerField.AXIS_OFFSETS,
-                int,
-            ),
-            scalar_labels=self._required_typed_tuple(
-                mapping,
-                ViewerLayerField.SCALAR_LABELS,
-                str,
-            ),
-            labels=self._required_mapping(mapping, ViewerLayerField.LABELS),
-            axis_component_values=self._required_mapping(
-                mapping,
-                ViewerLayerField.AXIS_COMPONENT_VALUES,
-            ),
-            routed_component_values=self._required_mapping(
-                mapping,
-                ViewerLayerField.ROUTED_COMPONENT_VALUES,
-            ),
-            routed_component_coordinates=tuple(
-                self._required_sequence_tuple(
-                    mapping,
-                    ViewerLayerField.ROUTED_COMPONENT_COORDINATES,
-                )
-            ),
-            data_shape=self._required_typed_tuple(
-                mapping,
-                ViewerLayerField.DATA_SHAPE,
-                int,
-            ),
-            native_transform=ViewerNativeLayerTransform.from_wire_mapping(
-                self._required_mapping(mapping, ViewerLayerField.NATIVE_TRANSFORM)
-            ),
-            native_intensity=(
-                None
-                if mapping[ViewerLayerField.NATIVE_INTENSITY.value] is None
-                else ViewerNativeImageIntensityPresentation.from_wire_mapping(
-                    self._required_mapping(mapping, ViewerLayerField.NATIVE_INTENSITY)
-                )
-            ),
-            visible=self._required_scalar(
-                mapping, ViewerLayerField.VISIBLE, bool, "a boolean"
-            ),
-            selected=self._required_scalar(
-                mapping, ViewerLayerField.SELECTED, bool, "a boolean"
-            ),
-            feature_row_count=self._optional_typed(
-                mapping,
-                ViewerLayerField.FEATURE_ROW_COUNT,
-                int,
-            )
-            or 0,
-            selected_data_indices=self._optional_typed_tuple(
-                mapping,
-                ViewerLayerField.SELECTED_DATA_INDICES,
-                int,
-            ),
-            pending_update=header.pending_update,
-        )
-
-    @staticmethod
-    def _required_mapping(
-        payload: Mapping[str, JsonValue], field_name: str
-    ) -> JsonObject:
-        if field_name not in payload:
-            raise KeyError(f"Viewer response missing required field {field_name!r}.")
-        value = payload[field_name]
-        if not isinstance(value, Mapping):
-            raise TypeError(f"Viewer response field {field_name!r} must be a mapping.")
-        return dict(value)
-
-    @staticmethod
-    def _optional_mapping(
-        payload: Mapping[str, JsonValue], field_name: str
-    ) -> JsonObject:
-        if field_name not in payload:
-            return {}
-        value = payload[field_name]
-        if value is None:
-            return {}
-        if not isinstance(value, Mapping):
-            raise TypeError(f"Viewer response field {field_name!r} must be a mapping.")
-        return dict(value)
-
-    @staticmethod
-    def _required_str_mapping(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> Mapping[str, str]:
-        mapping = ViewerWindowService._required_mapping(payload, field_name)
-        for key, value in mapping.items():
-            if not isinstance(key, str):
-                raise TypeError(
-                    f"Viewer response field {field_name!r} must use string keys."
-                )
-            if not isinstance(value, str):
-                raise TypeError(
-                    f"Viewer response field {field_name!r} values must be strings."
-                )
-        return mapping
-
-    @staticmethod
-    def _required_sequence(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> tuple[JsonValue, ...]:
-        if field_name not in payload:
-            raise KeyError(f"Viewer response missing required field {field_name!r}.")
-        value = payload[field_name]
-        if not isinstance(value, (list, tuple)):
-            raise TypeError(f"Viewer response field {field_name!r} must be a sequence.")
-        return tuple(value)
-
-    @staticmethod
-    def _required_sequence_tuple(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> tuple[tuple[JsonValue, ...], ...]:
-        values = ViewerWindowService._required_sequence(payload, field_name)
-        coordinates: list[tuple[JsonValue, ...]] = []
-        for value in values:
-            if not isinstance(value, (list, tuple)):
-                raise TypeError(
-                    f"Viewer response field {field_name!r} values must be sequences."
-                )
-            coordinates.append(tuple(value))
-        return tuple(coordinates)
-
-    @staticmethod
-    def _sequence_length(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> int:
-        if field_name not in payload:
-            return 0
-        value = payload[field_name]
-        if not isinstance(value, (list, tuple)):
-            return 0
-        return len(value)
-
-    @staticmethod
-    def _required_typed_tuple(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-        expected_type: type[OptionalViewerFieldT],
-    ) -> tuple[OptionalViewerFieldT, ...]:
-        values = ViewerWindowService._required_sequence(payload, field_name)
-        for value in values:
-            if not isinstance(value, expected_type):
-                type_name = expected_type.__name__
-                raise TypeError(
-                    f"Viewer response field {field_name!r} values must be {type_name}."
-                )
-        return values
-
-    @staticmethod
-    def _optional_typed_tuple(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-        expected_type: type[OptionalViewerFieldT],
-    ) -> tuple[OptionalViewerFieldT, ...]:
-        if field_name not in payload:
-            return ()
-        return ViewerWindowService._required_typed_tuple(
-            payload,
-            field_name,
-            expected_type,
-        )
-
-    @staticmethod
-    def _required_mapping_tuple(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-    ) -> tuple[JsonObject, ...]:
-        values = ViewerWindowService._required_sequence(payload, field_name)
-        mappings: list[JsonObject] = []
-        for value in values:
-            if not isinstance(value, Mapping):
-                raise TypeError(
-                    f"Viewer response field {field_name!r} values must be mappings."
-                )
-            mappings.append(dict(value))
-        return tuple(mappings)
-
-    @staticmethod
-    def _required_scalar(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-        expected_type: type[OptionalViewerFieldT],
-        expected_description: str,
-    ) -> OptionalViewerFieldT:
-        if field_name not in payload:
-            raise KeyError(f"Viewer response missing required field {field_name!r}.")
-        value = payload[field_name]
-        if expected_type is int and isinstance(value, bool):
-            raise TypeError(
-                f"Viewer response field {field_name!r} must be {expected_description}."
-            )
-        if not isinstance(value, expected_type):
-            raise TypeError(
-                f"Viewer response field {field_name!r} must be {expected_description}."
-            )
-        return value
-
-    @staticmethod
-    def _optional_typed(
-        payload: Mapping[str, JsonValue],
-        field_name: str,
-        expected_type: type[OptionalViewerFieldT],
-        *,
-        default: OptionalViewerFieldT | None = None,
-    ) -> OptionalViewerFieldT | None:
-        if field_name not in payload:
-            return default
-        value = payload[field_name]
-        if value is None:
-            return default
-        try:
-            validate_annotation_value(expected_type, value, path=f"Viewer response field {field_name!r}")
-        except TypeError as error:
-            type_name = expected_type.__name__
-            raise TypeError(
-                f"Viewer response field {field_name!r} must be a {type_name}."
-            ) from error
-        return value

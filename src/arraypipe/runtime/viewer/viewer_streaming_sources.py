@@ -22,7 +22,6 @@ from arraypipe.source.source_workspace_projection_cache import (
     DatasetRootFileManagerFields,
     WorkspaceSourceProjections,
 )
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 from arraypipe.steps.stream_payload_metadata_projector import (
     StreamSourceComponentMetadataItems,
 )
@@ -72,14 +71,12 @@ class ViewerStreamingSource(
         component_metadata: ViewerWireMapping,
     ):
         workspace_root = Path(source_projection.workspace_root or self.dataset_root)
-        lookup = VirtualWorkspacePathLookup.from_paths(
+        entry = source_projection.for_paths(
             filename, str(workspace_root / filename)
         )
-        source_ref = source_projection.source_ref_for(lookup)
+        source_ref = entry.source_ref()
         backend = read_backend if source_ref is None else source_ref.backend
-        source_path = source_projection.resolved_source_path_for(
-            lookup, self.filemanager
-        )
+        source_path = entry.resolved_source_path(self.filemanager)
         source_address = (
             source_path
             if source_ref is None
@@ -94,11 +91,11 @@ class ViewerStreamingSource(
         image = self.filemanager.load(source_address, backend)
         if source_ref is not None:
             image = source_ref.project_source_axes(image)
-        image = source_projection.project_unbound_payload(lookup, image)
+        image = entry.project_unbound_payload(image)
         metadata = ImagePayloadSourceMetadataContext(
             source_identity=SourceImageIdentity(
-                lookup.full_virtual_path,
-                source_projection.source_metadata_for(lookup) or component_metadata,
+                entry.lookup.full_virtual_path,
+                entry.source_metadata() or component_metadata,
             ),
             read_backend=backend,
             filemanager=self.filemanager,
@@ -150,11 +147,9 @@ class ViewerStreamingSource(
             path: metadata
             for path in paths
             if (
-                metadata := source_projection.source_metadata_for(
-                    VirtualWorkspacePathLookup.from_paths(
-                        path, str(Path(self.dataset_root) / path)
-                    )
-                )
+                metadata := source_projection.for_paths(
+                    path, str(Path(self.dataset_root) / path)
+                ).source_metadata()
             )
             is not None
         }
@@ -171,11 +166,9 @@ class ViewerStreamingSource(
         self, filename: str, image, source_projection: VirtualWorkspaceSourceProjection
     ) -> None:
         """Validate a request-authored full-window binding against loaded pixels."""
-        projection = source_projection.source_projection_for(
-            VirtualWorkspacePathLookup.from_paths(
-                filename, str(Path(self.dataset_root) / filename)
-            )
-        )
+        projection = source_projection.for_paths(
+            filename, str(Path(self.dataset_root) / filename)
+        ).source_projection()
         if projection is None:
             raise ValueError('Explicit image projection requires a metadata-bearing source.')
         projection.for_projection_require_projected_image_window(image)
@@ -189,11 +182,9 @@ class ViewerStreamingSource(
         """Include declared pixel-plane coordinates, never mere contributors."""
         values = []
         for path in paths:
-            projection = source_projection.source_projection_for(
-                VirtualWorkspacePathLookup.from_paths(
-                    path, str(Path(self.dataset_root) / path)
-                )
-            )
+            projection = source_projection.for_paths(
+                path, str(Path(self.dataset_root) / path)
+            ).source_projection()
             metadata = None if projection is None else projection.image_metadata
             if metadata is not None:
                 values.extend(

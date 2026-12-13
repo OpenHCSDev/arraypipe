@@ -7,7 +7,6 @@ from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan, Art
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
 from arraypipe.steps.function_artifact_materialization_preview import planned_materialization_preview
 from python_introspect import JsonObject, to_jsonable
 
@@ -299,15 +298,15 @@ def _source_workspace_record(
     full_virtual_path: str,
 ) -> SourceWorkspaceFileRecord:
     virtual_path = _relative_virtual_path(projection, full_virtual_path)
-    lookup = VirtualWorkspacePathLookup.from_paths(virtual_path, full_virtual_path)
-    metadata = projection.source_metadata_for(lookup)
+    entry = projection.for_paths(virtual_path, full_virtual_path)
+    metadata = entry.source_metadata()
     source_metadata = {} if metadata is None else to_jsonable(metadata)
     if not isinstance(source_metadata, dict):
         source_metadata = {}
     return SourceWorkspaceFileRecord(
         virtual_path=virtual_path,
         full_virtual_path=full_virtual_path,
-        source_path=projection.source_path_for(lookup),
+        source_path=entry.source_path(),
         source_metadata=source_metadata,
     )
 

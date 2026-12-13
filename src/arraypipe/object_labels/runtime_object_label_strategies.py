@@ -23,8 +23,7 @@ class ObjectLabelDataDomainMetadataStrategy(ObjectLabelDomainMetadataStrategy):
 
     value_type = (np.ndarray, SparseIJVLabelRows)
 
-    def object_label_domain(self, value: object) -> ObjectLabelDomain:
-        del value
+    def object_label_domain(self) -> ObjectLabelDomain:
         return ObjectLabelDomain()
 
 
@@ -33,11 +32,9 @@ class ObjectLabelValueIdDomainStrategy(ObjectLabelIdDomainStrategy):
 
     value_type = ObjectLabelValue
 
-    def present_ids(self, labels: Any) -> tuple[int, ...]:
-        label_value = cast(ObjectLabelValue, labels)
-        return ObjectLabelIdDomainStrategy.for_value(label_value.labels).present_ids(
-            label_value.labels
-        )
+    def present_ids(self) -> tuple[int, ...]:
+        label_value = cast(ObjectLabelValue, self.value)
+        return ObjectLabelIdDomainStrategy.for_value(label_value.labels).present_ids()
 
 
 class ObjectLabelValueStorageStrategy(ObjectLabelStorageStrategy):

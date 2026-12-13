@@ -29,6 +29,7 @@ from python_introspect import JsonObject
 
 from arraypipe.artifacts.kinds import (
     ArtifactType,
+    NamedTypedArtifact,
     SpecialArtifactType,
 )
 
@@ -61,12 +62,10 @@ def require_registered_plan_type(
 
 
 @dataclass(frozen=True)
-class ArtifactSpecRef:
+class ArtifactSpecRef(NamedTypedArtifact):
     """Scope-free identity for one declared artifact spec."""
 
     plan_type: type[ArtifactPlan]
-    artifact_type: type[ArtifactType]
-    name: str
 
     def __post_init__(self) -> None:
         object.__setattr__(

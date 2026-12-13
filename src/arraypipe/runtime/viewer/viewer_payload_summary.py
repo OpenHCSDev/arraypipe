@@ -20,7 +20,7 @@ from arraypipe.runtime.viewer.viewer_protocol import (
 )
 from polystore.streaming_constants import StreamingDataType
 from pydantic import StrictInt
-from python_introspect import JsonObject, JsonValue
+from python_introspect import JsonObject, JsonValue, to_jsonable
 
 
 ViewerComponentValue: TypeAlias = ViewerScalar | tuple[ViewerScalar, ...]
@@ -172,3 +172,19 @@ class ChannelColormapPolicy:
         if stripped and stripped.lstrip("+-").isdigit():
             return int(stripped)
         return None
+
+
+def semantic_roi_identity_from_metadata(metadata: Mapping) -> object:
+    """Return a hashable semantic ROI identity from ROI metadata."""
+    return _hashable_json_value(to_jsonable(metadata))
+
+
+def _hashable_json_value(jsonable: JsonValue) -> object:
+    """Freeze an encoded value: mappings become sorted pairs, lists tuples."""
+    if isinstance(jsonable, Mapping):
+        return tuple(
+            sorted((key, _hashable_json_value(item)) for key, item in jsonable.items())
+        )
+    if isinstance(jsonable, list):
+        return tuple(_hashable_json_value(item) for item in jsonable)
+    return jsonable

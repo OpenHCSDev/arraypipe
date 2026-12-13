@@ -183,6 +183,10 @@ class LifecycleControlAction(ABC):
 
     message_type: ClassVar[str]
 
+    @property
+    def response_type(self) -> str:
+        return f"{self.message_type}_ack"
+
     @abstractmethod
     def handle(self, server: ViewerServerPort, message: Mapping[str, object]) -> ControlReply:
         """Answer one lifecycle control message."""

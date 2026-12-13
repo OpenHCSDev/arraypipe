@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, fields, is_dataclass
 from typing import ClassVar
 
+from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.config.streaming_config_declarations import ViewerFamily
 from objectstate import DataclassFieldAccess
 from python_introspect import dataclass_from_mapping
@@ -144,6 +145,12 @@ class StreamingConfigBehaviorMixin:
 
     viewer_family: ClassVar[type[ViewerFamily]]
     transport_mode: TransportMode
+    port: int
+    host: str
+    listen_host: str
+    persistent: bool
+    enabled: bool
+    scope_accent_color: str | None
 
     @classmethod
     def display_config_base(cls) -> type[ViewerDisplayConfigABC]:

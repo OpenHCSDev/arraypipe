@@ -6,10 +6,10 @@ import argparse
 from dataclasses import fields
 from pathlib import Path
 
+from arraypipe.agent.knowledge_capabilities import GetAuthoringContextCapability
 from python_introspect import JsonValue, to_jsonable
 
 from arraypipe.agent.authoring_context_declarations import AuthoringContextDeclaration
-from arraypipe.agent.capabilities import GetAuthoringContextCapability
 from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.agent.dto.authoring import AuthoringContextRequest
 from arraypipe.agent.dto.custom_function_registration_dto import (

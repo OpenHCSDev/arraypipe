@@ -335,6 +335,14 @@ class StreamingConfig(
         """Read this streaming config type's port from an ObjectState-backed config."""
 
     @abstractmethod
+    def viewer_runtime_config(self, transport_config=...):
+        """Return concrete viewer runtime config for this streaming declaration."""
+
+    @abstractmethod
+    def viewer_process_launch_config(self):
+        """Return process-launch settings owned by this viewer declaration."""
+
+    @abstractmethod
     def viewer_surface(self, source):
         """Return viewer transport/display/source surface for this source identity."""
 

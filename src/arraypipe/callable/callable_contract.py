@@ -39,6 +39,7 @@ from arraypipe.callable.callable_request_binding import CallableSignature
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchCallableFamily
 from arraypipe.config.pipeline_config import runtime_config_parameter
+from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.payload.aligned_image_payload import pack_aligned_image_outputs
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
 from arraypipe.payload.aligned_image_stacks import AlignedImageStack
@@ -893,8 +894,18 @@ class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
                     f"{tuple(spec.ref() for spec in bound_specs)!r}."
                 )
 
-    def validate_dataset_scoped_abi(self, step_name: str, batch_type) -> None:
-        """Require the exact generic ABI for a dataset-scoped callable."""
+    def validate_dataset_scoped_abi(
+        self,
+        step_name: str,
+        batch_type: type,
+    ) -> tuple[Callable[..., object], tuple[tuple[type, str], ...]]:
+        """Require the exact generic ABI for a dataset-scoped callable.
+
+        Dataset-scoped callables always declare ``batch_type``
+        (``RuntimeArtifactBatch``) and may additionally declare any number of
+        ``ExecutionScopedValue`` subclasses via ``runtime_bound_parameters`` to
+        receive domain-attached runtimes from ``ExecutingContext``.
+        """
         if any(
             value is not None
             for value in (
@@ -909,21 +920,30 @@ class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
                 f"{step_name!r} cannot declare axis-local memory or processing "
                 "contracts."
             )
-        if not self.artifact_outputs:
-            raise ValueError(
-                f"Dataset-scoped callable {self.function_name!r} in step "
-                f"{step_name!r} must declare artifact outputs."
-            )
         if self.runtime_adapter is not None:
             raise ValueError(
                 f"Dataset-scoped callable {self.function_name!r} in step "
                 f"{step_name!r} cannot declare a runtime image adapter."
             )
-        if self.runtime_bound_parameter_types != (batch_type,):
+        declared_runtime_types = self.runtime_bound_parameter_types
+        if batch_type not in declared_runtime_types:
             raise ValueError(
                 f"Dataset-scoped callable {self.function_name!r} in step "
-                f"{step_name!r} must declare {batch_type.__name__} as its "
-                "only runtime-bound parameter."
+                f"{step_name!r} must declare {batch_type.__name__} as a "
+                "runtime-bound parameter."
+            )
+        unsupported_runtime_types = tuple(
+            param_type
+            for param_type in declared_runtime_types
+            if param_type is not batch_type
+            and not issubclass(param_type, ExecutionScopedValue)
+        )
+        if unsupported_runtime_types:
+            names = ", ".join(t.__name__ for t in unsupported_runtime_types)
+            raise TypeError(
+                f"Dataset-scoped callable {self.function_name!r} in step "
+                f"{step_name!r} may only bind {batch_type.__name__} and "
+                f"ExecutionScopedValue subclasses, got: {names}."
             )
         if self.runtime_image_execution_mode is not None:
             raise ValueError(
@@ -932,26 +952,28 @@ class CallableContract(CallableDeclaration, ArtifactPlanKeySelector):
             )
 
         runtime_callable = self.resolve_runtime_callable()
-        parameter_name = batch_type.require_parameter_name()
-        parameter = inspect.signature(runtime_callable).parameters.get(
-            parameter_name
-        )
-        if parameter is None:
-            raise ValueError(
-                f"Dataset-scoped callable {self.function_name!r} in step "
-                f"{step_name!r} must declare keyword-only parameter "
-                f"{parameter_name!r}."
-            )
-        if (
-            parameter.kind is not inspect.Parameter.KEYWORD_ONLY
-            or parameter.default is not inspect.Parameter.empty
-        ):
-            raise ValueError(
-                f"Dataset-scoped callable {self.function_name!r} in step "
-                f"{step_name!r} parameter {parameter_name!r} must be required "
-                "and keyword-only."
-            )
-        return runtime_callable, parameter_name
+        signature_parameters = inspect.signature(runtime_callable).parameters
+        bindings: list[tuple[type, str]] = []
+        for param_type in declared_runtime_types:
+            parameter_name = param_type.require_parameter_name()
+            parameter = signature_parameters.get(parameter_name)
+            if parameter is None:
+                raise ValueError(
+                    f"Dataset-scoped callable {self.function_name!r} in step "
+                    f"{step_name!r} must declare keyword-only parameter "
+                    f"{parameter_name!r}."
+                )
+            if (
+                parameter.kind is not inspect.Parameter.KEYWORD_ONLY
+                or parameter.default is not inspect.Parameter.empty
+            ):
+                raise ValueError(
+                    f"Dataset-scoped callable {self.function_name!r} in step "
+                    f"{step_name!r} parameter {parameter_name!r} must be required "
+                    "and keyword-only."
+                )
+            bindings.append((param_type, parameter_name))
+        return runtime_callable, tuple(bindings)
 
     def for_contract_contract_of(self):
         """Handle contract presence for CallableProjection.contract_of."""

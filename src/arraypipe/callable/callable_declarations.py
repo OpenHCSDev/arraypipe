@@ -105,6 +105,8 @@ class FunctionStepExecutionScope(ABC):
     label: ClassVar[str]
     spans_dataset: ClassVar[bool]
     """True when the callable runs once over the whole dataset after the axis lanes."""
+    produces_implicit_main_flow: ClassVar[bool]
+    """True when an output-free callable implicitly transforms and returns main-flow planes."""
 
     def __eq__(self, other: object) -> bool:
         return type(other) is type(self)
@@ -155,6 +157,7 @@ class AxisExecutionScope(FunctionStepExecutionScope):
 
     label = "axis"
     spans_dataset = False
+    produces_implicit_main_flow = True
 
     def context_owns_outputs(self, *, metadata_writer: bool) -> bool:
         del metadata_writer
@@ -184,6 +187,7 @@ class DatasetExecutionScope(FunctionStepExecutionScope):
 
     label = "dataset"
     spans_dataset = True
+    produces_implicit_main_flow = False
 
     def context_owns_outputs(self, *, metadata_writer: bool) -> bool:
         return metadata_writer

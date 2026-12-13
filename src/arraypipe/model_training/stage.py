@@ -24,6 +24,7 @@ from arraypipe.callable.completion_reuse import (
     RecomputeEveryRun,
     ReuseRecordedCompletion,
 )
+from arraypipe.context.runtime_values import ExecutionRuntimeParameter
 from arraypipe.pipeline.function_contracts import (
     artifact_inputs,
     artifact_outputs,
@@ -37,27 +38,30 @@ F = TypeVar("F", bound=Callable)
 
 STAGE_CONTEXT_PARAMETER = "context"
 """The parameter through which a stage receives its runtime context (``context.dataset_root``)."""
+_DEFAULT_COMPLETION_REUSE = ReuseRecordedCompletion()
 
 
 def training_stage(
     *,
     inputs: tuple[str | ArtifactSpec, ...] = (),
     outputs: tuple[str | ArtifactSpec, ...] = (),
-    reuse: CompletionReuse = ReuseRecordedCompletion(),
+    reuse: CompletionReuse = _DEFAULT_COMPLETION_REUSE,
+    runtime_values: tuple[type[ExecutionRuntimeParameter], ...] = (),
 ) -> Callable[[F], F]:
     """Declare ``func`` as a training stage.
 
     ``inputs`` and ``outputs`` name the artifacts the stage reads from earlier
     stages and publishes to later ones; a parameter named after an input
     receives ``{model: (payload, ...)}``. ``reuse`` decides whether a recorded
-    completion stands in for running the stage again.
+    completion stands in for running the stage again. ``runtime_values`` names
+    attached ``ExecutionRuntimeParameter`` types injected from ``ExecutingContext``.
     """
 
     declarations = (
         artifact_outputs(*outputs),
         artifact_inputs(*inputs),
         runtime_context_parameter(STAGE_CONTEXT_PARAMETER),
-        runtime_bound_parameters(RuntimeArtifactBatch),
+        runtime_bound_parameters(RuntimeArtifactBatch, *runtime_values),
         execution_scope(DatasetExecutionScope()),
         completion_reuse(reuse),
     )
@@ -106,6 +110,7 @@ class TrainingStage(ABC):
 
     inputs: ClassVar[tuple[str | ArtifactSpec, ...]] = ()
     outputs: ClassVar[tuple[str | ArtifactSpec, ...]] = ()
+    runtime_values: ClassVar[tuple[type[ExecutionRuntimeParameter], ...]] = ()
     reuse: ClassVar[CompletionReuse] = ReuseRecordedCompletion()
     step = _DerivedStep()
 
@@ -135,6 +140,11 @@ class TrainingStage(ABC):
         return cls.declared("outputs")
 
     @classmethod
+    def step_runtime_values(cls) -> tuple[type[ExecutionRuntimeParameter], ...]:
+        """Attached execution runtimes this stage requires: by default ``runtime_values`` over the MRO."""
+        return cls.declared("runtime_values")
+
+    @classmethod
     def step_name(cls) -> str:
         return re.sub(r"(?<!^)(?=[A-Z])", "_", cls.__name__).lower()
 
@@ -142,18 +152,23 @@ class TrainingStage(ABC):
     def _derived_step(cls) -> Callable:
         stage = cls
         inputs, outputs = cls.step_inputs(), cls.step_outputs()
+        runtime_values = cls.step_runtime_values()
+        runtime_value_names = frozenset(
+            rt.require_parameter_name() for rt in runtime_values
+        )
         declared_parameters = tuple(inspect.signature(cls.run).parameters.values())[2:]
         run_parameters = tuple(
             parameter.replace(kind=inspect.Parameter.KEYWORD_ONLY)
             for parameter in declared_parameters
             if parameter.kind is not inspect.Parameter.VAR_KEYWORD
+            and parameter.name not in runtime_value_names
         )
         if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in declared_parameters):
             named = {parameter.name for parameter in run_parameters}
             run_parameters += tuple(
                 inspect.Parameter(name, inspect.Parameter.KEYWORD_ONLY)
                 for name in dict.fromkeys(_parameter_name(spec) for spec in inputs)
-                if name not in named
+                if name not in named and name not in runtime_value_names
             )
 
         def step(*, artifact_batch: RuntimeArtifactBatch, context, **parameters):
@@ -163,6 +178,7 @@ class TrainingStage(ABC):
         step.__name__ = step.__qualname__ = cls.step_name()
         step.__module__ = cls.__module__
         step.__doc__ = cls.__doc__
+        runtime_parameters = tuple(rt.validated_parameter() for rt in runtime_values)
         step.__signature__ = inspect.Signature(
             (
                 inspect.Parameter(
@@ -171,13 +187,19 @@ class TrainingStage(ABC):
                     annotation=RuntimeArtifactBatch,
                 ),
                 inspect.Parameter(STAGE_CONTEXT_PARAMETER, inspect.Parameter.KEYWORD_ONLY),
+                *runtime_parameters,
                 *run_parameters,
             )
         )
+        step.__annotations__ = {
+            "artifact_batch": RuntimeArtifactBatch,
+            **{rt.require_parameter_name(): rt for rt in runtime_values},
+        }
         return training_stage(
             inputs=inputs,
             outputs=outputs,
             reuse=cls.reuse,
+            runtime_values=runtime_values,
         )(step)
 
 

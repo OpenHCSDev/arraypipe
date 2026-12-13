@@ -21,7 +21,7 @@ from arraypipe.config.pipeline_config import (
 )
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.context.processing_context import CompiledContext, CompilingContext
-from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataGenerator
+from arraypipe.dataset_sources.workspace_metadata_generator import WorkspaceMetadataGenerator
 from arraypipe.debug.debug_execution_policies import NoOpDebugExecutionPolicy
 from arraypipe.execution.orchestrator_states import (
     OrchestratorCreated,

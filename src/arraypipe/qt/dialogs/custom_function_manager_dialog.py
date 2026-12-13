@@ -169,43 +169,54 @@ class CustomFunctionManagerDialog(BaseManagedWindow):
         self.file_label.setText("File: ")
         self.status_label.setText("Status: ")
 
-    def _on_create_clicked(self):
-        """Handle create new function button click."""
-        # Get default template (numpy backend)
-        # NOTE: Default template works for all backends - users can change
-        # the decorator (@numpy, @cupy, etc.) in the editor
-        # Future enhancement: Add template selection dropdown
-        template = get_default_template()
-
-        # Open code editor
-        editor = CodeEditorDialog(
-            parent=self,
-            initial_content=template,
+    @classmethod
+    def prompt_create_custom_function(
+        cls,
+        parent,
+        manager: CustomFunctionManager | None = None,
+    ) -> bool:
+        """Open the custom-function editor to create and register a new function."""
+        code = cls._prompt_function_code(
+            parent=parent,
+            initial_content=get_default_template(),
             title="Create Custom Function",
+        )
+        if code is None:
+            return False
+
+        target_manager = manager if manager is not None else CustomFunctionManager()
+        try:
+            functions = target_manager.register_from_code(code)
+            func_names = ", ".join(f.__name__ for f in functions)
+            QMessageBox.information(
+                parent,
+                "Success",
+                f"Function(s) '{func_names}' registered successfully!",
+            )
+            return True
+        except ValidationError as e:
+            QMessageBox.critical(
+                parent,
+                "Validation Failed",
+                f"Function code validation failed:\n\n{e}",
+            )
+            return False
+
+    @staticmethod
+    def _prompt_function_code(*, parent, initial_content: str, title: str) -> str | None:
+        editor = CodeEditorDialog(
+            parent=parent,
+            initial_content=initial_content,
+            title=title,
             declaration_type=FunctionType,
         )
+        if not editor.exec():
+            return None
+        return editor.get_content()
 
-        if editor.exec():
-            # User clicked Save
-            code = editor.get_content()
-
-            try:
-                functions = self.manager.register_from_code(code)
-                func_names = ", ".join(f.__name__ for f in functions)
-                QMessageBox.information(
-                    self,
-                    "Success",
-                    f"Function(s) '{func_names}' registered successfully!",
-                )
-                # List will auto-refresh via signal
-            except ValidationError as e:
-                # Validation failed - show specific error
-                QMessageBox.critical(
-                    self,
-                    "Validation Failed",
-                    f"Function code validation failed:\n\n{str(e)}",
-                )
-            # Let other exceptions propagate (fail-loud)
+    def _on_create_clicked(self):
+        """Handle create new function button click."""
+        self.prompt_create_custom_function(self, manager=self.manager)
 
     def _on_edit_clicked(self):
         """Handle edit function button click."""
@@ -216,45 +227,35 @@ class CustomFunctionManagerDialog(BaseManagedWindow):
         func_name = func_info.name
 
         try:
-            # Get current code
             code = self.manager.get_function_code(func_name)
-
-            # Open code editor with existing code
-            editor = CodeEditorDialog(
-                parent=self,
-                initial_content=code,
-                title=f"Edit Custom Function: {func_name}",
-                declaration_type=FunctionType,
-            )
-
-            if editor.exec():
-                # User clicked Save
-                new_code = editor.get_content()
-
-                try:
-                    new_name = self.manager.update_custom_function(func_name, new_code)
-                    QMessageBox.information(
-                        self,
-                        "Success",
-                        f"Function updated successfully!\n"
-                        f"{'Function renamed to: ' + new_name if new_name != func_name else ''}",
-                    )
-                    # List will auto-refresh via signal
-                except ValidationError as e:
-                    # Validation failed - show specific error with preservation message
-                    QMessageBox.critical(
-                        self,
-                        "Validation Failed",
-                        f"Function code validation failed:\n\n{str(e)}\n\n"
-                        f"Original function '{func_name}' was not modified.",
-                    )
-                except ValueError as e:
-                    # Function not found
-                    QMessageBox.warning(self, "Function Not Found", str(e))
-                # Let other exceptions propagate (fail-loud)
-
         except ValueError as e:
-            # Function not found
+            QMessageBox.warning(self, "Function Not Found", str(e))
+            return
+
+        new_code = self._prompt_function_code(
+            parent=self,
+            initial_content=code,
+            title=f"Edit Custom Function: {func_name}",
+        )
+        if new_code is None:
+            return
+
+        try:
+            new_name = self.manager.update_custom_function(func_name, new_code)
+            QMessageBox.information(
+                self,
+                "Success",
+                f"Function updated successfully!\n"
+                f"{'Function renamed to: ' + new_name if new_name != func_name else ''}",
+            )
+        except ValidationError as e:
+            QMessageBox.critical(
+                self,
+                "Validation Failed",
+                f"Function code validation failed:\n\n{e}\n\n"
+                f"Original function '{func_name}' was not modified.",
+            )
+        except ValueError as e:
             QMessageBox.warning(self, "Function Not Found", str(e))
 
     def _on_delete_clicked(self):

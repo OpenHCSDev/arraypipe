@@ -7,17 +7,23 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import ClassVar, Self, cast
 
+from arraypipe.agent.dto import viewer_measurement_dto as viewer_measurement_dto
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionFields,
     ExecutionConnectionSpec,
+)
+from arraypipe.agent.dto.viewer_dto_bases import (
+    ViewerWindowActiveDimensionsMixin,
+    ViewerWindowErrorContext,
+    ViewerWindowErrorResultFactory,
+    ViewerWindowObservedErrorResultMixin,
 )
 from arraypipe.agent.dto.viewer_window_control_request import (
     VIEWER_WINDOW_CONTROL_TIMEOUT_MS_DEFAULT,
     ViewerWindowControlRequest,
 )
 from arraypipe.agent.path_policy import AgentPathLocationAuthority
-from arraypipe.registry import KeyedAutoRegistry
 from arraypipe.runtime.viewer.viewer_control_options import (
     ViewerNativeDimensions,
     ViewerPayloadControlOptions,
@@ -29,15 +35,7 @@ from arraypipe.runtime.viewer.viewer_control_protocol import (
 )
 from arraypipe.runtime.viewer.viewer_controls import (
     FeatureSelectionFields,
-    ViewerIntensityWindowControlOptions,
     ViewerPayloadProjectionOptions,
-    ViewerPolylineControlOptions,
-    ViewerRegionControlOptions,
-)
-from arraypipe.runtime.viewer.viewer_measurement_controls import (
-    ViewerMeasurementCoordinates,
-    ViewerPolylineMeasurement,
-    ViewerRegionMeasurement,
 )
 from arraypipe.runtime.viewer.viewer_navigation_controls import (
     ViewerLayerIsolationControlOptions,
@@ -76,7 +74,6 @@ from python_introspect import (
 )
 from zmqruntime.timeouts import OperationDeadline
 from zmqruntime.viewer_protocol import (
-    ViewerImageIntensityControlOptions,
     ViewerNativeImageIntensityPresentation,
     ViewerNativeLayerTransform,
     ViewerNativeViewportPresentation,
@@ -326,15 +323,6 @@ class ViewerWindowViewportRequest(ControlPayloadViewerWindowPresentationRequest)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowImageIntensityRequest(ViewerWindowControlRequest):
-    """Apply a complete native presentation to one mounted image route."""
-
-    intensity: ViewerImageIntensityControlOptions = field(
-        metadata={AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY: True},
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class ViewerWindowImageColorRequest(ViewerWindowPresentationRequest):
     color: ViewerImageColorControlOptions = field(
         metadata={AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY: True},
@@ -396,29 +384,6 @@ class ViewerWindowLayerRetirementRequest(ViewerWindowPresentationRequest):
     @property
     def control_payload(self):
         return self
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowIntensityWindowRequest(ViewerWindowControlRequest):
-    """Apply a route-global window over payloads matching semantic coordinates."""
-
-    intensity_window: ViewerIntensityWindowControlOptions = field(
-        metadata={AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY: True},
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowPolylineMeasurementRequest(ViewerWindowControlRequest):
-    measurement: ViewerPolylineControlOptions = field(
-        metadata={AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY: True},
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowRegionMeasurementRequest(ViewerWindowControlRequest):
-    measurement: ViewerRegionControlOptions = field(
-        metadata={AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY: True},
-    )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -533,43 +498,6 @@ class ViewerWindowLayerState(
             )
 
 
-class ViewerWindowErrorResultFactory(
-    KeyedAutoRegistry,
-    registry_key="registry_key",
-):
-    """Nominal constructor contract for viewer results with standard errors."""
-
-    __registry__: ClassVar[dict[str, type[ViewerWindowErrorResultFactory]]] = {}
-
-    @classmethod
-    def registered_result_types(
-        cls,
-    ) -> tuple[type[ViewerWindowErrorResultFactory], ...]:
-        return tuple(cls.__registry__.values())
-
-    @classmethod
-    def from_error(
-        cls: type[Self],
-        *,
-        connection: ExecutionConnectionSpec,
-        error: AgentError,
-    ) -> Self:
-        return cls.from_error_context(
-            ViewerWindowErrorContext.from_error(
-                connection=connection,
-                error=error,
-            )
-        )
-
-    @classmethod
-    @abstractmethod
-    def from_error_context(
-        cls: type[Self],
-        context: ViewerWindowErrorContext,
-    ) -> Self:
-        """Build an error result from one viewer-window error context."""
-
-
 class ViewerWindowSnapshotErrorResultMixin(ViewerWindowErrorResultFactory):
     """Error constructor for viewer snapshot result DTOs."""
 
@@ -602,31 +530,6 @@ class ViewerWindowSnapshotErrorResultMixin(ViewerWindowErrorResultFactory):
                 observation=observation,
             )
         )
-
-
-class ViewerWindowObservedErrorResultMixin(ViewerWindowErrorResultFactory):
-    """Error constructor for viewer result DTOs with an observed flag."""
-
-    @classmethod
-    def from_error_context(
-        cls: type[Self],
-        context: ViewerWindowErrorContext,
-    ) -> Self:
-        return cls(
-            schema_version=SCHEMA_VERSION,
-            connection=context.connection,
-            observed=False,
-            errors=(context.error,),
-        )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ViewerWindowActiveDimensionsMixin(ViewerWindowObservedErrorResultMixin):
-    """Shared active dimension-route, current step, and axis-label state."""
-
-    active_dimension_label_route: str | None = None
-    current_step: tuple[int, ...] = ()
-    axis_labels: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -750,30 +653,6 @@ class ViewerWindowPayloadResult(
 
 
 @dataclass(frozen=True, slots=True)
-class ViewerWindowPolylineMeasurementResult(
-    ViewerWindowObservedErrorResultMixin,
-    AgentResultEnvelope,
-    ExecutionConnectionFields,
-):
-    registry_key: ClassVar[str] = "polyline_measurement"
-    observed: bool
-    measurement: ViewerPolylineMeasurement | None = None
-    coordinates: ViewerMeasurementCoordinates | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ViewerWindowRegionMeasurementResult(
-    ViewerWindowObservedErrorResultMixin,
-    AgentResultEnvelope,
-    ExecutionConnectionFields,
-):
-    registry_key: ClassVar[str] = "region_measurement"
-    observed: bool
-    measurement: ViewerRegionMeasurement | None = None
-    coordinates: ViewerMeasurementCoordinates | None = None
-
-
-@dataclass(frozen=True, slots=True)
 class ViewerWindowPresentationResult(
     ViewerWindowObservedErrorResultMixin,
     AgentResultEnvelope,
@@ -829,20 +708,6 @@ class ViewerWindowNativePresentationResult(ViewerWindowPresentationResult):
     response_field = ViewerControlField.NATIVE_WINDOW
     snapshot_type = ViewerNativeWindowState
     native_window: ViewerNativeWindowState | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ViewerWindowImageIntensityResult(
-    ViewerWindowObservedErrorResultMixin,
-    AgentResultEnvelope,
-    ExecutionConnectionFields,
-):
-    registry_key: ClassVar[str] = "image_intensity"
-
-    observed: bool
-    applied: bool = False
-    route_key: str | None = None
-    native_intensity: ViewerNativeImageIntensityPresentation | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -958,85 +823,6 @@ class ViewerWindowLayerIsolationResult(
             axis_labels=axis_labels,
             errors=(*state.errors, *errors),
             warnings=state.warnings,
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class ViewerWindowIntensityPayloadIdentity:
-    """Auditable routed payload record used for an intensity window."""
-
-    path: str
-    components: JsonObject = field(default_factory=dict)
-    axis_indices: tuple[int, ...] = ()
-    aggregate_axis_indices: tuple[int, ...] = ()
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowIntensityWindowResult(
-    AgentResultEnvelope,
-    ExecutionConnectionFields,
-):
-    """Typed outcome of one route-global native viewer contrast mutation."""
-
-    applied: bool
-    route_key: str
-    axis_indices: dict[str, int] = field(default_factory=dict)
-    requested_percentiles: tuple[float, float] = (1.0, 99.0)
-    resolved_limits: tuple[float, float] | None = None
-    matched_payload_count: int = 0
-    matched_payload_identities: tuple[ViewerWindowIntensityPayloadIdentity, ...] = ()
-    contributing_payload_count: int = 0
-    contributing_pixel_count: int = 0
-
-    @classmethod
-    def from_request_error(
-        cls,
-        *,
-        request: ViewerWindowIntensityWindowRequest,
-        error: AgentError,
-    ) -> Self:
-        controls = request.intensity_window
-        return cls(
-            schema_version=SCHEMA_VERSION,
-            connection=request.connection,
-            applied=False,
-            route_key=controls.route_key,
-            axis_indices=dict(controls.axis_indices),
-            requested_percentiles=(
-                float(controls.low_percentile),
-                float(controls.high_percentile),
-            ),
-            errors=(error,),
-        )
-
-
-@dataclass(frozen=True, kw_only=True)
-class ObservedRouteKeyMixin:
-    """Shared observed, route_key, axis_indices declarations."""
-
-    __slots__ = ()
-
-    observed: bool
-    route_key: str | None = None
-    axis_indices: tuple[int, ...] | dict[str, int] | None = None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowErrorContext(ExecutionConnectionFields):
-    """Nominal source context for viewer result errors."""
-
-    error: AgentError
-
-    @classmethod
-    def from_error(
-        cls,
-        *,
-        connection: ExecutionConnectionSpec,
-        error: AgentError,
-    ) -> Self:
-        return cls(
-            connection=connection,
-            error=error,
         )
 
 

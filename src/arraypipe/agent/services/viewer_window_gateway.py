@@ -7,16 +7,18 @@ from collections.abc import Callable, Mapping
 import zmq
 from arraypipe.agent.dto.viewer import (
     ViewerWindowCloseRequest,
-    ViewerWindowImageIntensityRequest,
-    ViewerWindowIntensityWindowRequest,
     ViewerWindowLayerIsolationRequest,
     ViewerWindowNavigationRequest,
     ViewerWindowPayloadRequest,
-    ViewerWindowPolylineMeasurementRequest,
     ViewerWindowPresentationRequest,
-    ViewerWindowRegionMeasurementRequest,
     ViewerWindowSnapshotRequest,
     ViewerWindowStateRequest,
+)
+from arraypipe.agent.dto.viewer_measurement_dto import (
+    ViewerWindowImageIntensityRequest,
+    ViewerWindowIntensityWindowRequest,
+    ViewerWindowPolylineMeasurementRequest,
+    ViewerWindowRegionMeasurementRequest,
 )
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
 from arraypipe.runtime.viewer.viewer_control_protocol import (

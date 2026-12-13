@@ -115,18 +115,6 @@ class AgentPathPolicy(UiBridgeOutputPathPolicy):
         )
 
     @classmethod
-    def with_roots(
-        cls,
-        *,
-        readable_roots: tuple[Path, ...],
-        writable_roots: tuple[Path, ...],
-    ) -> AgentPathPolicy:
-        return cls(
-            AgentPathRootSet.from_paths(readable_roots),
-            AgentPathRootSet.from_paths(writable_roots),
-        )
-
-    @classmethod
     def default(cls) -> AgentPathPolicy:
         package_root = AgentPathLocationAuthority.package_root()
         source_checkout_root = AgentPathLocationAuthority.source_checkout_root()

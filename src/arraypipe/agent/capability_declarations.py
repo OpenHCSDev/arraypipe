@@ -362,6 +362,13 @@ class AgentFromFieldsInputMixin(AgentRequestInputMixin):
         )
 
 
+class AgentFromFieldsServiceInvocation(
+    AgentFromFieldsInputMixin,
+    AgentServiceInvocation,
+):
+    __slots__ = ()
+
+
 class AgentDataclassInputMixin(AgentRequestInputMixin):
     """Dataclass request DTO whose fields are the public parameters."""
 

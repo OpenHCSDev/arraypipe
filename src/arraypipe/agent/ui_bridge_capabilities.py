@@ -48,7 +48,18 @@ from arraypipe.agent.capability_declarations import (
     AgentDataclassInputMixin,
     AgentFromFieldsInputMixin,
     AgentServiceInvocation,
+    MainThreadProgressCapability,
     ProgressAcknowledgedCapability,
+)
+from arraypipe.agent.dto.dataset_selected import (
+    SelectedDatasetFileQueryRequest,
+    SelectedDatasetFileQueryResult,
+    SelectedDatasetFileStreamRequest,
+    SelectedDatasetFileStreamResult,
+    SelectedDatasetImageInspectionRequest,
+    SelectedDatasetImageInspectionResult,
+    SelectedDatasetImageSampleRequest,
+    SelectedDatasetImageSampleResult,
 )
 from arraypipe.agent.services.ui_bridge_service import (
     UiBridgeSelectedDatasetWorkflowOperation,
@@ -674,4 +685,145 @@ class UiSessionEventsCapability(ProgressAcknowledgedCapability, UiBridgeCapabili
     exposition = UiBridgeCapability.exposition.refine(
         workflow_stage=CapabilityWorkflowStage.STATUS,
         role=CapabilityRole.PRIMARY,
+    )
+
+
+class UiSelectedDatasetCapability(UiBridgeCapability):
+    """Capability that uses the current dataset-manager selection as its dataset."""
+
+    exposition = UiBridgeCapability.exposition.refine(
+        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_DATASET,
+        workflow_stage=CapabilityWorkflowStage.DATA_PREPARATION,
+        target_context=CapabilityTargetContext.UI_SELECTED_DATASET,
+        role=CapabilityRole.MODE_VARIANT,
+    )
+
+
+class UiSelectedDatasetReadCapability(UiSelectedDatasetCapability):
+    """Read-only selected-dataset capability guarded by the UI bridge auth token and path policy."""
+
+    runtime_requirements = ("running_ui_bridge",)
+    security_requirements = ("ui_bridge_auth_token", "AgentPathPolicy readable root")
+
+
+class UiInspectSelectedDatasetImagesCapability(UiSelectedDatasetReadCapability):
+    wire_name = ToolName("ui_inspect_selected_dataset_images")
+    cli_command = "selected-dataset-images"
+    title = "Inspect selected dataset images"
+    description = (
+        "Reads the current dataset-manager selection from the running UI bridge, "
+        "requires exactly one selected dataset, resolves the selected, source, "
+        "or output dataset target, then returns the same read-only image inventory "
+        "and metadata produced by inspect_dataset_path."
+    )
+    service = "dataset_inspection"
+    data_exposure = (
+        "ui_selected_dataset_path",
+        "dataset_metadata",
+        "image_file_names",
+        "result_artifact_names",
+        "filename_parse_summaries",
+    )
+    input_contract = SelectedDatasetImageInspectionRequest
+    output_contract = SelectedDatasetImageInspectionResult
+    invocation = AgentConnectionRequestServiceInvocation(
+        service=lambda context: context.selected_dataset_service,
+        method=lambda service, request, connection: service.inspect_images(
+            request,
+            connection,
+        ),
+    )
+
+
+class UiQuerySelectedDatasetFilesCapability(UiSelectedDatasetReadCapability):
+    wire_name = ToolName("ui_query_selected_dataset_files")
+    cli_command = "selected-dataset-files"
+    title = "Query selected dataset files"
+    description = (
+        "Reads the current dataset-manager selection from the running UI bridge, "
+        "requires exactly one selected dataset, then returns the same image/result "
+        "file records produced by query_dataset_files."
+    )
+    service = "selected_dataset"
+    data_exposure = (
+        "ui_selected_dataset_path",
+        "dataset_virtual_image_path",
+        "dataset_source_image_path",
+        "result_artifact_names",
+        "file_metadata",
+    )
+    input_contract = SelectedDatasetFileQueryRequest
+    output_contract = SelectedDatasetFileQueryResult
+    invocation = AgentConnectionRequestServiceInvocation(
+        service=lambda context: context.selected_dataset_service,
+        method=lambda service, request, connection: service.query_files(
+            request,
+            connection,
+        ),
+    )
+
+
+class UiSampleSelectedDatasetImageCapability(UiSelectedDatasetReadCapability):
+    wire_name = ToolName("ui_sample_selected_dataset_image")
+    cli_command = "selected-dataset-sample"
+    title = "Sample selected dataset image"
+    description = (
+        "Sample a selected-dataset image after reading the current dataset-manager "
+        "selection from the running UI bridge, then reads a bounded native-resolution "
+        "region from a selected/source/output dataset image by virtual/source path. "
+        "Omit resolution_index for safe automatic selection or pass 0 for exact "
+        "full-resolution pixels. If no image_path is supplied, it deterministically "
+        "samples the first image reported by inspect_dataset_path."
+    )
+    service = "selected_dataset"
+    data_exposure = (
+        "ui_selected_dataset_path",
+        "dataset_virtual_image_path",
+        "dataset_source_image_path",
+        "bounded_image_pixels",
+    )
+    input_contract = SelectedDatasetImageSampleRequest
+    output_contract = SelectedDatasetImageSampleResult
+    invocation = AgentConnectionRequestServiceInvocation(
+        service=lambda context: context.selected_dataset_service,
+        method=lambda service, request, connection: service.sample_image(
+            request,
+            connection,
+        ),
+    )
+
+
+class UiStreamSelectedDatasetFilesToViewerCapability(
+    MainThreadProgressCapability, UiSelectedDatasetReadCapability
+):
+    wire_name = ToolName("ui_stream_selected_dataset_files_to_viewer")
+    cli_command = "selected-dataset-stream"
+    title = "Stream selected dataset files to viewer"
+    description = (
+        "Reads the current dataset-manager selection from the running UI bridge, "
+        "resolves selected/source/output image or ROI records through the same "
+        "inventory API as ui_query_selected_dataset_files, then "
+        "streams them to a managed viewer."
+    )
+    service = "selected_dataset"
+    data_exposure = (
+        "ui_selected_dataset_path",
+        "dataset_virtual_image_path",
+        "dataset_source_image_path",
+        "result_artifact_names",
+        "viewer_connection",
+    )
+    runtime_requirements = (
+        "running_ui_bridge",
+        "streaming_viewer_runtime",
+    )
+    required_extras = ("viz",)
+    input_contract = SelectedDatasetFileStreamRequest
+    output_contract = SelectedDatasetFileStreamResult
+    invocation = AgentConnectionRequestServiceInvocation(
+        service=lambda context: context.selected_dataset_service,
+        method=lambda service, request, connection: service.stream_files(
+            request,
+            connection,
+        ),
     )

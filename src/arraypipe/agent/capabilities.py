@@ -7,7 +7,7 @@ from typing import ClassVar, cast
 
 from python_introspect import to_jsonable
 
-from arraypipe.agent import ui_bridge_capabilities, viewer_capabilities
+from arraypipe.agent import dataset_capabilities, ui_bridge_capabilities, viewer_capabilities
 from arraypipe.agent.capability_declarations import (
     AgentCapabilityDeclaration,
     AgentCapabilityInvocation,
@@ -16,7 +16,7 @@ from arraypipe.agent.capability_declarations import (
     AgentCapabilitySearchResult,
     AgentCapabilitySurfaceSelection,
     AgentDataclassInputMixin,
-    AgentFromFieldsInputMixin,
+    AgentFromFieldsServiceInvocation,
     AgentServiceInvocation,
     CapabilityMcpBinder,
     CapabilityTransport,
@@ -318,13 +318,6 @@ class AgentScalarInputMixin(AgentCapabilityInvocation):
 
 
 class AgentScalarServiceInvocation(AgentScalarInputMixin, AgentServiceInvocation):
-    __slots__ = ()
-
-
-class AgentFromFieldsServiceInvocation(
-    AgentFromFieldsInputMixin,
-    AgentServiceInvocation,
-):
     __slots__ = ()
 
 
@@ -1215,7 +1208,7 @@ SESSION_OPERATION_CAPABILITIES = tuple(
     if issubclass(operation, HeadlessOperation)
 )
 
-_KERNEL_CAPABILITY_MODULES = (ui_bridge_capabilities, viewer_capabilities)
+_KERNEL_CAPABILITY_MODULES = (dataset_capabilities, ui_bridge_capabilities, viewer_capabilities)
 
 
 class SessionDatasetsCapability(StatusSessionCapability):

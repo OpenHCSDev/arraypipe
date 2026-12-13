@@ -351,6 +351,17 @@ class StreamingConfig(
         )
 
     @classmethod
+    def default_config_key(cls) -> str:
+        """Default registered streaming config key (prefers ViewerFamily.is_default_viewer)."""
+        keys = cls.supported_config_keys()
+        if not keys:
+            raise LookupError("No StreamingConfig subclasses are registered.")
+        for key in keys:
+            if ViewerFamily.for_config_key(key).is_default_viewer:
+                return key
+        return keys[0]
+
+    @classmethod
     def supported_viewer_types(cls) -> tuple[Enum, ...]:
         """Boundary names of the viewers that have a streaming config."""
 

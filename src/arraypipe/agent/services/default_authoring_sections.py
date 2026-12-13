@@ -3,6 +3,11 @@
 from __future__ import annotations
 
 import arraypipe.agent.capabilities  # noqa: F401  (registers kernel capabilities referenced by sections)
+import arraypipe.agent.authoring_capabilities  # noqa: F401  (registers kernel capabilities referenced by sections)
+import arraypipe.agent.runtime_server_capabilities  # noqa: F401  (registers kernel capabilities referenced by sections)
+import arraypipe.agent.function_catalog_capabilities  # noqa: F401  (registers kernel capabilities referenced by sections)
+import arraypipe.agent.knowledge_capabilities  # noqa: F401  (registers kernel capabilities referenced by sections)
+import arraypipe.agent.capability_invocations  # noqa: F401  (registers kernel capabilities referenced by sections)
 import arraypipe.agent.ui_bridge_capabilities  # noqa: F401  (registers UI bridge capabilities referenced by sections)
 from arraypipe.agent.authoring_context_declarations import AuthoringContextDeclaration
 from arraypipe.agent.authoring_contexts import (

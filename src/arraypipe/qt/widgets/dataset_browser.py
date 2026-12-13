@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, cast
 
 from objectstate import spawn_thread_with_context
 from pyqt_reactive.theming import ColorScheme
@@ -229,8 +229,9 @@ class DatasetBrowserWidget(QWidget):
         QTimer.singleShot(0, self.load_files)
 
     def _grid_for(self, axis: type[Axis], index: int) -> AxisGrid:
+        grid_axis = cast(type[GridAddressed], axis)
         selector = GridSelectorWidget(
-            addressing=GridAxisAddressing(axis),
+            addressing=GridAxisAddressing(grid_axis),
             title=f"{axis.label} Grid",
             cell_noun=f"{axis.label.lower()}s",
             color_scheme=self.color_scheme,
@@ -240,7 +241,7 @@ class DatasetBrowserWidget(QWidget):
             selector, self.middle_splitter, index, f"{axis.label} Grid", self.color_scheme
         )
         grid = AxisGrid(
-            axis, panel, GridColumnFilterLink(selector, self.table, axis.name, self)
+            grid_axis, panel, GridColumnFilterLink(selector, self.table, axis.name, self)
         )
         selector.detach_requested.connect(panel.detach)
         panel.shown.connect(lambda: grid.offer_cells(self.dataset))

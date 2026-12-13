@@ -23,7 +23,7 @@ from pyqt_reactive.widgets.shared.record_table_browser import (
 )
 
 from arraypipe.authoring.ui_identities import DatasetBrowserWindowIdentity
-from arraypipe.axes.axis_declarations import Axis, AxisFamily
+from arraypipe.axes.axis_declarations import AxisFamily, GridAddressed
 from arraypipe.config.pipeline_config import get_all_streaming_ports
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.dataset_sources.file_records import FILE_NAME_FIELD, DatasetFileRecord
@@ -101,7 +101,7 @@ def file_columns(record_fields: set[str]) -> tuple[ColumnDef, ...]:
 class GridAxisAddressing(GridAddressing):
     """Lays a GridAddressed axis's values out on the grid selector."""
 
-    axis: type[Axis]
+    axis: type[GridAddressed]
 
     @property
     def default_grid(self) -> tuple[int, int]:
@@ -154,7 +154,7 @@ class BrowsedDataset(ValueLabelSource):
 
     @abstractmethod
     def grid_positions(
-        self, axis: type[Axis], values: set[str]
+        self, axis: type[GridAddressed], values: set[str]
     ) -> dict[tuple[int, int], str]:
         """Where each value of a grid-addressed axis sits."""
 
@@ -192,7 +192,7 @@ class NoDataset(BrowsedDataset):
         return get_all_streaming_ports(num_ports_per_type=ports_per_type)
 
     def grid_positions(
-        self, axis: type[Axis], values: set[str]
+        self, axis: type[GridAddressed], values: set[str]
     ) -> dict[tuple[int, int], str]:
         return {}
 
@@ -289,7 +289,7 @@ class OrchestratorDataset(BrowsedDataset):
         )
 
     def grid_positions(
-        self, axis: type[Axis], values: set[str]
+        self, axis: type[GridAddressed], values: set[str]
     ) -> dict[tuple[int, int], str]:
         parser = self.orchestrator.source_handler.parser
         return {
@@ -332,7 +332,7 @@ class OrchestratorDataset(BrowsedDataset):
 class AxisGrid:
     """A grid-addressed axis shown as a detachable grid joined to its table column."""
 
-    axis: type[Axis]
+    axis: type[GridAddressed]
     panel: DetachablePanel
     link: GridColumnFilterLink
 

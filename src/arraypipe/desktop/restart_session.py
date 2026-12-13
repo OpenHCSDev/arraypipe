@@ -121,7 +121,7 @@ class DesktopRestartEnvironment:
         restart_arguments = without_update_session_arguments(sys.argv[1:])
         active_app = Application.active()
         raw_stable_restart = os.environ.get(
-            active_app.environment_variable("DESKTOP_RESTART_EXECUTABLE")
+            active_app.desktop_restart_executable_variable()
         )
         if raw_stable_restart is not None:
             stable_restart = Path(raw_stable_restart).expanduser()

@@ -41,11 +41,11 @@ def mcp_verbose_environment_variable() -> str:
 
 
 def mcp_stable_launch_command_environment_variable() -> str:
-    return _active_app().environment_variable("MCP_STABLE_LAUNCH_COMMAND_JSON")
+    return _active_app().mcp_stable_launch_command_variable()
 
 
 def mcp_installation_pointer_environment_variable() -> str:
-    return _active_app().environment_variable("MCP_INSTALLATION_POINTER")
+    return _active_app().mcp_installation_pointer_variable()
 
 
 def mcp_bootstrap_schema_version() -> str:

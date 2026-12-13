@@ -558,6 +558,12 @@ class ZMQExecutionClient(
             timeout_ms=request_timeout_ms,
         )
 
+    def _exchange_control_request(self, request, response_type):
+        if not self.is_connected() and not self.connect():
+            raise RuntimeError("Failed to connect to execution server")
+        response = self._send_control_request(request.to_dict())
+        return response_type.from_control_response(response)
+
     def get_debug_snapshot(
         self,
         *,
@@ -566,35 +572,26 @@ class ZMQExecutionClient(
         snapshot_store_ref: str,
         snapshot_store_backend: str | None = None,
     ):
-
-        if not self.is_connected() and not self.connect():
-            raise RuntimeError("Failed to connect to execution server")
-        request = DebugSnapshotReadRequest(
-            debug_session_id=debug_session_id,
-            snapshot_id=snapshot_id,
-            snapshot_store_ref=snapshot_store_ref,
-            snapshot_store_backend=snapshot_store_backend,
-        )
-        response = self._send_control_request(
-            request.to_dict()
-        )
-        return DebugSnapshotReadResponse.from_control_response(response).snapshot
+        return self._exchange_control_request(
+            DebugSnapshotReadRequest(
+                debug_session_id=debug_session_id,
+                snapshot_id=snapshot_id,
+                snapshot_store_ref=snapshot_store_ref,
+                snapshot_store_backend=snapshot_store_backend,
+            ),
+            DebugSnapshotReadResponse,
+        ).snapshot
 
     def get_compiled_artifact_inspection(
         self,
         compile_artifact_id: str,
     ) -> CompiledArtifactInspection:
         """Read the compiler-owned artifact inspection projection."""
-
-
-        if not self.is_connected() and not self.connect():
-            raise RuntimeError("Failed to connect to execution server")
-        request = CompiledArtifactInspectionRequest(
-            compile_artifact_id=compile_artifact_id
-        )
-        response = self._send_control_request(request.to_dict())
-        return CompiledArtifactInspectionResponse.from_control_response(
-            response
+        return self._exchange_control_request(
+            CompiledArtifactInspectionRequest(
+                compile_artifact_id=compile_artifact_id
+            ),
+            CompiledArtifactInspectionResponse,
         ).inspection
 
     def send_debug_worker_command(
@@ -603,31 +600,23 @@ class ZMQExecutionClient(
         debug_session_id: str,
         command_type: type[DebugCommandType],
     ):
-
-        if not self.is_connected() and not self.connect():
-            raise RuntimeError("Failed to connect to execution server")
-        request = DebugWorkerCommandRequest(
-            debug_session_id=debug_session_id,
-            command_type=command_type,
+        return self._exchange_control_request(
+            DebugWorkerCommandRequest(
+                debug_session_id=debug_session_id,
+                command_type=command_type,
+            ),
+            DebugWorkerCommandResponse,
         )
-        response = self._send_control_request(
-            request.to_dict()
-        )
-        return DebugWorkerCommandResponse.from_control_response(response)
 
     def get_debug_runtime_inspection(
         self,
         *,
         debug_session_id: str,
     ):
-
-        if not self.is_connected() and not self.connect():
-            raise RuntimeError("Failed to connect to execution server")
-        request = DebugRuntimeInspectionRequest(debug_session_id=debug_session_id)
-        response = self._send_control_request(
-            request.to_dict()
-        )
-        return DebugRuntimeInspectionResponse.from_control_response(response).view_model
+        return self._exchange_control_request(
+            DebugRuntimeInspectionRequest(debug_session_id=debug_session_id),
+            DebugRuntimeInspectionResponse,
+        ).view_model
 
     def export_debug_artifact(
         self,
@@ -638,20 +627,16 @@ class ZMQExecutionClient(
         snapshot_store_ref: str | None = None,
         snapshot_store_backend: str | None = None,
     ):
-
-        if not self.is_connected() and not self.connect():
-            raise RuntimeError("Failed to connect to execution server")
-        request = DebugArtifactExportRequest(
-            debug_session_id=debug_session_id,
-            artifact_ref=artifact_ref,
-            export_root=export_root,
-            snapshot_store_ref=snapshot_store_ref,
-            snapshot_store_backend=snapshot_store_backend,
+        return self._exchange_control_request(
+            DebugArtifactExportRequest(
+                debug_session_id=debug_session_id,
+                artifact_ref=artifact_ref,
+                export_root=export_root,
+                snapshot_store_ref=snapshot_store_ref,
+                snapshot_store_backend=snapshot_store_backend,
+            ),
+            DebugArtifactExportResponse,
         )
-        response = self._send_control_request(
-            request.to_dict()
-        )
-        return DebugArtifactExportResponse.from_control_response(response)
 
     @override
     def _spawn_server_process(self) -> subprocess.Popen:

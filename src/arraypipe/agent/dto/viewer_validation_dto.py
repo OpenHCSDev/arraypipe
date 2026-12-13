@@ -9,11 +9,11 @@ from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionSpec,
 )
 from arraypipe.agent.dto.viewer import (
-    ViewerWindowErrorContext,
     ViewerWindowLayerDescriptor,
     ViewerWindowObservedLayersMixin,
     ViewerWindowStateResult,
 )
+from arraypipe.agent.dto.viewer_dto_bases import ViewerWindowErrorContext
 from arraypipe.agent.dto.viewer_window_control_request import (
     VIEWER_WINDOW_CONTROL_TIMEOUT_MS_DEFAULT,
     ViewerWindowControlRequest,

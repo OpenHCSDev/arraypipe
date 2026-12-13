@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
+from arraypipe.axes.axis_declarations import Axis, AxisFamily, StackAxis
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     common_source_component_metadata,
@@ -33,11 +33,9 @@ class SourcePlaneIndexedMetadata:
         return AxisFamily.active().one(StackAxis)
 
     @classmethod
-    def from_metadata(
+    def _parse_declared(
         cls,
         metadata: SourceComponentMetadata,
-        *,
-        expected_plane_count: int,
     ) -> SourcePlaneIndexedMetadata | None:
         index_value = source_metadata_value(metadata, SOURCE_PLANE_INDEX_FIELD)
         count_value = source_metadata_value(metadata, SOURCE_PLANE_COUNT_FIELD)
@@ -48,7 +46,7 @@ class SourcePlaneIndexedMetadata:
                 "Source-plane metadata must carry both "
                 f"{SOURCE_PLANE_INDEX_FIELD!r} and {SOURCE_PLANE_COUNT_FIELD!r}."
             )
-        indexed_metadata = cls(
+        return cls(
             scalar_metadata=metadata,
             scalar_plane_index=cls.parse_source_plane_value(
                 index_value,
@@ -59,6 +57,17 @@ class SourcePlaneIndexedMetadata:
                 field_name=SOURCE_PLANE_COUNT_FIELD,
             ),
         )
+
+    @classmethod
+    def from_metadata(
+        cls,
+        metadata: SourceComponentMetadata,
+        *,
+        expected_plane_count: int,
+    ) -> SourcePlaneIndexedMetadata | None:
+        indexed_metadata = cls._parse_declared(metadata)
+        if indexed_metadata is None:
+            return None
         if indexed_metadata.source_plane_count != expected_plane_count:
             raise ValueError(
                 "Declared source-plane count conflicts with the owning runtime "
@@ -74,26 +83,9 @@ class SourcePlaneIndexedMetadata:
         metadata: SourceComponentMetadata,
     ) -> SourcePlaneIndexedMetadata | None:
         """Return exact source-plane semantics declared by source metadata."""
-        index_value = source_metadata_value(metadata, SOURCE_PLANE_INDEX_FIELD)
-        count_value = source_metadata_value(metadata, SOURCE_PLANE_COUNT_FIELD)
-        if index_value is None and count_value is None:
+        indexed_metadata = cls._parse_declared(metadata)
+        if indexed_metadata is None:
             return None
-        if index_value is None or count_value is None:
-            raise ValueError(
-                "Source-plane metadata must carry both "
-                f"{SOURCE_PLANE_INDEX_FIELD!r} and {SOURCE_PLANE_COUNT_FIELD!r}."
-            )
-        indexed_metadata = cls(
-            scalar_metadata=metadata,
-            scalar_plane_index=cls.parse_source_plane_value(
-                index_value,
-                field_name=SOURCE_PLANE_INDEX_FIELD,
-            ),
-            source_plane_count=cls.parse_source_plane_value(
-                count_value,
-                field_name=SOURCE_PLANE_COUNT_FIELD,
-            ),
-        )
         indexed_metadata.validate_scalar_plane_index()
         return indexed_metadata
 
@@ -104,41 +96,14 @@ class SourcePlaneIndexedMetadata:
         *,
         source_plane_count: int,
     ) -> SourcePlaneIndexedMetadata | None:
-        index_value = source_metadata_value(metadata, SOURCE_PLANE_INDEX_FIELD)
-        count_value = source_metadata_value(metadata, SOURCE_PLANE_COUNT_FIELD)
-        if index_value is None and count_value is None:
+        indexed_metadata = cls._parse_declared(metadata)
+        if indexed_metadata is None:
             return None
-        if (index_value is None) != (count_value is None):
-            raise ValueError(
-                "Source-plane metadata must carry both "
-                f"{SOURCE_PLANE_INDEX_FIELD!r} and {SOURCE_PLANE_COUNT_FIELD!r}."
-            )
-        scalar_plane_index = (
-            0
-            if index_value is None
-            else cls.parse_source_plane_value(
-                index_value,
-                field_name=SOURCE_PLANE_INDEX_FIELD,
-            )
-        )
-        declared_count = (
-            source_plane_count
-            if count_value is None
-            else cls.parse_source_plane_value(
-                count_value,
-                field_name=SOURCE_PLANE_COUNT_FIELD,
-            )
-        )
-        if declared_count != source_plane_count:
+        if indexed_metadata.source_plane_count != source_plane_count:
             raise ValueError(
                 "Volumetric source metadata plane count disagrees with image "
-                f"shape: {declared_count} != {source_plane_count}."
+                f"shape: {indexed_metadata.source_plane_count} != {source_plane_count}."
             )
-        indexed_metadata = cls(
-            scalar_metadata=metadata,
-            scalar_plane_index=scalar_plane_index,
-            source_plane_count=source_plane_count,
-        )
         indexed_metadata.validate_scalar_plane_index()
         return indexed_metadata
 

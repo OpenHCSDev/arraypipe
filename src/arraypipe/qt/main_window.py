@@ -7,7 +7,6 @@ import logging
 from collections.abc import Callable, Sequence
 from concurrent.futures import Future
 from pathlib import Path
-from types import FunctionType
 from typing import ClassVar
 
 from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
@@ -29,7 +28,6 @@ from pyqt_reactive.services.scope_window_factory import WindowFactory
 from pyqt_reactive.services.system_monitor_actions import SystemMonitorExtraAction
 from pyqt_reactive.services.time_travel_navigation import TimeTravelNavigator
 from pyqt_reactive.services.window_manager import WindowManager
-from pyqt_reactive.widgets.editors.simple_code_editor import CodeEditorDialog
 from pyqt_reactive.widgets.shared.dock_layout import DockLayoutStore, DockPane
 from pyqt_reactive.widgets.status_indicator import StatusIndicator, StatusState
 from pyqt_reactive.widgets.system_monitor import SystemMonitorWidget
@@ -42,7 +40,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QMenu,
-    QMessageBox,
     QProgressBar,
     QSizePolicy,
     QVBoxLayout,
@@ -70,9 +67,6 @@ from arraypipe.authoring.ui_identities import (
     SystemMonitorWindowIdentity,
     ZmqServerManagerWindowIdentity,
 )
-from arraypipe.callable.custom_function_runtime import ValidationError
-from arraypipe.callable.custom_functions import CustomFunctionManager
-from arraypipe.callable.custom_functions.templates import get_default_template
 from arraypipe.config.pipeline_config import (
     GlobalPipelineConfig,
     get_all_streaming_ports,
@@ -1206,30 +1200,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         failure.origin.answer_quiet(failure, self, logger)
 
     def _on_create_custom_function(self) -> None:
-        template = get_default_template()
-        editor = CodeEditorDialog(
-            parent=self,
-            initial_content=template,
-            title="Create Custom Function",
-            declaration_type=FunctionType,
-        )
-        if editor.exec():
-            code = editor.get_content()
-            manager = CustomFunctionManager()
-            try:
-                functions = manager.register_from_code(code)
-                func_names = ", ".join(f.__name__ for f in functions)
-                QMessageBox.information(
-                    self,
-                    "Success",
-                    f"Function(s) '{func_names}' registered successfully!",
-                )
-            except ValidationError as error:
-                QMessageBox.critical(
-                    self,
-                    "Validation Failed",
-                    f"Function code validation failed:\n\n{error}",
-                )
+        CustomFunctionManagerDialog.prompt_create_custom_function(self)
 
     def _on_manage_custom_functions(self) -> None:
         dialog = CustomFunctionManagerDialog(parent=self)

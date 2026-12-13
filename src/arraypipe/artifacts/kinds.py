@@ -697,10 +697,6 @@ class ArtifactTypeStrategyMatchMixin:
         if key is not None and cls.__dict__.get("strategy_key") is None:
             cls.strategy_key = key
 
-    @classmethod
-    def for_artifact_type(cls, artifact_type: ArtifactTypeValue):
-        return cls.for_context(ArtifactType.coerce(artifact_type))
-
     def matches(self, context: type[ArtifactType]) -> bool:
         artifact_type = type(self).artifact_type
         return artifact_type is not None and issubclass(

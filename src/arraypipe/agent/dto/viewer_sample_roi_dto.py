@@ -4,10 +4,10 @@ from dataclasses import dataclass, field
 
 from arraypipe.agent.dto.common import ImageSampleWindowFields
 from arraypipe.agent.dto.viewer import (
-    ObservedRouteKeyMixin,
     ViewerWindowLayerPayloadAssociation,
     ViewerWindowPayloadRequest,
 )
+from arraypipe.agent.dto.viewer_dto_bases import ObservedRouteKeyMixin
 from arraypipe.application import Application
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
 from arraypipe.runtime.viewer.viewer_array_summary import ViewerShapeCoordinateBounds

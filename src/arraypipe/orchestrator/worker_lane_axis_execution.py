@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from arraypipe.steps.function_artifact_materialization_preview import preview_reused_step_outputs
 from polystore.base import reset_memory_backend
 
 import logging
@@ -49,7 +50,6 @@ from arraypipe.progress.types import (
     SuccessProgressStatus,
 )
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.function_artifact_materialization import preview_reused_step_outputs
 
 
 logger = logging.getLogger(__name__)

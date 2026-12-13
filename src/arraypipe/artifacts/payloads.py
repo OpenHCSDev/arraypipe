@@ -8,14 +8,16 @@ from __future__ import annotations
 
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, TypeVar
 
 from arraypipe.payload.runtime_array_values import is_array_payload
 from arraypipe.payload.runtime_tabular_values import is_table_payload
 from arraypipe.registry import KeyedAutoRegistry
+
+PreviewT = TypeVar("PreviewT")
 
 
 
@@ -127,8 +129,8 @@ class ArtifactMaterializationPayload(ABC):
         output_key: str,
         output_plan,
         build_path_preview,
-        preview_cls,
-    ) -> object | None:
+        preview_cls: Callable[..., PreviewT],
+    ) -> PreviewT | None:
         """Return compile-time candidate output paths when explicitly materialized."""
         del context, plan, output_key, output_plan, build_path_preview, preview_cls
         return None

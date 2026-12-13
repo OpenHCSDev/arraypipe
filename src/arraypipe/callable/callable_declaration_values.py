@@ -59,6 +59,7 @@ class RuntimeAdapterSpecContract(ABC):
     """Nominal contract base implemented by RuntimeAdapterSpec."""
 
     parameter_name: str
+    manages_artifact_inputs: bool = False
 
 
 class ProcessingContractBase(ABC):

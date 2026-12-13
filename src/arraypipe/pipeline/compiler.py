@@ -52,10 +52,8 @@ from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.pipeline.framework_device_assignment import assign_framework_devices
 from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
-from arraypipe.pipeline.path_planner import (
-    PathPlannerExecutionGroups,
-    PipelinePathPlanner,
-)
+from arraypipe.pipeline.path_planner import PipelinePathPlanner
+from arraypipe.pipeline.path_planner_execution_groups import PathPlannerExecutionGroups
 from arraypipe.pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.pipeline.step_attribute_stripper import StepAttributeStripper
 from arraypipe.progress.types import (

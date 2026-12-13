@@ -8,7 +8,7 @@ from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
-from arraypipe.steps.function_artifact_materialization import planned_materialization_preview
+from arraypipe.steps.function_artifact_materialization_preview import planned_materialization_preview
 from python_introspect import JsonObject, to_jsonable
 
 from formbridge.contracts import AgentWarning

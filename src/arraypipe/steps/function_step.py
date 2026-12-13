@@ -6,7 +6,10 @@ import inspect
 from collections.abc import Mapping, Sequence
 from typing import Callable, TypeAlias, cast
 
-from arraypipe.callable.function_pattern_normalization import normalize_prepared_function_pattern
+from arraypipe.callable.function_pattern_normalization import (
+    normalize_function_pattern,
+    normalize_prepared_function_pattern,
+)
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.steps.function_execution import FunctionStepExecutor
 from objectstate import mark_ui_special_fields, semantic_values_equal
@@ -116,6 +119,14 @@ class FunctionStep(AbstractStep):
 
     def handle_admit_artifact_graphs(self, FuncStepContractValidator):
         return FuncStepContractValidator.normalized_group_by(self.processing_config.group_by, self.processing_config.variable_components, self.name, self.func)
+
+    def normalized_group_by(self, validator):
+        return validator.normalized_group_by(
+            self.processing_config.group_by,
+            self.processing_config.variable_components,
+            self.name,
+            normalize_function_pattern(self.func),
+        )
 
     def with_normalized_function_pattern(self):
         return self.with_function_spec(normalize_prepared_function_pattern(self.func or []))

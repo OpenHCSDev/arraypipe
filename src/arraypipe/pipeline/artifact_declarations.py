@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Optional
 
@@ -63,7 +63,7 @@ class ArtifactProducer:
 
         return invocation_key in self.invocation_keys
 
-    def compiled_step_scope(self, plans: Sequence[Any]) -> Any | None:
+    def compiled_step_scope(self, plans: Mapping[int, Any] | Sequence[Any]) -> Any | None:
         """Return the producer step's execution group scope when produced by a compiled step."""
         if self.producer_step_index is None:
             return None

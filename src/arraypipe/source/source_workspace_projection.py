@@ -375,10 +375,7 @@ class VirtualWorkspaceSourceProjection:
             for virtual_path in self.relative_virtual_paths()
             if self._path_belongs_to_axis(virtual_path, axis_id)
             and self.require_source_projection_for(
-                VirtualWorkspacePathLookup.from_paths(
-                    virtual_path,
-                    self._loadable_virtual_path(virtual_path),
-                )
+                self._loadable_lookup(virtual_path)
             ).projection_role
             is projection_role
         )
@@ -509,15 +506,43 @@ class VirtualWorkspaceSourceProjection:
             return relative_virtual_paths
         return tuple(self.source_refs_by_virtual_path)
 
+    def _loadable_lookup(self, virtual_path: str) -> VirtualWorkspacePathLookup:
+        return VirtualWorkspacePathLookup.from_paths(
+            virtual_path,
+            self._loadable_virtual_path(virtual_path),
+        )
+
+    def _partition_axis_values(self, virtual_path: str) -> tuple[str, ...]:
+        metadata = self.source_metadata_for(self._loadable_lookup(virtual_path))
+        if metadata is None:
+            return ()
+        return source_component_metadata_values(
+            metadata, AxisFamily.active().partition_axis()
+        )
+
+    def _derived_projection(
+        self,
+        source_refs: Mapping[str, SourcePixelRef],
+        source_metadata: Mapping[str, SourceMetadataMapping],
+        source_projections: Mapping[str, SourceProjection],
+    ) -> VirtualWorkspaceSourceProjection:
+        return VirtualWorkspaceSourceProjection(
+            source_refs_by_virtual_path=MappingProxyType(dict(source_refs)),
+            source_metadata_by_path=MappingProxyType(dict(source_metadata)),
+            source_projections_by_virtual_path=MappingProxyType(
+                dict(source_projections)
+            ),
+            workspace_root=self.workspace_root,
+        )
+
     def component_values(self, component) -> tuple[str, ...]:
         """Derive the execution component domain from admitted source metadata."""
         return tuple(dict.fromkeys(
             value
             for path in self.relative_virtual_paths()
             for value in source_component_metadata_values(
-                self.source_metadata_for(VirtualWorkspacePathLookup.from_paths(
-                    path, self._loadable_virtual_path(path)
-                )) or {}, component,
+                self.source_metadata_for(self._loadable_lookup(path)) or {},
+                component,
             )
         ))
 
@@ -546,29 +571,22 @@ class VirtualWorkspaceSourceProjection:
             raise ValueError(
                 "Declared source filters matched no prepared workspace sources."
             )
-        return VirtualWorkspaceSourceProjection(
-            source_refs_by_virtual_path=MappingProxyType(
-                {
-                    path: ref
-                    for path, ref in self.source_refs_by_virtual_path.items()
-                    if path in selected_paths
-                }
-            ),
-            source_metadata_by_path=MappingProxyType(
-                {
-                    path: metadata
-                    for path, metadata in self.source_metadata_by_path.items()
-                    if path in selected_metadata_paths
-                }
-            ),
-            source_projections_by_virtual_path=MappingProxyType(
-                {
-                    path: source
-                    for path, source in self.source_projections_by_virtual_path.items()
-                    if path in selected_paths
-                }
-            ),
-            workspace_root=self.workspace_root,
+        return self._derived_projection(
+            {
+                path: ref
+                for path, ref in self.source_refs_by_virtual_path.items()
+                if path in selected_paths
+            },
+            {
+                path: metadata
+                for path, metadata in self.source_metadata_by_path.items()
+                if path in selected_metadata_paths
+            },
+            {
+                path: source
+                for path, source in self.source_projections_by_virtual_path.items()
+                if path in selected_paths
+            },
         )
 
     def filtered_by_axis(
@@ -589,17 +607,7 @@ class VirtualWorkspaceSourceProjection:
         source_metadata = {axis_id: {} for axis_id in source_refs}
         source_projections = {axis_id: {} for axis_id in source_refs}
         for virtual_path, source_ref in self.source_refs_by_virtual_path.items():
-            metadata = self.source_metadata_for(
-                VirtualWorkspacePathLookup.from_paths(
-                    virtual_path, self._loadable_virtual_path(virtual_path)
-                )
-            )
-            values = (
-                () if metadata is None
-                else source_component_metadata_values(
-                    metadata, AxisFamily.active().partition_axis()
-                )
-            )
+            values = self._partition_axis_values(virtual_path)
             selected_axes = (
                 tuple(dict.fromkeys(value for value in values if value in source_refs))
                 if values else tuple(source_refs)
@@ -623,13 +631,10 @@ class VirtualWorkspaceSourceProjection:
                 source_metadata[axis_id].update(metadata_records)
 
         return MappingProxyType({
-            axis_id: VirtualWorkspaceSourceProjection(
-                source_refs_by_virtual_path=MappingProxyType(refs),
-                source_metadata_by_path=MappingProxyType(source_metadata[axis_id]),
-                source_projections_by_virtual_path=MappingProxyType(
-                    source_projections[axis_id]
-                ),
-                workspace_root=self.workspace_root,
+            axis_id: self._derived_projection(
+                refs,
+                source_metadata[axis_id],
+                source_projections[axis_id],
             )
             for axis_id, refs in source_refs.items()
         })
@@ -639,16 +644,7 @@ class VirtualWorkspaceSourceProjection:
         virtual_path: str,
         axis_id: str,
     ) -> bool:
-        metadata = self.source_metadata_for(
-            VirtualWorkspacePathLookup.from_paths(
-                virtual_path, self._loadable_virtual_path(virtual_path)
-            )
-        )
-        if metadata is None:
-            return True
-        values = source_component_metadata_values(
-            metadata, AxisFamily.active().partition_axis()
-        )
+        values = self._partition_axis_values(virtual_path)
         if not values:
             return True
         return any(

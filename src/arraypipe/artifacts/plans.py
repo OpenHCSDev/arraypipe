@@ -420,7 +420,7 @@ class ArtifactPlan(DeclaredRelations, ABC, metaclass=AutoRegisterMeta):
     @classmethod
     def require_exact_map(
         cls,
-        plans: Mapping[object, object],
+        plans: Mapping[ArtifactSpecRef, ArtifactPlan],
         *,
         boundary: str,
     ) -> None:
@@ -741,9 +741,9 @@ class ArtifactOutputPlan(ArtifactPlan, ArtifactOutputPublishing, OutputTarget):
         single_key = output_scope.single_key()
         return self if single_key is None else self.for_group(single_key)
 
-    @property
-    def missing_materialization(self) -> bool:
-        return self.materialization is None
+    def materialized_plans(self) -> tuple[ArtifactOutputPlan, ...]:
+        """Return this output plan when explicit materialization is configured."""
+        return () if self.materialization is None else (self,)
 
     def for_output_compile_runtime_artifact_materialization_plans(self):
         """Handle output presence for PipelineCompiler._compile_runtime_artifact_materialization_plans."""

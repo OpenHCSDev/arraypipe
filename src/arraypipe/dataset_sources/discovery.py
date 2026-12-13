@@ -12,6 +12,7 @@ from __future__ import annotations
 from importlib import import_module
 from typing import Any, Iterable
 
+from arraypipe.application import Application
 from arraypipe.axes.axis_declarations import AxisFamily
 from metaclass_registry import LazyDiscoveryDict, RegistryConfig
 from metaclass_registry.discovery import discover_registry_classes
@@ -22,9 +23,13 @@ _domain_registries: list[LazyDiscoveryDict] = []
 
 
 def load_domain_extensions() -> None:
-    """Import the active family's registration modules (idempotent)."""
+    """Import the active family's and active application's registration modules (idempotent)."""
 
-    for module_name in AxisFamily.active().extension_modules:
+    modules = list(AxisFamily.active().extension_modules)
+    active_application = Application.active_or_none()
+    if active_application is not None:
+        modules.extend(active_application.extension_modules)
+    for module_name in dict.fromkeys(modules):
         import_module(module_name)
 
 

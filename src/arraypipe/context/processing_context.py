@@ -21,6 +21,7 @@ from typing import Any, TypeVar, cast
 
 
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
+from arraypipe.axes.axis_declarations import Axis
 from arraypipe.config.pipeline_config import TiffConfig
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.context.step_execution_observation import StepExecutionObservation
@@ -89,12 +90,21 @@ class ProcessingContext:
     filemanager: FileManager | None
     source_handler: DatasetSource | None
     source_image_set_identity_policy: SourceImageSetIdentityPolicy
+    input_dir: Path | None
+    workspace_path: Path | None
+    metadata_cache: dict[type[Axis], dict[str, str | None]] | None
     output_dataset_root: str | None
 
     @classmethod
     def require_parameter_name(cls) -> str:
         """Return the callable ABI name for runtime context injection."""
         return "context"
+
+    def require_input_dir(self) -> Path:
+        """Return the compiled input directory path or fail loud if unset."""
+        if self.input_dir is None:
+            raise RuntimeError(f"{type(self).__name__} requires input_dir.")
+        return Path(self.input_dir)
 
     def require_axis_id(self) -> str:
         """Return the compiled multiprocessing-axis identity."""
@@ -115,7 +125,7 @@ class ProcessingContext:
             raise RuntimeError("DatasetSource not available in context.")
         return self.source_handler
 
-    def require_metadata_cache(self) -> dict[str, dict[str, str | None]]:
+    def require_metadata_cache(self) -> dict[type[Axis], dict[str, str | None]]:
         """Return the populated metadata cache, failing loud if unset."""
         if self.metadata_cache is None:
             raise RuntimeError(
@@ -159,12 +169,12 @@ class CompilingContext(ProcessingContext):
         self.axis_id = axis_id
         self.filemanager = filemanager
         self.source_handler = None
-        self.input_dir = None
-        self.workspace_path = None
+        self.input_dir: Path | None = None
+        self.workspace_path: Path | None = None
         self.dataset_root: Path | None = None
         self.required_visualizers: list[RequiredVisualizer] = []
         self.step_axis_filters: StepAxisFilterMap = {}
-        self.metadata_cache: dict[str, dict[str, str | None]] | None = None
+        self.metadata_cache: dict[type[Axis], dict[str, str | None]] | None = None
         self.tiff_config = tiff_config if tiff_config is not None else TiffConfig()
         self.post_execute_hooks = tuple(post_execute_hooks)
         self.output_dataset_root = output_dataset_root

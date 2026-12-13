@@ -81,6 +81,8 @@ class SettlementComplete(ViewerSettlePhase):
 class ViewerPersistenceMode(Enum):
     """Viewer lifecycle ownership mode derived from streaming persistence."""
 
+    execution_session_owns_process: bool
+
     PERSISTENT = ("persistent", False)
     NON_PERSISTENT = ("non-persistent", True)
 

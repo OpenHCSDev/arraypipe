@@ -10,8 +10,7 @@ from typing import Annotated, ClassVar, TypeVar
 from python_introspect import RegisteredClassChoices
 
 from arraypipe.axes.component_filters import ComponentFilters
-from arraypipe.registry import KeyedAutoRegistry
-from arraypipe.util.jsonable import JsonableTypeMeta
+from arraypipe.util.jsonable import NamedJsonableRegistry
 
 
 InventoryResultT = TypeVar("InventoryResultT")
@@ -81,8 +80,7 @@ class DatasetFileKind(str, Enum):
 
 
 class DatasetFileSelection(
-    KeyedAutoRegistry,
-    metaclass=JsonableTypeMeta,
+    NamedJsonableRegistry,
     registry_key="name",
 ):
     """Which kinds of dataset file a query or stream reads.
@@ -90,15 +88,8 @@ class DatasetFileSelection(
     Each selection is a subclass; ``name`` is its spelling in tool arguments.
     """
 
-    name: ClassVar[str | None]
     kinds: ClassVar[tuple[DatasetFileKind, ...]] = ()
     """The record kinds this selection admits."""
-
-    @classmethod
-    def to_jsonable(cls) -> str:
-        if cls.name is None:
-            raise TypeError(f"{cls.__name__} is abstract and has no wire name.")
-        return cls.name
 
     @staticmethod
     def named(name: str) -> type[DatasetFileSelection]:

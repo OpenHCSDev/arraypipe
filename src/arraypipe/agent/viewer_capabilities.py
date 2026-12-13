@@ -11,6 +11,7 @@ from typing import get_type_hints
 
 from arraypipe.agent.capability_declarations import (
     AgentCapabilityDeclaration,
+    AgentOutputFileWritingCapability,
     AgentServiceInvocation,
     CapabilityMcpBinder,
 )
@@ -239,13 +240,14 @@ class ViewerWindowStateMutationCapability(ViewerWindowCapability):
     side_effects = ("mutates_viewer_window_state",)
 
 
-class ViewerSnapshotWindowCapability(ViewerWindowCapability):
+class ViewerSnapshotWindowCapability(
+    AgentOutputFileWritingCapability,
+    ViewerWindowCapability,
+):
     wire_name = ToolName("viewer_snapshot_window")
     cli_command = "snapshot-viewer"
     title = "Snapshot viewer window"
     description = "Captures a running viewer window through its ZMQ control socket."
-    mutating = True
-    side_effects = ("writes_agent_output_file",)
     data_exposure = ("viewer_screenshot", "local_output_path")
     security_requirements = ("agent_path_policy",)
     input_contract = ViewerWindowSnapshotRequest

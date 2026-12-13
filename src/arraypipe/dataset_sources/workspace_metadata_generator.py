@@ -10,7 +10,10 @@ from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.source import DatasetSource
-from arraypipe.dataset_sources.workspace_metadata_document import WorkspaceMetadata
+from arraypipe.dataset_sources.workspace_metadata_document import (
+    SpatialMetadataGeometryFields,
+    WorkspaceMetadata,
+)
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.io.virtual_workspace_metadata_schema import FIELDS, get_metadata_path
 from metaclass_registry import AutoRegisterMeta
@@ -30,7 +33,7 @@ class WorkspaceMetadataBase(ABC, metaclass=AutoRegisterMeta):
 
 
 @dataclass(frozen=True)
-class WorkspaceMetadataGenerationRequest:
+class WorkspaceMetadataGenerationRequest(SpatialMetadataGeometryFields):
     """Request for writing one OpenHCS metadata subdirectory."""
 
     context: ExecutingContext
@@ -39,8 +42,6 @@ class WorkspaceMetadataGenerationRequest:
     is_main: bool
     sub_dir: str
     results_dir: Optional[str] = None
-    grid_dimensions: tuple[int, int] | None = None
-    pixel_size: float | None = None
 
     def for_request_extract_metadata_from_disk_state(self, context, handler: DatasetSource):
         """Handle request presence for WorkspaceMetadataGenerator._extract_metadata_from_disk_state."""

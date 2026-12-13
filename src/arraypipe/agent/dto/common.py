@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Self
 
-from formbridge.contracts import AgentCliRequest, AgentError
+from formbridge.contracts import AgentCliRequest, AgentError, AgentWarning
 
 
 
@@ -26,6 +26,14 @@ class TitledSummaryFields:
 
     title: str
     summary: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class AgentDiagnosticsFields:
+    """Shared structured error and warning tuples on agent DTOs."""
+
+    errors: tuple[AgentError, ...] = ()
+    warnings: tuple[AgentWarning, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

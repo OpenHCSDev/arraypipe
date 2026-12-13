@@ -217,13 +217,21 @@ class ClientConfigMutation(StatusConfigPathMixin):
         )
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ClientRegistrationResult(StatusConfigPathMixin):
-    """Structured result for one explicitly requested or detected target."""
+@dataclass(frozen=True, kw_only=True)
+class ClientTargetRegistrationFields:
+    """Shared target identifier and required flag for MCP client registration outcomes."""
+
+    __slots__ = ()
 
     target_id: str
-    display_name: str
     required: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClientRegistrationResult(ClientTargetRegistrationFields, StatusConfigPathMixin):
+    """Structured result for one explicitly requested or detected target."""
+
+    display_name: str
     detected: bool
 
     @classmethod
@@ -271,12 +279,10 @@ class ClientRegistrationResult(StatusConfigPathMixin):
         )
 
 
-@dataclass(frozen=True, slots=True)
-class ClientSkillSyncResult:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ClientSkillSyncResult(ClientTargetRegistrationFields):
     """Skill outcome independent of the client's MCP connection outcome."""
 
-    target_id: str
-    required: bool
     results: tuple[SkillSyncResult, ...] = ()
     error: str | None = None
 

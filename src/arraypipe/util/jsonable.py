@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
+from arraypipe.registry import KeyedAutoRegistry
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import JsonValue, to_jsonable
 
@@ -61,3 +62,15 @@ class JsonableTypeMeta(Jsonable, AutoRegisterMeta):
 @to_jsonable.register(Jsonable)
 def _jsonable_value(value: Jsonable) -> JsonValue:
     return value.to_jsonable()
+
+
+class NamedJsonableRegistry(KeyedAutoRegistry, metaclass=JsonableTypeMeta):
+    """Named keyed registry family whose concrete members serialize to ``cls.name``."""
+
+    name: ClassVar[str | None] = None
+
+    @classmethod
+    def to_jsonable(cls) -> str:
+        if cls.name is None:
+            raise TypeError(f"{cls.__name__} is abstract and has no wire name.")
+        return cls.name

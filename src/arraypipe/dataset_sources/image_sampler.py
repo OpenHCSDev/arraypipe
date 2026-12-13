@@ -13,8 +13,18 @@ from arraypipe.dataset_sources.file_records import DatasetImageRecord
 JsonLike = str | int | float | bool | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class DatasetImageSamplePayloadFields:
+    """Shared bounded pixel sample payload and omission reason."""
+
+    __slots__ = ()
+
+    sample_values: JsonValue = ()
+    sample_omitted_reason: str | None = None
+
+
 @dataclass(frozen=True)
-class DatasetImageSample:
+class DatasetImageSample(DatasetImageSamplePayloadFields):
     """Bounded pixel sample and summary statistics for one dataset image."""
 
     record: DatasetImageRecord
@@ -31,8 +41,6 @@ class DatasetImageSample:
     downsample_yx: tuple[float, float]
     statistics_scope: str
     sample_included: bool
-    sample_values: JsonValue = ()
-    sample_omitted_reason: str | None = None
 
 
 class DatasetImageSampler:

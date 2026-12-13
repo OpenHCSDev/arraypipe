@@ -37,12 +37,21 @@ class RuntimePlaneAxisValueProjectionParameter(OptionalKeywordRuntimeParameter):
 
 
 @dataclass(frozen=True, kw_only=True)
-class RuntimeBatchInvocationRequest(RuntimeImageExecutionContext):
-    """One invocation inside a nominal runtime batch."""
+class RuntimeCallableBatchRequestFields:
+    """Shared callable and keyword arguments for runtime batch execution requests."""
 
     func: Callable[..., object]
-    image: object
     kwargs: Mapping[str, object]
+
+
+@dataclass(frozen=True, kw_only=True)
+class RuntimeBatchInvocationRequest(
+    RuntimeCallableBatchRequestFields,
+    RuntimeImageExecutionContext,
+):
+    """One invocation inside a nominal runtime batch."""
+
+    image: object
     batch_index: int
     batch_count: int
     semantic_group_key: tuple[Hashable, ...] | None = None
@@ -91,17 +100,15 @@ class RuntimeBatchInvocationRequest(RuntimeImageExecutionContext):
         return label_payload
 
 
-@dataclass(frozen=True)
-class RuntimeArtifactPartitionBatchRequest:
+@dataclass(frozen=True, kw_only=True)
+class RuntimeArtifactPartitionBatchRequest(RuntimeCallableBatchRequestFields):
     """Parent-admitted artifact batch mapped through existing worker resources.
 
     The declared executor owns partition eligibility and global reductions.
     ExecutingContext stays in the parent and is never part of worker requests.
     """
 
-    func: Callable[..., object]
     artifact_batch: RuntimeArtifactBatch
-    kwargs: Mapping[str, object]
     runtime_context: ExecutingContext | None
     map_partition_invocations: Callable[
         [Callable[[object], object], Sequence[object]], tuple[object, ...]

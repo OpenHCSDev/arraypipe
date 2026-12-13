@@ -602,19 +602,6 @@ class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
     activation_variable = ACTIVE_FAMILY_VARIABLE
     not_active_error = AxisFamilyNotActive
     axes: ClassVar[tuple[type[Axis], ...]] = ()
-    config_modules: ClassVar[tuple[str, ...]] = ()
-    """Modules declaring this domain's global-config sections.
-
-    Imported by the kernel config module before its fields are injected, so
-    they must import nothing beyond the config decorator they use.
-    """
-    extension_modules: ClassVar[tuple[str, ...]] = ()
-    """Modules that register this domain's members of kernel families.
-
-    Kernel families that domains extend (dataset sources, filename parsers,
-    post-execute hooks, dataset root rules) import these on first registry
-    access, so activation itself stays free of domain imports.
-    """
     payload_spatial_rank: ClassVar[int]
     """Spatial rank of a payload that declares no spatial domain of its own.
 

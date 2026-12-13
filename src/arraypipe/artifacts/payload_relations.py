@@ -7,7 +7,6 @@ from __future__ import annotations
 
 
 import json
-from abc import ABC
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import ClassVar
@@ -19,15 +18,12 @@ from arraypipe.artifacts.payload_kinds import (
 )
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
-    ArtifactOutputPlan,
-    ArtifactPlan,
     ArtifactSpecRef,
 )
 from arraypipe.measurements.runtime_measurements import (
     MeasurementScope,
     MeasurementSubject,
 )
-from metaclass_registry import AutoRegisterMeta
 
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.artifacts.relations import (
@@ -109,13 +105,18 @@ class MeasurementSubjectArtifactSpecRelation(ArtifactSpecRelation):
         return MeasurementSubject(MeasurementScope.SAMPLE, self.source.name)
 
 
-class InputImageSetContextSourceRelation(ArtifactSourceContextSourceRelation):
+class InputImageArtifactSourceContextRelation(ArtifactSourceContextSourceRelation):
+    """Input relation sourced from an image artifact."""
+
+    source_artifact_type = ImageArtifactType
+    target_plan_type = ArtifactInputPlan
+
+
+class InputImageSetContextSourceRelation(InputImageArtifactSourceContextRelation):
     """Consume an artifact in the image-set context of a declared input image."""
 
     relation_key: ClassVar[str] = "input_image_set_context_source"
     source_plan_type = ArtifactInputPlan
-    source_artifact_type = ImageArtifactType
-    target_plan_type = ArtifactInputPlan
 
     def require_target_spec(self, spec: ArtifactSpec) -> None:
         super().require_target_spec(spec)
@@ -127,12 +128,10 @@ class InputImageSetContextSourceRelation(ArtifactSourceContextSourceRelation):
         )
 
 
-class InputStackBroadcastSourceRelation(ArtifactSourceContextSourceRelation):
+class InputStackBroadcastSourceRelation(InputImageArtifactSourceContextRelation):
     """Input artifact may broadcast across one declared source input stack."""
 
     relation_key: ClassVar[str] = "input_stack_broadcast_source"
-    source_artifact_type = ImageArtifactType
-    target_plan_type = ArtifactInputPlan
     target_artifact_type = ImageArtifactType
 
     def stack_broadcast_source(self) -> ArtifactSpecRef:

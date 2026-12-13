@@ -88,17 +88,6 @@ class Application(ProcessDeclaration["Application"]):
     """The application's execution transport configuration."""
     function_library_package: ClassVar[str]
     """Package whose modules declare the application's function-library registries."""
-    config_modules: ClassVar[tuple[str, ...]] = ()
-    """Application config-section modules loaded before global fields are injected."""
-    extension_modules: ClassVar[tuple[str, ...]] = ()
-    """Modules that register this application's members of kernel families.
-
-    Imported alongside :attr:`AxisFamily.extension_modules` on first registry
-    access so an application sharing a kernel-owned axis family (such as
-    :class:`~arraypipe.model_training.run_directory.ModelTraining`) can register
-    compile validators, post-execute hooks, or dataset rules without subclassing
-    the axis family.
-    """
     native_function_package: ClassVar[str]
     """Package whose modules declare the application's own callables, cataloged under :attr:`name`."""
     function_registry_module: ClassVar[str] = "arraypipe.callable.registry_service"

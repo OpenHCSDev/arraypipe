@@ -140,23 +140,30 @@ class DetachedViewerLaunchFailure(RuntimeError):
         super().__init__(f"{cause}\nDetached viewer log: {log_file}{details}")
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerServerLaunchRequest:
-    """Shared launch request fields for viewer server processes."""
+@dataclass(frozen=True, kw_only=True)
+class ViewerProcessPortLaunchRequest:
+    """Shared port and process launch configuration for viewer server processes."""
+
+    __slots__ = ()
 
     port: int
-    log_file_path: str | None = None
-    transport_mode: TransportMode = TransportMode.IPC
     process_launch: ViewerProcessLaunchConfig = field(
         default_factory=ViewerProcessLaunchConfig
     )
 
 
-@dataclass(frozen=True, slots=True)
-class DetachedViewerLaunchRequest(ViewerFamilyIdentity):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ViewerServerLaunchRequest(ViewerProcessPortLaunchRequest):
+    """Shared launch request fields for viewer server processes."""
+
+    log_file_path: str | None = None
+    transport_mode: TransportMode = TransportMode.IPC
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DetachedViewerLaunchRequest(ViewerFamilyIdentity, ViewerProcessPortLaunchRequest):
     """Authoritative detached launch request for a viewer process."""
 
-    port: int
     python_code: str
     log_file: Path
     cwd: Path = field(default_factory=Path.cwd)
@@ -165,9 +172,6 @@ class DetachedViewerLaunchRequest(ViewerFamilyIdentity):
     )
     platform: ViewerProcessPlatform = field(
         default_factory=ViewerProcessPlatform.current
-    )
-    process_launch: ViewerProcessLaunchConfig = field(
-        default_factory=ViewerProcessLaunchConfig
     )
 
     @classmethod

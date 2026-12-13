@@ -22,10 +22,18 @@ from arraypipe.measurements.measurement_declarations import (
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementSubjectKey(MeasurementScopeFields):
-    """Canonical measured subject for semantic measurement comparison."""
+class _CachedHashRecord:
+    """Frozen dataclass carrying a precomputed ``_hash_value``."""
 
     _hash_value: int = field(init=False, repr=False, compare=False)
+
+    def __hash__(self) -> int:
+        return self._hash_value
+
+
+@dataclass(frozen=True)
+class RuntimeMeasurementSubjectKey(_CachedHashRecord, MeasurementScopeFields):
+    """Canonical measured subject for semantic measurement comparison."""
 
     def __post_init__(self) -> None:
         scope = MeasurementScope(self.scope)
@@ -37,9 +45,6 @@ class RuntimeMeasurementSubjectKey(MeasurementScopeFields):
         object.__setattr__(self, "scope", scope)
         object.__setattr__(self, "name", name)
         object.__setattr__(self, "_hash_value", hash((scope, name)))
-
-    def __hash__(self) -> int:
-        return self._hash_value
 
     @classmethod
     def from_subject(
@@ -171,14 +176,13 @@ class RuntimeMeasurementSourcePair:
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementFeatureKey:
+class RuntimeMeasurementFeatureKey(_CachedHashRecord):
     """Canonical measured feature on one semantic subject."""
 
     subject: RuntimeMeasurementSubjectKey
     feature_name: str
     statistic: str = "value"
     source_name: str | None = None
-    _hash_value: int = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         feature_name = self.feature_name.strip()
@@ -219,9 +223,6 @@ class RuntimeMeasurementFeatureKey:
             and self.source_name is None
             and statistic_owner.is_value_label(self.statistic)
         )
-
-    def __hash__(self) -> int:
-        return self._hash_value
 
     @classmethod
     def from_source_qualified_feature(

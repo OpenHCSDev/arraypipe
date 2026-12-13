@@ -13,6 +13,7 @@ from arraypipe.runtime.viewer.viewer_control_options import (
     ViewerPayloadControlOptions,
     ViewerShapePayloadProjection,
 )
+from arraypipe.runtime.viewer.viewer_navigation_controls import ViewerRouteAxisFields
 from pydantic import StrictFloat, StrictInt
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
@@ -82,11 +83,8 @@ class ViewerPayloadProjectionOptions:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ViewerRoutedImageControlOptions:
+class ViewerRoutedImageControlOptions(ViewerRouteAxisFields):
     """Exact route and route-local semantic image coordinates."""
-
-    route_key: str
-    axis_indices: Mapping[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not self.route_key:

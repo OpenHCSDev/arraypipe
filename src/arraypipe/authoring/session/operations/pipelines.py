@@ -10,9 +10,11 @@ from arraypipe.agent.dto.session import (
     SessionOperationResult,
 )
 from arraypipe.authoring.session.operations import (
+    EditRendererOperation,
     HeadlessOperation,
     RendererOperation,
     SessionOperation,
+    ShowCodeOperation,
 )
 
 
@@ -107,13 +109,11 @@ class DeletePipelineSteps(SelectedStepsOperation, HeadlessOperation):
         return cls.completed(session, request.step_scope_ids)
 
 
-class EditPipelineStep(SelectedStepsOperation, RendererOperation):
+class EditPipelineStep(SelectedStepsOperation, EditRendererOperation):
     operation_id = "edit_step"
-    label = "Edit"
     tooltip = "Edit selected step"
     description = "Opens the step editor for the selected step."
     side_effects = ("opens_step_editor", "may_mutate_step")
-    confirmation_required = True
 
 
 class LoadExamplePipeline(
@@ -158,10 +158,8 @@ class LoadPipelineFile(HeadlessOperation):
 
 
 class ShowPipelineCode(
-    CurrentDatasetRequestMixin, InitializedDatasetOperation, RendererOperation
+    CurrentDatasetRequestMixin, InitializedDatasetOperation, ShowCodeOperation
 ):
     operation_id = "show_pipeline_code"
-    label = "Code"
     tooltip = "Edit pipeline as Python code"
     description = "Opens the pipeline code document."
-    side_effects = ("opens_code_document_window",)

@@ -25,6 +25,10 @@ class ProcessDeclaration(Generic[DeclaredType]):
     """Environment variable carrying the active member to child processes."""
     not_active_error: ClassVar[type[RuntimeError]]
     """Raised when the kernel asks for the active member before activation."""
+    config_modules: ClassVar[tuple[str, ...]] = ()
+    """Modules declaring global-config sections loaded before field injection."""
+    extension_modules: ClassVar[tuple[str, ...]] = ()
+    """Modules that register members of kernel families on first registry access."""
 
     @classmethod
     def declaring_base(cls) -> type[ProcessDeclaration]:

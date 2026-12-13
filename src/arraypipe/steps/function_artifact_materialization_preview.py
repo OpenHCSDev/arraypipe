@@ -14,11 +14,19 @@ from arraypipe.steps.function_artifact_materialization import RuntimeArtifactMat
 
 
 @dataclass(frozen=True)
-class PlannedArtifactMaterializationPath:
-    """Compile-time preview of paths one materialized artifact group may emit."""
+class ArtifactMaterializationPathFields:
+    """Shared group key and output stem for planned/summary materialization paths."""
+
+    __slots__ = ()
 
     group_key: str | None
     shared_output_stem: str
+
+
+@dataclass(frozen=True)
+class PlannedArtifactMaterializationPath(ArtifactMaterializationPathFields):
+    """Compile-time preview of paths one materialized artifact group may emit."""
+
     candidate_paths: tuple[str, ...]
 
 

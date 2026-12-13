@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import replace
 from typing import ClassVar
 
@@ -18,7 +18,7 @@ from arraypipe.agent.services.knowledge_base_service import KnowledgeBaseService
 from arraypipe.registry import KeyedAutoRegistry
 
 
-class AuthoringContextSection(KeyedAutoRegistry, ABC, registry_key="section_id"):
+class AuthoringContextSection(KeyedAutoRegistry, registry_key="section_id"):
     """Nominal section rendered into authoring contexts that share its tags."""
 
     __registry__: ClassVar[dict[str, type[AuthoringContextSection]]] = {}

@@ -212,7 +212,11 @@ class DatasetConfigChanged(DatasetScopedEvent):
 
 @dataclass(frozen=True, slots=True)
 class CompiledStateChanged(DatasetScopedEvent):
-    compiled: object | None
+    compiled: Any | None
+
+    @property
+    def inspection(self) -> Any:
+        return None if self.compiled is None else self.compiled.inspection
 
     @property
     def message(self) -> str:

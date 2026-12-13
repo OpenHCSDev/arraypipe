@@ -432,6 +432,7 @@ class HeadlessExecutionCapability(AgentCapabilityDeclaration):
 class RuntimeServerCapability(AgentCapabilityDeclaration):
     """Capability that targets a running runtime server."""
 
+    service = "runtime_server"
     exposition = AgentCapabilityExposition(
         workflow_group=CapabilityWorkflowGroup.RUNTIME_DIAGNOSTICS,
         workflow_stage=CapabilityWorkflowStage.DIAGNOSTIC,
@@ -848,7 +849,6 @@ class StartOwnedRuntimeCapability(RuntimeServerCapability):
     cli_command = "runtime-start-owned"
     title = "Start owned execution runtime"
     description = "Explicitly spawn once at an empty local execution pair after native write admission. Returns the exact child handle promptly, without catalogue warming or adopting/replacing any endpoint. Never replay an uncertain startup."
-    service = "runtime_server"
     mutating = True
     side_effects = ("spawns_owned_execution_runtime", "writes_native_startup_artifacts")
     exposition = RuntimeServerCapability.exposition.refine(
@@ -869,7 +869,6 @@ class ObserveOwnedRuntimeCapability(RuntimeServerCapability):
     wire_name = ToolName("observe_owned_runtime")
     title = "Observe owned runtime startup"
     description = "Read startup activity and readiness of the exact spawned child handle. No spawn, replacement, catalogue warming, or mutation. Preserve pending/uncertain handles."
-    service = "runtime_server"
     input_contract = RuntimeBootstrapObserveRequest
     output_contract = RuntimeBootstrapState
     exposition = StartOwnedRuntimeCapability.exposition.refine(
@@ -885,7 +884,6 @@ class CloseOwnedRuntimeCapability(RuntimeServerCapability):
     wire_name = ToolName("close_owned_runtime")
     title = "Close exact owned execution runtime"
     description = "Close only the retained bootstrap child proven by both native endpoint reservations. FORCE sends at most one shutdown request and closes through the exact process owner within the existing budget; listener disappearance is not process exit. GRACEFUL clears workers but keeps the server. Retain unresolved handles and observe without replay."
-    service = "runtime_server"
     mutating = True
     side_effects = ("requests_owned_runtime_shutdown", "terminates_exact_owned_process")
     exposition = StartOwnedRuntimeCapability.exposition
@@ -906,7 +904,6 @@ class ScanRuntimeServersCapability(RuntimeServerCapability):
             f"Scans candidate ports for running {application.display_name} ZMQ execution servers."
         )
     )
-    service = "runtime_server"
     input_contract = RuntimeServerScanRequest
     output_contract = RuntimeServerScanResult
     invocation = AgentFromFieldsServiceInvocation(
@@ -924,7 +921,6 @@ class GetRuntimeServerInfoCapability(RuntimeServerCapability):
             f"Returns a read-only server snapshot from a running {application.display_name} ZMQ execution server."
         )
     )
-    service = "runtime_server"
     input_contract = RuntimeServerInfoRequest
     output_contract = RuntimeServerInfo
     invocation = AgentFromFieldsServiceInvocation(
@@ -942,7 +938,6 @@ class GetRuntimeServerExecutionStatusCapability(RuntimeServerCapability):
             f"Returns a bounded execution-status projection from a running {application.display_name} runtime server."
         )
     )
-    service = "runtime_server"
     input_contract = RuntimeServerExecutionStatusRequest
     output_contract = RuntimeExecutionStatus
     invocation = AgentFromFieldsServiceInvocation(
@@ -969,7 +964,6 @@ class InspectDebugRuntimeValuesCapability(RuntimeServerCapability):
             f"value types visible in one paused {application.display_name} debug worker."
         )
     )
-    service = "runtime_server"
     runtime_requirements = _PAUSED_DEBUG_RUNTIME_REQUIREMENTS
     data_exposure = (
         "runtime_artifact_keys",
@@ -987,9 +981,8 @@ class InspectDebugRuntimeValuesCapability(RuntimeServerCapability):
 
 
 class ServiceMutatingMixin(RuntimeServerCapability):
-    """Shared service, mutating, runtime_requirements declarations."""
+    """Shared mutating and runtime_requirements declarations."""
 
-    service = "runtime_server"
     mutating = True
     runtime_requirements = _PAUSED_DEBUG_RUNTIME_REQUIREMENTS
 

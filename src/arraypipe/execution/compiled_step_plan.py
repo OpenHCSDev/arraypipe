@@ -178,6 +178,16 @@ class CompiledStepPlan:
             or bool(self.streaming_configs or self.visualize)
         )
 
+    def has_batch_executor(self, domain: object) -> bool:
+        """Return whether any compiled invocation declares a batch executor for ``domain``."""
+        pattern = self.compiled_function_pattern
+        if pattern is None:
+            return False
+        return any(
+            invocation.contract.runtime_batch_executor(domain) is not None
+            for invocation in pattern.default_group.invocations
+        )
+
     def requires_main_flow_checkpoint(
         self, plans: Mapping[int, CompiledStepPlan],
     ) -> bool:

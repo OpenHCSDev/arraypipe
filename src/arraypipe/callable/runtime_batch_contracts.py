@@ -16,20 +16,24 @@ from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProj
 
 
 
-class SliceIndexRuntimeParameter(KeywordRuntimeParameter):
+class OptionalKeywordRuntimeParameter(KeywordRuntimeParameter):
+    """Runtime-owned keyword-only parameter defaulting to ``None``."""
+
+    parameter_default = None
+
+
+class SliceIndexRuntimeParameter(OptionalKeywordRuntimeParameter):
     """Runtime-supplied pure-2D plane index parameter."""
 
     parameter_name = "slice_index"
     annotation_type = int | None
-    parameter_default = None
 
 
-class RuntimePlaneAxisValueProjectionParameter(KeywordRuntimeParameter):
+class RuntimePlaneAxisValueProjectionParameter(OptionalKeywordRuntimeParameter):
     """Runtime-supplied exact image plane-axis projection."""
 
     parameter_name = "runtime_plane_projection"
     annotation_type = RuntimePlaneAxisValueProjection | None
-    parameter_default = None
 
 
 @dataclass(frozen=True, kw_only=True)

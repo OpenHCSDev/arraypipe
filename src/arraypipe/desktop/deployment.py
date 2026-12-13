@@ -301,11 +301,25 @@ class DesktopDeployment(
         return ProcessEnvironment.active().numba_cache_path(cls.value_type())
 
     @abstractmethod
+    def _require_icon_path(self) -> Path:
+        """Return the installed platform icon asset path."""
+
     def refresh(
         self,
         context: DesktopDeploymentContext,
     ) -> DesktopDeploymentReport:
         """Atomically refresh the platform launcher and visual shell."""
+        icon_path = self._require_icon_path()
+        return self._refresh_platform(context, icon_path=icon_path)
+
+    @abstractmethod
+    def _refresh_platform(
+        self,
+        context: DesktopDeploymentContext,
+        *,
+        icon_path: Path,
+    ) -> DesktopDeploymentReport:
+        """Platform-specific atomic refresh once the shared icon asset is verified."""
 
     @abstractmethod
     def update_candidate(

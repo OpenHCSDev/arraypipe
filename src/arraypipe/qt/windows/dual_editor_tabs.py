@@ -190,7 +190,7 @@ class ArtifactsTab(StepEditorTab):
 
     def on_compiled_state_changed(self, event: CompiledStateChanged) -> None:
         if event.scope_id == self.edit.dataset_scope:
-            self.view.set_inspection(None if event.compiled is None else event.compiled.inspection)
+            self.view.set_inspection(event.inspection)
 
     def on_runtime_artifact_available(self, event: RuntimeArtifactAvailable) -> None:
         notification = event.notification

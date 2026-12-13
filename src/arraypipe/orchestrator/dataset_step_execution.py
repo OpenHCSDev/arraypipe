@@ -17,7 +17,6 @@ from arraypipe.callable.completion_reuse import CompletionIdentity
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
 from arraypipe.callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
-from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.orchestrator.bundle_dataset_validation import validate_dataset_scoped_contexts
 from arraypipe.orchestrator.bundle_execution_results import (
@@ -135,12 +134,9 @@ def execute_dataset_scoped_steps(
                         **artifact_parameters,
                     }
                     for param_type in contract.runtime_bound_parameter_types:
-                        if param_type is RuntimeArtifactBatch:
-                            continue
-                        if issubclass(param_type, ExecutionScopedValue):
-                            runtime_kwargs[param_type.require_parameter_name()] = (
-                                owner_context.runtime_execution_value(param_type)
-                            )
+                        param_type.bind_dataset_scoped_kwarg(
+                            runtime_kwargs, owner_context
+                        )
                     context_parameter = owner_invocation.contract.runtime_context_parameter
                     if context_parameter is not None:
                         runtime_kwargs[context_parameter] = owner_context

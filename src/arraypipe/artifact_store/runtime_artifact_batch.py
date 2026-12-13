@@ -157,6 +157,15 @@ class RuntimeArtifactBatch(RuntimeParameterDeclarationABC):
             for parameter, lanes in by_parameter.items()
         }
 
+    @classmethod
+    def bind_dataset_scoped_kwarg(
+        cls,
+        runtime_kwargs: dict[str, object],
+        owner_context: object,
+    ) -> None:
+        """RuntimeArtifactBatch is already bound explicitly as the batch argument."""
+        del runtime_kwargs, owner_context
+
     def records_of_type(
         self,
         artifact_type: type[ArtifactType],

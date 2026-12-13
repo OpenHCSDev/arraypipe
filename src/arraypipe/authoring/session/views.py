@@ -186,9 +186,7 @@ class DatasetListView(SessionView):
 # ---------------------------------------------------------------------------
 
 
-def _function_entries(function_spec: FunctionPatternSyntax | None) -> tuple:
-    if function_spec is None:
-        return ()
+def _function_entries(function_spec: FunctionPatternSyntax) -> tuple:
     return tuple(
         AuthoredFunctionPattern.split_leaf(leaf)[0]
         for _, chain in AuthoredFunctionPattern.groups(function_spec)
@@ -239,7 +237,8 @@ class PipelineStepsView(SessionView):
         for index, step in enumerate(session.pipeline_steps(scope_id)):
             step_scope_id = session.step_scope_id(scope_id, step)
             state = ObjectStateRegistry.get_by_scope(step_scope_id)
-            functions = _function_entries(step.function_spec())
+            function_spec = step.function_spec()
+            functions = () if function_spec is None else _function_entries(function_spec)
             steps.append(
                 PipelineStepState(
                     step_scope_id=step_scope_id,

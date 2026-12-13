@@ -300,6 +300,30 @@ class DesktopDeployment(
 
         return ProcessEnvironment.active().numba_cache_path(cls.value_type())
 
+    @classmethod
+    def _launcher_environment(
+        cls,
+        context: DesktopDeploymentContext,
+        *,
+        stable_command: str,
+        extra: tuple[tuple[str, str], ...] = (),
+    ) -> tuple[tuple[str, str], ...]:
+        """Shared environment assignments exported by native platform launchers."""
+
+        active_app = Application.active()
+        process_env = ProcessEnvironment.active()
+        return (
+            (process_env.cpu_only_key, "true"),
+            (process_env.numba_cache_key, str(cls.numba_cache_path())),
+            (active_app.desktop_uv_executable_variable(), str(context.uv_executable)),
+            *extra,
+            (active_app.mcp_stable_launch_command_variable(), stable_command),
+            (
+                active_app.mcp_installation_pointer_variable(),
+                str(context.installation_pointer),
+            ),
+        )
+
     @abstractmethod
     def _require_icon_path(self) -> Path:
         """Return the installed platform icon asset path."""

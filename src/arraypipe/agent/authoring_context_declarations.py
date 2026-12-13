@@ -51,7 +51,7 @@ class AuthoringContextDeclaration(ABC, metaclass=AutoRegisterMeta):
 
     @classmethod
     def from_request(cls, kind: str) -> type[AuthoringContextDeclaration]:
-        AgentProfile.active()
+        AgentProfile.active().load_authoring_contexts()
         request_kind = kind.casefold()
         try:
             return cls.__registry__[request_kind]
@@ -63,7 +63,7 @@ class AuthoringContextDeclaration(ABC, metaclass=AutoRegisterMeta):
     @classmethod
     def registered(cls) -> tuple[type[AuthoringContextDeclaration], ...]:
         """Every guide the active application's profile registers."""
-        AgentProfile.active()
+        AgentProfile.active().load_authoring_contexts()
         return tuple(cls.__registry__.values())
 
     @classmethod

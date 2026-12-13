@@ -28,12 +28,31 @@ class AgentProfile(KeyedAutoRegistry, registry_key="application"):
     session_type: ClassVar[type[Session]] = Session
     source_package_names: ClassVar[tuple[str, ...]] = ("arraypipe",)
     mcp_server_profile_module: ClassVar[str | None] = None
-    """The session class an agent server's session tools act on."""
+    authoring_context_modules: ClassVar[tuple[str, ...]] = (
+        "arraypipe.agent.authoring_contexts",
+        "arraypipe.agent.services.default_authoring_sections",
+    )
+    """Modules declaring authoring contexts and sections loaded in order."""
 
     @classmethod
     def local_onboarding_guidance(cls) -> str:
-        """Onboarding instructions inserted after the health_check prompt, if any."""
-        return ""
+        """Onboarding instructions inserted after the health_check prompt."""
+        application = Application.active()
+        return (
+            f"If {application.display_name} is unfamiliar, call "
+            f"{application.qualified_name('get_authoring_context')} with "
+            "kind='first_use' before choosing tools. That context is a compact orientation and "
+            "intent router: follow it with the one task-specific context relevant to the request "
+            "instead of loading every guide. "
+            "Return to these operating guides after a handoff or when the task changes; "
+            "they are useful beyond first use. "
+        )
+
+    @classmethod
+    def load_authoring_contexts(cls) -> None:
+        """Import the declared authoring context and section modules for this profile."""
+        for module_name in cls.authoring_context_modules:
+            import_module(module_name)
 
     @classmethod
     def load_mcp_server_profile(cls) -> None:

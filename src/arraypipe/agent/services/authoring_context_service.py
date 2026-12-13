@@ -64,7 +64,7 @@ def render_authoring_context_sections(
     )
     header = f"=== {route.title.upper()} ===\nUse this context when {route.use_when}."
     deepening = service.render_knowledge_targets(context)
-    return (header, *sections, deepening)
+    return tuple(part for part in (header, *sections, deepening) if part)
 
 
 class AgentAuthoringContextService:
@@ -121,6 +121,8 @@ class AgentAuthoringContextService:
     ) -> str:
         """Project declaration-owned deepening targets from the live KB catalog."""
         targets = context.require_route().knowledge_targets
+        if not targets:
+            return ""
         catalog = self.knowledge_base.list_documents()
         documents_by_id = {
             document.document_id: document for document in catalog.documents

@@ -34,6 +34,10 @@ class ApplicationDistribution(ABC):
     def requirements(self) -> tuple[Requirement, ...]:
         """The third-party distributions the application declares, with their markers."""
 
+    @abstractmethod
+    def distribution_name(self) -> str:
+        """The installed Python distribution name, if this application is packaged."""
+
 
 @dataclass(frozen=True, slots=True)
 class InstalledDistribution(ApplicationDistribution):
@@ -44,6 +48,9 @@ class InstalledDistribution(ApplicationDistribution):
     def requirements(self) -> tuple[Requirement, ...]:
         return tuple(Requirement(value) for value in importlib.metadata.requires(self.name) or ())
 
+    def distribution_name(self) -> str:
+        return self.name
+
 
 @dataclass(frozen=True, slots=True)
 class SourceCheckout(ApplicationDistribution):
@@ -51,6 +58,11 @@ class SourceCheckout(ApplicationDistribution):
 
     def requirements(self) -> tuple[Requirement, ...]:
         return ()
+
+    def distribution_name(self) -> str:
+        raise LookupError(
+            "Source-checkout application does not declare an installed Python distribution."
+        )
 
 
 class Application(ProcessDeclaration["Application"]):
@@ -202,6 +214,54 @@ class Application(ProcessDeclaration["Application"]):
         """Python module launched with ``python -m`` when restarting the desktop GUI."""
 
         return cls.gui_module_name or f"{cls.name}.pyqt_gui"
+
+    @classmethod
+    def macos_bundle_identifier(cls) -> str:
+        """macOS ``CFBundleIdentifier`` for installer-managed desktop app bundles."""
+
+        return f"org.{cls.name}.desktop"
+
+    @classmethod
+    def desktop_macos_icon_path(cls) -> Path | None:
+        """Filesystem path to the packaged macOS ``.icns`` application icon, if any."""
+
+        return None
+
+    @classmethod
+    def desktop_windows_icon_path(cls) -> Path | None:
+        """Filesystem path to the packaged Windows ``.ico`` application icon, if any."""
+
+        return None
+
+    @classmethod
+    def desktop_uv_executable_variable(cls) -> str:
+        """Environment variable carrying the installer-managed ``uv`` executable path."""
+
+        return cls.environment_variable("UV_EXECUTABLE")
+
+    @classmethod
+    def desktop_restart_executable_variable(cls) -> str:
+        """Environment variable carrying the stable desktop launcher for session restarts."""
+
+        return cls.environment_variable("DESKTOP_RESTART_EXECUTABLE")
+
+    @classmethod
+    def desktop_startup_handoff_event_variable(cls) -> str:
+        """Environment variable carrying the native startup handoff event name."""
+
+        return cls.environment_variable("STARTUP_HANDOFF_EVENT")
+
+    @classmethod
+    def mcp_stable_launch_command_variable(cls) -> str:
+        """Environment variable carrying the JSON-encoded stable MCP launch command."""
+
+        return cls.environment_variable("MCP_STABLE_LAUNCH_COMMAND_JSON")
+
+    @classmethod
+    def mcp_installation_pointer_variable(cls) -> str:
+        """Environment variable carrying the installer-managed desktop pointer path."""
+
+        return cls.environment_variable("MCP_INSTALLATION_POINTER")
 
     @classmethod
     def mcp_child_environment_keys(cls) -> tuple[str, ...]:

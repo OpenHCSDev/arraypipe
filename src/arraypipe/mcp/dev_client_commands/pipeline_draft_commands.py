@@ -151,7 +151,7 @@ class ArtifactPlanCommandSpec(StdinSourceCommandSpec, SingleToolCommandSpec):
     default_timeout_seconds: ClassVar[float] = 60.0
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("plate_path")
+        parser.add_argument("dataset_path")
         add_pipeline_source_options(parser)
         parser.add_argument(
             "--axis-filter",
@@ -171,7 +171,7 @@ class ArtifactPlanCommandSpec(StdinSourceCommandSpec, SingleToolCommandSpec):
         axis_filter = parse_required_axis_labels(args.axis_filter)
         return McpToolArguments.from_payload(
             {
-                "plate_path": args.plate_path,
+                "dataset_path": args.dataset_path,
                 "pipeline_source": pipeline_source_from_args(args),
                 "axis_filter": axis_filter or None,
                 "global_config_id": args.global_config_id,
@@ -188,7 +188,7 @@ class ExecuteSourceCommandSpec(StdinSourceCommandSpec, SessionOnlyCommandSpec):
     default_timeout_seconds: ClassVar[float] = 120.0
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("plate_path")
+        parser.add_argument("dataset_path")
         add_pipeline_source_options(parser)
         parser.add_argument("--host", default=ExecutionConnectionSpec().host)
         parser.add_argument("--port", type=int)
@@ -237,7 +237,7 @@ class ExecuteSourceCommandSpec(StdinSourceCommandSpec, SessionOnlyCommandSpec):
         del prepared_calls
         journey = SessionJourney(session, timeout_seconds, [])
         await journey.run_source(
-            root=args.plate_path,
+            root=args.dataset_path,
             pipeline_source=pipeline_source_from_args(args),
             connection=ExecutionConnectionSpec.from_fields(
                 host=args.host,

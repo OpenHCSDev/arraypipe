@@ -51,7 +51,7 @@ class AgentProgressQueue(ProgressQueue):
 
 @dataclass(frozen=True, slots=True)
 class CompileInspectionInput:
-    plate: Path
+    dataset_root: Path
     pipeline_document: PipelineDocument
     axis_filter: tuple[str, ...]
     global_pipeline_config: GlobalPipelineConfig
@@ -90,7 +90,7 @@ class InProcessCompileInspectionGateway(CompileInspectionGatewayABC):
             request.global_pipeline_config,
         )
         orchestrator = PipelineOrchestrator(
-            dataset_root=request.plate,
+            dataset_root=request.dataset_root,
             pipeline_config=request.pipeline_document.pipeline_config,
             progress_callback=None,
         )
@@ -160,22 +160,22 @@ class ArtifactPlanInspectionService:
         request: PipelineSourceArtifactPlanInspectionRequest,
     ) -> ArtifactPlanInspection:
         progress_queue = AgentProgressQueue()
-        plate = self._path_policy.assert_readable(request.plate_path)
+        dataset_root = self._path_policy.assert_readable(request.dataset_path)
         axis_filter = request.axis_filter
         # Initialization persists workspace metadata even when nothing executes;
         # admit that write before the compiler creates metadata or locks.
-        self._path_policy.assert_writable(plate)
-        for destination in workspace_metadata_config().managed_paths(plate):
+        self._path_policy.assert_writable(dataset_root)
+        for destination in workspace_metadata_config().managed_paths(dataset_root):
             self._path_policy.assert_writable(destination)
             # Atomic replacement stages temporary files next to the destination.
             self._path_policy.assert_writable(destination.parent)
-        metadata_path = workspace_metadata_config().metadata_path(plate)
+        metadata_path = workspace_metadata_config().metadata_path(dataset_root)
         metadata_existed_before = metadata_path.exists()
 
         def failed(errors: tuple[AgentError, ...]) -> ArtifactPlanInspection:
             return ArtifactPlanInspection(
                 schema_version=SCHEMA_VERSION,
-                plate_path=str(plate),
+                dataset_path=str(dataset_root),
                 axis_filter=axis_filter,
                 progress_event_count=len(progress_queue.events),
                 warnings=tuple(
@@ -197,7 +197,7 @@ class ArtifactPlanInspectionService:
         try:
             compilation = self._compile_inspection_gateway.compile(
                 CompileInspectionInput(
-                    plate=plate,
+                    dataset_root=dataset_root,
                     pipeline_document=document,
                     axis_filter=axis_filter,
                     global_pipeline_config=GlobalConfigSelection(
@@ -255,7 +255,7 @@ class ArtifactPlanInspectionService:
                 )
             )
         return self._projection_service.from_compilation(
-            plate_path=str(plate),
+            dataset_path=str(dataset_root),
             axis_filter=axis_filter,
             compilation=compilation,
             progress_event_count=len(progress_queue.events),

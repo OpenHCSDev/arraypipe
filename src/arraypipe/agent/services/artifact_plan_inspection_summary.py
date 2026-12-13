@@ -54,7 +54,7 @@ class ArtifactPlanProjectionService:
     def from_compilation(
         self,
         *,
-        plate_path: str,
+        dataset_path: str,
         axis_filter: tuple[str, ...],
         compilation: CompileInspectionResult,
         progress_event_count: int,
@@ -69,7 +69,7 @@ class ArtifactPlanProjectionService:
         )
         return ArtifactPlanInspection(
             schema_version=SCHEMA_VERSION,
-            plate_path=plate_path,
+            dataset_path=dataset_path,
             axis_filter=axis_filter,
             axis_count=len(axes),
             axes=axes[:MAX_INSPECTION_AXES],
@@ -153,7 +153,7 @@ def _main_flow_materialization_summary(
     return MainFlowMaterializationPlanSummary(
         output_dir=str(plan.output_dir),
         backend=str(plan.backend),
-        plate_root=str(plan.dataset_root),
+        dataset_root=str(plan.dataset_root),
         sub_dir=str(plan.sub_dir),
         analysis_results_dir=(
             plan.for_plan_main_flow_materialization_summary()

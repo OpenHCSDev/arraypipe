@@ -48,6 +48,7 @@ class ModelRunSource(ModelRunRole, DiskOnlyDatasetSource):
 
     source_name = "model_run"
     metadata_handler_class = ModelRunMetadata
+    default_for_axis_family = ModelTraining
 
     @property
     def root_dir(self) -> str:

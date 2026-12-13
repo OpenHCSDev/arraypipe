@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from arraypipe.artifacts.plans import SourceStepReferenceMixin
 from arraypipe.callable.function_patterns import StepIndexStepNameMixin
+from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
 from python_introspect import JsonObject
 
 from formbridge.contracts import AgentError, AgentResultEnvelope
@@ -13,7 +14,7 @@ from formbridge.contracts import AgentError, AgentResultEnvelope
 class PipelineSourceArtifactPlanInspectionRequest:
     """Compile pycodified pipeline source and inspect bounded artifact planning."""
 
-    plate_path: str
+    dataset_path: str
     pipeline_source: str
     axis_filter: tuple[str, ...] = ()
     global_config_id: str | None = None
@@ -22,13 +23,13 @@ class PipelineSourceArtifactPlanInspectionRequest:
     def from_fields(
         cls,
         *,
-        plate_path: str,
+        dataset_path: str,
         pipeline_source: str,
         axis_filter: list[str] | None = None,
         global_config_id: str | None = None,
     ) -> PipelineSourceArtifactPlanInspectionRequest:
         return cls(
-            plate_path=plate_path,
+            dataset_path=dataset_path,
             pipeline_source=pipeline_source,
             axis_filter=tuple(axis_filter or ()),
             global_config_id=global_config_id,
@@ -74,14 +75,11 @@ class ArtifactPlanSummary(ArtifactStoragePlanSummary):
     materialization: ArtifactMaterializationPlanSummary | None = None
 
 
-@dataclass(frozen=True, slots=True)
-class MainFlowMaterializationPlanSummary:
+@dataclass(frozen=True, kw_only=True)
+class MainFlowMaterializationPlanSummary(DatasetSubDirBackendMixin):
     """Compiled persistent checkpoint for a step's ordinary main-flow result."""
 
     output_dir: str
-    backend: str
-    plate_root: str
-    sub_dir: str
     analysis_results_dir: str | None = None
 
 
@@ -135,7 +133,7 @@ class SourceWorkspaceSummary:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ArtifactPlanInspection(AgentResultEnvelope):
     schema_version: str
-    plate_path: str
+    dataset_path: str
     axis_filter: tuple[str, ...] = ()
     axis_count: int = 0
     axes: tuple[str, ...] = ()

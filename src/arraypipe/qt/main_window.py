@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import Future
 from pathlib import Path
 from types import FunctionType
@@ -26,6 +26,7 @@ from pyqt_reactive.animation import WindowFlashOverlay
 from pyqt_reactive.bridge.host import UiBridgeHostWindow
 from pyqt_reactive.services.application_shortcuts import ShortcutLifecycle
 from pyqt_reactive.services.scope_window_factory import WindowFactory
+from pyqt_reactive.services.system_monitor_actions import SystemMonitorExtraAction
 from pyqt_reactive.services.time_travel_navigation import TimeTravelNavigator
 from pyqt_reactive.services.window_manager import WindowManager
 from pyqt_reactive.widgets.editors.simple_code_editor import CodeEditorDialog
@@ -169,8 +170,15 @@ class MainWindowUiServices(PyQtServiceAdapter):
     def create_window(self, spec: WindowSpec) -> QDialog:
         return spec.window_class(self.main_window, self)
 
-    def create_system_monitor_widget(self) -> SystemMonitorWidget:
-        return SystemMonitorWidget(config=self.widget_gui_config.performance_monitor)
+    def create_system_monitor_widget(
+        self,
+        *,
+        extra_actions: Sequence[SystemMonitorExtraAction] = (),
+    ) -> SystemMonitorWidget:
+        return SystemMonitorWidget(
+            config=self.widget_gui_config.performance_monitor,
+            extra_actions=extra_actions,
+        )
 
     def create_dataset_manager_widget(self, session: Session) -> QWidget:
         return self._dataset_manager_class(
@@ -340,6 +348,12 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
     def _default_window_spec_definitions(self) -> tuple[MainWindowSpecDefinition, ...]:
         """Standard ArrayPipe WindowManager-managed window definitions."""
+        plain_windows = (
+            (PipelineEditorWidgetIdentity, PipelineEditorWindow),
+            (ZmqServerManagerWindowIdentity, self.zmq_server_manager_window_class),
+            (KnowledgeBaseWindowIdentity, HelpWindow),
+            (self.about_window_identity, self.about_window_class),
+        )
         return (
             MainWindowSpecDefinition(
                 identity=DatasetListWidgetIdentity,
@@ -347,26 +361,14 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
                 initialize_on_startup=True,
             ),
             MainWindowSpecDefinition(
-                identity=PipelineEditorWidgetIdentity,
-                window_class=PipelineEditorWindow,
-            ),
-            MainWindowSpecDefinition(
                 identity=LogViewerWindowIdentity,
                 window_class=LogViewerWindowWrapper,
                 initialize_on_startup=True,
                 startup_presentation=StartupWindowPresentation.HIDE,
             ),
-            MainWindowSpecDefinition(
-                identity=ZmqServerManagerWindowIdentity,
-                window_class=self.zmq_server_manager_window_class,
-            ),
-            MainWindowSpecDefinition(
-                identity=KnowledgeBaseWindowIdentity,
-                window_class=HelpWindow,
-            ),
-            MainWindowSpecDefinition(
-                identity=self.about_window_identity,
-                window_class=self.about_window_class,
+            *(
+                MainWindowSpecDefinition(identity=identity, window_class=window_class)
+                for identity, window_class in plain_windows
             ),
         )
 
@@ -392,8 +394,9 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             )
         )
 
-    def _connect_system_monitor_extras(self) -> None:
-        """Optional hook to connect domain-specific SystemMonitorWidget signals."""
+    def _extra_system_monitor_actions(self) -> tuple[SystemMonitorExtraAction, ...]:
+        """Optional hook to append domain-specific SystemMonitorWidget button actions."""
+        return ()
 
     def _populate_view_menu_extras(self, view_menu: QMenu) -> None:
         """Optional hook to append domain-specific View menu actions."""
@@ -562,7 +565,9 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             Qt.DockWidgetArea.TopDockWidgetArea,
         )
 
-        self.system_monitor = self.service_adapter.create_system_monitor_widget()
+        self.system_monitor = self.service_adapter.create_system_monitor_widget(
+            extra_actions=self._extra_system_monitor_actions()
+        )
         system_monitor_pane = DockPane.create(
             main_window=self,
             window_id=SystemMonitorWindowIdentity.require_value(),
@@ -585,7 +590,6 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         self.system_monitor.show_custom_functions.connect(
             self._on_manage_custom_functions
         )
-        self._connect_system_monitor_extras()
 
         self.dataset_manager_widget = (
             self.service_adapter.create_dataset_manager_widget(self.session)

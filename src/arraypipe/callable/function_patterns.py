@@ -18,7 +18,10 @@ from typing import Any
 
 from arraybridge import MemoryType
 from arraybridge.devices import HOST, Device
-from arraypipe.artifacts.input_projection import ArtifactInputProjectionPlan
+from arraypipe.artifacts.input_projection import (
+    ArtifactInputProjectionPlan,
+    StoredArtifactInputProjectionMixin,
+)
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
     ArtifactOutputPlan,
@@ -126,7 +129,7 @@ class MainFlowInputProjection(str, Enum):
 
 
 @dataclass(frozen=True)
-class InvocationArtifactInputEdgePlan:
+class InvocationArtifactInputEdgePlan(StoredArtifactInputProjectionMixin):
     """Exact invocation-owned artifact input occurrence."""
 
     key: InvocationArtifactInputProjectionKey
@@ -313,7 +316,7 @@ class InvocationArtifactInputEdgePlan:
                 f"Invocation input edge declaration {self.spec.ref()!r} "
                 f"does not match storage plan {storage_ref!r}."
             )
-        self.projection.validate_storage_plan(self.storage_plan)
+        self.validate_storage_plan()
 
     def for_edge_artifact_execution_requests(self, group_refs, discovered_keys, candidate_scopes, scope) -> None:
         """Handle edge presence for FunctionStepExecutor.artifact_execution_requests."""
@@ -416,9 +419,9 @@ class InvocationArtifactInputEdgePlan:
         if self.storage_plan is None or self.projection is None:
             return
         if spans_dataset:
-            self.projection.validate_complete_producer_projection(self.storage_plan)
+            self.validate_complete_producer_projection()
         else:
-            self.projection.validate_axis_projection(self.storage_plan)
+            self.validate_axis_projection()
 
     def for_edge_answer_uses_pipeline_start_anchors(self, binding, ref, owner, SourceUniverseRequest, request):
         """Handle edge presence for PipelineStartInput.answer_uses_pipeline_start_anchors."""

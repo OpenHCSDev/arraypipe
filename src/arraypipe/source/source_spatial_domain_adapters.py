@@ -132,61 +132,6 @@ class SourceSpatialDomainAdapter(ABC):
             source_shape_yx=self.domain.source_shape_yx,
         )
 
-    @classmethod
-    def common_payload_domain(
-        cls,
-        adapters: tuple[SourceSpatialDomainAdapter, ...],
-    ) -> SourceSpatialPayloadDomain | None:
-        """Return the shared native payload domain, if every adapter agrees."""
-        return CommonRuntimeValue.from_values(
-            adapter.payload_domain for adapter in adapters
-        ).single
-
-    @classmethod
-    def common_source_shape_yx(
-        cls,
-        adapters: tuple[SourceSpatialDomainAdapter, ...],
-    ) -> tuple[int, int] | None:
-        """Return the shared source XY shape, if every declared source agrees."""
-        return CommonRuntimeValue.from_values(
-            (adapter.domain.source_shape_yx for adapter in adapters),
-            ignore_none=True,
-        ).single
-
-    @classmethod
-    def common_source_domain(
-        cls,
-        adapters: tuple[SourceSpatialDomainAdapter, ...],
-        *,
-        value_name: str,
-        fill_value: FillValue = 0,
-    ) -> SourceSpatialDomain | None:
-        """Return the shared source-image domain declared by these adapters."""
-        source_shape = cls.common_source_shape_yx(adapters)
-        if source_shape is None:
-            return None
-        return (
-            SourceSpatialDomain.common_from_domains(
-                (adapter.domain for adapter in adapters),
-                fill_value=fill_value,
-                value_name=value_name,
-            )
-            .with_origin_yx(None)
-            .with_source_shape_yx(source_shape)
-        )
-
-    @classmethod
-    def requires_source_domain_alignment(
-        cls,
-        adapters: tuple[SourceSpatialDomainAdapter, ...],
-    ) -> bool:
-        """Return whether payloads must be expanded before joint execution."""
-        source_shape = cls.common_source_shape_yx(adapters)
-        if source_shape is None:
-            return False
-        common_payload_domain = cls.common_payload_domain(adapters)
-        return True if common_payload_domain is None else False
-
     def materialize(self) -> Any:
         """Return the payload array in source-image XY coordinates."""
         return self.domain.materialize(
@@ -215,7 +160,9 @@ class SourceSpatialDomainAdapter(ABC):
             tuple(adapter.domain for adapter in resolved_adapters)
         )
         if declared_source_shapes:
-            source_shape = cls.common_source_shape_yx(resolved_adapters)
+            source_shape = SourceSpatialDomainAdapterGroup(
+                resolved_adapters
+            ).common_source_shape_yx()
             if source_shape is None:
                 raise ValueError(
                     "Source-spatial alignment requires one compatible declared "
@@ -257,3 +204,50 @@ class SourceSpatialDomainAdapter(ABC):
         slices[y_axis] = slice(origin_y, origin_y + height)
         slices[x_axis] = slice(origin_x, origin_x + width)
         return array[tuple(slices)]
+
+
+@dataclass(frozen=True, slots=True)
+class SourceSpatialDomainAdapterGroup:
+    """Common source-domain queries over one resolved group of spatial adapters."""
+
+    adapters: tuple[SourceSpatialDomainAdapter, ...]
+
+    def common_payload_domain(self) -> SourceSpatialPayloadDomain | None:
+        """Return the shared native payload domain, if every adapter agrees."""
+        return CommonRuntimeValue.from_values(
+            adapter.payload_domain for adapter in self.adapters
+        ).single
+
+    def common_source_shape_yx(self) -> tuple[int, int] | None:
+        """Return the shared source XY shape, if every declared source agrees."""
+        return CommonRuntimeValue.from_values(
+            (adapter.domain.source_shape_yx for adapter in self.adapters),
+            ignore_none=True,
+        ).single
+
+    def common_source_domain(
+        self,
+        *,
+        value_name: str,
+        fill_value: FillValue = 0,
+    ) -> SourceSpatialDomain | None:
+        """Return the shared source-image domain declared by these adapters."""
+        source_shape = self.common_source_shape_yx()
+        if source_shape is None:
+            return None
+        return (
+            SourceSpatialDomain.common_from_domains(
+                (adapter.domain for adapter in self.adapters),
+                fill_value=fill_value,
+                value_name=value_name,
+            )
+            .with_origin_yx(None)
+            .with_source_shape_yx(source_shape)
+        )
+
+    def requires_source_domain_alignment(self) -> bool:
+        """Return whether payloads must be expanded before joint execution."""
+        source_shape = self.common_source_shape_yx()
+        if source_shape is None:
+            return False
+        return self.common_payload_domain() is None

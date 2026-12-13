@@ -34,9 +34,3 @@ class CommonRuntimeValue:
         if len(self.values) == 1:
             return self.values[0]
         return None
-
-    def for_from_values_provenances_shared_source_payload(self, sources):
-        """Return the first source payload when all provenances share a single common value."""
-        if self.single is None:
-            return None
-        return sources[0].payload

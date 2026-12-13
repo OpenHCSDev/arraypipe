@@ -137,6 +137,13 @@ class RuntimeMeasurementFeatureSemanticMarker(ABC):
     """Nominal marker carried by a runtime measurement feature member."""
 
     family_qualifier: ClassVar[str | None] = None
+    family_qualifiers: ClassVar[tuple[str, ...]] = ()
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        qualifier = cls.__dict__.get("family_qualifier")
+        if qualifier:
+            cls.family_qualifiers = (qualifier,)
 
     @classmethod
     def matches_feature(cls, feature: RuntimeMeasurementFeature) -> bool:

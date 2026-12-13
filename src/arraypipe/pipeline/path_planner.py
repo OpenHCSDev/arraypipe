@@ -21,7 +21,7 @@ from arraypipe.artifacts.plans import (
     ArtifactSpecRef,
     grouped_artifact_path,
 )
-from arraypipe.artifacts.specs import ArtifactSpecCollection
+from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
 from arraypipe.axes.axis_declarations import (
     Axis,
     AxisFamily,
@@ -827,21 +827,6 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                 binding.input_spec().ref(),
                 binding_scope,
             )
-        for consumer in declarations.non_plan_consumers:
-            producer_ref = consumer.spec.ref().for_plan_type(ArtifactOutputPlan)
-            producer_plan = self.planner.declared.get(producer_ref)
-            source_scopes_by_ref.setdefault(
-                consumer.spec.ref(),
-                (
-                    (
-                        producer_plan.group_scope
-                        if component is None
-                        else producer_plan.relation_scope(component)
-                    )
-                    if producer_plan is not None
-                    else group_scope
-                ),
-            )
         relation_sources = tuple(
             dict.fromkeys(
                 source_ref
@@ -866,11 +851,7 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                 else producer_plan.relation_scope(component)
             )
         for spec in dict.fromkeys(
-            consumer.spec
-            for consumer in (
-                *declarations.consumers,
-                *declarations.non_plan_consumers,
-            )
+            consumer.spec for consumer in declarations.consumers
         ):
             active_spec = self.planner.artifact_context.available_artifacts.by_name_and_artifact_type(
                 spec.name, spec.artifact_type
@@ -1084,55 +1065,48 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                 invocation_scope=invocation_scope,
                 producer_selection_scope=storage_plan.group_scope,
             )
-            return InvocationArtifactInputEdgePlan(
-                key=input_edge_key,
-                spec=input_spec,
+        else:
+            relation_scopes = tuple(
+                self.require_relation_source_scope(
+                    source_ref,
+                    relation_source_scopes,
+                    invocation,
+                )
+                for source_ref in input_spec.group_scope_sources()
+            )
+            source_binding_domains = (
+                storage_plan.for_storage_plan_invocation_input_edge(source_bindings, available_artifacts, self, input_spec)
+            )
+            storage_domains = tuple(
+                domain
+                for domain in storage_plan.component_domains
+            )
+            component_scopes = self.exact_component_scopes(
+                storage_domains,
+                relation_scopes,
+                component_domains=(
+                    *storage_domains,
+                    *source_binding_domains,
+                ),
+                invocation_scope=invocation_scope,
+                invocation=invocation,
+                artifact_ref=artifact_ref,
+            )
+            producer_selection_scope = ArtifactInputProjectionPlan.producer_selection_for_invocation(
+                input_spec=input_spec,
                 storage_plan=storage_plan,
-                projection=projection,
-                main_flow_projection=main_flow_projection,
+                component_scopes=component_scopes,
+                consumer_variable_components=consumer_variable_components,
+                invocation_key=invocation.key,
+                execution_scope=invocation.contract.execution_scope,
             )
 
-        relation_scopes = tuple(
-            self.require_relation_source_scope(
-                source_ref,
-                relation_source_scopes,
-                invocation,
+            projection = ArtifactInputProjectionPlan(
+                invocation_scope=invocation_scope,
+                producer_selection_scope=producer_selection_scope,
+                component_scopes=component_scopes,
+                consumer_variable_components=consumer_variable_components.as_tuple(),
             )
-            for source_ref in input_spec.group_scope_sources()
-        )
-        source_binding_domains = (
-            storage_plan.for_storage_plan_invocation_input_edge(source_bindings, available_artifacts, self, input_spec)
-        )
-        storage_domains = tuple(
-            domain
-            for domain in storage_plan.component_domains
-        )
-        component_scopes = self.exact_component_scopes(
-            storage_domains,
-            relation_scopes,
-            component_domains=(
-                *storage_domains,
-                *source_binding_domains,
-            ),
-            invocation_scope=invocation_scope,
-            invocation=invocation,
-            artifact_ref=artifact_ref,
-        )
-        producer_selection_scope = ArtifactInputProjectionPlan.producer_selection_for_invocation(
-            input_spec=input_spec,
-            storage_plan=storage_plan,
-            component_scopes=component_scopes,
-            consumer_variable_components=consumer_variable_components,
-            invocation_key=invocation.key,
-            execution_scope=invocation.contract.execution_scope,
-        )
-
-        projection = ArtifactInputProjectionPlan(
-            invocation_scope=invocation_scope,
-            producer_selection_scope=producer_selection_scope,
-            component_scopes=component_scopes,
-            consumer_variable_components=consumer_variable_components.as_tuple(),
-        )
         return InvocationArtifactInputEdgePlan(
             key=input_edge_key,
             spec=input_spec,
@@ -1360,22 +1334,22 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                 binding_domain = ComponentGroupScope.union_compatible(
                     binding_domains_by_component[component]
                 )
-                if (
-                    lineage_domain is not None
-                    and binding_domain is not None
-                    and not lineage_domain.selectable_from(binding_domain)
+                if lineage_domain is None:
+                    if binding_domain is None:
+                        raise RuntimeError(
+                            "Artifact output component-domain compilation lost its scope."
+                        )
+                    component_domains_list.append(binding_domain)
+                    continue
+                if binding_domain is not None and not lineage_domain.selectable_from(
+                    binding_domain
                 ):
                     raise ValueError(
                         f"Artifact output {spec.ref()!r} inherits "
                         f"{component.name!r} lineage {lineage_domain!r} outside "
                         f"source-binding domain {binding_domain!r}."
                     )
-                component_domain = lineage_domain or binding_domain
-                if component_domain is None:
-                    raise RuntimeError(
-                        "Artifact output component-domain compilation lost its scope."
-                    )
-                component_domains_list.append(component_domain)
+                component_domains_list.append(lineage_domain)
             component_domains = tuple(component_domains_list)
             if source_stack_axes and any(
                 axes != source_stack_axes[0] for axes in source_stack_axes[1:]
@@ -1460,8 +1434,8 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                         f"{output_spec.sidecar_role!r} but consumed with "
                         f"{input_spec.sidecar_role!r} in step '{step_name or sid}'."
                     )
-                result[input_ref] = ArtifactInputPlan(
-                    name=key,
+                result[input_ref] = self._build_artifact_input_plan(
+                    input_spec=input_spec,
                     path=str(
                         self.planner.paths.artifact_path(
                             declarations.require_output_storage_key(producer_ref),
@@ -1470,7 +1444,6 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                         )
                     ),
                     artifact_type=input_spec.artifact_type,
-                    sidecar_role=input_spec.sidecar_role,
                     relations=output_spec.relations,
                     group_scope=consumer_scope,
                     variable_components=variable_components.as_tuple(),
@@ -1522,15 +1495,14 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
         producer_scope = producer.group_scope
         producer_paths_by_group = self._producer_artifact_paths_by_group(producer)
 
-        return ArtifactInputPlan(
-            name=key,
+        return self._build_artifact_input_plan(
+            input_spec=input_spec,
             path=self._producer_artifact_input_path(
                 producer,
                 producer_scope,
                 producer_paths_by_group,
             ),
             artifact_type=producer.artifact_type,
-            sidecar_role=input_spec.sidecar_role,
             relations=producer.relations,
             paths_by_group=producer_paths_by_group,
             group_scope=producer_scope,
@@ -1538,6 +1510,34 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
             component_domains=producer.component_domains,
             source_step_id=producer.producer_step_index,
             source_step_scope_id=producer.producer_step_scope_id,
+        )
+
+    @staticmethod
+    def _build_artifact_input_plan(
+        *,
+        input_spec: ArtifactSpec,
+        path: str,
+        artifact_type,
+        relations,
+        group_scope: ComponentGroupScope,
+        variable_components,
+        source_step_id: int | str | None,
+        source_step_scope_id: str | None,
+        paths_by_group: dict[Optional[str], str] | None = None,
+        component_domains: tuple[ComponentGroupScope, ...] = (),
+    ) -> ArtifactInputPlan:
+        return ArtifactInputPlan(
+            name=input_spec.name,
+            path=path,
+            artifact_type=artifact_type,
+            sidecar_role=input_spec.sidecar_role,
+            relations=relations,
+            paths_by_group=paths_by_group,
+            group_scope=group_scope,
+            variable_components=variable_components,
+            component_domains=component_domains,
+            source_step_id=source_step_id,
+            source_step_scope_id=source_step_scope_id,
         )
 
     @staticmethod

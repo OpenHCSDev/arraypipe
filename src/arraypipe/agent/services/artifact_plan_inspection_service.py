@@ -192,8 +192,14 @@ class ArtifactPlanInspectionService:
                 "Resolving pipeline source document",
             ).publish()
             document = PipelineDocumentCodec.from_source(request.pipeline_source)
-        except (OSError, SyntaxError, ValueError, TypeError, KeyError, RuntimeError) as exc:
-            return failed((_pipeline_document_error(exc),))
+        except SyntaxError as exc:
+            return failed(
+                (_pipeline_document_error("pipeline_source_syntax_error", exc),)
+            )
+        except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+            return failed(
+                (_pipeline_document_error("pipeline_source_invalid_document", exc),)
+            )
         try:
             compilation = self._compile_inspection_gateway.compile(
                 CompileInspectionInput(
@@ -287,12 +293,7 @@ def _compile_inspection_workspace_warnings(
     )
 
 
-def _pipeline_document_error(exception: Exception) -> AgentError:
-    code = (
-        "pipeline_source_syntax_error"
-        if isinstance(exception, SyntaxError)
-        else "pipeline_source_invalid_document"
-    )
+def _pipeline_document_error(code: str, exception: Exception) -> AgentError:
     return AgentError.from_exception(
         code,
         exception,

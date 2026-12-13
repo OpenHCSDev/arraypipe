@@ -261,7 +261,7 @@ class PipelineCompiler:
         session = self.session
         for step_index, step in enumerate(session.pipeline.steps):
             if step_index not in session.plans:
-                session.plans[step_index] = CompiledStepPlan(
+                session.plans[step_index] = CompiledStepPlan.for_step(
                     step_index=step_index,
                     step_name=step.name,
                     axis_id=session.axis_id,
@@ -328,7 +328,7 @@ class PipelineCompiler:
                     step.name,
                     step_index,
                 )
-                session.plans[step_index] = CompiledStepPlan(
+                session.plans[step_index] = CompiledStepPlan.for_step(
                     step_index=step_index,
                     step_name=step.name,
                     axis_id=session.axis_id,

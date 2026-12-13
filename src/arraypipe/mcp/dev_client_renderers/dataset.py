@@ -147,20 +147,7 @@ class ResultPreviewPresentation:
 
     @staticmethod
     def _roi_area_text(preview: DatasetInspectionResultFilePreview) -> str:
-        if (
-            preview.roi_area_min is None
-            and preview.roi_area_max is None
-            and preview.roi_area_mean is None
-        ):
-            return "<none>"
-        mean = (
-            "<none>" if preview.roi_area_mean is None else f"{preview.roi_area_mean:.3f}"
-        )
-        return (
-            f"min={McpDevOutputRenderer.text(preview.roi_area_min)},"
-            f"mean={mean},"
-            f"max={McpDevOutputRenderer.text(preview.roi_area_max)}"
-        )
+        return preview.roi_area_summary_text()
 
     @classmethod
     def _csv_lines(cls, preview: DatasetInspectionResultFilePreview) -> list[str]:
@@ -184,17 +171,21 @@ class ResultPreviewPresentation:
         return lines
 
     @classmethod
+    def _is_compact_cell(cls, value_text: str) -> bool:
+        return (
+            len(value_text) <= cls.MAX_CSV_CELL_CHARS
+            and "\n" not in value_text
+            and "\r" not in value_text
+        )
+
+    @classmethod
     def _csv_row_text(cls, columns: tuple[str, ...], row: JsonObject) -> str:
         compact_cells: list[str] = []
         wide_columns: list[str] = []
         for column in columns:
             value_text = McpDevOutputRenderer.text(json_member(row, column))
             column_text = cls.bounded(column, cls.MAX_CSV_COLUMN_CHARS)
-            if (
-                "\n" not in value_text
-                and "\r" not in value_text
-                and len(value_text) <= cls.MAX_CSV_CELL_CHARS
-            ):
+            if cls._is_compact_cell(value_text):
                 compact_cells.append(f"{column_text}={value_text}")
             else:
                 wide_columns.append(column_text)

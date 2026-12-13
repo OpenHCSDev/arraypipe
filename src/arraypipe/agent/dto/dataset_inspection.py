@@ -70,7 +70,7 @@ from arraypipe.dataset_sources.file_records import (
     DatasetFileRecordIdentityMixin,
     OptionalDatasetVirtualPathFieldsMixin,
 )
-from arraypipe.dataset_sources.image_inventory import DatasetFileInventory
+from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
 from arraypipe.runtime.viewer.viewer_launch import (
     DetachedViewerLaunchFailure,
     ViewerGraphicalSessionUnavailableError,

@@ -10,8 +10,9 @@ from __future__ import annotations
 import copy
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from typing import Any
+
+from arraypipe.qt.widgets.pipeline_editor_presenters import StepTooltipBuilder
 
 from formbridge.bridge.contracts import (
     UiOwnedStateSurfaceDeclaration,
@@ -25,12 +26,10 @@ from formbridge.managers.selection_controller import (
 )
 from formbridge.managers.state_binding import ManagerStateBinding
 from formbridge.services.scope_token_service import ScopeTokenService
-from formbridge.services.window_code_document import use_external_code_editor
 from objectstate import ScopeKey
 from objectstate.object_state import ObjectStateRegistry
 from pyqt_reactive.animation import WindowFlashOverlay
 from pyqt_reactive.theming import ColorScheme
-from pyqt_reactive.widgets.editors.simple_code_editor import SimpleCodeEditorService
 from pyqt_reactive.widgets.shared.abstract_manager_widget import (
     AbstractManagerWidget,
     ListItemFormat,
@@ -53,7 +52,6 @@ import arraypipe.io.pycodify_formatters  # noqa: F401
 from arraypipe.authoring.session.operations.pipelines import (
     AddPipelineStep,
     EditPipelineStep,
-    ShowPipelineCode,
 )
 from arraypipe.authoring.session.views import PipelineStepsView
 from arraypipe.authoring.ui_identities import (
@@ -61,11 +59,8 @@ from arraypipe.authoring.ui_identities import (
     PipelineEditorStateSurfaceIdentityDeclaration,
     PipelineEditorWidgetIdentity,
 )
-from arraypipe.axes.axis_declarations import Axis
-from arraypipe.config.input_source import InputSource
 from arraypipe.config.pipeline_config import (
     PipelineConfig,
-    ProcessingConfig,
     SourceBindingsConfig,
     source_bindings_defaults_to_base,
 )
@@ -82,11 +77,7 @@ from arraypipe.progress.debug_projection import DebugRuntimeProjection
 from arraypipe.qt.services.embedded_code_documents import (
     EmbeddedCodeDocumentRegistrationABC,
 )
-from arraypipe.qt.session_rendering import (
-    GuiRenderer,
-    OperationPresenter,
-    QtSessionEventRelay,
-)
+from arraypipe.qt.session_rendering import QtSessionEventRelay
 from arraypipe.qt.widgets.debug_toolbar import DebugToolbarWidget
 from arraypipe.qt.widgets.shared.manager_mixins import (
     SingleRowActionManagerMixin,
@@ -98,15 +89,11 @@ from arraypipe.qt.widgets.shared.services.pipeline_editor_workflows import (
 )
 from arraypipe.qt.windows.dual_editor_window import DualEditorWindow
 from arraypipe.session.dataset_document import authored_pipeline_config
-from arraypipe.session.pipelines import PipelineObjectStateBinding
 from arraypipe.session.session import Session
 from arraypipe.source.source_binding_context import SourceBindingContext
-from arraypipe.steps.function_step import FunctionSpec, FunctionStep
+from arraypipe.steps.function_step import FunctionStep
 
 logger = logging.getLogger(__name__)
-
-
-StepFunctionDeclaration = FunctionSpec | dict[str, FunctionSpec] | None
 SHOW_PIPELINE_DEBUG_TOOLBAR = False
 
 
@@ -124,86 +111,6 @@ class PipelineEditorEmbeddedCodeDocumentRegistration(
     @classmethod
     def code_document_driver_for_window(cls, window):
         return window.code_document_driver()
-
-
-@dataclass(frozen=True, slots=True)
-class StepFunctionTooltipSection:
-    """Tooltip section for a step's function declaration."""
-
-    function_presentation: PipelineEditorFunctionPresentation
-
-    def lines(self, func: StepFunctionDeclaration) -> list[str]:
-        if not func:
-            return ["Function: None"]
-        if isinstance(func, list):
-            return [self.list_line(func)]
-        if callable(func):
-            return [f"Function: {self.function_presentation.func_name(func)}"]
-        if isinstance(func, dict):
-            return [f"Function: Dictionary with {len(func)} routing keys"]
-        return []
-
-    def list_line(self, functions: list[Callable]) -> str:
-        if len(functions) == 1:
-            return f"Function: {self.function_presentation.func_name(functions[0])}"
-
-        func_names = [
-            self.function_presentation.func_name(func) for func in functions[:3]
-        ]
-        if len(functions) > 3:
-            func_names.append(f"... +{len(functions) - 3} more")
-        return f"Functions: {', '.join(func_names)}"
-
-
-class StepProcessingTooltipSection:
-    """Tooltip section for a step's processing config."""
-
-    def lines(self, processing_config: ProcessingConfig) -> list[str]:
-        return [
-            self.variable_components_line(processing_config.variable_components),
-            f"Group By: {processing_config.group_by_display_label()}",
-            self.input_source_line(processing_config.input_source),
-        ]
-
-    def variable_components_line(
-        self,
-        variable_components: list[type[Axis]],
-    ) -> str:
-        if not variable_components:
-            return "Variable Components: None"
-        comp_names = [component.name for component in variable_components]
-        return f"Variable Components: [{', '.join(comp_names)}]"
-
-    def input_source_line(self, input_source: type[InputSource]) -> str:
-        if not input_source:
-            return "Input Source: None"
-        return f"Input Source: {input_source.name}"
-
-
-@dataclass(frozen=True, slots=True)
-class StepTooltipBuilder:
-    """Build the detailed tooltip for one pipeline step."""
-
-    function_section: StepFunctionTooltipSection
-    processing_section: StepProcessingTooltipSection = field(
-        default_factory=StepProcessingTooltipSection
-    )
-
-    @classmethod
-    def for_function_presentation(
-        cls,
-        function_presentation: PipelineEditorFunctionPresentation,
-    ) -> StepTooltipBuilder:
-        return cls(
-            function_section=StepFunctionTooltipSection(function_presentation),
-        )
-
-    def build(self, step: FunctionStep) -> str:
-        tooltip_lines = [f"Step: {step.name}"]
-        tooltip_lines.extend(self.function_section.lines(step.func))
-        tooltip_lines.extend(self.processing_section.lines(step.processing_config))
-
-        return "\n".join(tooltip_lines)
 
 
 class PipelineEditorWidget(
@@ -669,81 +576,3 @@ class PipelineEditorWidget(
 # ---------------------------------------------------------------------------
 # How the desktop GUI presents the pipeline's renderer operations
 # ---------------------------------------------------------------------------
-
-
-class AddPipelineStepPresenter(OperationPresenter):
-    operation = AddPipelineStep
-
-    def present(self, renderer: GuiRenderer, request) -> None:
-        editor_widget = renderer.main_window.pipeline_editor_widget
-        session = editor_widget.session
-        scope_id = request.scope_id
-        new_step = FunctionStep(
-            func=[],
-            name=f"Step_{len(session.pipeline_steps(scope_id)) + 1}",
-        )
-        # The step editor needs a registered step scope while it is open; the
-        # pipeline gains the step only when the editor saves.
-        ObjectStateRegistry.ensure_baseline_snapshot()
-        staged_scope_id = PipelineObjectStateBinding.stage_step(scope_id, new_step)
-        committed = False
-
-        def save(edited_step: FunctionStep) -> None:
-            nonlocal committed
-            if committed:
-                session.pipeline_changed(scope_id)
-                return
-            session.add_step(scope_id, new_step, edited_step, staged_scope_id)
-            committed = True
-
-        def discard() -> None:
-            if committed:
-                return
-            history = ObjectStateRegistry.get_branch_history()
-            snapshotted = bool(history and staged_scope_id in history[-1].all_states)
-            PipelineObjectStateBinding.discard_staged_step(scope_id, staged_scope_id)
-            if snapshotted:
-                ObjectStateRegistry.record_snapshot(
-                    f"discard staged step {new_step.name}",
-                    staged_scope_id,
-                )
-
-        editor = editor_widget.open_step_editor(new_step, is_new=True, on_save=save)
-        editor.rejected.connect(discard)
-
-
-class EditPipelineStepPresenter(OperationPresenter):
-    operation = EditPipelineStep
-
-    def present(self, renderer: GuiRenderer, request) -> None:
-        editor_widget = renderer.main_window.pipeline_editor_widget
-        session = editor_widget.session
-        scope_id = request.scope_id
-        steps = editor_widget.displayed_steps
-        index, step = next(
-            (index, step)
-            for index, step in enumerate(steps)
-            if editor_widget.step_scope_id(step) in request.step_scope_ids
-        )
-        editor_widget.open_step_editor(
-            step,
-            is_new=False,
-            step_index=index,
-            on_save=lambda edited: session.replace_step(scope_id, step, edited),
-        )
-
-
-class ShowPipelineCodePresenter(OperationPresenter):
-    operation = ShowPipelineCode
-
-    def present(self, renderer: GuiRenderer, request) -> None:
-        del request
-        editor_widget = renderer.main_window.pipeline_editor_widget
-        SimpleCodeEditorService(editor_widget).edit_code(
-            initial_content=editor_widget.code_document_source(clean=True),
-            title=editor_widget.code_document_title(),
-            callback=editor_widget._handle_edited_code,
-            use_external=use_external_code_editor(),
-            declaration_type=PipelineDocument,
-            code_data={"clean_mode": True},
-        )

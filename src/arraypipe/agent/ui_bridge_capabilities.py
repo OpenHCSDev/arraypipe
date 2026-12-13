@@ -702,6 +702,7 @@ class UiSelectedDatasetCapability(UiBridgeCapability):
 class UiSelectedDatasetReadCapability(UiSelectedDatasetCapability):
     """Read-only selected-dataset capability guarded by the UI bridge auth token and path policy."""
 
+    service = "selected_dataset"
     runtime_requirements = ("running_ui_bridge",)
     security_requirements = ("ui_bridge_auth_token", "AgentPathPolicy readable root")
 
@@ -744,7 +745,6 @@ class UiQuerySelectedDatasetFilesCapability(UiSelectedDatasetReadCapability):
         "requires exactly one selected dataset, then returns the same image/result "
         "file records produced by query_dataset_files."
     )
-    service = "selected_dataset"
     data_exposure = (
         "ui_selected_dataset_path",
         "dataset_virtual_image_path",
@@ -775,7 +775,6 @@ class UiSampleSelectedDatasetImageCapability(UiSelectedDatasetReadCapability):
         "full-resolution pixels. If no image_path is supplied, it deterministically "
         "samples the first image reported by inspect_dataset_path."
     )
-    service = "selected_dataset"
     data_exposure = (
         "ui_selected_dataset_path",
         "dataset_virtual_image_path",
@@ -805,7 +804,6 @@ class UiStreamSelectedDatasetFilesToViewerCapability(
         "inventory API as ui_query_selected_dataset_files, then "
         "streams them to a managed viewer."
     )
-    service = "selected_dataset"
     data_exposure = (
         "ui_selected_dataset_path",
         "dataset_virtual_image_path",

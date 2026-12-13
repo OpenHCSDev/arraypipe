@@ -216,6 +216,27 @@ class ViewerWindowCapability(AgentCapabilityDeclaration):
         visibility=CapabilityVisibility.STANDARD,
     )
     service = "viewer_window"
+    runtime_requirements = ("running_viewer_server",)
+
+
+class InteractiveViewerMeasurementCapability(ViewerWindowCapability):
+    """Read-only measurement capability targeting a running interactive viewer."""
+
+    runtime_requirements = ("running_interactive_viewer_server",)
+
+
+class ViewerPresentationMutationCapability(ViewerWindowCapability):
+    """Viewer capability that mutates native viewer window presentation."""
+
+    mutating = True
+    side_effects = ("mutates_viewer_window_presentation",)
+
+
+class ViewerWindowStateMutationCapability(ViewerWindowCapability):
+    """Viewer capability that mutates viewer layer or axis state."""
+
+    mutating = True
+    side_effects = ("mutates_viewer_window_state",)
 
 
 class ViewerSnapshotWindowCapability(ViewerWindowCapability):
@@ -225,7 +246,6 @@ class ViewerSnapshotWindowCapability(ViewerWindowCapability):
     description = "Captures a running viewer window through its ZMQ control socket."
     mutating = True
     side_effects = ("writes_agent_output_file",)
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = ("viewer_screenshot", "local_output_path")
     security_requirements = ("agent_path_policy",)
     input_contract = ViewerWindowSnapshotRequest
@@ -246,7 +266,6 @@ class CloseViewerWindowCapability(ViewerWindowCapability):
     )
     mutating = True
     side_effects = ("closes_viewer_window", "terminates_viewer_process")
-    runtime_requirements = ("running_viewer_server",)
     security_requirements = ("explicit_user_confirmation",)
     input_contract = ViewerWindowCloseRequest
     output_contract = EndpointShutdownResult
@@ -269,7 +288,6 @@ class GetViewerWindowStateCapability(ViewerWindowCapability):
         "shape-bound state from a running viewer through its ZMQ "
         "control socket."
     )
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_layer_state",
         "viewer_axis_state",
@@ -295,7 +313,6 @@ class GetViewerWindowPayloadsCapability(ViewerWindowCapability):
         "include_array_values=true with a sufficient max_array_elements, or use "
         "the image-sampling capability for bounded tiles."
     )
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_payload_records",
         "viewer_axis_coordinates",
@@ -310,7 +327,7 @@ class GetViewerWindowPayloadsCapability(ViewerWindowCapability):
     )
 
 
-class MeasureViewerPolylineCapability(ViewerWindowCapability):
+class MeasureViewerPolylineCapability(InteractiveViewerMeasurementCapability):
     wire_name = ToolName("measure_viewer_polyline")
     title = "Measure native viewer polyline and intensity profile"
     description = (
@@ -320,7 +337,6 @@ class MeasureViewerPolylineCapability(ViewerWindowCapability):
         "Requires one scalar2D original plane; rejects ambiguous/sparse-padding/OOB geometry before interpolation. "
         "Does not alter pixels, contrast, layers, axes or camera; world scale/units are not verified physical calibration."
     )
-    runtime_requirements = ("running_interactive_viewer_server",)
     data_exposure = (
         "viewer_native_measurements",
         "viewer_source_coordinates",
@@ -334,7 +350,7 @@ class MeasureViewerPolylineCapability(ViewerWindowCapability):
     )
 
 
-class MeasureViewerRegionCapability(ViewerWindowCapability):
+class MeasureViewerRegionCapability(InteractiveViewerMeasurementCapability):
     wire_name = ToolName("measure_viewer_region")
     title = "Measure independent native region and background support"
     description = (
@@ -345,7 +361,6 @@ class MeasureViewerRegionCapability(ViewerWindowCapability):
         "This region is NOT a biological mask; world scale1 is not proof of micrometres. "
         "Rejects nonfinite, ambiguous, invalid axes, padding/OOB or pixel/work-budget excess before allocating masks."
     )
-    runtime_requirements = ("running_interactive_viewer_server",)
     data_exposure = (
         "viewer_native_measurements",
         "viewer_source_coordinates",
@@ -370,7 +385,6 @@ class SampleViewerWindowImageCapability(ViewerWindowCapability):
         "height*width within max_array_elements; tile a field when exact pixels "
         "are needed beyond that bound."
     )
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_payload_records",
         "viewer_axis_coordinates",
@@ -393,7 +407,6 @@ class SummarizeViewerWindowRoisCapability(ViewerWindowCapability):
         "for shape payloads from a running viewer control endpoint, optionally "
         "filtered to one route."
     )
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_shape_payloads",
         "viewer_shape_bounds",
@@ -407,12 +420,9 @@ class SummarizeViewerWindowRoisCapability(ViewerWindowCapability):
     )
 
 
-class ViewerNativePresentationCapability(ViewerWindowCapability):
+class ViewerNativePresentationCapability(ViewerPresentationMutationCapability):
     """Original derived exposure and shared native-presentation invocation."""
 
-    mutating = True
-    side_effects = ("mutates_viewer_window_presentation",)
-    runtime_requirements = ("running_viewer_server",)
     invocation = AgentViewerWindowRequestServiceInvocation(
         service=lambda context: context.viewer_window_service,
         method=lambda service, request: service.presentation(request),
@@ -467,7 +477,7 @@ class SetViewerNativeWindowCapability(ViewerNativePresentationCapability):
     output_contract = ViewerWindowNativePresentationResult
 
 
-class SetViewerImageIntensityCapability(ViewerWindowCapability):
+class SetViewerImageIntensityCapability(ViewerPresentationMutationCapability):
     wire_name = ToolName("set_viewer_image_intensity")
     title = "Set native viewer image intensity"
     description = (
@@ -477,9 +487,6 @@ class SetViewerImageIntensityCapability(ViewerWindowCapability):
         "native_intensity from viewer state to preserve either member. Returns "
         "actual native presentation readback, not an echo of the request."
     )
-    mutating = True
-    side_effects = ("mutates_viewer_window_presentation",)
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = ("viewer_native_image_intensity",)
     input_contract = ViewerWindowImageIntensityRequest
     output_contract = ViewerWindowImageIntensityResult
@@ -489,7 +496,7 @@ class SetViewerImageIntensityCapability(ViewerWindowCapability):
     )
 
 
-class NavigateViewerWindowCapability(ViewerWindowCapability):
+class NavigateViewerWindowCapability(ViewerWindowStateMutationCapability):
     wire_name = ToolName("navigate_viewer_window")
     cli_command = "navigate-viewer"
     title = "Navigate viewer window"
@@ -505,9 +512,6 @@ class NavigateViewerWindowCapability(ViewerWindowCapability):
         "viewer feature-table selection are linked. "
         f"{ViewerNavigationControlOptions.DATA_INDEX_SEMANTICS}."
     )
-    mutating = True
-    side_effects = ("mutates_viewer_window_state",)
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_layer_state",
         "viewer_axis_state",
@@ -542,7 +546,7 @@ class RetireViewerWindowLayersCapability(ViewerNativePresentationCapability):
     output_contract = ViewerWindowLayerRetirementResult
 
 
-class IsolateViewerWindowLayersCapability(ViewerWindowCapability):
+class IsolateViewerWindowLayersCapability(ViewerWindowStateMutationCapability):
     wire_name = ToolName("isolate_viewer_window_layers")
     cli_command = "isolate-viewer"
     title = "Isolate viewer layers"
@@ -550,9 +554,6 @@ class IsolateViewerWindowLayersCapability(ViewerWindowCapability):
         "Shows only selected viewer layers, hides all non-selected viewer "
         "layers, selects one layer, and applies route-local axis indices."
     )
-    mutating = True
-    side_effects = ("mutates_viewer_window_state",)
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = ("viewer_layer_state", "viewer_axis_state")
     input_contract = ViewerWindowLayerIsolationRequest
     output_contract = ViewerWindowLayerIsolationResult
@@ -575,7 +576,6 @@ class ApplyViewerIntensityWindowCapability(ViewerWindowCapability):
     )
     mutating = True
     side_effects = ("mutates_viewer_window_contrast",)
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_payload_identities",
         "viewer_image_intensity_statistics",
@@ -597,7 +597,6 @@ class ProbeViewerWindowCapability(ViewerWindowCapability):
         workflow_stage=CapabilityWorkflowStage.DIAGNOSTIC,
         role=CapabilityRole.DIAGNOSTIC,
     )
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = ("viewer_identity", "viewer_layer_counts")
     input_contract = ViewerWindowStateRequest
     output_contract = ViewerWindowProbeResult
@@ -617,7 +616,6 @@ class ValidateViewerWindowStateCapability(ViewerWindowCapability):
         "coordinates, and payload spatial compatibility for a running "
         "running viewer."
     )
-    runtime_requirements = ("running_viewer_server",)
     data_exposure = (
         "viewer_layer_state",
         "viewer_axis_state",

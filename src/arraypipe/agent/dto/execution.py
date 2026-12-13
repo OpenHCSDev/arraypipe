@@ -97,14 +97,20 @@ class RuntimeServerExecutionStatusRequest(
     timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.control_timeout_ms
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeDebugInspectionResult(ExecutionConnectionFields):
-    """Renderer-independent values visible in one paused debug worker."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeDebugResult(ExecutionConnectionFields):
+    """Shared schema, session, connection, and error fields for debug results."""
 
     schema_version: str
     debug_session_id: str
-    view_model: DebugViewModel | None = None
     errors: tuple[AgentError, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeDebugInspectionResult(RuntimeDebugResult):
+    """Renderer-independent values visible in one paused debug worker."""
+
+    view_model: DebugViewModel | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -162,16 +168,13 @@ class RuntimeDebugCommandRequest(
     timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.control_timeout_ms
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeDebugCommandResult(ExecutionConnectionFields):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeDebugCommandResult(RuntimeDebugResult):
     """One debug-worker command's resulting paused-worker status."""
 
-    schema_version: str
-    debug_session_id: str
     command_type: str
     worker_state: str | None = None
     cursor: JsonValue = None
-    errors: tuple[AgentError, ...] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -230,13 +233,10 @@ class RuntimeDebugArtifactExportRequest(
     timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.control_timeout_ms
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeDebugArtifactExportResult(ExecutionConnectionFields):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeDebugArtifactExportResult(RuntimeDebugResult):
     """One debug artifact export's resulting exported reference."""
 
-    schema_version: str
-    debug_session_id: str
     artifact_ref: str
     export_root: str
     exported_ref: str | None = None
-    errors: tuple[AgentError, ...] = ()

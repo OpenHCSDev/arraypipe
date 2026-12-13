@@ -9,7 +9,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from dataclasses import dataclass, field, fields as dataclass_fields, is_dataclass
+from dataclasses import KW_ONLY, dataclass, field, fields as dataclass_fields, is_dataclass
 from functools import lru_cache
 from types import MappingProxyType
 from typing import Any, ClassVar, cast
@@ -23,6 +23,7 @@ from arraypipe.measurements.runtime_measurements import (
     measurement_axis_integer_domain,
 )
 from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     MeasurementObjectRowIdentity,
@@ -76,6 +77,8 @@ def measurement_table_axis_values(
 class RuntimeSliceProjectedMeasurementColumnarRows(ColumnarRows):
     """Columnar measurement rows projected along a declared runtime-slice axis."""
 
+    __slots__ = ()
+
     def value_for_slice(self, context: RuntimePlaneAxisValueProjection) -> Any:
         if context.axis.one_plane_per_runtime_slice:
             return MeasurementRowsAxisProjection.from_rows(
@@ -84,8 +87,21 @@ class RuntimeSliceProjectedMeasurementColumnarRows(ColumnarRows):
         return self
 
 
+@dataclass(frozen=True, slots=True)
 class DeclaredObjectMeasurementDomainFlagColumnarRows(ColumnarRows):
     """Columnar measurement rows declaring object-domain coverage via a boolean field."""
+
+    columns: Mapping[str, Sequence[Any]]
+    _: KW_ONLY
+    fields: tuple[FieldSpec, ...] = ()
+    declared_object_measurement_domain_covered: bool = False
+    object_row_identity: MeasurementObjectRowIdentity | None = None
+
+    def __post_init__(self) -> None:
+        self.validate_fields()
+
+    def __iter__(self):
+        yield from self.iter_row_mappings()
 
     @property
     def covers_declared_object_measurement_domain(self) -> bool:
@@ -122,14 +138,6 @@ class MeasurementProjectedColumnarRows(
     DeclaredObjectMeasurementDomainFlagColumnarRows,
 ):
     """Columnar measurement rows with projected row-axis values."""
-
-    columns: Mapping[str, Sequence[Any]]
-    fields: tuple[FieldSpec, ...] = ()
-    declared_object_measurement_domain_covered: bool = False
-    object_row_identity: MeasurementObjectRowIdentity | None = None
-
-    def __post_init__(self) -> None:
-        self.validate_fields()
 
     @classmethod
     def from_columnar_rows(
@@ -179,9 +187,6 @@ class MeasurementProjectedColumnarRows(
             ),
             object_row_identity=object_row_identity,
         )
-
-    def __iter__(self):
-        yield from self.iter_row_mappings()
 
     def __getitem__(
         self, row_index: int | slice

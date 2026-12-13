@@ -22,6 +22,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationRequest,
     CustomFunctionRegistrationResult,
 )
+from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
 from arraypipe.agent.dto.functions import (
     FunctionCatalogPage,
     FunctionCatalogPreparationHandle,
@@ -96,48 +97,49 @@ class DescribeFunctionCapability(
     )
 
 
-class StartFunctionCatalogPreparationCapability(FunctionCatalogCapability):
-    from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
+class FunctionCatalogPreparationCapability(FunctionCatalogCapability):
+    """Capability managing owned-endpoint native function-catalog preparation."""
 
+    service = "endpoint_function_catalog"
+    output_contract = FunctionCatalogPreparationState
+
+
+class StartFunctionCatalogPreparationCapability(FunctionCatalogPreparationCapability):
     wire_name = ToolName("start_function_catalog_preparation")
     cli_command = "start-function-catalog-preparation"
     title = "Start catalog preparation"
     description = "Starts/coalesces existing native catalog/kernel preparation at an explicit owned port. Returns promptly with the exact process-incarnation handle; no custom source is submitted. Observe status, then register only once ready."
-    service = "endpoint_function_catalog"
     mutating = True
     side_effects = ("prepares_function_catalog", "writes_declared_kernel_caches")
     input_contract = ExecutionConnectionSpec
-    output_contract = FunctionCatalogPreparationState
     invocation = AgentDataclassRequestServiceInvocation(
         service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.start_catalog_preparation(request),
     )
 
 
-class GetFunctionCatalogPreparationStatusCapability(FunctionCatalogCapability):
+class GetFunctionCatalogPreparationStatusCapability(
+    FunctionCatalogPreparationCapability
+):
     wire_name = ToolName("get_function_catalog_preparation_status")
     cli_command = "get-function-catalog-preparation-status"
     title = "Observe catalog preparation"
     description = "Returns the existing preparation future's current state/progress promptly. Use the exact returned connection/process handle; stale owners reject without starting or replacing a runtime."
-    service = "endpoint_function_catalog"
     input_contract = FunctionCatalogPreparationHandle
-    output_contract = FunctionCatalogPreparationState
     invocation = AgentDataclassRequestServiceInvocation(
         service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.catalog_preparation_status(request),
     )
 
 
-class CancelFunctionCatalogPreparationCapability(FunctionCatalogCapability):
+class CancelFunctionCatalogPreparationCapability(FunctionCatalogPreparationCapability):
     wire_name = ToolName("cancel_function_catalog_preparation")
     cli_command = "cancel-function-catalog-preparation"
     title = "Cancel owned catalog preparation"
     description = "Signals cancellation of the same incarnation-bound preparation future without blocking for child cleanup. Observe status until terminal; it does not restart preparation or submit custom source."
-    service = "endpoint_function_catalog"
     mutating = True
     side_effects = ("cancels_function_catalog_preparation",)
     input_contract = FunctionCatalogPreparationHandle
-    output_contract = FunctionCatalogPreparationState
     invocation = AgentDataclassRequestServiceInvocation(
         service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.cancel_catalog_preparation(request),

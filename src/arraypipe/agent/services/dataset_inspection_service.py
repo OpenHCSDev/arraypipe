@@ -78,10 +78,8 @@ from arraypipe.dataset_sources.file_inventory import (
     ImageFileSelection,
 )
 from arraypipe.dataset_sources.file_records import DatasetResultFileRecord
-from arraypipe.dataset_sources.image_inventory import (
-    DatasetFileInventory,
-    DatasetImageInventory,
-)
+from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
+from arraypipe.dataset_sources.image_inventory import DatasetImageInventory
 from arraypipe.dataset_sources.image_sampler import DatasetImageSampler
 from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
 from arraypipe.dataset_sources.result_preview import DatasetResultFilePreviewReader

@@ -159,13 +159,19 @@ class InputConversionPlan:
 
 
 @dataclass(frozen=True, kw_only=True)
-class OutputDirBackendMixin:
-    """Shared output_dir, backend, dataset_root declarations."""
+class DatasetSubDirBackendMixin:
+    """Shared backend, dataset_root, and sub_dir declarations."""
 
-    output_dir: Path
     backend: str
     dataset_root: str
     sub_dir: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class OutputDirBackendMixin(DatasetSubDirBackendMixin):
+    """Shared output_dir, backend, dataset_root, and sub_dir declarations."""
+
+    output_dir: Path
 
 
 @dataclass(frozen=True, kw_only=True)

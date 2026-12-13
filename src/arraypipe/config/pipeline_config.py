@@ -1,5 +1,5 @@
 """
-Global configuration dataclasses for OpenHCS.
+Global configuration dataclasses for ArrayPipe.
 
 This module defines the primary configuration objects used throughout the application,
 such as VFSConfig, PathPlanningConfig, and the overarching GlobalPipelineConfig.
@@ -36,7 +36,6 @@ from arraypipe.config.streaming_config_base import (
     StreamingConfig,
 )
 from arraypipe.dataset_sources.source import (
-    AutoDetectedSource,
     DatasetSourceChoice,
     DatasetSourceChoices,
 )
@@ -234,7 +233,7 @@ class GlobalPipelineConfig(
 
     dataset_source: Annotated[
         type[DatasetSourceChoice], abbreviation("source"), DatasetSourceChoices()
-    ] = field(default_factory=lambda: AutoDetectedSource)
+    ] = field(default_factory=DatasetSourceChoice.default_choice)
     """Dataset source used to open the dataset.
 
     ``auto`` selects a registered source from source evidence. Choose an exact

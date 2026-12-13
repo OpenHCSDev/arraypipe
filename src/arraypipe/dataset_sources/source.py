@@ -15,6 +15,7 @@ from inspect import isabstract
 from pathlib import Path
 from typing import ClassVar, List, Optional, Type, Union
 
+from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
 from arraypipe.dataset_sources.interfaces import FilenameParser, MetadataHandler
@@ -64,7 +65,7 @@ class SourceSelectionRole(ABC):
         return (
             "Use when this handler's parser and layout describe the dataset. Prefer a "
             "complete source layout/export so the handler detection contract and "
-            "metadata owner can supply the available plate facts. If the parser "
+            "metadata owner can supply the available dataset facts. If the parser "
             "recognizes an intentionally incomplete export, select this handler "
             "explicitly and expect metadata-derived fields to remain unavailable."
         )
@@ -112,9 +113,9 @@ class SourceSelectionRole(ABC):
         """Enforce the path availability owned by this role."""
 
         if not source_path.exists():
-            raise FileNotFoundError(f"Plate path does not exist: {source_path}")
+            raise FileNotFoundError(f"Dataset path does not exist: {source_path}")
         if not source_path.is_dir():
-            raise NotADirectoryError(f"Plate path is not a directory: {source_path}")
+            raise NotADirectoryError(f"Dataset path is not a directory: {source_path}")
 
     @classmethod
     def candidate_inspection_paths(
@@ -192,7 +193,7 @@ class RemoteServiceSource(NoLocalMetadataSourceRole):
 
 
 class PreparedWorkspaceSource(SourceSelectionRole):
-    """Workspaces OpenHCS already prepared and described in its own format."""
+    """Workspaces already prepared and described in the virtual-workspace format."""
 
     role_name = "prepared_workspace"
     allows_declared_source_override = False
@@ -229,6 +230,26 @@ class DatasetSourceChoice(ABC):
             f"Unknown dataset source {name!r}; available: "
             f"{[choice.source_name for choice in DatasetSourceChoice.choices()]}."
         )
+
+    @classmethod
+    def default_choice(cls) -> type[DatasetSourceChoice]:
+        """Return the active axis family's default source, or auto-detection."""
+        active_family = AxisFamily.active_or_none()
+        if active_family is not None:
+            matches = tuple(
+                source_type
+                for source_type in DatasetSource.__registry__.values()
+                if source_type.default_for_axis_family is active_family
+            )
+            if len(matches) > 1:
+                raise ValueError(
+                    f"Axis family {active_family.__qualname__} declares multiple "
+                    f"default dataset sources: "
+                    f"{[match.source_name for match in matches]!r}."
+                )
+            if len(matches) == 1:
+                return matches[0]
+        return AutoDetectedSource
 
     @classmethod
     def coerce(cls, value: object) -> type[DatasetSourceChoice]:
@@ -337,6 +358,7 @@ class DatasetSource(
 
     source_name: ClassVar[str]
     metadata_handler_class: ClassVar[Type[MetadataHandler]]
+    default_for_axis_family: ClassVar[type[AxisFamily] | None] = None
     metadata_handler: MetadataHandler
 
     def __init__(
@@ -376,7 +398,9 @@ class DatasetSource(
             dict.fromkeys(
                 base
                 for base in cls.__mro__
-                if isinstance(base, type) and SourceSelectionRole in base.__bases__
+                if isinstance(base, type)
+                and issubclass(base, SourceSelectionRole)
+                and "role_name" in vars(base)
             )
         )
         if len(roles) != 1:

@@ -381,6 +381,14 @@ class DatasetSource(
         self.metadata_handler = metadata_handler
         self.dataset_root: Optional[Path] = None
 
+    def require_parser(self) -> FilenameParser:
+        """Return this dataset source's filename parser or fail loud."""
+        if not self.parser:
+            raise RuntimeError(
+                f"{type(self).__name__} has no filename parser configured."
+            )
+        return self.parser
+
     # -- selection ------------------------------------------------------------
 
     @classmethod

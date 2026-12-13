@@ -5,7 +5,7 @@ import inspect
 from abc import ABC
 from collections.abc import Callable, Iterable, MutableMapping, Set as AbstractSet
 from dataclasses import dataclass
-from typing import Any, Mapping, Self
+from typing import Any, Mapping, Self, TypeVar
 
 from arraybridge import MemoryContractAttribute, MemoryType
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
@@ -55,11 +55,24 @@ POSITIONAL_PARAMETER_KINDS = (
 )
 
 
+_ProjectorT = TypeVar("_ProjectorT")
+
+
 class RuntimeAdapterSpecContract(ABC):
     """Nominal contract base implemented by RuntimeAdapterSpec."""
 
     parameter_name: str
+    factory: Callable[..., object]
     manages_artifact_inputs: bool = False
+
+    def plane_projector_for(
+        self,
+        adapter_value: object,
+        default: _ProjectorT,
+    ) -> _ProjectorT:
+        """Return the active runtime plane projector for an injected adapter."""
+        del adapter_value
+        return default
 
 
 class ProcessingContractBase(ABC):

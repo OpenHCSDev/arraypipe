@@ -31,6 +31,7 @@ from arraypipe.context.runtime_values import (
     PendingExecutionValues,
     StepRuntimeValues,
 )
+from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.debug.debug_event_sinks import NO_OP_DEBUG_EVENT_SINK
 from arraypipe.debug.debug_runtime import (
     DebugEventSink,
@@ -86,6 +87,7 @@ class ProcessingContext:
     step_plans: dict[int, CompiledStepPlan]
     axis_id: str | None
     filemanager: FileManager | None
+    source_handler: DatasetSource | None
     source_image_set_identity_policy: SourceImageSetIdentityPolicy
     output_dataset_root: str | None
 
@@ -106,6 +108,12 @@ class ProcessingContext:
         if self.filemanager is None:
             raise ValueError(f"{type(self).__name__} has no file manager bound.")
         return self.filemanager
+
+    def require_source_handler(self) -> DatasetSource:
+        """Return the context's DatasetSource or fail loud if unbound."""
+        if not self.source_handler:
+            raise RuntimeError("DatasetSource not available in context.")
+        return self.source_handler
 
     def require_metadata_cache(self) -> dict[str, dict[str, str | None]]:
         """Return the populated metadata cache, failing loud if unset."""
@@ -186,6 +194,8 @@ class CompilingContext(ProcessingContext):
 class CompiledContext(ProcessingContext):
     """The compiler's immutable result for one axis value (or combination)."""
 
+    filemanager: FileManager
+
     def __init__(self, compiled_facts: dict[str, object]):
         object.__setattr__(self, "_compiled_facts", frozenset(compiled_facts))
         self.__dict__.update(compiled_facts)
@@ -243,7 +253,7 @@ class CompiledContext(ProcessingContext):
         return ExecutingContext(self, execution_runtime)
 
 
-class ExecutingContext(CompiledContext):
+class ExecutingContext(CompiledContext, DebugExecutionContext):
     """One execution of a compiled context, with that execution's state.
 
     ``execution_runtime`` is the worker lane running it; dataset-scoped steps
@@ -443,6 +453,3 @@ class ExecutingContext(CompiledContext):
                 self.filemanager
             )
         ).resolve(strict=False)
-
-
-DebugExecutionContext.register(ExecutingContext)

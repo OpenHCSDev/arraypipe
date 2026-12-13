@@ -187,6 +187,25 @@ class InvocationArtifactInputEdgePlan:
         )
 
     @classmethod
+    def from_compiled_projection(
+        cls,
+        *,
+        key: InvocationArtifactInputProjectionKey,
+        spec: ArtifactSpec,
+        storage_plan: ArtifactInputPlan,
+        projection: ArtifactInputProjectionPlan,
+        main_flow_projection: MainFlowInputProjection | None,
+    ) -> InvocationArtifactInputEdgePlan:
+        """Construct one compiler-projected invocation input edge."""
+        return cls(
+            key=key,
+            spec=spec,
+            storage_plan=storage_plan,
+            projection=projection,
+            main_flow_projection=main_flow_projection,
+        )
+
+    @classmethod
     def from_source_declarations(
         cls,
         *,

@@ -347,6 +347,15 @@ class CompiledStepPlan(StepIndexNameFields):
         self.require_compiled_function_pattern()
         return self
 
+    def require_input_dir(self) -> Path:
+        """Return this step's compiled input directory or fail loud."""
+        if not self.input_dir:
+            raise ValueError(
+                f"Compiled plan for step {self.step_index} ({self.step_name}) "
+                "has no input_dir."
+            )
+        return self.input_dir
+
     def require_output_dir(self) -> Path:
         """Return this step's compiled output directory or fail loud."""
         if self.output_dir is None:
@@ -355,6 +364,24 @@ class CompiledStepPlan(StepIndexNameFields):
                 "has no output_dir."
             )
         return self.output_dir
+
+    def require_input_memory_type(self) -> str:
+        """Return this step's compiled input memory type or fail loud."""
+        if not self.input_memory_type:
+            raise ValueError(
+                f"Compiled plan for step {self.step_index} ({self.step_name}) "
+                "has no input_memory_type."
+            )
+        return self.input_memory_type
+
+    def require_output_memory_type(self) -> str:
+        """Return this step's compiled output memory type or fail loud."""
+        if not self.output_memory_type:
+            raise ValueError(
+                f"Compiled plan for step {self.step_index} ({self.step_name}) "
+                "has no output_memory_type."
+            )
+        return self.output_memory_type
 
     def require_variable_components(self) -> Sequence[type[Axis]]:
         variable_components = self.variable_components

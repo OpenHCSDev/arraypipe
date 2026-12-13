@@ -161,15 +161,6 @@ class RuntimeAdapterSpec(RuntimeAdapterSpecContract):
             return resolved_callable
         return factory(resolved_callable, contract)
 
-    def plane_projector_for(
-        self,
-        adapter_value: object,
-        default: Any,
-    ) -> Any:
-        """Return the active runtime plane projector for an injected adapter."""
-        del adapter_value
-        return default
-
 
 def runtime_adapter(
     parameter_name: str,

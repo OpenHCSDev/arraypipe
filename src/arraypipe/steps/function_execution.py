@@ -42,7 +42,8 @@ from arraypipe.steps.function_output_manifest import (
     step_output_manifest,
 )
 from arraypipe.steps.function_outputs import finalize_function_step_outputs
-from arraypipe.steps.function_runtime import (
+from arraypipe.steps.function_runtime import JsonValue
+from arraypipe.steps.pattern_group_execution import (
     ArtifactPatternGroupExecutionRequest,
     PatternGroupExecutionRequest,
     _process_single_pattern_group,
@@ -971,7 +972,7 @@ class FunctionStepExecutor:
         completed_groups: int,
         total_groups: int,
         component_value: FunctionGroupKey,
-        pattern_item: SourceCandidatePath,
+        pattern_item: JsonValue,
     ) -> None:
         runtime = self.context.execution_runtime
         if runtime is None:

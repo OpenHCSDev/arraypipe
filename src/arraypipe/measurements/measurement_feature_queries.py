@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, ClassVar
+from typing import Any
 
 from arraypipe.measurements.measurement_dialect import (
     EXECUTING_MEASUREMENT_DIALECT,
@@ -34,29 +34,21 @@ from arraypipe.measurements.runtime_measurements import (
     MeasurementRowValueField,
     MeasurementScalarLiteral,
     MeasurementTable,
-    measurement_axis_integer_domain,
     measurement_axis_integer_value,
 )
-from arraypipe.object_labels.runtime_object_label_domains import (
-    ObjectLabelDomain,
-    dense_object_label_id_domain,
-)
+from arraypipe.object_labels.runtime_object_label_domains import ObjectLabelDomain
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     measurement_row_mapping,
 )
-from metaclass_registry import AutoRegisterMeta
 import numpy as np
 
 
 from metaclass_registry.caches import BoundedCache
-from metaclass_registry.strategies import NominalTypeKeyedStrategyMixin
 
 MeasurementValueIndexResult = tuple[dict[int, float], list[float]]
 OptionalMeasurementValueIndexResult = MeasurementValueIndexResult | None
-MeasurementTablesByObject = Mapping[str, tuple[MeasurementTable, ...]]
-MeasurementValueIndexesByObject = Mapping[str, MeasurementValueIndexResult]
 _DIAGNOSTIC_NONE = "<none>"
 
 
@@ -890,238 +882,6 @@ class MeasurementFeatureQuery:
 
 
 @dataclass(frozen=True)
-class MeasurementObjectFeatureVectorBatchQuery:
-    """Query multiple object-domain vectors for one measurement feature."""
-
-    feature_name: str
-    object_names: tuple[str, ...]
-    dialect: MeasurementDialectLike = (
-        EXECUTING_MEASUREMENT_DIALECT
-    )
-
-    def __post_init__(self) -> None:
-        if not self.feature_name:
-            raise ValueError(
-                "MeasurementObjectFeatureVectorBatchQuery.feature_name cannot be empty."
-            )
-        if any(not name for name in self.normalized_object_names):
-            raise ValueError(
-                "MeasurementObjectFeatureVectorBatchQuery.object_names cannot contain "
-                "empty names."
-            )
-
-    @property
-    def normalized_object_names(self) -> tuple[str, ...]:
-        return tuple(dict.fromkeys(str(name) for name in self.object_names))
-
-    def value_indexes(
-        self,
-        measurement_tables_by_object: MeasurementTablesByObject,
-    ) -> MeasurementValueIndexesByObject:
-        """Return current object-feature indexes from one correlated table pass."""
-        object_names = self.normalized_object_names
-        lookup = resolve_measurement_dialect(
-            self.dialect
-        ).feature_lookup(self.feature_name)
-        query_objects_by_requested_object = {
-            object_name: lookup.query_object_name(object_name)
-            for object_name in object_names
-        }
-        indexes_by_object = self.empty_indexes(object_names)
-        table_query = MeasurementFeatureQuery(
-            self.feature_name,
-            dialect=self.dialect,
-        )
-        for table in self.feature_measurement_tables(measurement_tables_by_object):
-            table_object_names = self.table_object_names(table, object_names)
-            if not table_object_names:
-                continue
-            self.merge_indexes(
-                indexes_by_object,
-                MeasurementFeatureValueIndex.from_columnar_table_by_object(
-                    table,
-                    table_query,
-                    {
-                        object_name: query_objects_by_requested_object[object_name]
-                        for object_name in table_object_names
-                    },
-                ),
-            )
-        resolved = {
-            object_name: object_index.as_query_result()
-            for object_name, object_index in indexes_by_object.items()
-            if object_index.present
-        }
-        missing_object_names = tuple(
-            object_name for object_name in object_names if object_name not in resolved
-        )
-        if missing_object_names:
-            table_summaries = tuple(
-                f"{object_name}:"
-                + ";".join(
-                    table_query.table_summaries(
-                        measurement_tables_by_object[object_name]
-                    )
-                )
-                for object_name in missing_object_names
-            )
-            raise ValueError(
-                f"Could not resolve measurement feature {self.feature_name!r} "
-                f"for object(s) {missing_object_names!r}; tables={table_summaries!r}."
-            )
-        return resolved
-
-    def value_indexes_by_axis(
-        self,
-        measurement_tables_by_object: MeasurementTablesByObject,
-        row_axis: MeasurementRowAxisField,
-    ) -> dict[int, MeasurementValueIndexesByObject] | None:
-        """Return current feature indexes preserving complete object/axis rows."""
-        object_names = self.normalized_object_names
-        lookup = resolve_measurement_dialect(
-            self.dialect
-        ).feature_lookup(self.feature_name)
-        query_objects_by_requested_object = {
-            object_name: lookup.query_object_name(object_name)
-            for object_name in object_names
-        }
-        table_query = MeasurementFeatureQuery(
-            self.feature_name,
-            dialect=self.dialect,
-        )
-        by_axis: dict[int, dict[str, MeasurementFeatureValueIndex]] = {}
-        has_row_axis = False
-        for table in self.feature_measurement_tables(measurement_tables_by_object):
-            axis_values = self.table_axis_values(table, row_axis)
-            if not axis_values:
-                continue
-            has_row_axis = True
-            table_object_names = self.table_object_names(table, object_names)
-            if not table_object_names:
-                continue
-            axis_column = columnar_row_values(table.rows, row_axis.value)
-            _feature_name, table_indexes = next(
-                ColumnarMeasurementTableSchema.from_table(table).feature_value_indexes(
-                    table,
-                    {table_query.feature_name: table_query},
-                    {
-                        table_query.feature_name: {
-                            object_name: query_objects_by_requested_object[object_name]
-                            for object_name in table_object_names
-                        }
-                    },
-                    index_type=MeasurementFeatureValueIndex,
-                    row_masks={
-                        axis_value: MeasurementAxisValueProjection(
-                            row_axis, axis_value
-                        ).mask(axis_column)
-                        for axis_value in axis_values
-                    },
-                )
-            )
-            for axis_value, indexes in table_indexes.items():
-                target = by_axis.setdefault(
-                    axis_value, self.empty_indexes(object_names)
-                )
-                self.merge_indexes(target, indexes)
-        if not has_row_axis:
-            return None
-        return {
-            axis_value: {
-                object_name: object_index.as_query_result()
-                for object_name, object_index in indexes.items()
-                if object_index.present
-            }
-            for axis_value, indexes in by_axis.items()
-        }
-
-    @staticmethod
-    def empty_indexes(
-        object_names: tuple[str, ...],
-    ) -> dict[str, MeasurementFeatureValueIndex]:
-        """Return empty mutable feature indexes keyed by object name."""
-        return {
-            object_name: MeasurementFeatureValueIndex() for object_name in object_names
-        }
-
-    @staticmethod
-    def merge_indexes(
-        target: dict[str, MeasurementFeatureValueIndex],
-        source: Mapping[str, MeasurementFeatureValueIndex],
-    ) -> None:
-        """Merge object feature indexes in place."""
-        for object_name, object_index in source.items():
-            if object_name not in target:
-                target[object_name] = MeasurementFeatureValueIndex()
-            target[object_name] = target[object_name].merged(object_index)
-
-    @staticmethod
-    def table_axis_values(
-        table: MeasurementTable,
-        row_axis: MeasurementRowAxisField,
-    ) -> tuple[int, ...]:
-        """Return sorted declared values for one row axis on one table."""
-        axis_field = row_axis.value
-        rows = table.rows
-        if axis_field not in {field.name for field in rows.fields}:
-            return ()
-        return measurement_axis_integer_domain(
-            columnar_row_values(rows, axis_field),
-            row_axis,
-        )
-
-    def table_object_names(
-        self,
-        table: MeasurementTable,
-        requested_object_names: tuple[str, ...],
-    ) -> tuple[str, ...]:
-        """Return requested object domains represented by this table epoch."""
-        semantics = ColumnarMeasurementTableSchema.from_table(table)
-        if not semantics.object_names(table):
-            return requested_object_names
-        feature_lookup = resolve_measurement_dialect(
-            self.dialect
-        ).feature_lookup(self.feature_name)
-        return tuple(
-            object_name
-            for object_name in requested_object_names
-            if object_name in semantics.object_names(table)
-            or feature_lookup.query_object_name(object_name) is None
-        )
-
-    def unique_measurement_tables(
-        self,
-        measurement_tables_by_object: MeasurementTablesByObject,
-    ) -> tuple[MeasurementTable, ...]:
-        """Return unique table owners across requested object domains."""
-        tables: list[MeasurementTable] = []
-        table_ids: set[int] = set()
-        for object_name in self.normalized_object_names:
-            for table in measurement_tables_by_object[object_name]:
-                table_id = id(table)
-                if table_id in table_ids:
-                    continue
-                table_ids.add(table_id)
-                tables.append(table)
-        return tuple(tables)
-
-    def feature_measurement_tables(
-        self,
-        measurement_tables_by_object: MeasurementTablesByObject,
-    ) -> tuple[MeasurementTable, ...]:
-        """Return unique tables whose semantics can carry this feature."""
-        query = MeasurementFeatureQuery(
-            self.feature_name,
-            dialect=self.dialect,
-        )
-        return tuple(
-            table
-            for table in self.unique_measurement_tables(measurement_tables_by_object)
-            if query.table_may_carry_feature(table)
-        )
-
-
-@dataclass(frozen=True)
 class MeasurementFeatureValueIndex:
     """Object-label and positional values for one measurement feature."""
 
@@ -1252,108 +1012,6 @@ class MeasurementTableFeatureQuery(MeasurementFeatureQuery, ABC):
     """Feature query bound to a concrete measurement-table collection."""
 
     measurement_tables: tuple[MeasurementTable, ...]
-
-
-@dataclass(frozen=True, kw_only=True)
-class ObjectMeasurementLabelPlaneBinding(MeasurementTableFeatureQuery):
-    """Bind one object measurement feature onto a label-plane object domain."""
-
-    labels: object
-
-    @property
-    def object_domain(self) -> tuple[int, ...]:
-        """Return the object IDs represented by this label plane."""
-        return dense_object_label_id_domain(self.labels)
-
-    def values(self) -> Any:
-        """Return measurement values aligned to the label-plane domain."""
-        policy = ObjectMeasurementLabelPlaneBindingPolicy.for_nominal_value(self)
-        if policy is None:
-            raise TypeError(
-                "No ObjectMeasurementLabelPlaneBindingPolicy registered for "
-                f"{type(self).__name__}."
-            )
-        return policy.values(self)
-
-
-@dataclass(frozen=True, kw_only=True)
-class IndexedObjectMeasurementLabelPlaneBinding(ObjectMeasurementLabelPlaneBinding):
-    """Bind an already-indexed measurement feature onto a label plane."""
-
-    indexed_values: MeasurementValueIndexResult
-
-
-class ObjectMeasurementLabelPlaneBindingPolicy(
-    NominalTypeKeyedStrategyMixin,
-    ABC,
-    metaclass=AutoRegisterMeta,
-):
-    """Registered alignment policy for object measurements and label planes."""
-
-    __registry_key__ = "value_type_label"
-    __skip_if_no_key__ = True
-    value_type: ClassVar[type[object] | tuple[type[object], ...] | None] = None
-    value_type_label: ClassVar[str | None] = None
-
-    @abstractmethod
-    def values(self, binding: ObjectMeasurementLabelPlaneBinding) -> Any:
-        """Return values aligned to ``binding.object_domain``."""
-
-
-class DefaultObjectMeasurementLabelPlaneBindingPolicy(
-    ObjectMeasurementLabelPlaneBindingPolicy
-):
-    """Align label-keyed measurements first, then compact positional rows."""
-
-    value_type = ObjectMeasurementLabelPlaneBinding
-
-    def values(self, binding: ObjectMeasurementLabelPlaneBinding) -> Any:
-        values_by_label, positional_values = binding.value_index(
-            binding.measurement_tables
-        )
-        return self.values_for_index(binding, values_by_label, positional_values)
-
-    def values_for_index(
-        self,
-        binding: ObjectMeasurementLabelPlaneBinding,
-        values_by_label: Mapping[int, float],
-        positional_values: Sequence[float],
-    ) -> Any:
-        import numpy as np
-
-        domain = binding.object_domain
-        if not domain:
-            return np.array([], dtype=float)
-        if values_by_label:
-            return np.array([values_by_label.get(label, np.nan) for label in domain])
-        if positional_values:
-            return np.array(positional_values[: len(domain)])
-        if binding.measurement_tables:
-            summaries = binding.table_summaries(binding.measurement_tables)
-            raise ValueError(
-                f"Could not resolve measurement feature {binding.feature_name!r}; "
-                f"tables={summaries!r}."
-            )
-        raise ValueError(
-            f"Could not resolve measurement feature {binding.feature_name!r}."
-        )
-
-
-class IndexedObjectMeasurementLabelPlaneBindingPolicy(
-    DefaultObjectMeasurementLabelPlaneBindingPolicy
-):
-    """Align pre-indexed measurements to their label-plane domain."""
-
-    value_type = IndexedObjectMeasurementLabelPlaneBinding
-
-    def values(self, binding: ObjectMeasurementLabelPlaneBinding) -> Any:
-        if not isinstance(binding, IndexedObjectMeasurementLabelPlaneBinding):
-            raise TypeError(
-                "IndexedObjectMeasurementLabelPlaneBindingPolicy requires "
-                "IndexedObjectMeasurementLabelPlaneBinding."
-            )
-        values_by_label, positional_values = binding.indexed_values
-        return self.values_for_index(binding, values_by_label, positional_values)
 
 
 def normalize_measurement_token(value: object) -> str:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from arraypipe.axes.axis_declarations import AxisFamily
+from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.dataset_sources.source_schema import SourceSchemaFilenameParser
 from arraypipe.io.virtual_workspace_metadata_schema import (
     VirtualWorkspaceMapping,
@@ -514,6 +515,56 @@ class VirtualWorkspaceSourceProjection:
                 )) or {}, component,
             )
         ))
+
+    def filter_by_source_bindings(
+        self,
+        source_bindings: SourceBindingsConfig,
+    ) -> VirtualWorkspaceSourceProjection:
+        """Filter this prepared projection through declared source-binding filters."""
+        if not source_bindings.source_filter_declarations:
+            return self
+        selected_paths: set[str] = set()
+        selected_metadata_paths: set[str] = set()
+        for path, ref in self.source_refs_by_virtual_path.items():
+            metadata = self.source_metadata_for(
+                VirtualWorkspacePathLookup.from_paths(path, path)
+            )
+            filter_paths = (
+                ()
+                if metadata is None
+                else SourceMetadataFields.source_filter_paths(metadata)
+            ) or (ref.backend_address, path)
+            if source_bindings.source_path_filters_match(filter_paths):
+                selected_paths.add(path)
+                selected_metadata_paths.update((path, ref.backend_address))
+        if not selected_paths:
+            raise ValueError(
+                "Declared source filters matched no prepared workspace sources."
+            )
+        return VirtualWorkspaceSourceProjection(
+            source_refs_by_virtual_path=MappingProxyType(
+                {
+                    path: ref
+                    for path, ref in self.source_refs_by_virtual_path.items()
+                    if path in selected_paths
+                }
+            ),
+            source_metadata_by_path=MappingProxyType(
+                {
+                    path: metadata
+                    for path, metadata in self.source_metadata_by_path.items()
+                    if path in selected_metadata_paths
+                }
+            ),
+            source_projections_by_virtual_path=MappingProxyType(
+                {
+                    path: source
+                    for path, source in self.source_projections_by_virtual_path.items()
+                    if path in selected_paths
+                }
+            ),
+            workspace_root=self.workspace_root,
+        )
 
     def filtered_by_axis(
         self,

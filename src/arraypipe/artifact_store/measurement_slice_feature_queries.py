@@ -5,14 +5,14 @@ from dataclasses import dataclass
 from typing import Any
 
 from arraypipe.measurements.measurement_feature_queries import (
-    IndexedObjectMeasurementLabelPlaneBinding,
     MeasurementAxisValueProjection,
     MeasurementFeatureValueIndex,
-    MeasurementObjectFeatureVectorBatchQuery,
     MeasurementTableFeatureQuery,
 )
+from arraypipe.measurements.measurement_object_feature_batch_queries import MeasurementObjectFeatureVectorBatchQuery
 from arraypipe.measurements.measurement_row_materialization import measurement_table_axis_values
 from arraypipe.measurements.object_label_measurement_values import ObjectLabelMeasurementValues
+from arraypipe.measurements.object_measurement_label_plane_binding import IndexedObjectMeasurementLabelPlaneBinding
 from arraypipe.measurements.runtime_measurements import (
     MeasurementRowAxisField,
     MeasurementTable,

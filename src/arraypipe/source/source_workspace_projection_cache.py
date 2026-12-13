@@ -21,7 +21,6 @@ from arraypipe.source.source_workspace_projection import (
 from arraypipe.source.workspace_source_projection_entries import (
     DEFAULT_SOURCE_PROJECTION_CACHE,
     VirtualWorkspaceSourceProjectionCache,
-    _accept_source_binding_projection,
 )
 from polystore.filemanager import FileManager
 
@@ -132,8 +131,8 @@ class WorkspaceSourceProjections:
                     metadata,
                 )
                 if projection is not None and self.source_bindings is not None:
-                    projection = _accept_source_binding_projection(
-                        self.source_bindings, projection
+                    projection = projection.filter_by_source_bindings(
+                        self.source_bindings
                     )
             else:
                 projection = self.cache.projection_for(

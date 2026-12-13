@@ -45,7 +45,7 @@ from arraypipe.debug.debug_snapshot_stores import (
     DebugSession,
     DebugTerminalSummary,
 )
-from arraypipe.debug.debug_runtime import DebugSnapshot
+from arraypipe.debug.debug_artifacts import DebugSnapshot
 from arraypipe.execution.manager_execution_state import ManagerExecutionState
 
 

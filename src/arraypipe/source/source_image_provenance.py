@@ -2,716 +2,50 @@
 
 from __future__ import annotations
 
-import json
-from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterable, Sequence, Mapping
-from dataclasses import InitVar, dataclass, field, fields, replace
-from pathlib import Path
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import InitVar, dataclass, field, replace
 from inspect import signature
-from math import isfinite
-from typing import Any, ClassVar, Generic, Self, TypeVar, get_type_hints
+from pathlib import Path
+from typing import Any, Generic, Self, TypeVar, get_type_hints
 
-from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.payload.field_spec import FieldSpec
-from arraypipe.payload.plane_provenance import PlaneProvenance
-from arraypipe.source.common_runtime_value import SourceContextFallbackMergeMixin
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
-    SourceImageProvenanceIdentity,
-    SourceImageProvenancePlaneIdentity,
     SourceProvenanceIdentity,
     common_source_component_metadata,
     common_source_path,
 )
+from arraypipe.source.source_image_provenance_planes import (
+    RuntimeSourceImageProvenancePlane,
+    SourceImageProvenanceContributor,
+    SourceImageProvenancePlane,
+    SourceImageProvenancePlanes,
+)
+from arraypipe.source.source_image_provenance_projections import (
+    SourceImageProvenanceProjectionsMixin,
+)
 from arraypipe.source.source_matching import (
     SourceImageSetIdentity,
-    source_component_metadata_raw_value,
-    source_component_metadata_value,
+    SourceImageSetIdentityPolicy,
 )
-from arraypipe.source.source_metadata import (
-    SourceMetadataFields,
-    SourceMetadataScalar,
-)
-from arraypipe.util.jsonable import Jsonable, MappingJsonable
-from metaclass_registry import AutoRegisterMeta
-from python_introspect.validation import validate_annotation_value
+from arraypipe.source.source_metadata import SourceMetadataFields, SourceMetadataValue
+from arraypipe.util.jsonable import Jsonable
 from python_introspect import to_jsonable
+from python_introspect.validation import validate_annotation_value
 
-SourceImageProvenancePlanePathValues = tuple[str | None, ...]
-SourceImageProvenancePlaneMetadataValues = tuple[SourceComponentMetadata | None, ...]
 SourceProvenanceInitValues = tuple[
     str | None,
     SourceComponentMetadata | None,
-    "SourceImageProvenancePlanes",
+    SourceImageProvenancePlanes,
     tuple[str, ...],
 ]
 
 SourceImageProvenanceAliasValueT = TypeVar("SourceImageProvenanceAliasValueT")
 
 
-def _tuple_value(values: tuple[Any, ...], index: int) -> Any | None:
-    if 0 <= index < len(values):
-        return values[index]
-    return None
-
-
-@dataclass(frozen=True, slots=True)
-class _FactoredProvenanceWire:
-    """Factored wire container pairing deduplicated identities with plane records."""
-
-    identities: Sequence[object]
-    planes: Sequence[object]
-
-
-@dataclass(frozen=True)
-class _ProvenancePlaneMapping:
-    identity_kind: str | None
-    source_image_name: str | None = None
-    contributors: Sequence[object] = ()
-    identity: int | None = None
-
-
-class RepresentedSourceImageNamesMixin(ABC):
-    """Nominal contract for provenance values exposing represented source-image aliases."""
-
-    __slots__ = ()
-
-    @property
-    @abstractmethod
-    def represented_source_image_names(self) -> tuple[str, ...]:
-        """Return every source-image alias represented by this provenance value."""
-
-
-@dataclass(slots=True)
-class SourceImageProvenancePlane(
-    SourceContextFallbackMergeMixin,
-    RepresentedSourceImageNamesMixin,
-    metaclass=AutoRegisterMeta,
-):
-    """Nominal source identity contributing to a runtime image payload."""
-
-    __registry_key__ = "identity_kind"
-    __skip_if_no_key__ = True
-    identity_kind: ClassVar[str | None] = None
-    source_identity: SourceImageIdentity = field(default_factory=SourceImageIdentity)
-    contributors: tuple[SourceImageProvenanceContributor, ...] = ()
-    source_image_name: str | None = None
-
-    def __post_init__(self) -> None:
-        self.contributors = tuple(self.contributors)
-
-    @classmethod
-    def from_mapping(
-        cls,
-        values: Mapping[str, object],
-        identities: Sequence[Mapping[str, object]] | None = None,
-    ) -> SourceImageProvenancePlane:
-        """Decode nominal planes from current references or historic flat facts."""
-        if not isinstance(values, Mapping):
-            raise TypeError("Source provenance plane must be a mapping.")
-        fields = {"identity_kind", "source_image_name", "contributors"}
-        fields.update(
-            {"path", "component_metadata"} if identities is None else {"identity"}
-        )
-        unknown = set(values) - fields
-        if unknown:
-            raise ValueError(f"Unknown provenance plane fields: {sorted(unknown)!r}.")
-        decoded = _ProvenancePlaneMapping(
-            identity_kind=values.get(
-                "identity_kind",
-                RuntimeSourceImageProvenancePlane.identity_kind
-                if identities is None
-                else None,
-            ),
-            source_image_name=values.get("source_image_name"),
-            contributors=values.get("contributors", ()),
-            identity=values.get("identity"),
-        )
-        kind = decoded.identity_kind
-        if not isinstance(kind, str) or kind not in cls.__registry__:
-            raise ValueError(f"Unknown source-image provenance identity kind {kind!r}.")
-        name = decoded.source_image_name
-        validate_annotation_value(
-            str | None, name, path="SourceProvenancePlane.source_image_name"
-        )
-        contributors = decoded.contributors
-        if not isinstance(contributors, Sequence) or isinstance(
-            contributors, (str, bytes, bytearray)
-        ):
-            raise TypeError("Source provenance contributors must be a sequence.")
-        if identities is None:
-            facts = {
-                key: values[key] for key in ("path", "component_metadata") if key in values
-            }
-        else:
-            index = decoded.identity
-            if type(index) is not int or not 0 <= index < len(identities):
-                raise ValueError(
-                    f"Invalid source-image provenance identity index {index!r}."
-                )
-            facts = identities[index]
-        return cls.__registry__[kind](
-            SourceImageIdentity.from_mapping(facts),
-            tuple(cls.from_mapping(item, identities) for item in contributors),
-            name,
-        )
-
-    @property
-    def addressable(self) -> bool:
-        return self.source_identity.addressable or (
-            bool(self.contributors)
-            and all(contributor.addressable for contributor in self.contributors)
-        )
-
-    @property
-    def represented_source_image_names(self) -> tuple[str, ...]:
-        """Return every source-image name represented by this plane."""
-
-        return tuple(
-            dict.fromkeys(
-                name
-                for name in (
-                    self.source_image_name,
-                    *(
-                        contributor.source_image_name
-                        for contributor in self.contributors
-                    ),
-                )
-                if name is not None
-            )
-        )
-
-    @property
-    def identity(self) -> SourceImageProvenancePlaneIdentity:
-        if self.identity_kind is None:
-            raise TypeError(
-                f"{type(self).__name__} has no source-provenance identity kind."
-            )
-        return (
-            self.identity_kind,
-            self.source_identity.identity,
-            self.source_image_name,
-            tuple(contributor.identity for contributor in self.contributors),
-        )
-
-    def source_identity_for_name(self, source_image_name: str) -> SourceImageIdentity:
-        """Return the exact source identity owned by one declared image name."""
-
-        if self.source_image_name == source_image_name:
-            return self.source_identity
-        matches = tuple(
-            contributor.source_identity
-            for contributor in self.contributors
-            if contributor.source_image_name == source_image_name
-        )
-        if len(matches) != 1:
-            raise ValueError(
-                "Source provenance plane must declare exactly one identity for "
-                f"source image {source_image_name!r}; found {len(matches)} in "
-                f"{self.represented_source_image_names!r}."
-            )
-        return matches[0]
-
-    def with_missing_from(
-        self,
-        fallback: SourceImageProvenancePlane,
-    ) -> SourceImageProvenancePlane:
-        return type(self)(
-            self.source_identity.with_missing_from(fallback.source_identity),
-            self.contributors or fallback.contributors,
-            self.source_image_name or fallback.source_image_name,
-        )
-
-    def handle_contributors(self):
-        """Dispatch behavior for contributors."""
-        return self.contributors
-
-    def handle_as_contributors(self, contributors: list[SourceImageProvenanceContributor], runtime_index, names):
-        """Dispatch behavior for as_contributors."""
-        if self.contributors:
-            contributors.extend(self.contributors)
-        else:
-            source_image_name = names[runtime_index] if runtime_index < len(names) else self.source_image_name
-            contributors.append(SourceImageProvenanceContributor(self.source_identity, source_image_name=source_image_name))
-        runtime_index += 1
-        return runtime_index
-
-    def handle_with_derived_source_image_names(self, renamed_planes: list[SourceImageProvenancePlane], runtime_index, owner: SourceImageProvenance, plane_names):
-        """Dispatch behavior for with_derived_source_image_names."""
-        contributors = self.contributors
-        contributor_names = {contributor.source_image_name for contributor in contributors}
-        prior_plane_names = owner.source_image_names_for_plane(runtime_index)
-        for prior_plane_name in prior_plane_names:
-            if prior_plane_name == plane_names[runtime_index] or prior_plane_name in contributor_names:
-                continue
-            contributors = (*contributors, SourceImageProvenanceContributor(self.source_identity, source_image_name=prior_plane_name))
-            contributor_names.add(prior_plane_name)
-        renamed_planes.append(RuntimeSourceImageProvenancePlane(self.source_identity, contributors, plane_names[runtime_index]))
-        runtime_index += 1
-        return runtime_index
-
-    def named_address_key(self) -> tuple[str, str | None] | None:
-        """Return ``(source_image_name, path)`` when this plane has a named addressable source."""
-        if self.source_image_name is None or not self.source_identity.addressable:
-            return None
-        return (self.source_image_name, self.source_identity.path)
-
-    def runtime_planes_tuple(self) -> tuple[RuntimeSourceImageProvenancePlane, ...]:
-        """Return this plane as a 1-tuple when it owns a projectable runtime plane."""
-        return ()
-
-
-@dataclass(slots=True)
-class RuntimeSourceImageProvenancePlane(SourceImageProvenancePlane):
-    """Source identity owned by one projectable runtime payload plane."""
-
-    identity_kind = "runtime_plane"
-
-    def runtime_planes_tuple(self) -> tuple[RuntimeSourceImageProvenancePlane, ...]:
-        return (self,)
-
-
-@dataclass(slots=True)
-class SourceImageProvenanceContributor(SourceImageProvenancePlane):
-    """Source identity contributing pixels without owning a runtime plane."""
-
-    identity_kind = "pixel_contributor"
-
-    def __post_init__(self) -> None:
-        SourceImageProvenancePlane.__post_init__(self)
-        if self.contributors:
-            raise ValueError(
-                "Source-image pixel contributors cannot contain nested contributors."
-            )
-
-    def with_missing_from(
-        self,
-        fallback: SourceImageProvenancePlane,
-    ) -> SourceImageProvenanceContributor:
-        """Fill this leaf contributor without importing fallback topology."""
-
-        return type(self)(
-            self.source_identity.with_missing_from(fallback.source_identity),
-            source_image_name=self.source_image_name or fallback.source_image_name,
-        )
-
-    def handle_contributors(self):
-        return (self,)
-
-    def handle_as_contributors(self, contributors: list[SourceImageProvenanceContributor], runtime_index, names):
-        contributors.append(self)
-        return runtime_index
-
-    def handle_with_derived_source_image_names(self, renamed_planes: list[SourceImageProvenancePlane], runtime_index, owner: SourceImageProvenance, plane_names):
-        renamed_planes.append(self)
-        return runtime_index
-
-
-@dataclass(slots=True)
-class SourceImageProvenancePlanes(
-    SourceContextFallbackMergeMixin,
-    RepresentedSourceImageNamesMixin,
-    MappingJsonable,
-):
-    """Nominal carrier for runtime-plane and pixel-contributor provenance."""
-
-    planes: tuple[SourceImageProvenancePlane, ...] = ()
-    _paths: SourceImageProvenancePlanePathValues = field(init=False, repr=False)
-    _component_metadata: SourceImageProvenancePlaneMetadataValues = field(
-        init=False,
-        repr=False,
-    )
-    _identity: tuple[SourceImageProvenancePlaneIdentity, ...] = field(
-        init=False,
-        repr=False,
-    )
-    _runtime_planes: tuple[RuntimeSourceImageProvenancePlane, ...] = field(
-        init=False,
-        repr=False,
-    )
-
-    def __post_init__(self) -> None:
-        self.planes = tuple(self.planes)
-        invalid_plane_types = tuple(
-            type(plane).__name__
-            for plane in self.planes
-            if not isinstance(plane, SourceImageProvenancePlane)
-        )
-        if invalid_plane_types:
-            raise TypeError(
-                "Source-image provenance planes must use the nominal "
-                "SourceImageProvenancePlane hierarchy, got "
-                f"{invalid_plane_types!r}."
-            )
-        self._paths = tuple(plane.source_identity.path for plane in self.planes)
-        self._component_metadata = tuple(
-            plane.source_identity.component_metadata for plane in self.planes
-        )
-        self._identity = tuple(plane.identity for plane in self.planes)
-        self._runtime_planes = tuple(
-            runtime_plane
-            for plane in self.planes
-            for runtime_plane in plane.runtime_planes_tuple()
-        )
-
-    @staticmethod
-    def _identities_from_components(
-        *,
-        paths: SourceImageProvenancePlanePathValues = (),
-        component_metadata: SourceImageProvenancePlaneMetadataValues = (),
-    ) -> tuple[SourceImageIdentity, ...]:
-        count = max(len(paths), len(component_metadata), 0)
-        return tuple(
-            SourceImageIdentity(
-                path=_tuple_value(paths, index),
-                component_metadata=_tuple_value(component_metadata, index),
-            )
-            for index in range(count)
-        )
-
-    @staticmethod
-    def _is_complete_disjoint_component_domain(
-        fixed_components: SourceComponentMetadata,
-        aggregate_components: Mapping[str, Sequence[SourceMetadataScalar]],
-        component_names: frozenset[str],
-    ) -> bool:
-        if len(aggregate_components) != 1:
-            return False
-        fixed_keys = set(fixed_components)
-        aggregate_keys = set(aggregate_components)
-        return not (fixed_keys & aggregate_keys) and (
-            fixed_keys | aggregate_keys == component_names
-        )
-
-    @staticmethod
-    def _has_unique_coordinate_values(
-        values: tuple[SourceMetadataScalar, ...],
-        plane_count: int,
-    ) -> bool:
-        if len(values) != plane_count or len(set(values)) != plane_count:
-            return False
-        return len(set(map(str, values))) == plane_count
-
-    @classmethod
-    def from_components(
-        cls,
-        *,
-        paths: SourceImageProvenancePlanePathValues = (),
-        component_metadata: SourceImageProvenancePlaneMetadataValues = (),
-    ) -> SourceImageProvenancePlanes:
-        return cls(
-            tuple(
-                RuntimeSourceImageProvenancePlane(identity)
-                for identity in cls._identities_from_components(
-                    paths=paths,
-                    component_metadata=component_metadata,
-                )
-            )
-        )
-
-    @classmethod
-    def from_component_domain(
-        cls,
-        *,
-        path: str,
-        fixed_components: SourceComponentMetadata,
-        aggregate_components: Mapping[str, Sequence[SourceMetadataScalar]],
-        plane_count: int,
-    ) -> SourceImageProvenancePlanes:
-        """Expand one explicitly ordered varying coordinate into runtime planes.
-
-        Neither filenames, page counts, nor plate cardinalities establish this
-        coordinate domain. The caller must supply its original declaration.
-        """
-        component_names = frozenset(AxisFamily.active().names())
-        if not cls._is_complete_disjoint_component_domain(
-            fixed_components, aggregate_components, component_names
-        ):
-            raise ValueError(
-                "Image plane domain requires complete disjoint components."
-            )
-        if type(plane_count) is not int or plane_count <= 0:
-            raise ValueError(
-                "Image plane domain requires a positive integer plane count."
-            )
-        varying_component, declared_values = next(iter(aggregate_components.items()))
-        if not isinstance(declared_values, Sequence) or isinstance(
-            declared_values, str
-        ):
-            raise TypeError(
-                "Image plane domain requires an ordered coordinate sequence."
-            )
-        values = tuple(declared_values)
-        coordinates = (*fixed_components.values(), *values)
-        if any(
-            not isinstance(value, (str, int, float))
-            or isinstance(value, bool)
-            or (isinstance(value, str) and not value)
-            or (isinstance(value, float) and not isfinite(value))
-            for value in coordinates
-        ):
-            raise ValueError("Image plane coordinates must be finite nonempty scalars.")
-        if not cls._has_unique_coordinate_values(values, plane_count):
-            raise ValueError(
-                "Image plane domain cardinality or unique ordering conflicts."
-            )
-        return cls.from_components(
-            paths=(path,) * plane_count,
-            component_metadata=tuple(
-                {**fixed_components, varying_component: value} for value in values
-            ),
-        )
-
-    @classmethod
-    def from_contributor_components(
-        cls,
-        *,
-        paths: SourceImageProvenancePlanePathValues = (),
-        component_metadata: SourceImageProvenancePlaneMetadataValues = (),
-    ) -> SourceImageProvenancePlanes:
-        """Build non-projectable pixel contributors from scalar identities."""
-        return cls(
-            tuple(
-                SourceImageProvenanceContributor(identity)
-                for identity in cls._identities_from_components(
-                    paths=paths,
-                    component_metadata=component_metadata,
-                )
-            )
-        )
-
-    @classmethod
-    def from_mapping(cls, values: object) -> SourceImageProvenancePlanes:
-        """Admit factored current wire or the historic flat persisted sequence."""
-        if isinstance(values, Mapping):
-            expected_keys = {declared.name for declared in fields(_FactoredProvenanceWire)}
-            if set(values) != expected_keys:
-                raise ValueError(
-                    "Factored provenance requires exactly identities and planes."
-                )
-            wire = _FactoredProvenanceWire(
-                identities=values["identities"],
-                planes=values["planes"],
-            )
-            identities = wire.identities
-            planes = wire.planes
-            if not isinstance(identities, Sequence) or isinstance(
-                identities, (str, bytes, bytearray)
-            ):
-                raise TypeError("Source provenance identities must be a sequence.")
-            # Validate even unreferenced facts; references never weaken admission.
-            for facts in identities:
-                SourceImageIdentity.from_mapping(facts)
-        else:
-            identities = None
-            planes = values
-        if not isinstance(planes, Sequence) or isinstance(planes, (str, bytes, bytearray)):
-            raise TypeError("Source provenance planes must be a sequence.")
-        return cls(
-            tuple(
-                SourceImageProvenancePlane.from_mapping(item, identities) for item in planes
-            )
-        )
-
-    def to_mapping(self) -> dict[str, object]:
-        """Snapshot current identity facts once locally, retaining ordered aliases.
-
-        The mutable birth fingerprint is intentionally not a wire grouping key.
-        Full current JSON facts decide equality only within this serialization.
-        """
-        object_indices: dict[int, int] = {}
-        fact_indices: dict[str, int] = {}
-        identities: list[dict[str, object]] = []
-
-        def record(plane: SourceImageProvenancePlane) -> dict[str, object]:
-            identity = plane.source_identity
-            marker = id(identity)
-            if marker not in object_indices:
-                facts = {
-                    "path": identity.path,
-                    "component_metadata": to_jsonable(identity.component_metadata),
-                }
-                canonical = json.dumps(facts, sort_keys=True, separators=(",", ":"))
-                if canonical not in fact_indices:
-                    fact_indices[canonical] = len(identities)
-                    identities.append(facts)
-                object_indices[marker] = fact_indices[canonical]
-            return {
-                "identity": object_indices[marker],
-                "identity_kind": plane.identity_kind,
-                "source_image_name": plane.source_image_name,
-                "contributors": [record(item) for item in plane.contributors],
-            }
-
-        return {
-            "identities": identities,
-            "planes": [record(plane) for plane in self.planes],
-        }
-
-    @property
-    def paths(self) -> SourceImageProvenancePlanePathValues:
-        return self._paths
-
-    @property
-    def component_metadata(self) -> SourceImageProvenancePlaneMetadataValues:
-        return self._component_metadata
-
-    @property
-    def runtime_component_metadata(
-        self,
-    ) -> SourceImageProvenancePlaneMetadataValues:
-        """Return component metadata for projectable runtime planes only."""
-        return tuple(
-            plane.source_identity.component_metadata for plane in self._runtime_planes
-        )
-
-    @property
-    def count(self) -> int:
-        """Return projectable runtime-plane cardinality."""
-        return len(self._runtime_planes)
-
-    @property
-    def identity_count(self) -> int:
-        """Return all top-level provenance identities, including contributors."""
-        return len(self.planes)
-
-    @property
-    def contributors(self) -> tuple[SourceImageProvenanceContributor, ...]:
-        """Return all direct and runtime-plane-nested pixel contributors."""
-        return tuple(
-            contributor
-            for plane in self.planes
-            for contributor in (
-                plane.handle_contributors()
-            )
-        )
-
-    @property
-    def contributor_groups(
-        self,
-    ) -> tuple[tuple[SourceImageProvenanceContributor, ...], ...]:
-        """Contributors grouped by the pixels they reduce into: top-level ones
-        into the whole payload, nested ones into their own runtime plane."""
-        return (
-            tuple(
-                plane
-                for plane in self.planes
-                if isinstance(plane, SourceImageProvenanceContributor)
-            ),
-            *(
-                plane.contributors
-                for plane in self.planes
-                if not isinstance(plane, SourceImageProvenanceContributor)
-            ),
-        )
-
-    @property
-    def represented_source_image_names(self) -> tuple[str, ...]:
-        """Return every alias owned by a runtime plane or pixel contributor."""
-
-        return tuple(
-            dict.fromkeys(
-                name
-                for plane in self.planes
-                for name in plane.represented_source_image_names
-            )
-        )
-
-    @property
-    def runtime_source_image_names(self) -> tuple[str, ...]:
-        """Return the complete alias axis for projectable runtime planes."""
-
-        names = tuple(plane.source_image_name for plane in self._runtime_planes)
-        if not names or any(name is None for name in names):
-            return ()
-        return tuple(name for name in names if name is not None)
-
-    @property
-    def contributor_count(self) -> int:
-        return len(self.contributors)
-
-    @property
-    def plane_count_sources(self) -> tuple[int, ...]:
-        path_count = len(self.paths)
-        component_metadata_count = len(self.component_metadata)
-        return tuple(
-            count for count in (path_count, component_metadata_count) if count > 0
-        )
-
-    def names_every_path(self) -> bool:
-        """Whether there are source planes and each has a known path."""
-        return self.has_values and all(path is not None for path in self.paths)
-
-    @property
-    def has_values(self) -> bool:
-        return bool(self.planes)
-
-    @property
-    def identity(self) -> tuple[SourceImageProvenancePlaneIdentity, ...]:
-        return self._identity
-
-    def plane(self, index: int) -> SourceImageProvenancePlane:
-        if 0 <= index < len(self._runtime_planes):
-            return self._runtime_planes[index]
-        return RuntimeSourceImageProvenancePlane()
-
-    def select(self, indices: Sequence[int]) -> SourceImageProvenancePlanes:
-        """Return provenance planes selected by source-plane index."""
-        return type(self)(tuple(self.plane(int(index)) for index in indices))
-
-    def as_contributors(
-        self,
-        source_image_names: Sequence[str] = (),
-    ) -> SourceImageProvenancePlanes:
-        """Reclassify removed runtime planes as non-projectable contributors."""
-        names = tuple(str(name) for name in source_image_names)
-        contributors: list[SourceImageProvenanceContributor] = []
-        runtime_index = 0
-        for plane in self.planes:
-            runtime_index = plane.handle_as_contributors(contributors, runtime_index, names)
-        unique_contributors: list[SourceImageProvenanceContributor] = []
-        named_addresses: dict[
-            tuple[str, str | None], list[SourceImageProvenanceContributor]
-        ] = {}
-        for contributor in contributors:
-            # A derived image and its original can name the same source at this
-            # runtime slice. Removed axes represent source identities, not the
-            # number of routes through which those sources contributed pixels.
-            # Read current addresses; the identity snapshot can predate edits.
-            address = contributor.named_address_key()
-            if address is not None:
-                same_address = named_addresses.setdefault(address, [])
-                if any(
-                    existing.source_identity.component_metadata
-                    == contributor.source_identity.component_metadata
-                    for existing in same_address
-                ):
-                    continue
-                same_address.append(contributor)
-            unique_contributors.append(contributor)
-        return type(self)(tuple(unique_contributors))
-
-    def with_missing_from(
-        self,
-        fallback: Self,
-    ) -> Self:
-        if not self.planes:
-            return fallback
-        if not fallback.planes or len(self.planes) != len(fallback.planes):
-            return self
-        return type(self)(
-            tuple(
-                plane.with_missing_from(fallback_plane)
-                for plane, fallback_plane in zip(self.planes, fallback.planes)
-            )
-        )
-
-
 class SourceImageProvenance(
-    SourceImageIdentity,
-    RepresentedSourceImageNamesMixin,
-    PlaneProvenance,
+    SourceImageProvenanceProjectionsMixin,
     Jsonable,
 ):
     """Source-image identity carried by image and object-label payloads."""
@@ -748,15 +82,6 @@ class SourceImageProvenance(
             self.source_image_provenance_planes.identity,
             self.source_image_names,
         )
-
-    def projected_component_metadata_rows(self) -> tuple[SourceComponentMetadata, ...]:
-        """Return per-plane component metadata rows, falling back to scalar provenance."""
-        plane_metadata = self.source_image_provenance_planes.runtime_component_metadata
-        if plane_metadata:
-            return plane_metadata
-        if self.source_component_metadata is not None:
-            return (self.source_component_metadata,)
-        return ()
 
     def as_runtime_plane(self) -> RuntimeSourceImageProvenancePlane:
         """Compose one scalar source, retaining its non-projectable contributors."""
@@ -836,9 +161,7 @@ class SourceImageProvenance(
     ) -> tuple[SourceComponentMetadata | None, ...]:
         """Retain authored scalar coordinates before inheriting selected plane facts."""
         return tuple(
-            (
-                scalar.for_scalar_composition_component_metadata(selected)
-            )
+            (scalar.for_scalar_composition_component_metadata(selected))
             for scalar, selected in zip(scalar_sources, sources, strict=True)
         )
 
@@ -869,7 +192,9 @@ class SourceImageProvenance(
                 cls._composition_component_metadata(sources, scalar_sources)
             )
         )
-        present_paths = tuple(_item for source in sources for _item in source.for_source_compose())
+        present_paths = tuple(
+            _item for source in sources for _item in source.for_source_compose()
+        )
         return cls(
             source_path=common_source_path(present_paths),
             source_component_metadata=component_metadata,
@@ -905,150 +230,17 @@ class SourceImageProvenance(
             )
         return result
 
-    @property
-    def source_identity(self) -> SourceImageIdentity:
-        return self._source_identity
-
-    @property
-    def source_path(self) -> str | None:
-        return self.path
-
-    @property
-    def source_component_metadata(self) -> SourceComponentMetadata | None:
-        return self.component_metadata
-
-    @property
-    def has_values(self) -> bool:
-        return any(
-            (
-                self.source_identity.addressable,
-                self.source_image_provenance_planes.has_values,
-                bool(self.source_image_names),
-            )
-        )
-
-    @property
-    def source_plane_count(self) -> int:
-        return self.source_image_provenance_planes.count
-
-    @property
-    def represented_source_image_names(self) -> tuple[str, ...]:
-        """Return every source alias carried by runtime planes or contributors."""
-
-        return tuple(
-            dict.fromkeys(
-                (
-                    *self.source_image_names,
-                    *self.source_image_provenance_planes.represented_source_image_names,
-                )
-            )
-        )
-
-    @property
-    def represented_source_identities(self) -> tuple[SourceImageIdentity, ...]:
-        """Return exact addressable leaf identities represented by this payload."""
-
-        identities: list[SourceImageIdentity] = []
-        for plane in self.source_image_provenance_planes.planes:
-            represented = (
-                tuple(
-                    contributor.source_identity.with_missing_from(plane.source_identity)
-                    for contributor in plane.contributors
-                )
-                if plane.contributors
-                else (plane.source_identity,)
-            )
-            for identity in represented:
-                resolved = identity.with_missing_from(self.source_identity)
-                if resolved.addressable:
-                    identities.append(resolved)
-        if not identities and self.source_identity.addressable:
-            identities.append(self.source_identity)
-
-        unique: list[SourceImageIdentity] = []
-        seen: set[SourceProvenanceIdentity] = set()
-        for identity in identities:
-            if identity.identity in seen:
-                continue
-            seen.add(identity.identity)
-            unique.append(identity)
-        return tuple(unique)
-
-    @property
-    def plane_count_sources(self) -> tuple[int, ...]:
-        return self.source_image_provenance_planes.plane_count_sources
-
-    @property
-    def scalar_source_identity(self) -> SourceImageIdentity:
-        """Return scalar source identity without collapsing multi-plane provenance."""
-        if self.source_image_provenance_planes.count == 1:
-            return self.source_identity.with_missing_from(
-                self.source_image_provenance_planes.plane(0).source_identity
-            )
-        return self.source_identity
-
-    def required_scalar_components(
-        self, component_order: Iterable[str]
-    ) -> tuple[str, ...]:
-        """Exclude only coordinates proven reduced into pixel contributors.
-
-        Contributors do not own a projectable runtime axis. A component that
-        varies across the contributors of one pixel group therefore has no
-        scalar address on the derived image; one that varies only between
-        runtime planes is that plane axis. Absent or incomplete contributor
-        evidence cannot exempt an acquired plane from its required coordinates.
-        """
-        scalar_components = SourceMetadataFields.component_domains(
-            self.scalar_source_identity.component_metadata or {}
-        )
-        reduced = set()
-        for contributors in self.source_image_provenance_planes.contributor_groups:
-            domains = tuple(
-                SourceMetadataFields.component_domains(item.component_metadata or {})
-                for item in contributors
-            )
-            for component in AxisFamily.active().axes:
-                if component in scalar_components or len(domains) < 2:
-                    continue
-                if not all(len(values.get(component, ())) == 1 for values in domains):
-                    continue
-                if len({values[component][0] for values in domains}) > 1:
-                    reduced.add(component.name)
-        return tuple(component for component in component_order if component not in reduced)
-
-    def image_set_axis(
-        self,
-        policy: SourceImageSetIdentityPolicy,
-    ) -> tuple[frozenset[SourceImageSetIdentity], ...]:
-        """Return distinct image-set identities in runtime plane order."""
-        identities = self.image_set_plane_identities(policy)
-        if not identities:
-            identities = (self.source_identity.image_set_identities(policy),)
-        return tuple(dict.fromkeys(identity for identity in identities if identity))
-
     def image_set_plane_identities(
         self,
         policy: SourceImageSetIdentityPolicy,
     ) -> tuple[frozenset[SourceImageSetIdentity], ...]:
         """Return one image-set identity entry for every runtime source plane."""
         return tuple(
-            self.source_image_provenance_planes.plane(
-                index
-            ).source_identity.with_missing_from(
-                self.source_identity
-            ).image_set_identities(policy)
+            self.source_image_provenance_planes.plane(index)
+            .source_identity.with_missing_from(self.source_identity)
+            .image_set_identities(policy)
             for index in range(self.source_plane_count)
         )
-
-    def component_metadata_for_plane(
-        self, plane_index: int
-    ) -> SourceComponentMetadata | None:
-        """Read current plane coordinates with their scalar source fallback."""
-        if not self.source_plane_count:
-            return self.source_component_metadata
-        return self.source_image_provenance_planes.plane(
-            plane_index
-        ).source_identity.component_metadata_with_missing_from(self.source_identity)
 
     def for_source_plane(self, plane_index: int) -> SourceImageProvenance:
         if self.source_plane_count == 0:
@@ -1168,82 +360,6 @@ class SourceImageProvenance(
             source_image_names=(normalized_name,),
         ).with_common_scalar_identity_from_planes()
 
-    def varying_plane_component_values(
-        self,
-        components: Sequence[type[Axis]],
-    ) -> dict[str, tuple[SourceMetadataScalar, ...]]:
-        """Return exact component values that vary across declared source planes."""
-        if not components or self.source_plane_count <= 1:
-            return {}
-        metadata_by_plane = tuple(
-            self.component_metadata_for_plane(index) or {}
-            for index in range(self.source_plane_count)
-        )
-        values_by_component: dict[str, tuple[SourceMetadataScalar, ...]] = {}
-        for component in components:
-            values = tuple(
-                source_component_metadata_raw_value(
-                    metadata,
-                    component,
-                )
-                for metadata in metadata_by_plane
-            )
-            if any(value is None for value in values):
-                continue
-            if len(frozenset(values)) > 1:
-                values_by_component[component.name] = values
-        return values_by_component
-
-    def require_common_component_values(
-        self,
-        components: Sequence[type[Axis]],
-    ) -> tuple[tuple[type[Axis], str], ...]:
-        """Return fixed component values shared by every represented source plane."""
-
-        if not components:
-            return ()
-        metadata_by_plane = (
-            tuple(
-                self.component_metadata_for_plane(index) or {}
-                for index in range(self.source_plane_count)
-            )
-            if self.source_plane_count
-            else (self.source_component_metadata or {},)
-        )
-        values: list[tuple[type[Axis], str]] = []
-        for component in components:
-            metadata_values = tuple(
-                source_component_metadata_value(
-                    metadata,
-                    component,
-                )
-                for metadata in metadata_by_plane
-            )
-            if any(value is None for value in metadata_values):
-                raise ValueError(
-                    "Source provenance does not declare component "
-                    f"{component.name!r} on every represented plane."
-                )
-            unique_values = tuple(dict.fromkeys(metadata_values))
-            if len(unique_values) != 1:
-                raise ValueError(
-                    f"Source provenance component {component.name!r} is not fixed: "
-                    f"{unique_values!r}."
-                )
-            values.append((component, unique_values[0]))
-        return tuple(values)
-
-    def source_image_names_for_plane(self, plane_index: int) -> tuple[str, ...]:
-        """Return source-image aliases represented by a selected provenance plane."""
-        plane_name = self.source_image_provenance_planes.plane(
-            plane_index
-        ).source_image_name
-        if plane_name is not None:
-            return (plane_name,)
-        if len(self.source_image_names) <= plane_index:
-            return self.source_image_names
-        return (self.source_image_names[plane_index],)
-
     def source_image_names_for_planes(
         self,
         plane_indices: Sequence[int],
@@ -1256,72 +372,8 @@ class SourceImageProvenance(
             return self.source_image_names
         return tuple(self.source_image_names[index] for index in normalized_indices)
 
-    def source_plane_selection(
-        self,
-        source_image_name: str,
-    ) -> tuple[int, ...] | None:
-        """Return planes representing one declared source image name.
-
-        An empty tuple denotes a matching scalar provenance value. ``None``
-        denotes that this provenance does not represent the requested name.
-        """
-
-        if self.source_plane_count == 0:
-            return (
-                () if source_image_name in self.represented_source_image_names else None
-            )
-        if self.source_image_names:
-            if len(self.source_image_names) == 1:
-                if source_image_name == self.source_image_names[0]:
-                    return tuple(range(self.source_plane_count))
-            elif len(self.source_image_names) == self.source_plane_count:
-                declared_selection = tuple(
-                    plane_index
-                    for plane_index, declared_name in enumerate(self.source_image_names)
-                    if source_image_name == declared_name
-                )
-                if declared_selection:
-                    return declared_selection
-            else:
-                raise ValueError(
-                    "Source-image names must contain one shared name or exactly "
-                    "one name per runtime plane: "
-                    f"{len(self.source_image_names)} name(s) for "
-                    f"{self.source_plane_count} plane(s)."
-                )
-        matching_planes = tuple(
-            plane_index
-            for plane_index in range(self.source_plane_count)
-            if source_image_name
-            in self.source_image_provenance_planes.plane(
-                plane_index
-            ).represented_source_image_names
-        )
-        return matching_planes or None
-
-    def source_alias_plane_index(
-        self,
-        source_aliases: Sequence[str],
-        axis_size: int,
-    ) -> int | None:
-        """Return the one plane selected by one exact source alias."""
-
-        aliases = tuple(dict.fromkeys(str(alias) for alias in source_aliases))
-        if len(aliases) != 1:
-            return None
-        selection = self.source_plane_selection(aliases[0])
-        if selection is None or len(selection) != 1:
-            return None
-        plane_index = selection[0]
-        return plane_index if plane_index < axis_size else None
-
     def identity(self) -> SourceProvenanceIdentity:
         return self.source_identity.identity
-
-    @property
-    def equality_identity(self) -> SourceImageProvenanceIdentity:
-        """Return every semantic field that defines this provenance value."""
-        return self._equality_identity
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, SourceImageProvenance):
@@ -1401,11 +453,15 @@ class SourceImageProvenance(
                     "one name per runtime plane: "
                     f"{len(names)} name(s) for {self.source_plane_count} plane(s)."
                 )
-            plane_names = names * self.source_plane_count if len(names) == 1 else names
+            plane_names = (
+                names * self.source_plane_count if len(names) == 1 else names
+            )
             renamed_planes: list[SourceImageProvenancePlane] = []
             runtime_index = 0
             for plane in provenance_planes.planes:
-                runtime_index = plane.handle_with_derived_source_image_names(renamed_planes, runtime_index, self, plane_names)
+                runtime_index = plane.handle_with_derived_source_image_names(
+                    renamed_planes, runtime_index, self, plane_names
+                )
             provenance_planes = type(provenance_planes)(tuple(renamed_planes))
         if self.source_plane_count == 0:
             represented_names = frozenset(
@@ -1482,11 +538,25 @@ class SourceImageProvenance(
     def source_component_identity(self) -> tuple[tuple[str, str], ...] | None:
         return self.source_identity.identity[1]
 
-    def for_named_source_source_metadata_measurement_rows(self, file_values: dict[str, str], image_subject, dialect, name) -> None:
+    def for_named_source_source_metadata_measurement_rows(
+        self, file_values: dict[str, str], image_subject, dialect, name
+    ) -> None:
         """Handle named_source presence for _source_metadata_measurement_rows."""
         if self.source_path is None:
             return
-        file_values.update(((dialect.source_measurement_field(image_subject, FieldSpec(field, str)).name, value) for field, value in dialect.source_image_file_values(Path(self.source_path), name).items()))
+        file_values.update(
+            (
+                (
+                    dialect.source_measurement_field(
+                        image_subject, FieldSpec(field, str)
+                    ).name,
+                    value,
+                )
+                for field, value in dialect.source_image_file_values(
+                    Path(self.source_path), name
+                ).items()
+            )
+        )
 
     def for_provenance_source_metadata_measurement_rows(self):
         """Handle provenance presence for _source_metadata_measurement_rows."""
@@ -1494,7 +564,11 @@ class SourceImageProvenance(
 
     def for_scalar_composition_component_metadata(self, selected):
         """Handle scalar presence for SourceImageProvenance._composition_component_metadata."""
-        return self.source_component_metadata if self.source_component_metadata is not None else selected.source_component_metadata
+        return (
+            self.source_component_metadata
+            if self.source_component_metadata is not None
+            else selected.source_component_metadata
+        )
 
     def for_source_compose(self):
         """Handle source presence for SourceImageProvenance._compose."""

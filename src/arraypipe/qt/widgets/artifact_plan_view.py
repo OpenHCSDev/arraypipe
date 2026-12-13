@@ -17,7 +17,7 @@ from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddre
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.artifacts.plans import ArtifactPlan
 from arraypipe.artifacts.specs import ArtifactSpec
-from arraypipe.debug.debug_runtime import DebugArtifactRef, DebugSnapshot
+from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
 from arraypipe.session.progress_notifications import (
     RuntimeArtifactAvailableNotification,
 )

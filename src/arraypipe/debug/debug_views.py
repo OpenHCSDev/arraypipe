@@ -6,10 +6,7 @@ from typing import ClassVar, cast
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
-from arraypipe.debug.debug_runtime import (
-    DebugArtifactRef,
-    DebugSnapshot,
-)
+from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
 from arraypipe.debug.debug_types import DebugInvocationParameter
 from arraypipe.debug.debug_view_models import (
     AvailableEmptyTable,

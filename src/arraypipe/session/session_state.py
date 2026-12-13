@@ -8,7 +8,7 @@ from types import ModuleType
 from typing import ClassVar
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
-from arraypipe.debug.debug_runtime import DebugSnapshot
+from arraypipe.debug.debug_artifacts import DebugSnapshot
 from arraypipe.debug.debug_snapshot_stores import (
     DebugSession,
     DebugTerminalSummary,

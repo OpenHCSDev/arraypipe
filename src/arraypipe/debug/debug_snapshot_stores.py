@@ -6,12 +6,12 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from arraypipe.debug.debug_runtime import (
+from arraypipe.debug.debug_artifacts import (
     DebugArtifactHydrationContext,
-    DebugCommandType,
     DebugSnapshot,
     DebugSnapshotStore,
 )
+from arraypipe.debug.debug_runtime import DebugCommandType
 from arraypipe.debug.debug_types import (
     DebugSessionCursorFields,
     DebugSessionExecutionFieldsMixin,

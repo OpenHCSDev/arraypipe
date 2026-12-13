@@ -6,6 +6,7 @@ from typing import Callable, ClassVar, Mapping
 from uuid import uuid4
 
 from arraypipe.artifacts.plans import ArtifactSpecRef
+from arraypipe.debug.debug_artifacts import DebugSnapshot, DebugSnapshotStore
 from arraypipe.debug.debug_runtime import (
     DebugBoundary,
     DebugEvent,
@@ -13,8 +14,6 @@ from arraypipe.debug.debug_runtime import (
     DebugExecutionContext,
     DebugInvocationExecutionStrategy,
     DebugPausedWorkerController,
-    DebugSnapshot,
-    DebugSnapshotStore,
     NeverStopDebugInvocationExecutionStrategy,
 )
 from arraypipe.debug.debug_snapshot_stores import (

@@ -7,10 +7,8 @@ from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.source.source_image_identity import SourceComponentMetadata
-from arraypipe.source.source_image_provenance import (
-    SourceImageProvenance,
-    SourceImageProvenancePlanes,
-)
+from arraypipe.source.source_image_provenance_planes import SourceImageProvenancePlanes
+from arraypipe.source.source_image_provenance import SourceImageProvenance
 from arraypipe.source.source_matching import (
     source_component_metadata_raw_value,
     with_source_component_metadata,

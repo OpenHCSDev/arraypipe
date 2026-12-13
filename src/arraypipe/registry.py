@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Mapping
-from typing import ClassVar, TypeVar, cast
+from typing import Any, ClassVar, TypeVar, cast
 
 from metaclass_registry import AutoRegisterMeta, RegistryKeyAttribute
 from metaclass_registry.strategies import NominalTypeKeyedStrategyMixin
@@ -59,3 +59,16 @@ class NominalTypeKeyedRegistry(
             cls.__skip_if_no_key__ = True
             if "__registry__" not in cls.__dict__:
                 cls.__registry__ = {}
+
+
+class MethodKeyedStrategy:
+    """Strategy families keyed by a ``method`` enum member.
+
+    Declares ``__enum_member_attr__`` once so each strategy base inherits it
+    instead of redeclaring it per family.
+    """
+
+    __enum_member_attr__: ClassVar[str] = "method"
+    method: ClassVar[Any] = None
+    method_label: ClassVar[str | None] = None
+

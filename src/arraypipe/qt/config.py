@@ -4,17 +4,29 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, make_dataclass, replace
 from enum import Enum
+from functools import lru_cache
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Annotated, Generic, Self, TypeVar
 
 from formbridge.bridge.server import UiBridgeServerConfig
 from formbridge.services.system_monitor_config import PerformanceMonitorConfig
 from formbridge.strategies.preview_formatting import FormattingConfig
 from pyqt_reactive.qt_types import QtKeySequenceText
-from python_introspect import validate_annotated_dataclass
-from zmqruntime.config import PositiveFloat, PositiveInteger
+from python_introspect import (
+    EnvironmentVariable,
+    overlay_dataclass_from_environment,
+    validate_annotated_dataclass,
+)
+from zmqruntime.config import (
+    NonBlankString,
+    PositiveFloat,
+    PositiveInteger,
+    SocketPort,
+    TransportMode,
+)
+from zmqruntime.transport import get_default_transport_mode
 
 from arraypipe.agent.ui_bridge_environment import UIConfigCacheEnvironment
 from arraypipe.application import Application
@@ -167,12 +179,119 @@ class BaseShortcutConfig:
         validate_annotated_dataclass(self)
 
 
+@lru_cache(maxsize=None)
+def _ui_bridge_server_environment_type(
+    config_type: type[ArrayPipeUiBridgeServerConfig],
+    application: type[Application],
+) -> type[ArrayPipeUiBridgeServerConfig]:
+    """Build the environment-bound server config overlay for one application."""
+    return make_dataclass(
+        f"{application.__name__}{config_type.__name__}Environment",
+        [
+            (
+                "host",
+                Annotated[
+                    NonBlankString,
+                    EnvironmentVariable(
+                        application.environment_variable("UI_BRIDGE_HOST")
+                    ),
+                ],
+                "127.0.0.1",
+            ),
+            (
+                "port",
+                Annotated[
+                    SocketPort | None,
+                    EnvironmentVariable(
+                        application.environment_variable("UI_BRIDGE_PORT")
+                    ),
+                ],
+                7888,
+            ),
+            (
+                "transport_mode",
+                Annotated[
+                    TransportMode | None,
+                    EnvironmentVariable(
+                        application.environment_variable("UI_BRIDGE_TRANSPORT_MODE")
+                    ),
+                ],
+                field(default_factory=get_default_transport_mode),
+            ),
+            (
+                "enabled",
+                Annotated[
+                    bool,
+                    EnvironmentVariable(
+                        application.environment_variable("ENABLE_UI_BRIDGE")
+                    ),
+                ],
+                True,
+            ),
+            (
+                "descriptor_directory_path",
+                Annotated[
+                    Path | None,
+                    EnvironmentVariable(
+                        application.ui_bridge_descriptor_directory_variable(),
+                        clear_on_empty=True,
+                    ),
+                ],
+                None,
+            ),
+            (
+                "descriptor_file_path",
+                Annotated[
+                    Path | None,
+                    EnvironmentVariable(
+                        application.ui_bridge_descriptor_file_variable(),
+                        clear_on_empty=True,
+                    ),
+                ],
+                None,
+            ),
+        ],
+        bases=(config_type,),
+        frozen=True,
+        slots=True,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ArrayPipeUiBridgeServerConfig(UiBridgeServerConfig):
-    """Process UI bridge endpoint configuration with an explicit enable toggle."""
+    """Process UI bridge endpoint configuration bound to the active application."""
+
+    port: SocketPort | None = 7888
+    """UI bridge data endpoint port."""
+
+    transport_mode: TransportMode | None = field(
+        default_factory=get_default_transport_mode
+    )
+    """Transport for authenticated UI bridge requests and browser control."""
 
     enabled: bool = True
     """Start the authenticated UI bridge and publish its descriptor with the GUI."""
+
+    @classmethod
+    def from_environment(cls, base: Self | None = None) -> Self:
+        resolved = cls() if base is None else base
+        overlay_type = _ui_bridge_server_environment_type(cls, Application.active())
+        bound = overlay_type(
+            **{
+                declared_field.name: getattr(resolved, declared_field.name)
+                for declared_field in fields(resolved)
+                if declared_field.init
+            }
+        )
+        overlaid = overlay_dataclass_from_environment(bound)
+        return replace(
+            resolved,
+            **{
+                declared_field.name: getattr(overlaid, declared_field.name)
+                for declared_field in fields(resolved)
+                if declared_field.init
+            },
+        )
 
 
 def _active_application_zmq_config() -> CheckoutZMQConfig:
@@ -264,13 +383,18 @@ def ui_config_cache_spec_for(
 def load_cached_ui_config_sync_for(
     ui_config_type: type[UIConfigT],
     *,
-    agent_bridge_type: type[UiBridgeServerConfig],
-    default_factory: Callable[[], UIConfigT],
+    agent_bridge_type: type[UiBridgeServerConfig] = ArrayPipeUiBridgeServerConfig,
+    default_factory: Callable[[], UIConfigT] | None = None,
 ) -> UIConfigT:
     """Load persisted UI settings and apply authoritative environment overrides."""
 
     cached = load_config_sync(ui_config_cache_spec_for(ui_config_type))
-    base = cached if cached is not None else default_factory()
+    if cached is not None:
+        base = cached
+    elif default_factory is not None:
+        base = default_factory()
+    else:
+        base = ui_config_type(agent_bridge=agent_bridge_type.from_environment())
     return replace(
         base,
         agent_bridge=agent_bridge_type.from_environment(base.agent_bridge),

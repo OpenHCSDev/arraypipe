@@ -283,10 +283,32 @@ class Application(ProcessDeclaration["Application"]):
         return f"/{cls.github_repository}/releases/"
 
     @classmethod
+    def ui_bridge_descriptor_file_variable(cls) -> str:
+        """Environment variable carrying the exact running UI bridge descriptor file path."""
+
+        return cls.environment_variable("UI_BRIDGE_DESCRIPTOR")
+
+    @classmethod
+    def ui_bridge_descriptor_directory_variable(cls) -> str:
+        """Environment variable carrying the running UI bridge descriptor directory path."""
+
+        return cls.environment_variable("UI_BRIDGE_DESCRIPTOR_DIR")
+
+    @classmethod
+    def ui_config_cache_file_variable(cls) -> str:
+        """Environment variable carrying the optional isolated UI config cache file path."""
+
+        return cls.environment_variable("UI_CONFIG_CACHE_FILE")
+
+    @classmethod
     def mcp_child_environment_keys(cls) -> tuple[str, ...]:
         """Application-specific environment keys propagated into MCP child subprocesses."""
 
-        return ()
+        return (
+            cls.ui_bridge_descriptor_file_variable(),
+            cls.ui_bridge_descriptor_directory_variable(),
+            cls.ui_config_cache_file_variable(),
+        )
 
     @classmethod
     def mcp_client_registration_schema_version(cls) -> str:

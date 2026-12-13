@@ -10,6 +10,8 @@ from formbridge.bridge.identities import (
     UiWidgetIdentityDeclaration,
 )
 
+from arraypipe.application import Application
+
 
 class PipelineDebugToolbarWidgetIdentity(UiWidgetIdentityDeclaration):
     value = "pipeline_debug_toolbar"
@@ -72,3 +74,32 @@ class PipelineEditorStateSurfaceIdentityDeclaration(
 class PipelineEditorWidgetIdentity(UiStableWidgetIdentityDeclaration):
     value = "pipeline_editor"
     title = "Pipeline Editor"
+
+
+class MainWindowWidgetIdentity(UiStableWidgetIdentityDeclaration):
+    """Stable identity for the active ArrayPipe application's main window."""
+
+    value = "main_window"
+
+    @classmethod
+    def has_title(cls) -> bool:
+        return True
+
+    @classmethod
+    def require_title(cls) -> str:
+        return Application.active().display_name
+
+
+class GlobalConfigWindowIdentity(UiStableWindowIdentityDeclaration):
+    """Stable identity for the active ArrayPipe application's global config window."""
+
+    value = "global_config"
+    manager_scope_alias = ""
+
+    @classmethod
+    def has_title(cls) -> bool:
+        return True
+
+    @classmethod
+    def require_title(cls) -> str:
+        return f"Configure {Application.active().display_name}"

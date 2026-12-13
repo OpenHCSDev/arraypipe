@@ -15,9 +15,9 @@ class OrchestratorState(KeyedAutoRegistry, registry_key="name"):
 
     name: ClassVar[str]
     status_prefix: ClassVar[str]
-    has_completed_initialization: ClassVar[bool]
-    skips_initialization: ClassVar[bool]
-    allows_execution: ClassVar[bool]
+    has_completed_initialization: ClassVar[bool] = True
+    skips_initialization: ClassVar[bool] = False
+    allows_execution: ClassVar[bool] = False
     resets_to_ready_on_invalidation: ClassVar[bool] = True
     counts_as_initialized_ready: ClassVar[bool] = False
     counts_as_init_failed: ClassVar[bool] = False
@@ -33,8 +33,6 @@ class OrchestratorCreated(OrchestratorState):
 
     name = "created"
     has_completed_initialization = False
-    skips_initialization = False
-    allows_execution = False
     resets_to_ready_on_invalidation = False
     status_prefix = ""
 
@@ -47,9 +45,7 @@ class OrchestratorReady(OrchestratorState):
     """Initialized and ready for compilation."""
 
     name = "ready"
-    has_completed_initialization = True
     skips_initialization = True
-    allows_execution = False
     resets_to_ready_on_invalidation = False
     counts_as_initialized_ready = True
     status_prefix = "✓ Init"
@@ -57,7 +53,6 @@ class OrchestratorReady(OrchestratorState):
 
 class OrchestratorCompiled(OrchestratorState):
     name = "compiled"
-    has_completed_initialization = True
     skips_initialization = True
     allows_execution = True
     status_prefix = "✓ Compiled"
@@ -65,15 +60,11 @@ class OrchestratorCompiled(OrchestratorState):
 
 class OrchestratorExecuting(OrchestratorState):
     name = "executing"
-    has_completed_initialization = True
-    skips_initialization = False
-    allows_execution = False
     status_prefix = "🔄 Executing"
 
 
 class OrchestratorCompleted(OrchestratorState):
     name = "completed"
-    has_completed_initialization = True
     skips_initialization = True
     allows_execution = True
     status_prefix = "✅ Complete"
@@ -82,8 +73,6 @@ class OrchestratorCompleted(OrchestratorState):
 class OrchestratorInitFailed(OrchestratorState):
     name = "init_failed"
     has_completed_initialization = False
-    skips_initialization = False
-    allows_execution = False
     resets_to_ready_on_invalidation = False
     counts_as_init_failed = True
     status_prefix = "❌ Init Failed"
@@ -91,15 +80,9 @@ class OrchestratorInitFailed(OrchestratorState):
 
 class OrchestratorCompileFailed(OrchestratorState):
     name = "compile_failed"
-    has_completed_initialization = True
-    skips_initialization = False
-    allows_execution = False
     status_prefix = "❌ Compile Failed"
 
 
 class OrchestratorExecFailed(OrchestratorState):
     name = "exec_failed"
-    has_completed_initialization = True
-    skips_initialization = False
-    allows_execution = False
     status_prefix = "❌ Exec Failed"

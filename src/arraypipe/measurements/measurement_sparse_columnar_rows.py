@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from types import MappingProxyType
-from typing import Any
 
 import numpy as np
 from arraypipe.measurements.measurement_row_materialization import DeclaredObjectMeasurementDomainFlagColumnarRows
@@ -57,14 +56,8 @@ def _batch_aligns_with_segment(
 class MeasurementSparseColumnarRows(DeclaredObjectMeasurementDomainFlagColumnarRows):
     """Columnar measurement rows whose missing cells are structural, not values."""
 
-    columns: Mapping[str, Sequence[Any]]
-    fields: tuple[FieldSpec, ...] = ()
+    _: KW_ONLY
     missing_cell: object = MEASUREMENT_SPARSE_CELL
-    declared_object_measurement_domain_covered: bool = False
-    object_row_identity: MeasurementObjectRowIdentity | None = None
-
-    def __post_init__(self) -> None:
-        self.validate_fields()
 
     @staticmethod
     def present_mask(
@@ -272,9 +265,6 @@ class MeasurementSparseColumnarRows(DeclaredObjectMeasurementDomainFlagColumnarR
             missing_cell=missing_cell,
             object_row_identity=ColumnarRows.common_object_row_identity(batches),
         )
-
-    def __iter__(self):
-        yield from self.iter_row_mappings()
 
     def __getitem__(
         self, row_index: int | slice

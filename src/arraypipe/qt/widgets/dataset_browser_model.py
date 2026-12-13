@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, make_dataclass
 from functools import cached_property
 from pathlib import Path
 
+from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
 from objectstate import ScopeKey
 from objectstate.object_state import ObjectState, ObjectStateRegistry
 from pyqt_reactive.widgets.grid_selector import GridAddressing
@@ -27,7 +28,6 @@ from arraypipe.axes.axis_declarations import AxisFamily, GridAddressed
 from arraypipe.config.pipeline_config import get_all_streaming_ports
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.dataset_sources.file_records import FILE_NAME_FIELD, DatasetFileRecord
-from arraypipe.dataset_sources.image_inventory import DatasetFileInventory
 from arraypipe.io.result_file_formats import RoiStreamOpener
 from arraypipe.runtime.viewer.viewer_streaming_lifecycle import RoiStreamingRequest
 from arraypipe.runtime.viewer.viewer_streaming_service import (

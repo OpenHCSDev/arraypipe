@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, StackAxis
 from arraypipe.source.source_image_identity import (
@@ -33,106 +34,12 @@ class SourcePlaneIndexedMetadata:
         return AxisFamily.active().one(StackAxis)
 
     @classmethod
-    def _parse_declared(
+    def for_metadata(
         cls,
         metadata: SourceComponentMetadata,
-    ) -> SourcePlaneIndexedMetadata | None:
-        index_value = source_metadata_value(metadata, SOURCE_PLANE_INDEX_FIELD)
-        count_value = source_metadata_value(metadata, SOURCE_PLANE_COUNT_FIELD)
-        if index_value is None and count_value is None:
-            return None
-        if index_value is None or count_value is None:
-            raise ValueError(
-                "Source-plane metadata must carry both "
-                f"{SOURCE_PLANE_INDEX_FIELD!r} and {SOURCE_PLANE_COUNT_FIELD!r}."
-            )
-        return cls(
-            scalar_metadata=metadata,
-            scalar_plane_index=cls.parse_source_plane_value(
-                index_value,
-                field_name=SOURCE_PLANE_INDEX_FIELD,
-            ),
-            source_plane_count=cls.parse_source_plane_value(
-                count_value,
-                field_name=SOURCE_PLANE_COUNT_FIELD,
-            ),
-        )
-
-    @classmethod
-    def from_metadata(
-        cls,
-        metadata: SourceComponentMetadata,
-        *,
-        expected_plane_count: int,
-    ) -> SourcePlaneIndexedMetadata | None:
-        indexed_metadata = cls._parse_declared(metadata)
-        if indexed_metadata is None:
-            return None
-        if indexed_metadata.source_plane_count != expected_plane_count:
-            raise ValueError(
-                "Declared source-plane count conflicts with the owning runtime "
-                f"axis: {indexed_metadata.source_plane_count} != "
-                f"{expected_plane_count}."
-            )
-        indexed_metadata.validate_scalar_plane_index()
-        return indexed_metadata
-
-    @classmethod
-    def from_declared_source_metadata(
-        cls,
-        metadata: SourceComponentMetadata,
-    ) -> SourcePlaneIndexedMetadata | None:
-        """Return exact source-plane semantics declared by source metadata."""
-        indexed_metadata = cls._parse_declared(metadata)
-        if indexed_metadata is None:
-            return None
-        indexed_metadata.validate_scalar_plane_index()
-        return indexed_metadata
-
-    @classmethod
-    def from_scalar_origin(
-        cls,
-        metadata: SourceComponentMetadata,
-        *,
-        source_plane_count: int,
-    ) -> SourcePlaneIndexedMetadata | None:
-        indexed_metadata = cls._parse_declared(metadata)
-        if indexed_metadata is None:
-            return None
-        if indexed_metadata.source_plane_count != source_plane_count:
-            raise ValueError(
-                "Volumetric source metadata plane count disagrees with image "
-                f"shape: {indexed_metadata.source_plane_count} != {source_plane_count}."
-            )
-        indexed_metadata.validate_scalar_plane_index()
-        return indexed_metadata
-
-    @classmethod
-    def from_declared_runtime_stack_origin(
-        cls,
-        metadata: SourceComponentMetadata,
-        *,
-        source_plane_count: int,
-    ) -> SourcePlaneIndexedMetadata | None:
-        indexed_metadata = cls.from_scalar_origin(
-            metadata,
-            source_plane_count=source_plane_count,
-        )
-        if indexed_metadata is not None:
-            return indexed_metadata
-        scalar_axis_value = source_component_metadata_value(
-            metadata,
-            cls.projected_component(),
-        )
-        if scalar_axis_value is None:
-            return None
-        indexed_metadata = cls(
-            scalar_metadata=metadata,
-            scalar_plane_index=0,
-            source_plane_count=source_plane_count,
-        )
-        indexed_metadata.validate_scalar_plane_index()
-        return indexed_metadata
+    ) -> SourcePlaneMetadataSource:
+        """Bind source component metadata for indexed source-plane parsing."""
+        return SourcePlaneMetadataSource(source_metadata=metadata)
 
     @staticmethod
     def parse_source_plane_value(value: str, *, field_name: str) -> int:
@@ -190,3 +97,93 @@ class SourcePlaneIndexedMetadata:
 
     def common_component_metadata(self) -> SourceComponentMetadata | None:
         return common_source_component_metadata(self.component_metadata())
+
+
+@dataclass(frozen=True)
+class SourcePlaneMetadataSource:
+    """Source component metadata bound for indexed source-plane parsing."""
+
+    source_metadata: SourceComponentMetadata
+
+    @cached_property
+    def declared(self) -> SourcePlaneIndexedMetadata | None:
+        index_value = source_metadata_value(self.source_metadata, SOURCE_PLANE_INDEX_FIELD)
+        count_value = source_metadata_value(self.source_metadata, SOURCE_PLANE_COUNT_FIELD)
+        if index_value is None and count_value is None:
+            return None
+        if index_value is None or count_value is None:
+            raise ValueError(
+                "Source-plane metadata must carry both "
+                f"{SOURCE_PLANE_INDEX_FIELD!r} and {SOURCE_PLANE_COUNT_FIELD!r}."
+            )
+        return SourcePlaneIndexedMetadata(
+            scalar_metadata=self.source_metadata,
+            scalar_plane_index=SourcePlaneIndexedMetadata.parse_source_plane_value(
+                index_value,
+                field_name=SOURCE_PLANE_INDEX_FIELD,
+            ),
+            source_plane_count=SourcePlaneIndexedMetadata.parse_source_plane_value(
+                count_value,
+                field_name=SOURCE_PLANE_COUNT_FIELD,
+            ),
+        )
+
+    def declared_metadata(self) -> SourcePlaneIndexedMetadata | None:
+        """Return exact source-plane semantics declared by source metadata."""
+        indexed_metadata = self.declared
+        if indexed_metadata is None:
+            return None
+        indexed_metadata.validate_scalar_plane_index()
+        return indexed_metadata
+
+    def for_expected_plane_count(
+        self,
+        expected_plane_count: int,
+    ) -> SourcePlaneIndexedMetadata | None:
+        indexed_metadata = self.declared
+        if indexed_metadata is None:
+            return None
+        if indexed_metadata.source_plane_count != expected_plane_count:
+            raise ValueError(
+                "Declared source-plane count conflicts with the owning runtime "
+                f"axis: {indexed_metadata.source_plane_count} != "
+                f"{expected_plane_count}."
+            )
+        indexed_metadata.validate_scalar_plane_index()
+        return indexed_metadata
+
+    def for_scalar_origin(
+        self,
+        source_plane_count: int,
+    ) -> SourcePlaneIndexedMetadata | None:
+        indexed_metadata = self.declared
+        if indexed_metadata is None:
+            return None
+        if indexed_metadata.source_plane_count != source_plane_count:
+            raise ValueError(
+                "Volumetric source metadata plane count disagrees with image "
+                f"shape: {indexed_metadata.source_plane_count} != {source_plane_count}."
+            )
+        indexed_metadata.validate_scalar_plane_index()
+        return indexed_metadata
+
+    def for_runtime_stack_origin(
+        self,
+        source_plane_count: int,
+    ) -> SourcePlaneIndexedMetadata | None:
+        indexed_metadata = self.for_scalar_origin(source_plane_count)
+        if indexed_metadata is not None:
+            return indexed_metadata
+        scalar_axis_value = source_component_metadata_value(
+            self.source_metadata,
+            SourcePlaneIndexedMetadata.projected_component(),
+        )
+        if scalar_axis_value is None:
+            return None
+        indexed_metadata = SourcePlaneIndexedMetadata(
+            scalar_metadata=self.source_metadata,
+            scalar_plane_index=0,
+            source_plane_count=source_plane_count,
+        )
+        indexed_metadata.validate_scalar_plane_index()
+        return indexed_metadata

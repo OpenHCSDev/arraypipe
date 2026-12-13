@@ -33,13 +33,11 @@ class SourcePlaneIndexedProvenanceExpansion:
         metadata = self.provenance.source_component_metadata
         if metadata is None:
             return self.provenance
+        metadata_source = SourcePlaneIndexedMetadata.for_metadata(metadata)
         indexed_metadata = (
-            SourcePlaneIndexedMetadata.from_declared_source_metadata(metadata)
+            metadata_source.declared_metadata()
             if self.expected_plane_count is None
-            else SourcePlaneIndexedMetadata.from_metadata(
-                metadata,
-                expected_plane_count=self.expected_plane_count,
-            )
+            else metadata_source.for_expected_plane_count(self.expected_plane_count)
         )
         if indexed_metadata is None:
             return self.provenance

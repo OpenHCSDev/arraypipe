@@ -68,7 +68,9 @@ class SingleFileWriterAuthority:
         def write(
             data: MaterializationValue, options, ctx: MaterializationContext
         ) -> list[Output]:
-            materialization_input = MaterializationInput.from_value(data, options)
+            materialization_input = MaterializationInput.from_source(
+                data, options
+            ).unprojected()
             payload = materialization_input.data
             if validate_payload is not None:
                 validate_payload(payload, options)

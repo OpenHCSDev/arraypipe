@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from arraypipe.mcp.dev_client_render_options import McpDevOutputRenderOptions
@@ -43,42 +42,6 @@ class ObjectStatePresentation(McpDevOutputRenderer):
         return marks or "-"
 
     @classmethod
-    def field_line(
-        cls,
-        field: UiObjectStateFieldSemanticCarrier,
-        field_path: str,
-        object_state_path_type: str,
-    ) -> str:
-        return (
-            f"  [{cls._field_mark(field)}] {field_path}: "
-            f"target={cls.short_type(object_state_path_type)} "
-            f"raw={cls._preview_text(field.raw_value_preview, field.raw_value)} "
-            "-> "
-            f"resolved={cls._preview_text(field.resolved_value_preview, field.resolved_value)} "
-            f"inherited={field.inherited_value} "
-            "provenance="
-            f"{'<none>' if field.provenance is None else cls._provenance_text(field.provenance)}"
-        )
-
-    @classmethod
-    def summary_line(cls, field: UiObjectStateFieldSummary) -> str:
-        return cls.field_line(
-            field, field.address.field_path, field.object_state_path_type
-        )
-
-    @staticmethod
-    def _field_mark(field: UiObjectStateFieldSemanticCarrier) -> str:
-        marks: list[str] = []
-        if field.dirty:
-            marks.append("*")
-        if field.signature_diff:
-            marks.append("_")
-        for marker in field.semantic_markers:
-            if marker and marker not in marks:
-                marks.append(marker)
-        return "".join(marks) or "-"
-
-    @classmethod
     def _preview_text(
         cls, preview: UiObjectStateValuePreview | None, value: object
     ) -> str:
@@ -97,6 +60,45 @@ class ObjectStatePresentation(McpDevOutputRenderer):
         if not value:
             return "<none>"
         return value.rsplit(".", 1)[-1]
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectStateFieldPresentation:
+    """One ObjectState field bound for marker and compact-line rendering."""
+
+    state_field: UiObjectStateFieldSemanticCarrier
+
+    def mark(self) -> str:
+        marks: list[str] = []
+        if self.state_field.dirty:
+            marks.append("*")
+        if self.state_field.signature_diff:
+            marks.append("_")
+        for marker in self.state_field.semantic_markers:
+            if marker and marker not in marks:
+                marks.append(marker)
+        return "".join(marks) or "-"
+
+    def line(self, field_path: str, object_state_path_type: str) -> str:
+        return (
+            f"  [{self.mark()}] {field_path}: "
+            f"target={ObjectStatePresentation.short_type(object_state_path_type)} "
+            "raw="
+            f"{ObjectStatePresentation._preview_text(self.state_field.raw_value_preview, self.state_field.raw_value)} "
+            "-> "
+            "resolved="
+            f"{ObjectStatePresentation._preview_text(self.state_field.resolved_value_preview, self.state_field.resolved_value)} "
+            f"inherited={self.state_field.inherited_value} "
+            "provenance="
+            f"{'<none>' if self.state_field.provenance is None else ObjectStatePresentation._provenance_text(self.state_field.provenance)}"
+        )
+
+    def summary_line(self) -> str:
+        summary_field: UiObjectStateFieldSummary = self.state_field
+        return self.line(
+            summary_field.address.field_path,
+            summary_field.object_state_path_type,
+        )
 
 
 class ObjectStateScopeRenderer(ObjectStatePresentation):
@@ -120,7 +122,10 @@ class ObjectStateScopeRenderer(ObjectStatePresentation):
             lines.append("Scopes:")
             for scope in payload.scopes:
                 lines.append(cls._scope_line(scope))
-                lines.extend(f"  {cls.summary_line(field)}" for field in scope.fields)
+                lines.extend(
+                    f"  {ObjectStateFieldPresentation(field).summary_line()}"
+                    for field in scope.fields
+                )
             next_page = None
             for scope in payload.scopes:
                 field_page = scope.field_page
@@ -212,7 +217,9 @@ class ObjectStateFieldRenderer(ObjectStatePresentation):
                     f"overrides={scope.has_default_overrides}"
                 )
                 lines.extend(
-                    cls.field_line(field, field.field_path, field.object_state_path_type)
+                    ObjectStateFieldPresentation(field).line(
+                        field.field_path, field.object_state_path_type
+                    )
                     for field in scope.fields
                 )
         return "\n".join(lines)
@@ -286,7 +293,7 @@ class ObjectStateFieldHelpRenderer(ObjectStatePresentation):
         ]
         if payload.field is not None:
             lines.append("Field:")
-            lines.append(cls.summary_line(payload.field))
+            lines.append(ObjectStateFieldPresentation(payload.field).summary_line())
         if payload.target_summary:
             lines.append(
                 f"Target summary: {cls._compact_target_summary(payload.target_summary)}"
@@ -333,8 +340,8 @@ class ObjectStateFieldMutationRenderer(ObjectStatePresentation):
         ]
         if payload.before is not None:
             lines.append("Before:")
-            lines.append(cls.summary_line(payload.before))
+            lines.append(ObjectStateFieldPresentation(payload.before).summary_line())
         if payload.after is not None:
             lines.append("After:")
-            lines.append(cls.summary_line(payload.after))
+            lines.append(ObjectStateFieldPresentation(payload.after).summary_line())
         return "\n".join(lines)

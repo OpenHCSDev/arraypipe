@@ -384,7 +384,7 @@ def image_file_emits_variable_component_planes(
         options
     ):
         return False
-    return len(MaterializationInput.from_image_value(data, options).items) > 1
+    return len(MaterializationInput.from_source(data, options).image_projected().items) > 1
 
 
 def image_file_uses_filename_source_identity(
@@ -407,10 +407,10 @@ def write_image_file(
     context: MaterializationContext,
 ) -> list[Output]:
     """Write image payloads through the nominal image serialization format."""
-    materialization_input = MaterializationInput.from_image_value(
+    materialization_input = MaterializationInput.from_source(
         data,
         options,
-    )
+    ).image_projected()
     metadata_projection = RuntimePlaneStackAxisMetadataProjection(
         variable_components=context.variable_components,
         artifact_source_identity=context.artifact_source_identity,
@@ -536,11 +536,9 @@ def tiff_stack_emits_variable_component_planes(
     options: TiffStackOptions,
     data: MaterializationValue,
 ) -> bool:
-    materialization_input = MaterializationInput.from_value(data, options)
-    metadata_input = MaterializationInput.from_runtime_slice_projected_value(
-        data,
-        options,
-    )
+    input_source = MaterializationInput.from_source(data, options)
+    materialization_input = input_source.unprojected()
+    metadata_input = input_source.runtime_slice_projected()
     slices = TiffStackSlicePayloadAuthority.slices(materialization_input)
     return len(slices) > 1 and len(metadata_input.items) == len(slices)
 
@@ -563,11 +561,9 @@ def _write_tiff_stack(
     options: TiffStackOptions,
     ctx: MaterializationContext,
 ) -> list[Output]:
-    materialization_input = MaterializationInput.from_value(data, options)
-    metadata_input = MaterializationInput.from_runtime_slice_projected_value(
-        data,
-        options,
-    )
+    input_source = MaterializationInput.from_source(data, options)
+    materialization_input = input_source.unprojected()
+    metadata_input = input_source.runtime_slice_projected()
     data = materialization_input.data
     paths = ctx.paths(options)
 

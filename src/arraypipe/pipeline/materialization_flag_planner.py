@@ -22,14 +22,20 @@ from polystore.constants import Backend
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class MaterializationFlagPlanner:
+@dataclass(frozen=True, kw_only=True)
+class DatasetInputSourceFields:
+    """Shared initialized input directory and dataset source handler fields."""
+
+    input_dir: Path
+    source_handler: DatasetSource
+
+
+@dataclass(frozen=True, kw_only=True)
+class MaterializationFlagPlanner(DatasetInputSourceFields):
     """Admit source backend and persistence policy for one compilation submission."""
 
     pipeline_config: GlobalPipelineConfig
-    source_handler: DatasetSource
     filemanager: FileManagerLike
-    input_dir: Path
     available_axis_values: Sequence[str]
     _primary_backend: str | None = field(default=None, init=False, repr=False)
     _materialization_axes: frozenset[str] | None = field(init=False, repr=False)

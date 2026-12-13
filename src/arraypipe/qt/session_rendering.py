@@ -60,16 +60,16 @@ class SessionOperationButtons:
 
         raise NotImplementedError
 
-    def request_for(self, operation: type[SessionOperation]) -> object | None:
+    def request_for(self, operation: SessionOperation) -> object | None:
         return operation.handle_request_for(self)
 
     def handle_button_action(self, operation_id: str) -> None:
         commit_focused_widget_edits()
-        operation = SessionOperation.named(operation_id).resolved(self.session)
+        operation = SessionOperation.named(operation_id)(self.session).resolved()
         request = self.request_for(operation)
         if request is None:
             return
-        self.report_result(operation.invoke(self.session, request))
+        self.report_result(operation.invoke(request))
 
     def report_result(self, result: SessionOperationResult) -> None:
         for error in result.errors:
@@ -78,11 +78,11 @@ class SessionOperationButtons:
     def update_button_states(self) -> None:
         selection = self.selection_scope_ids()
         for slot in self.SESSION_VIEW.operations:
-            operation = slot.resolved(self.session)
+            operation = slot(self.session).resolved()
             button = self.buttons[slot.operation_id]
-            request = operation.request_for_selection(self.session, selection)
-            button.setEnabled(operation.available(self.session, request) is None)
-            button.setText(operation.button_label(self.session))
+            request = operation.request_for_selection(selection)
+            button.setEnabled(operation.available(request) is None)
+            button.setText(operation.button_label())
             button.setToolTip(operation.tooltip)
 
 

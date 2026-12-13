@@ -57,13 +57,11 @@ class SessionOperationActionProvider(UiActionProviderABC):
     def summary(self, action_id: str) -> UiActionSummary:
         operation = self._operation(action_id)
         selection = self._selection()
-        error = operation.available(
-            self._session, operation.request_for_selection(self._session, selection)
-        )
+        error = operation.available(operation.request_for_selection(selection))
         return UiActionSummary(
             schema_version=SCHEMA_VERSION,
             identity=UiActionIdentity(widget_id=self.identity.widget_id, action_id=action_id),
-            title=operation.button_label(self._session),
+            title=operation.button_label(),
             enabled=error is None,
             disabled_error=error,
             invocation_mode="sync",
@@ -79,25 +77,23 @@ class SessionOperationActionProvider(UiActionProviderABC):
     def dispatch(self, request: UiActionInvokeRequest) -> UiActionDispatch:
         operation = self._operation(request.action_id)
         commit_focused_widget_edits()
-        session_request = (
-            operation.handle_dispatch(self)
-        )
+        session_request = operation.handle_dispatch(self)
         if session_request is None:
             return UiActionDispatch(
                 errors=(AgentError(code="ui_action_cancelled", message="The user cancelled."),)
             )
-        result = operation.invoke(self._session, session_request)
+        result = operation.invoke(session_request)
         return UiActionDispatch(
             errors=result.errors,
             warnings=result.warnings,
             event_sequence=result.event_sequence,
         )
 
-    def _operation(self, action_id: str) -> type[SessionOperation]:
+    def _operation(self, action_id: str) -> SessionOperation:
         slot = SessionOperation.named(action_id)
         if slot not in self._operations:
             raise ValueError(f"{self.identity.widget_id} has no action {action_id!r}.")
-        return slot.resolved(self._session)
+        return slot(self._session).resolved()
 
     def _selection_revision_token(self, selection: tuple[str, ...]) -> str:
         parts = (self.identity.widget_id, selection, ObjectStateRegistry.get_token())

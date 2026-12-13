@@ -436,12 +436,10 @@ class MaterializationSpec(ArtifactMaterializationPayload):
                 data,
             ):
                 continue
-            materialization_input = (
-                MaterializationInput.from_runtime_slice_projected_value(
-                    data,
-                    output_options,
-                )
-            )
+            materialization_input = MaterializationInput.from_source(
+                data,
+                output_options,
+            ).runtime_slice_projected()
             if len(materialization_input.items) == 1:
                 provenance = materialization_input.items[0].metadata.source_provenance
                 if provenance.source_plane_count > 1:

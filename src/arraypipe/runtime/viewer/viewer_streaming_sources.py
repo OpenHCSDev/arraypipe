@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -106,16 +106,41 @@ class ViewerStreamingSource(
             image.data, image.mask
         )
 
+    def for_paths(self, paths: Sequence[str]) -> ViewerStreamingSourcePaths:
+        """Bind ordered artifact paths against this dataset source."""
+        return ViewerStreamingSourcePaths(
+            streaming_source=self,
+            stream_paths=tuple(paths),
+        )
+
+    def require_projected_image_window(
+        self, filename: str, image, source_projection: VirtualWorkspaceSourceProjection
+    ) -> None:
+        """Validate a request-authored full-window binding against loaded pixels."""
+        projection = source_projection.for_paths(
+            filename, str(Path(self.dataset_root) / filename)
+        ).source_projection()
+        if projection is None:
+            raise ValueError('Explicit image projection requires a metadata-bearing source.')
+        projection.for_projection_require_projected_image_window(image)
+
+
+@dataclass(frozen=True, slots=True)
+class ViewerStreamingSourcePaths:
+    """Dataset streaming source bound to one ordered batch of artifact paths."""
+
+    streaming_source: ViewerStreamingSource
+    stream_paths: tuple[str, ...]
+
     def component_metadata_by_path(
         self,
-        paths: list[str],
         candidate_names_for_path: Callable[[str], tuple[str, ...]],
         artifact_label: str,
     ) -> dict[str, ViewerWireMapping]:
-        parser = self.source_handler.parser
+        parser = self.streaming_source.source_handler.parser
         metadata_by_path: dict[str, ViewerWireMapping] = {}
 
-        for path in paths:
+        for path in self.stream_paths:
             parsed = None
             for candidate in candidate_names_for_path(path):
                 parsed = parser.parse_filename(candidate)
@@ -134,56 +159,45 @@ class ViewerStreamingSource(
 
     def image_component_metadata_by_path(
         self,
-        paths: list[str],
         source_projection: VirtualWorkspaceSourceProjection | None = None,
     ) -> dict[str, ViewerWireMapping]:
         if source_projection is None:
             return self.component_metadata_by_path(
-                paths,
                 StreamingSourceFilenameAuthority.source_filename_candidates_for_image,
                 "image",
             )
         metadata_by_path = {
             path: metadata
-            for path in paths
+            for path in self.stream_paths
             if (
                 metadata := source_projection.for_paths(
-                    path, str(Path(self.dataset_root) / path)
+                    path, str(Path(self.streaming_source.dataset_root) / path)
                 ).source_metadata()
             )
             is not None
         }
-        metadata_by_path.update(
-            self.component_metadata_by_path(
-                [path for path in paths if path not in metadata_by_path],
-                StreamingSourceFilenameAuthority.source_filename_candidates_for_image,
-                "image",
-            )
+        missing_paths = tuple(
+            path for path in self.stream_paths if path not in metadata_by_path
         )
+        if missing_paths:
+            metadata_by_path.update(
+                self.streaming_source.for_paths(missing_paths).component_metadata_by_path(
+                    StreamingSourceFilenameAuthority.source_filename_candidates_for_image,
+                    "image",
+                )
+            )
         return metadata_by_path
-
-    def require_projected_image_window(
-        self, filename: str, image, source_projection: VirtualWorkspaceSourceProjection
-    ) -> None:
-        """Validate a request-authored full-window binding against loaded pixels."""
-        projection = source_projection.for_paths(
-            filename, str(Path(self.dataset_root) / filename)
-        ).source_projection()
-        if projection is None:
-            raise ValueError('Explicit image projection requires a metadata-bearing source.')
-        projection.for_projection_require_projected_image_window(image)
 
     def image_source_metadata_items(
         self,
-        paths: tuple[str, ...],
         metadata_by_path: Mapping[str, ViewerWireMapping],
         source_projection: VirtualWorkspaceSourceProjection,
     ) -> StreamSourceComponentMetadataItems:
         """Include declared pixel-plane coordinates, never mere contributors."""
         values = []
-        for path in paths:
+        for path in self.stream_paths:
             projection = source_projection.for_paths(
-                path, str(Path(self.dataset_root) / path)
+                path, str(Path(self.streaming_source.dataset_root) / path)
             ).source_projection()
             metadata = None if projection is None else projection.image_metadata
             if metadata is not None:
@@ -199,12 +213,8 @@ class ViewerStreamingSource(
                 values.append(metadata_by_path[path])
         return StreamSourceComponentMetadataItems.from_values(values)
 
-    def roi_component_metadata_by_path(
-        self,
-        paths: list[str],
-    ) -> dict[str, ViewerWireMapping]:
+    def roi_component_metadata_by_path(self) -> dict[str, ViewerWireMapping]:
         return self.component_metadata_by_path(
-            paths,
             StreamingSourceFilenameAuthority.source_filename_candidates_for_roi,
             "ROI artifact",
         )

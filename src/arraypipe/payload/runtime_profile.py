@@ -57,7 +57,7 @@ class RuntimeProfileLogger:
     """Own detached profile records for one worker run, then emit them once."""
 
     _active: ClassVar[ContextVar[RuntimeProfileLogger | None]] = ContextVar(
-        "openhcs_runtime_profile", default=None
+        "arraypipe_runtime_profile", default=None
     )
 
     def __init__(self, **fields: RuntimeProfileFieldValue) -> None:

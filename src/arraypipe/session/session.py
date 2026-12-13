@@ -20,6 +20,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import ClassVar
 
+from arraypipe.application import Application
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
 from arraypipe.dataset_sources.dataset_scopes import (
@@ -1174,7 +1175,9 @@ class Session(CompileBatch, ExecutionSubmission, ExecutionControl, DebugRuns, Ex
         debug_session = DebugSession.create(subject_id=scope_id, command_type=command_type)
         self.debug_sessions[scope_id] = debug_session
         root = DatasetScope.parse(scope_id).root
-        snapshot_root = (root if root.is_dir() else root.parent) / ".openhcs_debug"
+        snapshot_root = (
+            root if root.is_dir() else root.parent
+        ) / f".{Application.active().name}_debug"
         self._begin_batch((scope_id,))
         try:
             await self.connect_client()

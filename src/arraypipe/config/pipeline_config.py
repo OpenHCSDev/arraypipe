@@ -149,7 +149,7 @@ class MaterializeToZarr(MaterializationBackend):
     def declare_materialization_stores(cls, session: object) -> None:
         last_step_index = session.step_count - 1
         session.plan(last_step_index).zarr_config = {
-            "all_wells": session.orchestrator.get_component_keys(
+            "partition_keys": session.orchestrator.get_component_keys(
                 AxisFamily.active().partition_axis(),
                 resolved_config=session.global_config,
             ),
@@ -168,7 +168,7 @@ class MaterializeToDisk(MaterializationBackend):
 
 
 class MultiprocessingStartMethod(Enum):
-    """Process start methods for OpenHCS worker pools."""
+    """Process start methods for worker pools."""
 
     SPAWN = "spawn"
     FORK = "fork"

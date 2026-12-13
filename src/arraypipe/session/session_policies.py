@@ -62,7 +62,7 @@ def _creates_files_in(directory: Path) -> bool:
     removed at once, so it leaves nothing behind.
     """
 
-    probe = Path(directory) / f".openhcs-write-probe-{uuid.uuid4().hex}"
+    probe = Path(directory) / f".arraypipe-write-probe-{uuid.uuid4().hex}"
     try:
         os.close(os.open(probe, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
     except OSError:

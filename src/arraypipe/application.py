@@ -6,8 +6,10 @@ import importlib.metadata
 import os
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, ClassVar, Generic, TypeVar
 
+from formbridge.core.log_utils import LogFileInfo
 from packaging.requirements import Requirement
 
 from zmqruntime.messages import EndpointApplication
@@ -90,6 +92,12 @@ class Application(ProcessDeclaration["Application"]):
     knowledge_layout: ClassVar[KnowledgeLayout | None] = None
     """Where the application keeps the documents its agents read; ``None`` has none."""
 
+    agent_plugin_manifest_path: ClassVar[Path | None] = None
+    """Repository-relative path to the application's agent skill plugin manifest."""
+
+    extra_log_prefixes: ClassVar[tuple[str, ...]] = ()
+    """Additional filename prefixes recognized as logs belonging to this application."""
+
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:
         """XDG data, cache, config and log locations under :attr:`name`."""
@@ -113,6 +121,64 @@ class Application(ProcessDeclaration["Application"]):
         """Prefix of the log files one endpoint role writes, e.g. ``openhcs_zmq_server_port_``."""
 
         return f"{cls.name}_{role}_"
+
+    @classmethod
+    def log_prefixes(cls) -> tuple[str, ...]:
+        """Filename prefixes of log files owned by this application."""
+
+        return (
+            f"{cls.name}_",
+            "pyqt_gui_subprocess_",
+            "zmq_worker_",
+            *cls.extra_log_prefixes,
+        )
+
+    @classmethod
+    def classify_extra_log_file(cls, log_path: Path) -> LogFileInfo | None:
+        """Classify application-specific log files beyond generic kernel/ZMQ roles."""
+
+        del log_path
+        return None
+
+    @classmethod
+    def require_agent_plugin_manifest_path(cls) -> Path:
+        """Return the declared plugin manifest path relative to the knowledge repo root."""
+
+        if cls.agent_plugin_manifest_path is None:
+            raise ValueError(
+                f"{cls.__name__} does not declare agent_plugin_manifest_path."
+            )
+        return cls.agent_plugin_manifest_path
+
+    @classmethod
+    def skill_receipt_filename(cls) -> str:
+        """Filename recording managed skill sync ownership for this application."""
+
+        return f".{cls.name}-skill.json"
+
+    @classmethod
+    def skill_schema_version(cls) -> str:
+        """Schema identifier stored inside managed skill sync receipts."""
+
+        return f"{cls.name}.agent-skill.v1"
+
+    @classmethod
+    def mcp_server_name(cls) -> str:
+        """MCP server key registered inside local agent client configurations."""
+
+        return cls.name
+
+    @classmethod
+    def mcp_client_registration_schema_version(cls) -> str:
+        """Schema identifier emitted in structured MCP client registration reports."""
+
+        return f"{cls.name}.mcp.client-registration.v1"
+
+    @classmethod
+    def config_backup_name(cls, filename: str) -> str:
+        """Backup filename created before replacing a local client configuration."""
+
+        return f"{filename}.{cls.name}.bak"
 
     @classmethod
     def qualified_name(cls, suffix: str) -> str:

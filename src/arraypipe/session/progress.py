@@ -79,7 +79,7 @@ class ExecutionProgress(SessionState):
             )
         )
         self._progress_thread = threading.Thread(
-            target=self._run_progress, name="openhcs-session-progress", daemon=True
+            target=self._run_progress, name="arraypipe-session-progress", daemon=True
         )
         self._progress_thread.start()
 

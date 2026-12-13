@@ -21,13 +21,13 @@ import arraypipe.io.pycodify_formatters
 _ScopeKeyT = TypeVar("_ScopeKeyT", bound=str | Path)
 
 
-class PlateManagerCodeNamespace(dict):
-    """Nominal execution namespace for PlateManager documents."""
+class DatasetManagerCodeNamespace(dict):
+    """Nominal execution namespace for DatasetManager documents."""
 
 
 @dataclass(frozen=True, slots=True)
-class PlateManagerDocumentAssignments:
-    """The public assignments of a PlateManager code document, one field each.
+class DatasetManagerDocumentAssignments:
+    """The public assignments of a DatasetManager code document, one field each.
 
     The field names are the assigned names; nothing else may be assigned.
     """
@@ -45,18 +45,18 @@ class PlateManagerDocumentAssignments:
     def from_namespace(cls, namespace: Mapping[str, object]) -> Self:
         for name in cls.names():
             if name not in namespace:
-                raise ValueError(f"PlateManager code document must define {name!r}.")
+                raise ValueError(f"DatasetManager code document must define {name!r}.")
         return cls(**{name: namespace[name] for name in cls.names()})
 
-    def to_namespace(self) -> PlateManagerCodeNamespace:
-        return PlateManagerCodeNamespace(
+    def to_namespace(self) -> DatasetManagerCodeNamespace:
+        return DatasetManagerCodeNamespace(
             {name: getattr(self, name) for name in self.names()}
         )
 
 
 @dataclass(frozen=True, slots=True)
-class PlateManagerOrchestratorCodePayload:
-    """Validated semantic contents of one PlateManager code document."""
+class DatasetManagerOrchestratorCodePayload:
+    """Validated semantic contents of one DatasetManager code document."""
 
     plate_paths: tuple[str, ...]
     global_pipeline_config: GlobalPipelineConfig
@@ -64,8 +64,8 @@ class PlateManagerOrchestratorCodePayload:
     pipeline_data: dict[str, list[FunctionStep]]
 
 
-class PlateManagerCodeDocumentAuthority:
-    """Normalize, render, and parse the canonical PlateManager document."""
+class DatasetManagerCodeDocumentAuthority:
+    """Normalize, render, and parse the canonical DatasetManager document."""
 
     HEADER = "# Edit this orchestrator configuration and save to apply changes"
 
@@ -89,9 +89,9 @@ class PlateManagerCodeDocumentAuthority:
         global_pipeline_config: GlobalPipelineConfig,
         per_plate_configs: Mapping[_ScopeKeyT, PipelineConfig],
         pipeline_data: Mapping[_ScopeKeyT, Sequence[FunctionStep]],
-    ) -> PlateManagerOrchestratorCodePayload:
+    ) -> DatasetManagerOrchestratorCodePayload:
         return cls._payload(
-            PlateManagerDocumentAssignments(
+            DatasetManagerDocumentAssignments(
                 plate_paths=list(plate_paths),
                 global_config=global_pipeline_config,
                 per_plate_configs=dict(per_plate_configs),
@@ -103,13 +103,13 @@ class PlateManagerCodeDocumentAuthority:
     def from_namespace(
         cls,
         namespace: Mapping[str, object],
-    ) -> PlateManagerOrchestratorCodePayload:
-        return cls._payload(PlateManagerDocumentAssignments.from_namespace(namespace))
+    ) -> DatasetManagerOrchestratorCodePayload:
+        return cls._payload(DatasetManagerDocumentAssignments.from_namespace(namespace))
 
     @classmethod
     def _payload(
-        cls, assignments: PlateManagerDocumentAssignments
-    ) -> PlateManagerOrchestratorCodePayload:
+        cls, assignments: DatasetManagerDocumentAssignments
+    ) -> DatasetManagerOrchestratorCodePayload:
         plate_paths_value = assignments.plate_paths
         global_config_value = assignments.global_config
         per_plate_configs_value = assignments.per_plate_configs
@@ -158,7 +158,7 @@ class PlateManagerCodeDocumentAuthority:
         if frozenset(pipeline_data) != plate_scope_ids:
             raise ValueError("pipeline_data keys must exactly match plate_paths.")
 
-        return PlateManagerOrchestratorCodePayload(
+        return DatasetManagerOrchestratorCodePayload(
             plate_paths=plate_paths,
             global_pipeline_config=global_config_value,
             per_plate_configs=per_plate_configs,
@@ -166,23 +166,23 @@ class PlateManagerCodeDocumentAuthority:
         )
 
     @classmethod
-    def from_source(cls, source: str) -> PlateManagerOrchestratorCodePayload:
-        namespace = PlateManagerCodeNamespace()
+    def from_source(cls, source: str) -> DatasetManagerOrchestratorCodePayload:
+        namespace = DatasetManagerCodeNamespace()
         exec(compile(source, "<arraypipe-dataset-document>", "exec"), namespace)
         return cls.from_namespace(namespace)
 
     @classmethod
     def to_namespace(
         cls,
-        payload: PlateManagerOrchestratorCodePayload,
-    ) -> PlateManagerCodeNamespace:
+        payload: DatasetManagerOrchestratorCodePayload,
+    ) -> DatasetManagerCodeNamespace:
         normalized = cls.from_values(
             plate_paths=payload.plate_paths,
             global_pipeline_config=payload.global_pipeline_config,
             per_plate_configs=payload.per_plate_configs,
             pipeline_data=payload.pipeline_data,
         )
-        return PlateManagerDocumentAssignments(
+        return DatasetManagerDocumentAssignments(
             plate_paths=list(normalized.plate_paths),
             global_config=normalized.global_pipeline_config,
             per_plate_configs=dict(normalized.per_plate_configs),
@@ -194,7 +194,7 @@ class PlateManagerCodeDocumentAuthority:
     @classmethod
     def render(
         cls,
-        payload: PlateManagerOrchestratorCodePayload,
+        payload: DatasetManagerOrchestratorCodePayload,
         *,
         clean_mode: bool = True,
     ) -> str:
@@ -208,7 +208,7 @@ class PlateManagerCodeDocumentAuthority:
             scope_id: DatasetScope.parse(scope_id).code_value()
             for scope_id in normalized.plate_paths
         }
-        document = PlateManagerDocumentAssignments(
+        document = DatasetManagerDocumentAssignments(
             plate_paths=[
                 code_value_by_scope[scope_id] for scope_id in normalized.plate_paths
             ],

@@ -21,8 +21,8 @@ from arraypipe.callable.function_step_document import (
 from arraypipe.config.config_document import ConfigDocumentCodec
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
 from arraypipe.session.code_document import (
-    PlateManagerCodeDocumentAuthority,
-    PlateManagerOrchestratorCodePayload,
+    DatasetManagerCodeDocumentAuthority,
+    DatasetManagerOrchestratorCodePayload,
 )
 from arraypipe.steps.function_step import FunctionStep
 
@@ -151,8 +151,8 @@ class FunctionPatternDocumentNormalizationStrategy(
         )
 
 
-class PlateManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
-    value_type = PlateManagerOrchestratorCodePayload
+class DatasetManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+    value_type = DatasetManagerOrchestratorCodePayload
 
     def normalize_source(
         self,
@@ -162,7 +162,7 @@ class PlateManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrateg
         clean_mode: bool,
     ) -> str:
         del declaration_type
-        return PlateManagerCodeDocumentAuthority.render(
-            PlateManagerCodeDocumentAuthority.from_source(source),
+        return DatasetManagerCodeDocumentAuthority.render(
+            DatasetManagerCodeDocumentAuthority.from_source(source),
             clean_mode=clean_mode,
         )

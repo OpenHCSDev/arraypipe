@@ -13,8 +13,8 @@ from typing import ClassVar
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.session.code_document import (
-    PlateManagerCodeDocumentAuthority,
-    PlateManagerOrchestratorCodePayload,
+    DatasetManagerCodeDocumentAuthority,
+    DatasetManagerOrchestratorCodePayload,
 )
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.session import Session
@@ -63,7 +63,7 @@ class DatasetDocumentScope(ABC, metaclass=AutoRegisterMeta):
 
     @abstractmethod
     def synchronize(
-        self, session: Session, payload: PlateManagerOrchestratorCodePayload
+        self, session: Session, payload: DatasetManagerOrchestratorCodePayload
     ) -> None:
         """Make the dataset list agree with the document within this scope."""
 
@@ -98,7 +98,7 @@ class DatasetDocument(SelectedScopeIdsCarrier):
     """Rendered dataset source plus the payload that produced it."""
 
     source: str
-    payload: PlateManagerOrchestratorCodePayload
+    payload: DatasetManagerOrchestratorCodePayload
     clean_mode: bool = True
 
 
@@ -127,7 +127,7 @@ def render_dataset_document(
     *,
     selection_mode: type[SelectionScope],
 ) -> DatasetDocument:
-    payload = PlateManagerCodeDocumentAuthority.from_values(
+    payload = DatasetManagerCodeDocumentAuthority.from_values(
         plate_paths=list(scope_ids),
         global_pipeline_config=live_global_config(session),
         per_plate_configs={
@@ -138,7 +138,7 @@ def render_dataset_document(
         },
     )
     return DatasetDocument(
-        source=PlateManagerCodeDocumentAuthority.render(payload),
+        source=DatasetManagerCodeDocumentAuthority.render(payload),
         payload=payload,
         selection_mode=selection_mode.name,
         selected_scope_ids=tuple(scope_ids),
@@ -147,7 +147,7 @@ def render_dataset_document(
 
 def apply_dataset_document(
     session: Session,
-    payload: PlateManagerOrchestratorCodePayload,
+    payload: DatasetManagerOrchestratorCodePayload,
     scope: DatasetDocumentScope,
 ) -> None:
     """Apply an edited document; change only what differs from the session."""

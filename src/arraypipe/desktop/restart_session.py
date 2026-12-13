@@ -19,7 +19,7 @@ from python_introspect import dataclass_from_mapping, to_jsonable
 
 from arraypipe.application import Application
 from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
-from arraypipe.session.code_document import PlateManagerCodeDocumentAuthority
+from arraypipe.session.code_document import DatasetManagerCodeDocumentAuthority
 from arraypipe.session.dataset_document import (
     AllDatasetDocumentScope,
     apply_dataset_document,
@@ -397,7 +397,7 @@ class ConsumedDesktopRestartSession(DesktopRestartSession):
             raise DesktopRestartError(
                 f"The saved restart session is incomplete: {self.directory}"
             )
-        payload = PlateManagerCodeDocumentAuthority.from_source(
+        payload = DatasetManagerCodeDocumentAuthority.from_source(
             self.session_document.read_text(encoding="utf-8")
         )
         purpose = self.purpose

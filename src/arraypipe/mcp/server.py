@@ -138,9 +138,7 @@ def _package_python_source_paths(package) -> tuple[Path, ...]:
 
 _ACTIVE_KNOWLEDGE_LAYOUT = _active_app().knowledge_layout
 MCP_SERVER_PACKAGED_RESOURCE_PATHS: tuple[Path, ...] = (
-    ()
-    if _ACTIVE_KNOWLEDGE_LAYOUT is None
-    else _ACTIVE_KNOWLEDGE_LAYOUT.source_paths()
+    _ACTIVE_KNOWLEDGE_LAYOUT.source_paths()
 )
 MCP_SERVER_SOURCE_PATHS = _deduplicate_source_paths(
     (

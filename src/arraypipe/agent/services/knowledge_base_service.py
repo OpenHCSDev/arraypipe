@@ -73,8 +73,10 @@ class KnowledgeBaseService:
         repo_root: Path | None = None,
         document_specs: tuple[KnowledgeBaseDocumentSpec, ...] | None = None,
     ) -> None:
+        default_root = Application.active().import_authority().current().import_root
         self._repo_root = (
-            repo_root or Application.active().knowledge_layout.repo_root()
+            repo_root
+            or Application.active().knowledge_layout.resolve_repo_root(default_root)
         ).resolve()
         document_specs = document_specs or default_document_specs()
         self._document_specs = document_specs
@@ -87,7 +89,8 @@ class KnowledgeBaseService:
 
     @classmethod
     def default_source_paths(cls) -> tuple[Path, ...]:
-        repo_root = Application.active().knowledge_layout.repo_root()
+        default_root = Application.active().import_authority().current().import_root
+        repo_root = Application.active().knowledge_layout.resolve_repo_root(default_root)
         return tuple(
             path
             for path in (

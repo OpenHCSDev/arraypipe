@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from formbridge.managers.workflows import ManagerCodeExecutionWorkflow
 
-from arraypipe.session.code_document import PlateManagerCodeDocumentAuthority
+from arraypipe.session.code_document import DatasetManagerCodeDocumentAuthority
 from arraypipe.session.dataset_document import (
     AllDatasetDocumentScope,
     DatasetDocumentScope,
@@ -30,11 +30,11 @@ class DatasetManagerCodeWorkflow(ManagerCodeExecutionWorkflow):
     def apply_namespace(self, namespace) -> bool:
         apply_dataset_document(
             self.session,
-            PlateManagerCodeDocumentAuthority.from_namespace(namespace),
+            DatasetManagerCodeDocumentAuthority.from_namespace(namespace),
             self.scope,
         )
         return True
 
     def validate_namespace(self, namespace) -> bool:
-        PlateManagerCodeDocumentAuthority.from_namespace(namespace)
+        DatasetManagerCodeDocumentAuthority.from_namespace(namespace)
         return True

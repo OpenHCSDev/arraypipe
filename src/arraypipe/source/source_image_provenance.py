@@ -335,6 +335,44 @@ class SourceImageProvenancePlanes(MappingJsonable):
             for runtime_plane in plane.runtime_planes_tuple()
         )
 
+    @staticmethod
+    def _identities_from_components(
+        *,
+        paths: SourceImageProvenancePlanePathValues = (),
+        component_metadata: SourceImageProvenancePlaneMetadataValues = (),
+    ) -> tuple[SourceImageIdentity, ...]:
+        count = max(len(paths), len(component_metadata), 0)
+        return tuple(
+            SourceImageIdentity(
+                path=_tuple_value(paths, index),
+                component_metadata=_tuple_value(component_metadata, index),
+            )
+            for index in range(count)
+        )
+
+    @staticmethod
+    def _is_complete_disjoint_component_domain(
+        fixed_components: SourceComponentMetadata,
+        aggregate_components: Mapping[str, Sequence[SourceMetadataScalar]],
+        component_names: frozenset[str],
+    ) -> bool:
+        if len(aggregate_components) != 1:
+            return False
+        fixed_keys = set(fixed_components)
+        aggregate_keys = set(aggregate_components)
+        return not (fixed_keys & aggregate_keys) and (
+            fixed_keys | aggregate_keys == component_names
+        )
+
+    @staticmethod
+    def _has_unique_coordinate_values(
+        values: tuple[SourceMetadataScalar, ...],
+        plane_count: int,
+    ) -> bool:
+        if len(values) != plane_count or len(set(values)) != plane_count:
+            return False
+        return len(set(map(str, values))) == plane_count
+
     @classmethod
     def from_components(
         cls,
@@ -342,16 +380,13 @@ class SourceImageProvenancePlanes(MappingJsonable):
         paths: SourceImageProvenancePlanePathValues = (),
         component_metadata: SourceImageProvenancePlaneMetadataValues = (),
     ) -> SourceImageProvenancePlanes:
-        count = max(len(paths), len(component_metadata), 0)
         return cls(
             tuple(
-                RuntimeSourceImageProvenancePlane(
-                    SourceImageIdentity(
-                        path=_tuple_value(paths, index),
-                        component_metadata=_tuple_value(component_metadata, index),
-                    )
+                RuntimeSourceImageProvenancePlane(identity)
+                for identity in cls._identities_from_components(
+                    paths=paths,
+                    component_metadata=component_metadata,
                 )
-                for index in range(count)
             )
         )
 
@@ -370,10 +405,8 @@ class SourceImageProvenancePlanes(MappingJsonable):
         coordinate domain. The caller must supply its original declaration.
         """
         component_names = frozenset(AxisFamily.active().names())
-        if (
-            len(aggregate_components) != 1
-            or set(fixed_components) & set(aggregate_components)
-            or set(fixed_components) | set(aggregate_components) != component_names
+        if not cls._is_complete_disjoint_component_domain(
+            fixed_components, aggregate_components, component_names
         ):
             raise ValueError(
                 "Image plane domain requires complete disjoint components."
@@ -399,11 +432,7 @@ class SourceImageProvenancePlanes(MappingJsonable):
             for value in coordinates
         ):
             raise ValueError("Image plane coordinates must be finite nonempty scalars.")
-        if (
-            len(values) != plane_count
-            or len(set(values)) != plane_count
-            or len(set(map(str, values))) != plane_count
-        ):
+        if not cls._has_unique_coordinate_values(values, plane_count):
             raise ValueError(
                 "Image plane domain cardinality or unique ordering conflicts."
             )
@@ -422,16 +451,13 @@ class SourceImageProvenancePlanes(MappingJsonable):
         component_metadata: SourceImageProvenancePlaneMetadataValues = (),
     ) -> SourceImageProvenancePlanes:
         """Build non-projectable pixel contributors from scalar identities."""
-        count = max(len(paths), len(component_metadata), 0)
         return cls(
             tuple(
-                SourceImageProvenanceContributor(
-                    SourceImageIdentity(
-                        path=_tuple_value(paths, index),
-                        component_metadata=_tuple_value(component_metadata, index),
-                    )
+                SourceImageProvenanceContributor(identity)
+                for identity in cls._identities_from_components(
+                    paths=paths,
+                    component_metadata=component_metadata,
                 )
-                for index in range(count)
             )
         )
 

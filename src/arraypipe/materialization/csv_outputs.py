@@ -10,6 +10,7 @@ from dataclasses import (
     fields as dataclass_fields,
     replace,
 )
+from numbers import Real
 from types import MappingProxyType
 
 import numpy as np
@@ -71,14 +72,39 @@ class ColumnarCsvOutput(Output):
             else ((), 0)
         )
 
+    @staticmethod
+    def _contains_mutable_partition_cell(values: np.ndarray) -> bool:
+        if not values.dtype.hasobject:
+            return False
+        return any(
+            not (
+                value is None
+                or isinstance(value, (Real, str, bytes, bool, np.bool_))
+                or is_structural_missing_measurement_cell(value)
+            )
+            for value in values
+        )
+
+    @staticmethod
+    def _requires_exact_dtype_snapshot(dtype: np.dtype) -> bool:
+        is_roundtrip_scalar = (
+            np.issubdtype(dtype, np.bool_)
+            or np.issubdtype(dtype, np.number)
+            or np.issubdtype(dtype, np.str_)
+            or dtype == np.dtype(object)
+        )
+        if not is_roundtrip_scalar:
+            return True
+        if np.issubdtype(dtype, np.floating) and dtype.itemsize > 8:
+            return True
+        return bool(np.issubdtype(dtype, np.complexfloating) and dtype.itemsize > 16)
+
     def realized_for_composition(
         self,
         *,
         partition_fields: tuple[str, ...],
     ) -> RenderedColumnarCsvOutput:
         """Retain formatting, identity and physical scalar laws for composition."""
-        from numbers import Real
-
         if not partition_fields or any(
             name not in self.content.columns for name in partition_fields
         ):
@@ -105,16 +131,8 @@ class ColumnarCsvOutput(Output):
             if not bool(np.all(mask)):
                 presence[name] = np.packbits(mask).tobytes()
             if (
-                values.dtype.hasobject
-                and name in partition_fields
-                and any(
-                    not (
-                        value is None
-                        or isinstance(value, (Real, str, bytes, bool, np.bool_))
-                        or is_structural_missing_measurement_cell(value)
-                    )
-                    for value in values
-                )
+                name in partition_fields
+                and self._contains_mutable_partition_cell(values)
             ):
                 raise TypeError(
                     "CSV partition realization requires immutable scalar cells; "
@@ -125,18 +143,7 @@ class ColumnarCsvOutput(Output):
                 # These scalar grammars round-trip at their original precision.
                 # Extended and exotic scalar grammars retain their original
                 # carrier instead of guessing an inverse from display text.
-                if not (
-                    np.issubdtype(values.dtype, np.bool_)
-                    or np.issubdtype(values.dtype, np.number)
-                    or np.issubdtype(values.dtype, np.str_)
-                    or values.dtype == np.dtype(object)
-                ) or (
-                    np.issubdtype(values.dtype, np.floating)
-                    and values.dtype.itemsize > 8
-                ) or (
-                    np.issubdtype(values.dtype, np.complexfloating)
-                    and values.dtype.itemsize > 16
-                ):
+                if self._requires_exact_dtype_snapshot(values.dtype):
                     snapshot = (
                         copy.deepcopy(values)
                         if values.dtype.hasobject

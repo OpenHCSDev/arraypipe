@@ -19,6 +19,7 @@ from arraypipe.util.jsonable import MappingJsonable
 
 
 from metaclass_registry import AutoRegisterMeta, RegistryFamily
+import numpy as np
 
 from zmqruntime.viewer_protocol import (
     ViewerSourceSpatialDomainPayload,
@@ -692,8 +693,6 @@ def dense_array_in_source_spatial_domain(
     value_name: str = "Dense array",
 ) -> Any:
     """Place a dense XY array payload into its declared source XY domain."""
-    import numpy as np
-
     label_array = np.asarray(value)
     origin = spatial_origin_yx
     source_shape = source_spatial_shape_yx

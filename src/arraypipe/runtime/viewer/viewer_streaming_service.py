@@ -275,7 +275,7 @@ class StreamingService:
         )
         producer = request.producer or ViewerStreamProducer.from_identity(
             ManualImageStreamProjectionIdentity(
-                plate_path=str(self.source.dataset_root),
+                dataset_root=str(self.source.dataset_root),
                 filenames=request.filenames,
             ).producer_identity()
         )

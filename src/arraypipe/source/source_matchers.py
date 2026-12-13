@@ -60,6 +60,13 @@ class SourceExtension(SourceFilterSubject):
     def text_of(file_path: str) -> str:
         return os.path.splitext(file_path)[1].lower()
 
+    @staticmethod
+    def _is_extension_shorthand(normalized_operator: str) -> bool:
+        return normalized_operator.startswith("is") and normalized_operator not in {
+            "isimage",
+            "istif",
+        }
+
     @classmethod
     def shorthand_clause(
         cls,
@@ -67,11 +74,7 @@ class SourceExtension(SourceFilterSubject):
         *,
         negated: bool,
     ) -> SourceFilterClause | None:
-        if (
-            not negated
-            and normalized_operator.startswith("is")
-            and normalized_operator not in {"isimage", "istif"}
-        ):
+        if not negated and cls._is_extension_shorthand(normalized_operator):
             return SourceFilterClause(
                 subject=cls,
                 match_type=TextEquals,

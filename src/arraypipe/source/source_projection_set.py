@@ -395,12 +395,15 @@ class SourceProjectionMetadataSerializer:
                 continue
             label = projection.component_labels.get(component.name)
             previous = values.get(key)
-            if previous is not None and label is not None and previous != label:
+            if label is None:
+                values.setdefault(key, None)
+                continue
+            if previous is not None and previous != label:
                 raise ValueError(
                     f"Conflicting label for {component.name}={key!r}: "
                     f"{previous!r} vs {label!r}."
                 )
-            values[key] = label if label is not None else previous
+            values[key] = label
         return values
 
     def _available_backends(

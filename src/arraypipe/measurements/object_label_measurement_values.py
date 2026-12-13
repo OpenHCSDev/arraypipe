@@ -30,15 +30,23 @@ class ObjectLabelMeasurementValues:
         object.__setattr__(self, "object_ids", object_ids)
         object.__setattr__(self, "values", values)
 
+    @staticmethod
+    def _normalize_label_inputs(
+        object_ids: Iterable[int],
+        values: Any,
+    ) -> tuple[tuple[int, ...], np.ndarray]:
+        normalized_ids = ObjectLabelDomain._normalize_ids(
+            tuple(object_ids), "ObjectLabelMeasurementValues.object_ids"
+        )
+        source_values = np.asarray(values, dtype=np.float64).reshape(-1)
+        return normalized_ids, source_values
+
     @classmethod
     def from_label_indexed_values(
         cls, object_ids: Iterable[int], values: Any
     ) -> ObjectLabelMeasurementValues:
         """Bind dense label-indexed values where index ``label_id - 1``."""
-        normalized_ids = ObjectLabelDomain._normalize_ids(
-            tuple(object_ids), "ObjectLabelMeasurementValues.object_ids"
-        )
-        source_values = np.asarray(values, dtype=np.float64).reshape(-1)
+        normalized_ids, source_values = cls._normalize_label_inputs(object_ids, values)
         bound_values = np.array(
             [
                 (
@@ -57,10 +65,7 @@ class ObjectLabelMeasurementValues:
         cls, object_ids: Iterable[int], values: Any
     ) -> ObjectLabelMeasurementValues:
         """Bind values that are already ordered like ``object_ids``."""
-        normalized_ids = ObjectLabelDomain._normalize_ids(
-            tuple(object_ids), "ObjectLabelMeasurementValues.object_ids"
-        )
-        source_values = np.asarray(values, dtype=np.float64).reshape(-1)
+        normalized_ids, source_values = cls._normalize_label_inputs(object_ids, values)
         bound_values = np.full(len(normalized_ids), np.nan, dtype=np.float64)
         copied = min(source_values.size, bound_values.size)
         if copied:

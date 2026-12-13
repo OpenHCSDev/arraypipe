@@ -3,20 +3,11 @@ from __future__ import annotations
 import argparse
 
 from arraypipe.agent.dto.viewer_measurement_dto import ViewerWindowIntensityWindowRequest
-from arraypipe.agent.dto.viewer_window_requests import ViewerWindowPayloadRequest
-from python_introspect import JsonValue
-
 from arraypipe.agent.capability_declarations import agent_capabilities
-from arraypipe.agent.dto.execution import ExecutionConnectionSpec
+from arraypipe.agent.dto.viewer_window_requests import ViewerWindowPayloadRequest
 from arraypipe.agent.dto.viewer_sample_roi_dto import ViewerWindowRoiSummaryRequest
-from arraypipe.mcp.dev_client_call_models import McpDevToolCall
-from arraypipe.mcp.dev_client_cli_models import (
-    ViewerConnectionArguments,
-    add_viewer_connection_options,
-    add_viewer_port_argument,
-)
+from arraypipe.mcp.dev_client_cli_models import ViewerConnectionArguments
 from arraypipe.mcp.dev_client_cli_options import (
-    McpToolArguments,
     required_viewer_route_key_argument,
     viewer_route_key_argument,
 )
@@ -27,17 +18,13 @@ from arraypipe.mcp.dev_client_cli_parsers import (
     parse_navigation_axis_indices,
     request_field_int_default,
 )
-from arraypipe.mcp.dev_client_commanding import (
-    CapabilityBackedCommandSpec,
-    SingleToolCommandSpec,
-)
+from arraypipe.mcp.dev_client_commanding import ViewerRequestCommandSpec
 
 
-class ViewerPayloadsCommandSpec(CapabilityBackedCommandSpec):
+class ViewerPayloadsCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.get_viewer_window_payloads
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         add_request_field_option(
             parser,
             ViewerWindowPayloadRequest,
@@ -88,24 +75,15 @@ class ViewerPayloadsCommandSpec(CapabilityBackedCommandSpec):
             "max_shape_payloads",
             "--max-shape-payloads",
         )
-        parser.add_argument("--host", default=ExecutionConnectionSpec().host)
-        parser.add_argument("--transport-mode")
-        parser.add_argument(
-            "--control-timeout-ms",
-            "--timeout-ms",
-            dest="timeout_ms",
-            type=int,
-            help="Viewer control timeout in milliseconds.",
-        )
 
-    def calls_from_args(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
-        connection_args = ViewerConnectionArguments.from_args(args)
-        request = ViewerWindowPayloadRequest.from_fields(
-            connection=connection_args.execution_connection,
-            timeout_ms=connection_args.window_control_timeout_ms,
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowPayloadRequest:
+        return ViewerWindowPayloadRequest.from_fields(
+            connection=connection.execution_connection,
+            timeout_ms=connection.window_control_timeout_ms,
             route_key=args.route_key,
             axis_indices=axis_indices_wire_argument(args),
             include_array_values=args.include_array_values,
@@ -113,19 +91,13 @@ class ViewerPayloadsCommandSpec(CapabilityBackedCommandSpec):
             include_shape_payloads=args.include_shape_payloads,
             max_shape_payloads=args.max_shape_payloads,
         )
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                request.as_tool_arguments(),
-            ),
-        )
 
 
-class ViewerRoisCommandSpec(SingleToolCommandSpec):
+class ViewerRoisCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.summarize_viewer_window_rois
+    allow_positional_value_after_port_option = True
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "route_key",
             nargs="?",
@@ -160,22 +132,18 @@ class ViewerRoisCommandSpec(SingleToolCommandSpec):
             "max_examples",
             "--max-examples",
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowRoiSummaryRequest:
         route_key = viewer_route_key_argument(
             args,
             args.route_key,
             args.route_key_option,
         )
-        connection = ViewerConnectionArguments.from_args(
-            args,
-            allow_positional_value_after_port_option=True,
-        )
-        request = ViewerWindowRoiSummaryRequest.from_fields(
+        return ViewerWindowRoiSummaryRequest.from_fields(
             connection=connection.execution_connection,
             timeout_ms=connection.window_control_timeout_ms,
             route_key=route_key,
@@ -183,14 +151,13 @@ class ViewerRoisCommandSpec(SingleToolCommandSpec):
             max_rois=args.max_rois,
             max_examples=args.max_examples,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())
 
 
-class ViewerIntensityWindowCommandSpec(SingleToolCommandSpec):
+class ViewerIntensityWindowCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.apply_viewer_intensity_window
+    allow_positional_value_after_port_option = True
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("route_key", nargs="?")
         parser.add_argument(
             "--route-key",
@@ -218,17 +185,13 @@ class ViewerIntensityWindowCommandSpec(SingleToolCommandSpec):
             "high_percentile",
             "--high-percentile",
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        connection = ViewerConnectionArguments.from_args(
-            args,
-            allow_positional_value_after_port_option=True,
-        )
-        request = ViewerWindowIntensityWindowRequest.from_fields(
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowIntensityWindowRequest:
+        return ViewerWindowIntensityWindowRequest.from_fields(
             connection=connection.execution_connection,
             timeout_ms=connection.window_control_timeout_ms,
             route_key=required_viewer_route_key_argument(
@@ -240,4 +203,3 @@ class ViewerIntensityWindowCommandSpec(SingleToolCommandSpec):
             low_percentile=args.low_percentile,
             high_percentile=args.high_percentile,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())

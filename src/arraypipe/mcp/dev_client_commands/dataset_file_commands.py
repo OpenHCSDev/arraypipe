@@ -4,15 +4,13 @@ import argparse
 from collections.abc import Sequence
 
 from arraypipe.agent.capability_declarations import agent_capabilities
-from arraypipe.mcp.dev_client_cli_options import McpToolArguments
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_component_filter_option,
     add_request_field_option,
     component_filter_argument,
     request_field_parameter,
 )
-from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
-from python_introspect import JsonValue
+from arraypipe.mcp.dev_client_commanding import RequestCommandSpec
 
 from arraypipe.agent.dto.dataset_inspection import (
     DatasetFileQueryRequest,
@@ -35,7 +33,7 @@ def dataset_file_stream_kind_default(
     return request_field_parameter(request_type, "kind").default
 
 
-class QueryDatasetFilesCommandSpec(SingleToolCommandSpec):
+class QueryDatasetFilesCommandSpec(RequestCommandSpec):
     capability = agent_capabilities.query_dataset_files
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
@@ -104,11 +102,11 @@ class QueryDatasetFilesCommandSpec(SingleToolCommandSpec):
             "--max-preview-bytes",
         )
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = DatasetFileQueryRequest.from_fields(
+    ) -> DatasetFileQueryRequest:
+        return DatasetFileQueryRequest.from_fields(
             dataset_path=args.dataset_path,
             source_format=args.source_format,
             pattern_format=args.pattern_format,
@@ -121,7 +119,6 @@ class QueryDatasetFilesCommandSpec(SingleToolCommandSpec):
             max_preview_lines=args.max_preview_lines,
             max_preview_bytes=args.max_preview_bytes,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())
 
 
 class DatasetFileStreamCommandOptions:
@@ -243,7 +240,7 @@ class DatasetFileStreamCommandOptions:
         parser.add_argument("--fresh-viewer", action="store_true")
 
 
-class StreamDatasetFilesCommandSpec(SingleToolCommandSpec):
+class StreamDatasetFilesCommandSpec(RequestCommandSpec):
     capability = agent_capabilities.stream_dataset_files_to_viewer
     default_timeout_seconds = 60.0
 
@@ -255,11 +252,11 @@ class StreamDatasetFilesCommandSpec(SingleToolCommandSpec):
             include_viewer_connection_aliases=True,
         )
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = DatasetFileStreamRequest.from_fields(
+    ) -> DatasetFileStreamRequest:
+        return DatasetFileStreamRequest.from_fields(
             dataset_path=args.dataset_path,
             file_paths=list(args.file_paths),
             source_format=args.source_format,
@@ -282,4 +279,3 @@ class StreamDatasetFilesCommandSpec(SingleToolCommandSpec):
             persistent=args.persistent,
             fresh_viewer=args.fresh_viewer,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())

@@ -82,24 +82,43 @@ class ObjectStateFieldHelpService:
             )
         return self.describe(query.concrete_request(scope_id), connection)
 
-    def describe(
+    def _list_scopes_for_field(
         self,
-        request: UiObjectStateFieldHelpRequest,
+        field_path: str,
         connection: UiBridgeConnectionSpec,
-    ) -> UiObjectStateFieldHelpResult:
-        catalog = self.ui_bridge_service.invoke(
+        *,
+        include_field_values: bool = False,
+        include_field_descriptions: bool,
+        field_limit: int,
+        field_offset: int = 0,
+    ):
+        return self.ui_bridge_service.invoke(
             UiBridgeListObjectStateScopesOperation,
             UiObjectStateScopeListRequest.from_visibility_options(
                 UiObjectStateScopeVisibility(include_system_scopes=True),
                 UiObjectStateFieldListOptions(
                     include_fields=True,
-                    include_field_values=True,
-                    include_field_descriptions=True,
-                    field_limit=1,
-                    field_paths=(request.field_path,),
+                    include_field_values=include_field_values,
+                    include_field_descriptions=include_field_descriptions,
+                    field_limit=field_limit,
+                    field_offset=field_offset,
+                    field_paths=(field_path,),
                 ),
             ),
             connection,
+        )
+
+    def describe(
+        self,
+        request: UiObjectStateFieldHelpRequest,
+        connection: UiBridgeConnectionSpec,
+    ) -> UiObjectStateFieldHelpResult:
+        catalog = self._list_scopes_for_field(
+            request.field_path,
+            connection,
+            include_field_values=True,
+            include_field_descriptions=True,
+            field_limit=1,
         )
         if catalog.errors:
             return UiObjectStateFieldHelpResult(
@@ -202,19 +221,12 @@ class ObjectStateFieldHelpService:
         query: UiObjectStateFieldHelpQuery,
         connection: UiBridgeConnectionSpec,
     ) -> tuple[str | None, UiObjectStateFieldHelpResult | None]:
-        catalog = self.ui_bridge_service.invoke(
-            UiBridgeListObjectStateScopesOperation,
-            UiObjectStateScopeListRequest.from_visibility_options(
-                UiObjectStateScopeVisibility(include_system_scopes=True),
-                UiObjectStateFieldListOptions(
-                    include_fields=True,
-                    include_field_descriptions=False,
-                    field_limit=self.inference_policy.field_query_scan_limit,
-                    field_offset=0,
-                    field_paths=(query.field_path,),
-                ),
-            ),
+        catalog = self._list_scopes_for_field(
+            query.field_path,
             connection,
+            include_field_descriptions=False,
+            field_limit=self.inference_policy.field_query_scan_limit,
+            field_offset=0,
         )
         if catalog.errors:
             return None, self._query_error_result(

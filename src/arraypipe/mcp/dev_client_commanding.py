@@ -27,10 +27,16 @@ from arraypipe.mcp.dev_client_call_models import (
     McpDevToolCall,
 )
 from arraypipe.mcp.dev_client_cli_models import (
+    ViewerConnectionArguments,
     add_ui_connection_options,
+    add_viewer_connection_options,
+    add_viewer_port_argument,
     mcp_dev_command_key,
 )
-from arraypipe.mcp.dev_client_cli_options import ui_request_tool_arguments
+from arraypipe.mcp.dev_client_cli_options import (
+    McpToolArguments,
+    ui_request_tool_arguments,
+)
 from arraypipe.mcp.dev_client_cli_projection import McpDevCliProjection
 from arraypipe.mcp.dev_client_commands import ensure_dev_client_commands_registered
 from arraypipe.mcp.dev_client_models import (
@@ -437,7 +443,26 @@ class SingleToolCommandSpec(CapabilityBackedCommandSpec):
         )
 
 
-class UiRequestCommandSpec(SingleToolCommandSpec):
+class RequestCommandSpec(SingleToolCommandSpec):
+    """Single-tool command projecting CLI args onto a typed AgentCliRequest."""
+
+    @abstractmethod
+    def build_request(self, args: argparse.Namespace) -> AgentCliRequest:
+        """Build the typed request DTO for this command."""
+
+    def tool_arguments_for_request(
+        self,
+        args: argparse.Namespace,
+        request: AgentCliRequest,
+    ) -> dict[str, JsonValue]:
+        del args
+        return McpToolArguments.from_payload(request.as_tool_arguments())
+
+    def tool_arguments(self, args: argparse.Namespace) -> dict[str, JsonValue]:
+        return self.tool_arguments_for_request(args, self.build_request(args))
+
+
+class UiRequestCommandSpec(RequestCommandSpec):
     """Single-tool command projecting CLI args onto a request + UI connection envelope."""
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
@@ -447,16 +472,47 @@ class UiRequestCommandSpec(SingleToolCommandSpec):
     def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         """Add command-specific CLI arguments before UI connection options."""
 
-    @abstractmethod
-    def build_request(self, args: argparse.Namespace) -> AgentCliRequest:
-        """Build the typed request DTO for this command."""
-
-    def tool_arguments(self, args: argparse.Namespace) -> dict[str, JsonValue]:
+    def tool_arguments_for_request(
+        self,
+        args: argparse.Namespace,
+        request: AgentCliRequest,
+    ) -> dict[str, JsonValue]:
         return ui_request_tool_arguments(
             args,
-            self.build_request(args),
+            request,
             timeout_ms=args.timeout_ms,
         )
+
+
+class ViewerRequestCommandSpec(RequestCommandSpec):
+    """Single-tool command projecting CLI args onto a viewer connection + request DTO."""
+
+    allow_positional_value_after_port_option: ClassVar[bool] = False
+
+    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+        add_viewer_port_argument(parser)
+        self.configure_viewer_parser(parser)
+        add_viewer_connection_options(parser)
+
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
+        """Add command-specific CLI arguments between viewer port and connection options."""
+
+    @abstractmethod
+    def build_viewer_request(
+        self,
+        args: argparse.Namespace,
+        connection: ViewerConnectionArguments,
+    ) -> AgentCliRequest:
+        """Build the typed viewer request DTO from parsed args and viewer connection."""
+
+    def build_request(self, args: argparse.Namespace) -> AgentCliRequest:
+        connection = ViewerConnectionArguments.from_args(
+            args,
+            allow_positional_value_after_port_option=(
+                self.allow_positional_value_after_port_option
+            ),
+        )
+        return self.build_viewer_request(args, connection)
 
 
 class UiBridgeCommandSpec(McpDevCommandSpec):

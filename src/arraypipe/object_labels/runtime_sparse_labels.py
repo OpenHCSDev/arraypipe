@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -204,6 +203,15 @@ class SparseIJVLabelRows(RuntimeSliceCountRuntimeSliceProjectableValue, Columnar
         rows = array[array[:, self.slice_column] == int(slice_index)]
         return type(self)(rows[:, (self.y_column, self.x_column, self.label_column)])
 
+    @staticmethod
+    def _validated_spatial_shape_yx(
+        source_spatial_shape_yx: tuple[int, int],
+    ) -> tuple[int, int]:
+        return SpatialShapeYX.from_sequence(
+            source_spatial_shape_yx,
+            field_name="source_spatial_shape_yx",
+        ).as_tuple()
+
     def to_dense(
         self,
         *,
@@ -217,9 +225,7 @@ class SparseIJVLabelRows(RuntimeSliceCountRuntimeSliceProjectableValue, Columnar
         height, width = (
             self.inferred_spatial_shape_yx()
             if source_spatial_shape_yx is None
-            else SpatialShapeYX.from_sequence(
-                source_spatial_shape_yx, field_name="source_spatial_shape_yx"
-            ).as_tuple()
+            else self._validated_spatial_shape_yx(source_spatial_shape_yx)
         )
         if not self.has_slice_index:
             dense = np.zeros((height, width), dtype=dtype)
@@ -254,9 +260,7 @@ class SparseIJVLabelRows(RuntimeSliceCountRuntimeSliceProjectableValue, Columnar
         height, width = (
             self.inferred_spatial_shape_yx()
             if source_spatial_shape_yx is None
-            else SpatialShapeYX.from_sequence(
-                source_spatial_shape_yx, field_name="source_spatial_shape_yx"
-            ).as_tuple()
+            else self._validated_spatial_shape_yx(source_spatial_shape_yx)
         )
         if not rows.size:
             return (np.zeros((height, width), dtype=np.int32),)

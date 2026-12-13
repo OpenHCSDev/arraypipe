@@ -5,7 +5,6 @@ import argparse
 from arraypipe.agent.dto.viewer_window_requests import ViewerWindowViewportRequest
 
 from formbridge.services.window_snapshot import WindowSnapshotCaptureScope
-from python_introspect import JsonValue
 
 from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.agent.dto.viewer import (
@@ -13,29 +12,21 @@ from arraypipe.agent.dto.viewer import (
     ViewerWindowSnapshotRequest,
 )
 from arraypipe.agent.dto.viewer_sample_roi_dto import ViewerWindowImageSampleRequest
-from arraypipe.mcp.dev_client_cli_models import (
-    ViewerConnectionArguments,
-    add_viewer_connection_options,
-    add_viewer_port_argument,
-)
-from arraypipe.mcp.dev_client_cli_options import (
-    McpToolArguments,
-    viewer_route_key_argument,
-)
+from arraypipe.mcp.dev_client_cli_models import ViewerConnectionArguments
+from arraypipe.mcp.dev_client_cli_options import viewer_route_key_argument
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_request_field_option,
     axis_indices_tool_argument,
     request_field_bool_default,
     request_field_string_default,
 )
-from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
+from arraypipe.mcp.dev_client_commanding import ViewerRequestCommandSpec
 
 
-class SnapshotViewerCommandSpec(SingleToolCommandSpec):
+class SnapshotViewerCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.viewer_snapshot_window
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         add_request_field_option(
             parser,
             ViewerWindowSnapshotRequest,
@@ -50,26 +41,25 @@ class SnapshotViewerCommandSpec(SingleToolCommandSpec):
                 "capture_scope",
             ),
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        connection_args = ViewerConnectionArguments.from_args(args)
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowSnapshotRequest:
         return ViewerWindowSnapshotRequest.from_fields(
-            connection=connection_args.execution_connection,
-            timeout_ms=connection_args.window_control_timeout_ms,
+            connection=connection.execution_connection,
+            timeout_ms=connection.window_control_timeout_ms,
             output_dir_path=args.output_dir_path,
             capture_scope=args.capture_scope,
-        ).as_tool_arguments()
+        )
 
 
-class SampleViewerImageCommandSpec(SingleToolCommandSpec):
+class SampleViewerImageCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.sample_viewer_window_image
+    allow_positional_value_after_port_option = True
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("route_key", nargs="?")
         parser.add_argument(
             "--route-key",
@@ -127,17 +117,13 @@ class SampleViewerImageCommandSpec(SingleToolCommandSpec):
             "--max-records",
             "--limit",
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        connection = ViewerConnectionArguments.from_args(
-            args,
-            allow_positional_value_after_port_option=True,
-        )
-        request = ViewerWindowImageSampleRequest.from_fields(
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowImageSampleRequest:
+        return ViewerWindowImageSampleRequest.from_fields(
             connection=connection.execution_connection,
             timeout_ms=connection.window_control_timeout_ms,
             route_key=viewer_route_key_argument(
@@ -154,14 +140,13 @@ class SampleViewerImageCommandSpec(SingleToolCommandSpec):
             max_array_elements=args.max_array_elements,
             max_records=args.max_records,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())
 
 
-class SetViewerViewportCommandSpec(SingleToolCommandSpec):
+class SetViewerViewportCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.set_viewer_viewport
+    allow_positional_value_after_port_option = True
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--center",
             action="append",
@@ -177,16 +162,12 @@ class SetViewerViewportCommandSpec(SingleToolCommandSpec):
             type=float,
             help="Positive canvas-per-world zoom; omit to preserve the current zoom.",
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        connection = ViewerConnectionArguments.from_args(
-            args,
-            allow_positional_value_after_port_option=True,
-        )
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowViewportRequest:
         center = tuple(float(value) for value in args.center)
         if len(center) == 2:
             center = (0.0, center[0], center[1])
@@ -196,9 +177,8 @@ class SetViewerViewportCommandSpec(SingleToolCommandSpec):
             center=center,
             zoom=args.zoom if args.zoom is not None else 1.0,
         )
-        request = ViewerWindowViewportRequest.from_fields(
+        return ViewerWindowViewportRequest.from_fields(
             connection=connection.execution_connection,
             timeout_ms=connection.window_control_timeout_ms,
             presentation=presentation,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())

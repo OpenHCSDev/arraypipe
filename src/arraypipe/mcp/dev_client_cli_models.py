@@ -193,7 +193,13 @@ class UiToolArguments(McpToolArgumentRecord):
 def add_viewer_connection_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--transport-mode")
-    parser.add_argument("--timeout-ms", type=int)
+    parser.add_argument(
+        "--control-timeout-ms",
+        "--timeout-ms",
+        dest="timeout_ms",
+        type=int,
+        help="Viewer control timeout in milliseconds.",
+    )
 
 
 def add_viewer_port_argument(parser: argparse.ArgumentParser) -> None:

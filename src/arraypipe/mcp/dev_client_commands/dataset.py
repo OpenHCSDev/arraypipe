@@ -5,20 +5,18 @@ from __future__ import annotations
 import argparse
 
 from arraypipe.agent.capability_declarations import agent_capabilities
-from python_introspect import JsonValue
 from arraypipe.agent.dto.dataset_inspection import (
     DatasetImageSampleRequest,
     DatasetPathInspectionRequest,
 )
-from arraypipe.mcp.dev_client_cli_options import McpToolArguments
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_request_field_option,
     request_field_bool_default,
 )
-from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
+from arraypipe.mcp.dev_client_commanding import RequestCommandSpec
 
 
-class InspectDatasetCommandSpec(SingleToolCommandSpec):
+class InspectDatasetCommandSpec(RequestCommandSpec):
     capability = agent_capabilities.inspect_dataset_path
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
@@ -65,11 +63,11 @@ class InspectDatasetCommandSpec(SingleToolCommandSpec):
             "--max-files-to-parse",
         )
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = DatasetPathInspectionRequest.from_fields(
+    ) -> DatasetPathInspectionRequest:
+        return DatasetPathInspectionRequest.from_fields(
             dataset_path=args.dataset_path,
             source_format=args.source_format,
             pattern_format=args.pattern_format,
@@ -78,10 +76,9 @@ class InspectDatasetCommandSpec(SingleToolCommandSpec):
             max_parse_failure_samples=args.max_parse_failure_samples,
             max_files_to_parse=args.max_files_to_parse,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())
 
 
-class SampleDatasetImageCommandSpec(SingleToolCommandSpec):
+class SampleDatasetImageCommandSpec(RequestCommandSpec):
     capability = agent_capabilities.sample_dataset_image
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
@@ -161,11 +158,11 @@ class SampleDatasetImageCommandSpec(SingleToolCommandSpec):
             help="Include sampled pixel values in the response.",
         )
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = DatasetImageSampleRequest.from_fields(
+    ) -> DatasetImageSampleRequest:
+        return DatasetImageSampleRequest.from_fields(
             dataset_path=args.dataset_path,
             image_path=args.image_path,
             source_format=args.source_format,
@@ -179,4 +176,3 @@ class SampleDatasetImageCommandSpec(SingleToolCommandSpec):
             include_array_values=not args.no_array_values,
             max_array_elements=args.max_array_elements,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())

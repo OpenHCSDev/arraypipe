@@ -28,7 +28,7 @@ class PlaneAddress:
         for component, value in components.items():
             if value is None or value == "":
                 raise ValueError(
-                    f"{component.name} cannot be empty in an OpenHCS plane address."
+                    f"{component.name} cannot be empty in a plane address."
                 )
             normalized_values.append((component, component.normalize_value(value)))
         object.__setattr__(

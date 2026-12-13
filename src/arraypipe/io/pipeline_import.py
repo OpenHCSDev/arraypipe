@@ -1,7 +1,7 @@
 """Pipeline file formats a dataset's pipeline can be loaded from, keyed by suffix.
 
-OpenHCS reads its own pipeline documents (``.py``); a domain registers other
-formats from its extension modules (CellProfiler registers ``.cppipe``).
+The kernel reads pycodified pipeline documents (``.py``); a domain registers
+additional formats from its extension modules.
 """
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import ClassVar
 
+from arraypipe.application import Application
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
 from metaclass_registry import AutoRegisterMeta
@@ -40,21 +41,31 @@ class PipelineImporter(ABC, metaclass=AutoRegisterMeta):
                 f"Pipeline files are {suffixes}; got {path.name}."
             ) from None
 
+    @classmethod
+    def display_title(cls) -> str:
+        """Human-readable label shown for this importer in file dialogs."""
+
+        return cls.title
+
     @staticmethod
     def file_filter() -> str:
         """A file-dialog filter derived from the registered importers."""
 
         return ";;".join(
-            f"{importer.title} (*{suffix})"
+            f"{importer.display_title()} (*{suffix})"
             for suffix, importer in PipelineImporter.__registry__.items()
         )
 
 
 class PipelineDocumentImporter(PipelineImporter):
-    """OpenHCS's own pycodified pipeline document."""
+    """Pycodified pipeline document."""
 
     suffix = ".py"
-    title = "OpenHCS Pipelines"
+    title = "Pipelines"
+
+    @classmethod
+    def display_title(cls) -> str:
+        return f"{Application.active().display_name} Pipelines"
 
     @classmethod
     def read(cls, path: Path) -> PipelineDocument:

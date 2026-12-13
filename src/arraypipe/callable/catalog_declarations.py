@@ -1,4 +1,4 @@
-"""OpenHCS function catalog declaration discovery and package metadata policy."""
+"""Function catalog declaration discovery and package metadata policy."""
 
 from __future__ import annotations
 
@@ -201,7 +201,7 @@ def _catalog_declaration_for_callable(
         return None
     if len(owners) > 1:
         raise ValueError(
-            f"OpenHCS callable {declared.__module__}.{declared.__name__} is claimed "
+            f"Callable {declared.__module__}.{declared.__name__} is claimed "
             "by multiple catalog declarations: "
             f"{tuple(owner.__name__ for owner in owners)!r}."
         )

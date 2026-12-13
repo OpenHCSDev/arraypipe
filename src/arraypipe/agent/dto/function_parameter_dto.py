@@ -41,11 +41,11 @@ class FunctionParameterSource(KeyedAutoRegistry, registry_key="name"):
         annotation: str,
         extra_lines: tuple[str, ...] = (),
     ) -> str | None:
-        """Format OpenHCS-supplied parameter contract guidance, or None for agent kwargs."""
+        """Format runtime-supplied parameter contract guidance, or None for agent kwargs."""
         pieces = [
             (
                 "Function parameter contract: "
-                f"{parameter_name} is supplied by OpenHCS "
+                f"{parameter_name} is supplied by the runtime "
                 f"({cls.name}); do not pass it as a "
                 "FunctionStep kwarg."
             )
@@ -84,13 +84,13 @@ class SuppliedByAgent(FunctionParameterSource):
 
 
 class SuppliedAtRuntime(FunctionParameterSource):
-    """OpenHCS supplies this parameter during execution."""
+    """The runtime supplies this parameter during execution."""
 
 
 class SuppliedFromPrimaryInput(SuppliedAtRuntime):
     name = "runtime_primary_input"
     runtime_description = (
-        "Supplied by OpenHCS from the FunctionStep input image payload; do not "
+        "Supplied by the runtime from the FunctionStep primary input payload; do not "
         "pass this as a function kwarg."
     )
 
@@ -98,7 +98,7 @@ class SuppliedFromPrimaryInput(SuppliedAtRuntime):
 class SuppliedFromArtifactInput(SuppliedAtRuntime):
     name = "runtime_artifact_input"
     runtime_description = (
-        "Supplied by OpenHCS from a declared artifact input during pipeline "
+        "Supplied by the runtime from a declared artifact input during pipeline "
         "execution; do not pass this as a function kwarg."
     )
 
@@ -106,7 +106,7 @@ class SuppliedFromArtifactInput(SuppliedAtRuntime):
 class SuppliedByRuntime(SuppliedAtRuntime):
     name = "runtime_parameter"
     runtime_description = (
-        "Supplied by OpenHCS runtime execution infrastructure; do not pass this "
+        "Supplied by runtime execution infrastructure; do not pass this "
         "as a function kwarg."
     )
 
@@ -114,7 +114,7 @@ class SuppliedByRuntime(SuppliedAtRuntime):
 class SuppliedAsRuntimeAdapter(SuppliedAtRuntime):
     name = "runtime_adapter"
     runtime_description = (
-        "Supplied by OpenHCS as a runtime adapter object; do not pass this as a "
+        "Supplied by the runtime as an adapter object; do not pass this as a "
         "function kwarg."
     )
 

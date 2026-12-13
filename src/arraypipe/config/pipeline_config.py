@@ -249,7 +249,8 @@ class GlobalPipelineConfig(
 
     Threading is useful for debugging and workloads that release the GIL;
     process workers provide isolation for the normal execution path. The
-    ``OPENHCS_USE_THREADING`` environment variable supplies the startup default.
+    application's ``<PREFIX>_USE_THREADING`` environment variable supplies the
+    startup default.
     """
 
     multiprocessing_start_method: Annotated[
@@ -472,7 +473,7 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
     source_voxel_spacing: SourceVoxelSpacing = field(default_factory=SourceVoxelSpacing)
     """Source-pixel spacing in z/y/x array order (or y/x for 2D).
 
-    Configured values use micrometers by default. CellProfiler imports retain
+    Configured values use micrometers by default. External importers may retain
     dimensionless relative spacing explicitly; that does not calibrate physical
     measurements. Omit values when unknown. Anisotropic coordinates are valid,
     but scalar physical-pixel-size functions require isotropic X/Y calibration.
@@ -1141,7 +1142,7 @@ EMPTY_SOURCE_BINDINGS = StepSourceBindingsConfig()
 # More derived classes automatically get higher priority through MRO depth.
 # No custom priority function needed - the framework handles it generically.
 
-logger.debug("Configuration framework initialized with OpenHCS types")
+logger.debug("Configuration framework initialized")
 
 # PERFORMANCE OPTIMIZATION: Cache warming is now done asynchronously in GUI startup
 # to avoid blocking imports. For non-GUI contexts (CLI, subprocess), cache warming

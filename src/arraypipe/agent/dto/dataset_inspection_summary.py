@@ -6,7 +6,10 @@ from enum import Enum
 
 from python_introspect import JsonObject, JsonValue
 
-from arraypipe.dataset_sources.file_records import DatasetVirtualPathFieldsMixin
+from arraypipe.dataset_sources.file_records import (
+    DatasetVirtualPathFieldsMixin,
+    RelativeFullPathFields,
+)
 from arraypipe.dataset_sources.result_preview import DatasetResultFilePreview
 
 
@@ -195,15 +198,22 @@ class DatasetInspectionImageFileSummary(CountSampledFilesMixin):
     sampled_records: tuple[DatasetInspectionImageRecordSummary, ...] = ()
 
 
-@dataclass(frozen=True)
-class DatasetInspectionResultFileRecordSummary:
-    """One bounded analysis artifact record exposed by dataset inspection."""
+@dataclass(frozen=True, kw_only=True)
+class DatasetResultFilePreviewFields:
+    """Shared metadata and optional preview fields for dataset result file summaries."""
 
-    relative_path: str
-    full_path: str
-    file_format: str
     metadata: JsonObject = field(default_factory=dict)
     preview: DatasetInspectionResultFilePreview | None = None
+
+
+@dataclass(frozen=True)
+class DatasetInspectionResultFileRecordSummary(
+    RelativeFullPathFields,
+    DatasetResultFilePreviewFields,
+):
+    """One bounded analysis artifact record exposed by dataset inspection."""
+
+    file_format: str
 
 
 @dataclass(frozen=True)

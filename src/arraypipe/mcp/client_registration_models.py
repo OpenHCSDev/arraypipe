@@ -15,6 +15,7 @@ from typing import ClassVar, Self, TextIO
 from formbridge.runtime_platform import AgentRuntimePlatform
 from python_introspect import to_jsonable
 
+from arraypipe.agent.dto.common import SchemaVersionedOkResult
 from arraypipe.agent.skill_bundle import path_is_redirected
 from arraypipe.agent.skill_sync import (
     SkillSyncPartialFailure,
@@ -318,11 +319,9 @@ class ClientSkillSyncResult:
 
 
 @dataclass(frozen=True, slots=True)
-class ClientRegistrationReport:
+class ClientRegistrationReport(SchemaVersionedOkResult):
     """Installer-facing aggregate with explicit partial-success semantics."""
 
-    schema_version: str
-    ok: bool
     required_ok: bool
     results: tuple[ClientRegistrationResult, ...]
     skill_sync: tuple[ClientSkillSyncResult, ...] = ()

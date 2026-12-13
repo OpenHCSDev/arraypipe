@@ -45,14 +45,32 @@ def _validated_features(
     return normalized
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpatialGraphElement:
+    """Shared scalar feature storage and mapping for spatial graph nodes and edges."""
+
+    features: tuple[tuple[str, SpatialGraphFeatureValue], ...] = ()
+
+    def _normalize_features(self) -> None:
+        object.__setattr__(
+            self,
+            "features",
+            _validated_features(self.features, subject=type(self).__name__),
+        )
+
+    def feature_mapping(self) -> dict[str, SpatialGraphFeatureValue]:
+        """Return scalar element features for table and transport projection."""
+
+        return dict(self.features)
+
+
 @dataclass(frozen=True, slots=True)
-class SpatialGraphNode:
+class SpatialGraphNode(SpatialGraphElement):
     """One topology node with features and radius in its graph's analysis unit."""
 
     node_id: int
     coordinates: SpatialCoordinate
     radius: float = 1.0
-    features: tuple[tuple[str, SpatialGraphFeatureValue], ...] = ()
 
     def __post_init__(self) -> None:
         if self.node_id <= 0:
@@ -69,11 +87,7 @@ class SpatialGraphNode:
             raise ValueError("SpatialGraphNode.radius must be finite and positive.")
         object.__setattr__(self, "coordinates", coordinates)
         object.__setattr__(self, "radius", radius)
-        object.__setattr__(
-            self,
-            "features",
-            _validated_features(self.features, subject=type(self).__name__),
-        )
+        self._normalize_features()
 
     @classmethod
     def from_features(
@@ -93,21 +107,15 @@ class SpatialGraphNode:
             features=tuple(features.items()),
         )
 
-    def feature_mapping(self) -> dict[str, SpatialGraphFeatureValue]:
-        """Return scalar node features for interchange projections."""
-
-        return dict(self.features)
-
 
 @dataclass(frozen=True, slots=True)
-class SpatialGraphEdge:
+class SpatialGraphEdge(SpatialGraphElement):
     """One directed edge whose path begins and ends at its referenced nodes."""
 
     edge_id: int
     source: SpatialGraphNode
     target: SpatialGraphNode
     coordinates: np.ndarray = field(compare=False, repr=False)
-    features: tuple[tuple[str, SpatialGraphFeatureValue], ...] = ()
 
     def __post_init__(self) -> None:
         if self.edge_id <= 0:
@@ -134,11 +142,7 @@ class SpatialGraphEdge:
                 "SpatialGraphEdge.coordinates must end at target.coordinates."
             )
         object.__setattr__(self, "coordinates", coordinates)
-        object.__setattr__(
-            self,
-            "features",
-            _validated_features(self.features, subject=type(self).__name__),
-        )
+        self._normalize_features()
 
     @property
     def source_node_id(self) -> int:
@@ -171,8 +175,3 @@ class SpatialGraphEdge:
             coordinates=np.asarray(coordinates),
             features=tuple(features.items()),
         )
-
-    def feature_mapping(self) -> dict[str, SpatialGraphFeatureValue]:
-        """Return scalar edge features for table and transport projection."""
-
-        return dict(self.features)

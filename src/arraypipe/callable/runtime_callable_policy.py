@@ -90,28 +90,7 @@ class SignatureFilteredKwargs(RuntimeInvocationKwargPolicy):
         return {name: value for name, value in kwargs.items() if name in parameters}
 
 
-@dataclass(frozen=True)
-class RuntimeCallableInvocation:
-    """Typed runtime invocation boundary for processing-contract callables."""
-
-    func: Callable[..., Any]
-    args: tuple[Any, ...] = ()
-    kwargs: Mapping[str, Any] = field(default_factory=dict)
-    callable_view: type[RuntimeCallableView] = DecoratedCallableView
-    kwarg_policy: type[RuntimeInvocationKwargPolicy] = PassThroughKwargs
-    signature: inspect.Signature | None = None
-
-    def call(self) -> Any:
-        target = self.callable_view.resolve(self.func)
-        return target(
-            *self.args,
-            **self.kwarg_policy.accepted_kwargs(
-                target, self.kwargs, signature=self.signature
-            ),
-        )
-
-
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RuntimeCallablePolicy:
     """Reusable runtime callable invocation semantics."""
 
@@ -148,4 +127,23 @@ class RuntimeCallablePolicy:
             callable_view=self.callable_view,
             kwarg_policy=self.kwarg_policy,
             signature=signature,
+        )
+
+
+@dataclass(frozen=True)
+class RuntimeCallableInvocation(RuntimeCallablePolicy):
+    """Typed runtime invocation boundary for processing-contract callables."""
+
+    func: Callable[..., Any]
+    args: tuple[Any, ...] = ()
+    kwargs: Mapping[str, Any] = field(default_factory=dict)
+    signature: inspect.Signature | None = None
+
+    def call(self) -> Any:
+        target = self.callable_view.resolve(self.func)
+        return target(
+            *self.args,
+            **self.kwarg_policy.accepted_kwargs(
+                target, self.kwargs, signature=self.signature
+            ),
         )

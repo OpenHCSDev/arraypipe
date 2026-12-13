@@ -68,10 +68,19 @@ class FunctionCatalogControlRequestABC(ABC):
         return request
 
 
-@dataclass(frozen=True, slots=True)
-class FunctionSearchRequest(FunctionCatalogControlRequestABC):
+@dataclass(frozen=True, kw_only=True)
+class FunctionCatalogFilterFields:
+    """Shared query and library filters for function-catalog requests and pages."""
+
     query: str | None = None
     library: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class FunctionSearchRequest(
+    FunctionCatalogFilterFields,
+    FunctionCatalogControlRequestABC,
+):
     limit: int = 50
     compact_signatures: bool = True
 
@@ -222,14 +231,12 @@ class FailedCustomFunctionSource:
 
 
 @dataclass(frozen=True, slots=True)
-class FunctionCatalogPage:
+class FunctionCatalogPage(FunctionCatalogFilterFields):
     schema_version: str
     revision: str
     items: tuple[FunctionCatalogEntry, ...]
     total: int
     limit: int
-    query: str | None = None
-    library: str | None = None
     failed_custom_sources: tuple[FailedCustomFunctionSource, ...] = ()
 
 

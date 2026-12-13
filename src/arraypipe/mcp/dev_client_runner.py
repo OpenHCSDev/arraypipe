@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from typing import Self, TextIO
 
+from arraypipe.mcp.dev_client_command_base import McpDevCommandSpec
 from python_introspect import JsonObject, to_jsonable
 
 from arraypipe.agent.capability_declarations import (
@@ -17,7 +18,6 @@ from arraypipe.agent.capability_declarations import (
 )
 from arraypipe.mcp.dev_client_call_models import McpDevCliUsageError
 from arraypipe.mcp.dev_client_cli_parsers import require_json_object_payload
-from arraypipe.mcp.dev_client_commanding import McpDevCommandSpec
 from arraypipe.mcp.dev_client_models import (
     McpDevToolBatchResponse,
     McpDevToolListResponse,

@@ -100,11 +100,17 @@ class DebugCursor(DebugCursorFields):
 
 
 @dataclass(frozen=True)
-class DebugArtifactIdentity:
-    """Stable logical identity for matching debug artifacts across replay runs."""
+class DebugArtifactNameKind:
+    """Shared artifact name and kind identity for debug references."""
 
     name: str
     kind: type[ArtifactType]
+
+
+@dataclass(frozen=True)
+class DebugArtifactIdentity(DebugArtifactNameKind):
+    """Stable logical identity for matching debug artifacts across replay runs."""
+
     group_keys: tuple[str | None, ...] = (None,)
     producer_step_index: str | None = None
     producer_step_scope_id: str | None = None

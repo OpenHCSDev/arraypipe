@@ -15,6 +15,7 @@ from arraypipe.agent.dto.execution_connection import (
 )
 from arraypipe.agent.dto.viewer_dto_bases import (
     ObservedAppliedResultFields,
+    ObservedResultFields,
     ObservedRouteFields,
     ViewerWindowActiveDimensionsMixin,
     ViewerWindowErrorContext,
@@ -249,12 +250,25 @@ class ViewerWindowComponentCountsMixin(ViewerWindowObservedLayersMixin):
     component_item_count: int = 0
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowLayerDescriptor:
-    """Shared identity and semantic-axis state for one viewer layer."""
+@dataclass(frozen=True, kw_only=True)
+class ViewerWindowLayerRouteFields:
+    """Shared route_key and optional title fields for viewer layer records."""
 
     route_key: str
     title: str | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ViewerWindowObservedResponseFields(ObservedResultFields):
+    """Shared observed flag and raw response payload for viewer state/payload results."""
+
+    response: JsonObject = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ViewerWindowLayerDescriptor(ViewerWindowLayerRouteFields):
+    """Shared identity and semantic-axis state for one viewer layer."""
+
     mounted: bool
     item_count: int
     producer_identities: tuple[StreamProducerIdentity, ...] = ()
@@ -391,17 +405,16 @@ class ViewerWindowSnapshotResult(
 class ViewerWindowStateResult(
     ViewerWindowComponentCountsMixin,
     ViewerWindowActiveDimensionsMixin,
+    ViewerWindowObservedResponseFields,
     AgentResultEnvelope,
     ExecutionConnectionFields,
 ):
     registry_key: ClassVar[str] = "state"
 
-    observed: bool
     layers: tuple[ViewerWindowLayerState, ...] = ()
     viewer_ndim: int = 0
     native_viewport: ViewerNativeViewportPresentation | None = None
     native_dimensions: ViewerNativeDimensions | None = None
-    response: JsonObject = field(default_factory=dict)
 
     @classmethod
     def from_mapping(cls, values: JsonObject) -> ViewerWindowStateResult:
@@ -479,14 +492,13 @@ class ViewerWindowLayerPayloads(ViewerWindowLayerDescriptor):
 class ViewerWindowPayloadResult(
     ViewerWindowObservedLayersMixin,
     ViewerWindowObservedErrorResultMixin,
+    ViewerWindowObservedResponseFields,
     AgentResultEnvelope,
     ExecutionConnectionFields,
 ):
     registry_key: ClassVar[str] = "payload"
 
-    observed: bool
     layers: tuple[ViewerWindowLayerPayloads, ...] = ()
-    response: JsonObject = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -563,9 +575,7 @@ class ViewerWindowNavigationResult(
 
 
 @dataclass(frozen=True, slots=True)
-class ViewerWindowLayerVisibilityRecord:
-    route_key: str
-    title: str | None
+class ViewerWindowLayerVisibilityRecord(ViewerWindowLayerRouteFields):
     visible: bool
     selected: bool
 
@@ -578,7 +588,6 @@ class ViewerWindowLayerRetirementResult(
     registry_key: ClassVar[str] = "layer_retirement"
     response_field = ViewerControlField.RETIREMENT
     snapshot_type = ViewerLayerRetirementResult
-    observed: bool = field(kw_only=True)
 
     @classmethod
     def from_snapshot(cls, connection, snapshot):

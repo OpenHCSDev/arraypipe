@@ -8,7 +8,10 @@ from typing import ClassVar
 
 from arraypipe.equivalence.keys import RuntimeMeasurementFeatureKey
 from arraypipe.equivalence.measurement_name_parts import RuntimeAggregateFeatureIdentity
-from arraypipe.measurements.measurement_dialect import MeasurementDialect
+from arraypipe.measurements.measurement_dialect import (
+    MeasurementDialect,
+    MeasurementFeatureDialectFields,
+)
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
 from metaclass_registry import RegistryFamily, RegistryKeyAttribute
 
@@ -16,13 +19,11 @@ from metaclass_registry.strategies import MostDerivedContextStrategyMixin
 from arraypipe.measurements.measurement_declarations import MeasurementStatistic
 
 @dataclass(frozen=True)
-class RelationshipAggregateFeatureContext:
+class RelationshipAggregateFeatureContext(MeasurementFeatureDialectFields):
     """Semantic context for deriving parent-row aggregates from child rows."""
 
     source_name: str
     target_name: str
-    feature_name: str
-    dialect: MeasurementDialect
 
 
 @dataclass(frozen=True)

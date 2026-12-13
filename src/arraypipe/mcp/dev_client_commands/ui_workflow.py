@@ -6,6 +6,8 @@ import argparse
 import asyncio
 from typing import cast
 
+from arraypipe.mcp.dev_client_command_base import CapabilityBackedCommandSpec
+
 from formbridge.bridge.service import (
     DEFAULT_UI_BRIDGE_TIMEOUT_MS,
     UiBridgeGatewayTimeoutError,
@@ -32,7 +34,6 @@ from arraypipe.mcp.dev_client_cli_options import (
     ui_request_tool_arguments,
     workflow_operation_receipt_tool_arguments,
 )
-from arraypipe.mcp.dev_client_commanding import CapabilityBackedCommandSpec
 from arraypipe.mcp.dev_client_models import (
     McpDevToolBatchResponse,
     McpDevToolResult,

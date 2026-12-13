@@ -15,6 +15,7 @@ from typing import Any, ClassVar, Mapping, TypeVar
 
 from arraypipe.debug.debug_types import (
     DebugArtifactIdentity,
+    DebugArtifactNameKind,
     DebugCursor,
     DebugInvocationParameter,
     DebugSessionExecutionFieldsMixin,
@@ -332,11 +333,9 @@ class DebugCommand:
 
 
 @dataclass(frozen=True)
-class DebugArtifactRef:
+class DebugArtifactRef(DebugArtifactNameKind):
     """Reference to a debug artifact or preview payload."""
 
-    kind: type[ArtifactType]
-    name: str
     cursor: DebugCursor
     storage_ref: str
     storage_backend: str | None = None

@@ -16,13 +16,12 @@ from arraypipe.artifacts.plans import (
     ArtifactOutputPublishing,
     ArtifactPlan,
     ArtifactSpecRef,
-    DeclaredRelations,
+    DeclaredRelationsFields,
     require_plan_type,
     require_registered_plan_type,
 )
-from arraypipe.artifacts.sidecars import ArtifactSidecarRole
 
-from arraypipe.artifacts.kinds import ArtifactType
+from arraypipe.artifacts.kinds import ArtifactType, NamedTypedArtifact
 from arraypipe.artifacts.relations import (
     ArtifactSpecRelation,
     GroupLineageSourceRelation,
@@ -35,15 +34,11 @@ MergedT = TypeVar("MergedT")
 
 
 @dataclass(frozen=True)
-class ArtifactSpec(DeclaredRelations, ArtifactOutputPublishing):
+class ArtifactSpec(NamedTypedArtifact, DeclaredRelationsFields, ArtifactOutputPublishing):
     """Artifact term whose enclosing declaration may bind its plan role."""
 
-    name: str
-    artifact_type: type[ArtifactType]
     parameter_name: str | None = field(default=None, compare=False)
     required: bool = True
-    sidecar_role: type[ArtifactSidecarRole] | None = None
-    relations: tuple[ArtifactSpecRelation, ...] = ()
     plan_type: type[ArtifactPlan] | None = field(default=None, kw_only=True)
     measurement_feature_owner: type[MeasurementFeatureOwner] | None = field(
         default=None,

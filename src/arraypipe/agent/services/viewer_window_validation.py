@@ -12,7 +12,7 @@ from arraypipe.agent.dto.viewer import (
 )
 from arraypipe.agent.dto.viewer_validation_dto import (
     ViewerWindowLayerValidationSummary,
-    ViewerWindowValidationCounters,
+    ViewerWindowLayerValidationTotals,
     ViewerWindowValidationErrorContext,
     ViewerWindowValidationRequest,
     ViewerWindowValidationSummaryResult,
@@ -31,11 +31,8 @@ from formbridge.contracts import AgentError, AgentWarning
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowValidationTotals(ViewerWindowValidationCounters):
+class ViewerWindowValidationTotals(ViewerWindowLayerValidationTotals):
     """Aggregate validation counters for a viewer state."""
-
-    mounted_layer_count: int = 0
-    pending_update_count: int = 0
 
     @classmethod
     def from_state_and_layers(

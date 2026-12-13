@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from arraypipe.agent.dto.common import TitledSummaryFields
 from arraypipe.agent.dto.functions import ImportPathRef
 
 
@@ -38,10 +39,8 @@ class InternalApiSymbol(ImportPathRef, InternalApiSymbolIdentity):
 
 
 @dataclass(frozen=True, slots=True)
-class ArchitectureTopicSummary:
+class ArchitectureTopicSummary(TitledSummaryFields):
     topic_id: str
-    title: str
-    summary: str
 
 
 @dataclass(frozen=True, slots=True)

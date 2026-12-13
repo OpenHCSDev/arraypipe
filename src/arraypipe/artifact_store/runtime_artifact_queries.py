@@ -1,4 +1,4 @@
-"""Semantic queries over typed OpenHCS runtime artifacts."""
+"""Semantic queries over typed ArrayPipe runtime artifacts."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import cast
 
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.artifacts.payload_kinds import SpatialGridArtifactType
+from arraypipe.measurements.measurement_declarations import MeasurementScopeFields
 from arraypipe.measurements.measurement_dialect import MeasurementDialect
 from arraypipe.measurements.measurement_feature_queries import ColumnarMeasurementTableSchema
 from arraypipe.measurements.runtime_measurements import (
@@ -106,11 +107,8 @@ class MeasurementObjectQuery:
 
 
 @dataclass(frozen=True)
-class MeasurementScopeQuery:
+class MeasurementScopeQuery(MeasurementScopeFields):
     """Query for measurement tables describing a semantic scope."""
-
-    scope: MeasurementScope
-    name: str | None = None
 
     def __post_init__(self) -> None:
         MeasurementScope(self.scope)

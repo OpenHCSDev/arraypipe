@@ -6,8 +6,8 @@ from pathlib import Path
 from typing import Callable
 
 from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.custom_function_runtime import (
-    CustomFunctionRuntimeRegistry,
+from arraypipe.callable.custom_function_runtime import CustomFunctionRuntimeRegistry
+from arraypipe.callable.custom_function_sources import (
     CustomFunctionSourceSnapshot,
     ValidationError,
 )

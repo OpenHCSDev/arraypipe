@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from arraypipe.agent.dto.common import SchemaVersionedOkResult
 from formbridge.contracts import AgentError, AgentTimedStatusEnvelope
 
 
@@ -16,11 +17,9 @@ class McpFailurePayload:
 
 
 @dataclass(frozen=True, slots=True)
-class McpToolErrorResult(McpFailurePayload):
+class McpToolErrorResult(SchemaVersionedOkResult, McpFailurePayload):
     """The failed tool boundary, shared by its producer and wire consumer."""
 
-    schema_version: str
-    ok: bool
     tool: str
     errors: tuple[AgentError, ...]
 

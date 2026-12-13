@@ -925,11 +925,16 @@ class RuntimeMeasurementLookupAliasCache(
 
 
 @dataclass(frozen=True, slots=True)
-class RuntimeMeasurementFeatureLookup:
-    """Dialect-resolved aliases for one runtime measurement feature."""
+class MeasurementFeatureDialectFields:
+    """Shared feature name and measurement dialect for dialect-scoped lookups."""
 
     feature_name: str
     dialect: MeasurementDialect
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeMeasurementFeatureLookup(MeasurementFeatureDialectFields):
+    """Dialect-resolved aliases for one runtime measurement feature."""
 
     @property
     def normalized_name(self) -> str:

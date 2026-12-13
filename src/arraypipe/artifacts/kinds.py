@@ -750,3 +750,11 @@ class DefaultPrimaryPlaneArtifactType(ArtifactType):
     @classmethod
     def resolve_for_binding(cls) -> type[ArtifactType]:
         return ArtifactType.default_primary_plane_type()
+
+
+@dataclass(frozen=True)
+class NamedTypedArtifact:
+    """Shared artifact name and nominal ArtifactType class."""
+
+    name: str
+    artifact_type: type[ArtifactType]

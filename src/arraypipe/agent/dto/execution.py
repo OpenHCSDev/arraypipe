@@ -132,16 +132,10 @@ class RuntimeDebugInspectionRequest(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RuntimeDebugCommandRequest(
+class RuntimeDebugSessionRequest(
     RuntimeServerConnectionToolRequest,
 ):
-    """Request one debug-worker command on a paused debug session.
-
-    The command_type value is validated fail-closed by the runtime-server
-    service against the DebugCommandType authority; this declaration carries
-    the wire value only so the dev client stays on the lightweight debug
-    payload module.
-    """
+    """Shared debug-session identity and control timeout for debug-worker requests."""
 
     debug_session_id: str = field(
         metadata={
@@ -151,6 +145,19 @@ class RuntimeDebugCommandRequest(
             ),
         }
     )
+    timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.control_timeout_ms
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeDebugCommandRequest(RuntimeDebugSessionRequest):
+    """Request one debug-worker command on a paused debug session.
+
+    The command_type value is validated fail-closed by the runtime-server
+    service against the DebugCommandType authority; this declaration carries
+    the wire value only so the dev client stays on the lightweight debug
+    payload module.
+    """
+
     command_type: str = field(
         metadata={
             AGENT_CLI_ARGUMENT_METADATA_KEY: CliArgument(
@@ -163,7 +170,6 @@ class RuntimeDebugCommandRequest(
             ),
         }
     )
-    timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.control_timeout_ms
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -176,9 +182,7 @@ class RuntimeDebugCommandResult(RuntimeDebugResult):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RuntimeDebugArtifactExportRequest(
-    RuntimeServerConnectionToolRequest,
-):
+class RuntimeDebugArtifactExportRequest(RuntimeDebugSessionRequest):
     """Request server-side export of one paused debug worker's artifact.
 
     The export_root path is validated against the agent path-policy writable
@@ -186,14 +190,6 @@ class RuntimeDebugArtifactExportRequest(
     issued.
     """
 
-    debug_session_id: str = field(
-        metadata={
-            AGENT_CLI_ARGUMENT_METADATA_KEY: CliArgument(
-                positional=True,
-                help="Exact debug session id reported by the execution server.",
-            ),
-        }
-    )
     artifact_ref: str = field(
         metadata={
             AGENT_CLI_ARGUMENT_METADATA_KEY: CliArgument(
@@ -228,7 +224,6 @@ class RuntimeDebugArtifactExportRequest(
             ),
         },
     )
-    timeout_ms: int = ACTIVE_APPLICATION_ZMQ_CONFIG.control_timeout_ms
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

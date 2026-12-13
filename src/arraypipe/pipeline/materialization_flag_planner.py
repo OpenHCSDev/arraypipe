@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Sequence
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.config.partition_filter import PartitionFilterProcessor
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.payload.vfs_protocol import FileManagerLike
@@ -47,10 +46,8 @@ class MaterializationFlagPlanner:
                 None
                 if not path_config.has_partition_filter
                 else frozenset(
-                    PartitionFilterProcessor.resolve_filter_with_mode(
-                        path_config.partition_filter,
-                        path_config.partition_filter_mode,
-                        [str(value) for value in self.available_axis_values],
+                    path_config.resolve_values(
+                        [str(value) for value in self.available_axis_values]
                     )
                 )
             ),

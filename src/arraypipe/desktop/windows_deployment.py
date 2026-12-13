@@ -23,7 +23,7 @@ from arraypipe.desktop.deployment import (
     DesktopDeployment,
     DesktopDeploymentContext,
     DesktopDeploymentError,
-    DesktopDeploymentReport,
+    DesktopDeploymentPaths,
     DesktopEnvironmentCandidate,
     candidate_path,
     remove_path,
@@ -541,7 +541,7 @@ finally {
         context: DesktopDeploymentContext,
         *,
         icon_path: Path,
-    ) -> DesktopDeploymentReport:
+    ) -> DesktopDeploymentPaths:
         powershell_executable = self._powershell_executable(os.environ)
         expected_pointer_name = (
             f"Launch-{context.application.product_name.replace(' ', '-')}.ps1"
@@ -661,11 +661,10 @@ finally {
         finally:
             for candidate in candidates:
                 remove_path(candidate)
-        return DesktopDeploymentReport(
-            platform=self.value_type,
-            launcher_path=str(context.installation_pointer),
-            desktop_shortcut_path=str(shortcut_path),
-            application_path=str(application_launcher_path),
-            restart_executable=str(application_launcher_path),
+        return DesktopDeploymentPaths(
+            launcher_path=context.installation_pointer,
+            desktop_shortcut_path=shortcut_path,
+            application_path=application_launcher_path,
+            restart_executable=application_launcher_path,
             deferred_paths=deferred_paths,
         )

@@ -7,7 +7,7 @@ import hashlib
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING, TypeVar
+from typing import TypeVar
 
 from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
@@ -88,6 +88,36 @@ class DatasetPipelineRequest:
             return submission
         return submission.with_auxiliary_params(auxiliary_params)
 
+    async def submit(
+        self,
+        *,
+        label: str,
+        send: Callable[[], dict],
+        compile_artifact_id: str | None = None,
+    ) -> ExecutionSubmissionResponse:
+        """Log, dispatch, and decode one pipeline submission over ZMQ."""
+        if compile_artifact_id is None:
+            logger.info(
+                "Submit %s: dataset=%s execution_root=%s steps=%d fingerprint=%s",
+                label,
+                self.scope_id,
+                self.execution_root,
+                len(self.steps),
+                pipeline_fingerprint(self.steps),
+            )
+        else:
+            logger.info(
+                "Submit %s: dataset=%s execution_root=%s artifact_id=%s steps=%d "
+                "fingerprint=%s",
+                label,
+                self.scope_id,
+                self.execution_root,
+                compile_artifact_id,
+                len(self.steps),
+                pipeline_fingerprint(self.steps),
+            )
+        return ExecutionSubmissionResponse.from_wire(await run_blocking(send))
+
 
 @dataclass(frozen=True, slots=True)
 class CompiledDataset:
@@ -111,17 +141,10 @@ async def submit_compile(
 ) -> str:
     """Submit one compile job; return its execution id."""
 
-    def submit() -> dict:
-        logger.info(
-            "Submit compile: dataset=%s execution_root=%s steps=%d fingerprint=%s",
-            request.scope_id,
-            request.execution_root,
-            len(request.steps),
-            pipeline_fingerprint(request.steps),
-        )
-        return client.submit_compile(request.submission())
-
-    response = ExecutionSubmissionResponse.from_wire(await run_blocking(submit))
+    response = await request.submit(
+        label="compile",
+        send=lambda: client.submit_compile(request.submission()),
+    )
     if not response.accepted:
         raise RuntimeError(
             f"Compile submission failed for {request.scope_id}: "

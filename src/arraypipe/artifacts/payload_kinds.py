@@ -7,7 +7,7 @@ a kind with one nominal payload type declares it once.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import numpy as np
 
@@ -31,23 +31,22 @@ from arraypipe.object_labels.runtime_object_label_aggregation import ObjectLabel
 from arraypipe.object_labels.runtime_object_label_building import SourceImageObjectLabelBuildRequest
 from arraypipe.object_labels.runtime_object_labels import ObjectLabelValue
 from arraypipe.object_labels.runtime_relationship_values import ObjectRelationship
-from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
+from arraypipe.payload.runtime_image_values import (
+    ImagePayloadMetadata,
+    stack_image_payloads,
+)
 from arraypipe.payload.runtime_plane_projection import RuntimeSlicePlaneAxis
 from polystore.constants import Backend
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Sequence
 from pathlib import Path
-from typing import ClassVar, TypeVar, cast
+from typing import cast
 
-
-from metaclass_registry import AutoRegisterMeta
 
 from arraypipe.artifacts.payloads import (
-    AnyPayloadShape,
     ArrayPayloadShape,
     MappingPayloadShape,
-    NamedArtifactPayload,
     TablePayloadShape,
 )
 from arraypipe.axes.axis_declarations import AxisFamily
@@ -63,7 +62,6 @@ from arraypipe.payload.runtime_tabular_values import ColumnarRows
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.payload.runtime_plane_projection import owned_runtime_value, as_runtime_value
 from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
-from arraypipe.pipeline.annotation_checks import annotation_accepts_runtime_type
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_plane_alignment import SourcePlaneIdentitySequenceAlignment
 from arraypipe.artifacts.kinds import (
@@ -280,9 +278,6 @@ class ImageArtifactType(ImagePayloadArtifactKind):
 
     @classmethod
     def runtime_parameter_types(cls) -> tuple[type, ...]:
-        import numpy as np
-
-
         return (np.ndarray, RuntimeArrayPayload)
 
     @classmethod
@@ -311,20 +306,18 @@ class ImageArtifactType(ImagePayloadArtifactKind):
 
         if len(values) == 1:
             return values[0].data
-        return cls._stack_runtime_values(values, keeps_memory_type=False)
+        return cls._stack_runtime_values(values)
 
     @classmethod
     def compose_runtime_groups(cls, values: Sequence[RuntimeValue]) -> object:
         """Rebuild the producer's group axis on the producer's memory type."""
 
-        return cls._stack_runtime_values(values, keeps_memory_type=True)
+        return cls._stack_runtime_values(values)
 
     @classmethod
     def _stack_runtime_values(
         cls,
         values: Sequence[RuntimeValue],
-        *,
-        keeps_memory_type: bool,
     ) -> object:
         components = {value.key.scope.component for value in values}
         if None in components or len(components) != 1:
@@ -333,17 +326,7 @@ class ImageArtifactType(ImagePayloadArtifactKind):
                 f"axis, got {components!r}."
             )
         payloads = tuple(value.data for value in values)
-        metadata_mode = RuntimeSlicePlaneAxis
-        if not keeps_memory_type:
-            from arraypipe.payload.runtime_image_values import stack_image_payloads
-
-            return stack_image_payloads(payloads, metadata_mode=metadata_mode)
-        from arraypipe.payload.runtime_image_values import stack_image_payloads
-
-        return stack_image_payloads(
-            payloads,
-            metadata_mode=metadata_mode,
-        )
+        return stack_image_payloads(payloads, metadata_mode=RuntimeSlicePlaneAxis)
 
     @classmethod
     def normalize_group_scoped_payload(
@@ -456,8 +439,6 @@ class ImageArtifactType(ImagePayloadArtifactKind):
 
     @staticmethod
     def _materialization_payloads_are_equivalent(left: object, right: object) -> bool:
-        import numpy as np
-
         if left.metadata != right.metadata:
             return False
         left_data = np.asarray(left.data)

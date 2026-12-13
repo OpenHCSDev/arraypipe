@@ -17,7 +17,7 @@ from arraypipe.desktop.deployment import (
     DesktopDeployment,
     DesktopDeploymentContext,
     DesktopDeploymentError,
-    DesktopDeploymentReport,
+    DesktopDeploymentPaths,
     DesktopEnvironmentCandidate,
     candidate_path,
     discard_transaction_path,
@@ -161,7 +161,7 @@ class MacOSDesktopDeployment(DesktopDeployment):
         context: DesktopDeploymentContext,
         *,
         icon_path: Path,
-    ) -> DesktopDeploymentReport:
+    ) -> DesktopDeploymentPaths:
         if context.installation_pointer.name != "current":
             raise DesktopDeploymentError(
                 "The macOS installation pointer is not the current environment link."
@@ -220,10 +220,9 @@ class MacOSDesktopDeployment(DesktopDeployment):
         finally:
             for candidate in candidates:
                 discard_transaction_path(candidate)
-        return DesktopDeploymentReport(
-            platform=self.value_type,
-            launcher_path=str(environment_launcher),
-            desktop_shortcut_path=str(desktop_link),
-            application_path=str(application_path),
-            restart_executable=str(self.application_launcher_path(context)),
+        return DesktopDeploymentPaths(
+            launcher_path=environment_launcher,
+            desktop_shortcut_path=desktop_link,
+            application_path=application_path,
+            restart_executable=self.application_launcher_path(context),
         )

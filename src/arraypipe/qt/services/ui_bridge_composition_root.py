@@ -16,6 +16,7 @@ from formbridge.bridge.registry import (
     UiBridgeSurfaceRegistry,
 )
 
+import arraypipe.qt.services.ui_bridge_dataset_manager  # noqa: F401  (provider set)
 import arraypipe.qt.services.ui_bridge_live_overview  # noqa: F401  (provider set)
 import arraypipe.qt.services.ui_bridge_pipeline_debug_toolbar  # noqa: F401  (provider set)
 import arraypipe.qt.services.ui_bridge_pipeline_editor  # noqa: F401  (provider set)

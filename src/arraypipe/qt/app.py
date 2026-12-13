@@ -25,8 +25,10 @@ from arraypipe.agent.services.endpoint_function_catalog_service import (
 from arraypipe.application import Application
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.qt.config import BaseUIConfig, QtGuiRuntimeContext
+from arraypipe.qt.main_window import ArrayPipeMainWindow
 from arraypipe.qt.services.reactor_providers import register_arraypipe_reactor_providers
 from arraypipe.qt.startup_readiness import MainWindowStartupReadiness
+from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +40,8 @@ class ArrayPipeQtApp(QApplication):
     UI config type, branding icon, and optional organization metadata.
     """
 
-    main_window_class: ClassVar[type]
-    dataset_manager_type: ClassVar[type]
+    main_window_class: ClassVar[type] = ArrayPipeMainWindow
+    dataset_manager_type: ClassVar[type] = ArrayPipeDatasetManagerWidget
     ui_config_type: ClassVar[type[BaseUIConfig]] = BaseUIConfig
     organization_name: ClassVar[str | None] = None
     organization_domain: ClassVar[str | None] = None

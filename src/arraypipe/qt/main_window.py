@@ -90,6 +90,7 @@ from arraypipe.qt.services.ui_bridge_composition_root import (
 )
 from arraypipe.qt.services.window_config import WindowSpec
 from arraypipe.qt.session_rendering import GuiRenderer, QtSessionEventRelay
+from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from arraypipe.qt.widgets.pipeline_editor import PipelineEditorWidget
 from arraypipe.qt.widgets.shared.zmq_server_manager import ZMQServerManagerWidget
 from arraypipe.qt.windows.dual_editor_window import (
@@ -161,7 +162,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     window specs/handlers, and domain-specific menu actions.
     """
 
-    dataset_manager_class: ClassVar[type[QWidget]]
+    dataset_manager_class: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
     ui_config_type: ClassVar[type[BaseUIConfig]] = BaseUIConfig
     shortcut_config_type: ClassVar[type[BaseShortcutConfig]] = BaseShortcutConfig
     session_class: ClassVar[type[Session]] = Session

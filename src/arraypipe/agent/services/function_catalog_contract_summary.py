@@ -68,7 +68,6 @@ def runtime_contract_summary(
         ),
         artifact_inputs=artifact_specs(callable_contract.artifact_inputs),
         artifact_outputs=artifact_specs(callable_contract.artifact_outputs),
-        cellprofiler_module=None,
         source_binding_rule=source_binding_rule(callable_contract),
         materialization_rule=materialization_rule(callable_contract),
         measurement_rule=measurement_rule(callable_contract),

@@ -700,7 +700,7 @@ class RuntimeArtifactMaterialization:
         context: ExecutingContext,
         path: str | Path,
     ) -> SourceImageIdentity | None:
-        """Return microscope source identity for a source path when available."""
+        """Return parsed source identity for a source path when available."""
         handler = context.source_handler
         parser = handler.parser
         parsed = parser.parse_filename(Path(path).name)

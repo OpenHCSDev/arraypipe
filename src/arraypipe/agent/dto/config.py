@@ -32,7 +32,7 @@ class ConfigSchemaRequest(ConfigTypeRef, AgentDataclassCliRequest):
                 flags=("--path-prefix",),
                 help=(
                     "Optional nested_schema_path returned by the top-level "
-                    "schema, such as napari_streaming_config."
+                    "schema, such as path_planning_config."
                 ),
             ),
         )

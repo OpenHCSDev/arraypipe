@@ -71,6 +71,7 @@ from python_introspect import (
     AnnotatedDataclassValidationMixin,
     Enableable,
     RegisteredClassChoices,
+    to_jsonable,
 )
 from zmqruntime.config import PositiveInteger
 
@@ -448,10 +449,10 @@ class ProcessingConfig(AnnotatedDataclassValidationMixin):
 )
 @dataclass(frozen=True)
 class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBase):
-    """Canonical pipeline declaration for selecting and naming plate sources.
+    """Canonical pipeline declaration for selecting and naming dataset sources.
 
-    Normal plate initialization resolves these bindings over exact planes emitted
-    by the image stores. Embedded sample/well and axis coordinates are preserved;
+    Normal dataset initialization resolves these bindings over exact planes emitted
+    by the image stores. Embedded partition and axis coordinates are preserved;
     an absent axis becomes ``"1"`` only when its store declares that axis absent
     or singleton. Conflicting dataset, plane, or component identities fail
     explicitly instead of being selected by a fallback.
@@ -630,8 +631,6 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
 
     def declaration_identity(self) -> str:
         """Return a stable identity for this complete source declaration."""
-
-        from python_introspect import to_jsonable
 
         declaration = to_jsonable(self)
         if not isinstance(declaration, Mapping):
@@ -833,8 +832,6 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
 
     def resolve_defaults(self) -> SourceBindingsConfig:
         """Return concrete source-binding defaults from eager or lazy config values."""
-        from objectstate import get_base_type_for_lazy
-
         lazy_base_type = get_base_type_for_lazy(type(self))
         if lazy_base_type is not None:
             concrete_defaults = SourceBindingsConfig()

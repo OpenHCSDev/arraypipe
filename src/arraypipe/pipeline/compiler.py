@@ -17,7 +17,6 @@ from arraypipe.callable.function_pattern_syntax import (
     DeclaredPathResolver,
 )
 from arraypipe.callable.function_step_transport import PipelineFunctionReferences
-from arraypipe.config.partition_filter import PartitionFilterProcessor
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.streaming_config_base import (
     PartitionFilterConfig,
@@ -821,11 +820,7 @@ class PipelineCompiler:
             available_values = orchestrator.get_component_keys(
                 AxisFamily.active().partition_axis(), resolved_config=effective_config
             )
-            resolved_values = PartitionFilterProcessor.resolve_filter_with_mode(
-                partition_filter_config.partition_filter,
-                partition_filter_config.partition_filter_mode,
-                available_values,
-            )
+            resolved_values = partition_filter_config.resolve_values(available_values)
             logger.info(
                 f"Partition filter: {partition_filter_config.partition_filter} (mode={partition_filter_config.partition_filter_mode.name}) "
                 f"→ {len(resolved_values)} partition values to process: {resolved_values}"
@@ -1636,7 +1631,7 @@ def _resolve_step_axis_filters(
     Resolve axis filters for steps with any PartitionFilterConfig instances.
 
     This function handles step-level axis filtering by resolving patterns like
-    "row:A", ["A01", "B02"], or max counts against the available axis values for the plate.
+    "row:A", ["A01", "B02"], or max counts against the available axis values for the dataset.
     It processes ALL PartitionFilterConfig instances (materialization, streaming, etc.) uniformly.
 
     Args:
@@ -1670,11 +1665,7 @@ def _resolve_step_axis_filters(
                     provenance[1].__name__,
                 )
                 continue
-            resolved_axis_values = PartitionFilterProcessor.resolve_filter_with_mode(
-                config.partition_filter,
-                config.partition_filter_mode,
-                available_axis_values,
-            )
+            resolved_axis_values = config.resolve_values(available_axis_values)
             step_filters[type(config)] = StepAxisFilterResolution(
                 resolved_axis_values=frozenset(
                     str(value) for value in resolved_axis_values

@@ -142,7 +142,7 @@ class DraftPipelineStepCommandSpec(SessionOnlyCommandSpec):
     def render_compact(self, response, args: argparse.Namespace) -> str:
         return PipelineDraftStepRenderer.render(
             response,
-            max_source_chars=args.max_source_chars,
+            CodeDocumentRenderOptions(max_source_chars=args.max_source_chars),
         )
 
 

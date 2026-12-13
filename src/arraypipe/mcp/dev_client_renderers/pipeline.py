@@ -19,6 +19,7 @@ from arraypipe.mcp.dev_client_render_options import (
     McpDevOutputRenderOptions,
 )
 from arraypipe.mcp.dev_client_rendering import (
+    McpDevBatchResponseRenderer,
     McpDevOutputRenderer,
     diagnostic_lines,
 )
@@ -96,12 +97,17 @@ class PipelineSourceRenderer(McpDevOutputRenderer[CodeDocumentRenderOptions]):
         return "\n".join(lines)
 
 
-class PipelineDraftStepRenderer:
+class PipelineDraftStepRenderer(McpDevBatchResponseRenderer[CodeDocumentRenderOptions]):
     """Composite presentation of the same decoded production authoring results."""
 
+    render_options_type = CodeDocumentRenderOptions
+
     @classmethod
-    def render(cls, response, *, max_source_chars: int = 2_000) -> str:
-        decoded = McpDevToolBatchResponse.for_rendering(response)
+    def render_batch(
+        cls,
+        decoded: McpDevToolBatchResponse,
+        options: CodeDocumentRenderOptions,
+    ) -> str:
         created: PipelineRef | None = decoded.payload_for(
             agent_capabilities.create_pipeline
         )
@@ -136,9 +142,7 @@ class PipelineDraftStepRenderer:
             lines.extend(PipelineSpecRenderer.step_lines(steps))
         if source is not None:
             lines.append(
-                PipelineSourceRenderer.render_payload(
-                    source, CodeDocumentRenderOptions(max_source_chars=max_source_chars)
-                )
+                PipelineSourceRenderer.render_payload(source, options)
             )
         return "\n".join(lines)
 
@@ -245,11 +249,13 @@ class DatasetListRenderer(McpDevOutputRenderer):
         return "\n".join(lines)
 
 
-class ExecuteSourceRenderer:
+class ExecuteSourceRenderer(McpDevBatchResponseRenderer[McpDevOutputRenderOptions]):
     @classmethod
-    def render(cls, response) -> str:
-        decoded = McpDevToolBatchResponse.for_rendering(response)
-        options = McpDevOutputRenderOptions()
+    def render_batch(
+        cls,
+        decoded: McpDevToolBatchResponse,
+        options: McpDevOutputRenderOptions,
+    ) -> str:
         lines = ["Headless source execution:"]
         lines.extend(
             McpDevOutputRenderer.render_payload_value(payload, options)

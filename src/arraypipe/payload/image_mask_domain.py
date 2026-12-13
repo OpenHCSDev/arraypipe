@@ -146,6 +146,12 @@ class ImageMaskDomain:
         slices[normalized_axis] = slice(channel_index, channel_index + 1)
         return value[tuple(slices)]
 
+    @staticmethod
+    def _normalize_bool_mask(mask: Any) -> tuple[Any, MemoryType]:
+        candidate = mask_array(mask)
+        memory_type = MemoryType(detect_memory_type(candidate))
+        return memory_type.library.astype(candidate, bool), memory_type
+
     @classmethod
     def projected_channel_mask(
         cls,
@@ -156,8 +162,7 @@ class ImageMaskDomain:
         channel_index: int,
         channel_axis: int,
     ) -> Any:
-        candidate = mask_array(mask)
-        candidate = MemoryType(detect_memory_type(candidate)).library.astype(candidate, bool)
+        candidate, _ = cls._normalize_bool_mask(mask)
         if candidate.shape != array_geometry(source_data).shape:
             return candidate
         channel_mask = cls.channel_axis_slice(
@@ -213,11 +218,20 @@ class ImageMaskDomain:
             return self.data_shape
         return self.undeclared_shape
 
+    def _broadcast_reshaped_mask(
+        self,
+        candidate: Any,
+        memory_type: MemoryType,
+        broadcast_shape: Sequence[int],
+    ) -> Any:
+        return memory_type.library.broadcast_to(
+            memory_type.library.reshape(candidate, tuple(broadcast_shape)),
+            self.data_shape,
+        )
+
     def broadcast_to_data(self, mask: Any) -> Any:
         """Broadcast a valid mask across its declared non-spatial axes."""
-        candidate = mask_array(mask)
-        memory_type = MemoryType(detect_memory_type(candidate))
-        candidate = memory_type.library.astype(candidate, bool)
+        candidate, memory_type = self._normalize_bool_mask(mask)
         mask_shape = tuple(candidate.shape)
         if mask_shape == self.data_shape:
             return candidate
@@ -227,10 +241,7 @@ class ImageMaskDomain:
             broadcast_shape = [1] * len(self.data_shape)
             for mask_axis, data_axis in enumerate(self.placement_axes):
                 broadcast_shape[data_axis] = mask_shape[mask_axis]
-            return memory_type.library.broadcast_to(
-                memory_type.library.reshape(candidate, tuple(broadcast_shape)),
-                self.data_shape,
-            )
+            return self._broadcast_reshaped_mask(candidate, memory_type, broadcast_shape)
         if self.undeclared_shape is None or mask_shape != self.undeclared_shape:
             raise ValueError(
                 f"Mask shape {mask_shape!r} is not valid for image "
@@ -239,10 +250,7 @@ class ImageMaskDomain:
         broadcast_shape = list(mask_shape)
         for axis in self.declared_axes:
             broadcast_shape.insert(axis, 1)
-        return memory_type.library.broadcast_to(
-            memory_type.library.reshape(candidate, tuple(broadcast_shape)),
-            self.data_shape,
-        )
+        return self._broadcast_reshaped_mask(candidate, memory_type, broadcast_shape)
 
 
 def _stack_image_payload_mask(

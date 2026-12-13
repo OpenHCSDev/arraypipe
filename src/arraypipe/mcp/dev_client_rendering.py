@@ -9,10 +9,11 @@ from __future__ import annotations
 
 
 import json
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import fields, is_dataclass, replace
 from enum import Enum
-from typing import ClassVar, Generic, TypeAlias, TypeVar
+from typing import ClassVar, Generic, TypeAlias, TypeVar, cast
 
 from arraypipe.agent.capabilities import get_agent_capability
 from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
@@ -69,6 +70,34 @@ def mcp_dev_output_renderer_key(
     if isinstance(declared_output_contract, type):
         return declared_output_contract
     return None
+
+
+class McpDevBatchResponseRenderer(ABC, Generic[RenderOptionsT]):
+    """Compact renderer presenting a decoded multi-tool batch response."""
+
+    render_options_type: ClassVar[type[McpDevOutputRenderOptions]] = (
+        McpDevOutputRenderOptions
+    )
+
+    @classmethod
+    def render(cls, response, options: McpDevOutputRenderOptions | None = None) -> str:
+        decoded = McpDevToolBatchResponse.for_rendering(response)
+        resolved_options = cast(
+            RenderOptionsT,
+            cls.render_options_type()
+            if options is None or not isinstance(options, cls.render_options_type)
+            else options,
+        )
+        return cls.render_batch(decoded, resolved_options)
+
+    @classmethod
+    @abstractmethod
+    def render_batch(
+        cls,
+        decoded: McpDevToolBatchResponse,
+        options: RenderOptionsT,
+    ) -> str:
+        """Render one decoded multi-tool batch response."""
 
 
 class McpDevOutputRenderer(

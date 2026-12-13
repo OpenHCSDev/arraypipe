@@ -11,7 +11,11 @@ from arraypipe.mcp.dev_client_render_options import (
     McpDevOutputRenderOptions,
     UiActionCatalogRenderOptions,
 )
-from arraypipe.mcp.dev_client_rendering import McpDevOutputRenderer, diagnostic_lines
+from arraypipe.mcp.dev_client_rendering import (
+    McpDevBatchResponseRenderer,
+    McpDevOutputRenderer,
+    diagnostic_lines,
+)
 from formbridge.bridge.dto import (
     QT_TOP_LEVEL_WINDOW_KIND,
     UiActionCatalog,
@@ -92,13 +96,15 @@ class UiWindowCatalogRenderer(McpDevOutputRenderer):
         )
 
 
-class UiSmokeRenderer:
+class UiSmokeRenderer(McpDevBatchResponseRenderer[McpDevOutputRenderOptions]):
     """Compact presentation of the multi-tool ``ui-smoke`` command."""
 
     @classmethod
-    def render(cls, response) -> str:
-
-        decoded = McpDevToolBatchResponse.for_rendering(response)
+    def render_batch(
+        cls,
+        decoded: McpDevToolBatchResponse,
+        options: McpDevOutputRenderOptions,
+    ) -> str:
         if decoded.errors:
             return "\n".join(
                 ("UI smoke: unavailable", *diagnostic_lines(decoded.errors))
@@ -116,7 +122,6 @@ class UiSmokeRenderer:
         windows: UiWindowCatalog | None = decoded.payload_for(
             agent_capabilities.ui_list_windows
         )
-        options = McpDevOutputRenderOptions()
         return "\n".join(
             (
                 f"UI smoke: results={len(decoded.results)} mcp_errors={mcp_errors}",

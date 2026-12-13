@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass
 from enum import Enum
 from typing import Annotated, ClassVar, List, Optional, Union
@@ -11,6 +11,7 @@ from arraypipe.axes.axis_declarations import Axis, AxisFamily, AxisRole
 from arraypipe.axes.declared_axes import DECLARED_AXES_FIELD, DeclaredAxes, DeclaredAxis
 from arraypipe.axes.viewer_display import ViewerSlotFamily
 from arraypipe.config.config_sections import GlobalConfigSection
+from arraypipe.config.partition_filter import PartitionFilterProcessor
 from arraypipe.config.streaming_config_declarations import ViewerFamily
 from arraypipe.config.streaming_config_factory import (
     StreamingViewerRuntimeConfig,
@@ -184,6 +185,16 @@ class PartitionFilterConfig(AnnotatedDataclassValidationMixin, GlobalConfigSecti
     def has_partition_filter(self) -> bool:
         """Whether this config constrains partition values."""
         return self.partition_filter is not None
+
+    def resolve_values(self, available_values: Sequence[str]) -> list[str]:
+        """Resolve this config's filter and mode against ``available_values``."""
+        if self.partition_filter is None:
+            return list(available_values)
+        return PartitionFilterProcessor.resolve_filter_with_mode(
+            self.partition_filter,
+            self.partition_filter_mode,
+            list(available_values),
+        )
 
     partition_filter: Annotated[Optional[Union[List[str], str, int]], abbreviation("")] = (
         None

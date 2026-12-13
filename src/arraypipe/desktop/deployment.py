@@ -137,6 +137,17 @@ class DesktopDeploymentContext:
 
 
 @dataclass(frozen=True, slots=True)
+class DesktopDeploymentPaths:
+    """Published paths returned by a platform's atomic desktop refresh."""
+
+    launcher_path: Path
+    desktop_shortcut_path: Path
+    application_path: Path
+    restart_executable: Path
+    deferred_paths: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class DesktopDeploymentReport:
     """Paths refreshed by one platform's desktop deployment."""
 
@@ -271,6 +282,7 @@ class DesktopDeployment(
 ):
     """Launcher, shortcut and icon files installed for one platform."""
 
+    value_type: ClassVar[type[AgentRuntimePlatform]]
     platform_modules: ClassVar[tuple[str, ...]] = (
         "arraypipe.desktop.macos_deployment",
         "arraypipe.desktop.windows_deployment",
@@ -334,7 +346,15 @@ class DesktopDeployment(
     ) -> DesktopDeploymentReport:
         """Atomically refresh the platform launcher and visual shell."""
         icon_path = self._require_icon_path()
-        return self._refresh_platform(context, icon_path=icon_path)
+        published = self._refresh_platform(context, icon_path=icon_path)
+        return DesktopDeploymentReport(
+            platform=self.value_type,
+            launcher_path=str(published.launcher_path),
+            desktop_shortcut_path=str(published.desktop_shortcut_path),
+            application_path=str(published.application_path),
+            restart_executable=str(published.restart_executable),
+            deferred_paths=published.deferred_paths,
+        )
 
     @abstractmethod
     def _refresh_platform(
@@ -342,7 +362,7 @@ class DesktopDeployment(
         context: DesktopDeploymentContext,
         *,
         icon_path: Path,
-    ) -> DesktopDeploymentReport:
+    ) -> DesktopDeploymentPaths:
         """Platform-specific atomic refresh once the shared icon asset is verified."""
 
     @abstractmethod

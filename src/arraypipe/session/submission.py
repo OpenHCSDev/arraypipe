@@ -6,7 +6,7 @@ import logging
 import threading
 from dataclasses import dataclass
 from collections.abc import Callable
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from arraypipe.debug.debug_runtime import DebugExecutionConfig
 from arraypipe.execution.execution_state import (
@@ -18,16 +18,11 @@ from arraypipe.execution.session_events import ErrorReported, StatusReported
 from arraypipe.runtime.zmq.zmq_auxiliary_params import ZMQAuxiliaryExecutionParams
 from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
-from arraypipe.session.compilation import (
-    DatasetPipelineRequest,
-    pipeline_fingerprint,
-    run_blocking,
-)
+from arraypipe.session.compilation import DatasetPipelineRequest
 from arraypipe.session.session_state import SessionState
 from zmqruntime.execution import (
     CallbackExecutionStatusPollPolicy,
     ExecutionStatusPoller,
-    ExecutionSubmissionResponse,
 )
 from zmqruntime.messages import MessageFields
 
@@ -110,17 +105,11 @@ class ExecutionSubmission(SessionState):
     ) -> str | None:
         session = self
         scope_id = request.scope_id
-        logger.info(
-            "Submit %s: dataset=%s execution_root=%s artifact_id=%s steps=%d "
-            "fingerprint=%s",
-            label,
-            scope_id,
-            request.execution_root,
-            compile_artifact_id,
-            len(request.steps),
-            pipeline_fingerprint(request.steps),
+        response = await request.submit(
+            label=label,
+            send=send,
+            compile_artifact_id=compile_artifact_id,
         )
-        response = ExecutionSubmissionResponse.from_wire(await run_blocking(send))
         if response.accepted:
             execution_id = response.require_execution_id(f"{label} submission")
             session.batch.record_execution(scope_id, execution_id)

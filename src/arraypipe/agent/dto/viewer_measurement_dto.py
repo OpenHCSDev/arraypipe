@@ -127,6 +127,29 @@ class ViewerWindowIntensityWindowResult(
     contributing_payload_count: int = 0
     contributing_pixel_count: int = 0
 
+    def require_applied_contribution(self) -> Self:
+        """Require matched identities and positive finite contributing data."""
+        if self.matched_payload_count != len(self.matched_payload_identities):
+            raise ValueError(
+                "Viewer intensity-window matched payload count does not match "
+                "its identity records."
+            )
+        if self.contributing_payload_count > self.matched_payload_count:
+            raise ValueError(
+                "Viewer intensity-window contributing payload count exceeds "
+                "the matched payload count."
+            )
+        if min(
+            self.matched_payload_count,
+            self.contributing_payload_count,
+            self.contributing_pixel_count,
+        ) <= 0:
+            raise ValueError(
+                "A successful viewer intensity window requires matched and "
+                "finite contributing payload data."
+            )
+        return self
+
     @classmethod
     def from_request_error(
         cls,

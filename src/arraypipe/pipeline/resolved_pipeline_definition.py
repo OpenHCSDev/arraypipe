@@ -117,11 +117,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         for graph in reversed(graphs):
             future.append(frozenset(future_inputs))
             future_inputs.update(
-                consumer.spec.ref()
-                for consumer in (
-                    *graph.consumers,
-                    *graph.non_plan_consumers,
-                )
+                consumer.spec.ref() for consumer in graph.consumers
             )
         # Publish all admitted state together; no factory/provider can observe a
         # partially admitted graph through the pipeline's public provider view.

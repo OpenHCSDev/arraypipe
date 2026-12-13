@@ -107,6 +107,25 @@ class CompiledStepPlan:
     chainbreaker: bool = False
     error: str | None = None
 
+    @classmethod
+    def for_step(
+        cls,
+        *,
+        step_index: int,
+        step_name: str,
+        axis_id: str,
+        error: str | None = None,
+        create_workspace_metadata: bool = False,
+    ) -> CompiledStepPlan:
+        """Build an initial compiled step plan for one step index and axis."""
+        return cls(
+            step_index=step_index,
+            step_name=step_name,
+            axis_id=axis_id,
+            error=error,
+            create_workspace_metadata=create_workspace_metadata,
+        )
+
     def stored_primary_input_edges_for_group(
         self, group: CompiledFunctionGroup, component_key: str | None,
     ) -> tuple[InvocationArtifactInputEdgePlan, ...] | None:

@@ -47,6 +47,16 @@ class JsonableTypeMeta(Jsonable, AutoRegisterMeta):
             f"{cls.__qualname__} metaclass must implement to_jsonable()."
         )
 
+    @classmethod
+    def __get_pydantic_core_schema__(cls, source_type: object, handler: object):
+        """Serialize declaration-class defaults in Pydantic JSON schemas via ``to_jsonable``."""
+        del source_type, handler
+        from pydantic_core import core_schema
+
+        return core_schema.any_schema(
+            serialization=core_schema.plain_serializer_function_ser_schema(to_jsonable)
+        )
+
 
 @to_jsonable.register(Jsonable)
 def _jsonable_value(value: Jsonable) -> JsonValue:

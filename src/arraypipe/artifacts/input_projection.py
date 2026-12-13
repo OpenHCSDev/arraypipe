@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from arraypipe.axes.axis_declarations import Axis
-from arraypipe.axes.component_group_scope import ComponentGroupScope
+from arraypipe.axes.component_group_scope import ComponentGroupScope, GroupedScope
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 
@@ -56,10 +56,10 @@ class ArtifactInputProjectionPlan:
             return declared
         producer_scope = storage_plan.group_scope
         for grouped in producer_scope.as_grouped():
-            if (
-                grouped.single_key() is not None
-                or execution_scope.spans_dataset
-                or grouped.component in consumer_variable_components
+            if cls._retains_grouped_producer_scope(
+                grouped,
+                execution_scope=execution_scope,
+                consumer_variable_components=consumer_variable_components,
             ):
                 return grouped
             for scope in component_scopes:
@@ -71,6 +71,19 @@ class ArtifactInputProjectionPlan:
                 "selection coordinate."
             )
         return producer_scope
+
+    @staticmethod
+    def _retains_grouped_producer_scope(
+        grouped: GroupedScope,
+        *,
+        execution_scope: FunctionStepExecutionScope,
+        consumer_variable_components: ComponentSet,
+    ) -> bool:
+        if execution_scope.spans_dataset:
+            return True
+        if grouped.single_key() is not None:
+            return True
+        return grouped.component in consumer_variable_components
 
     def selects_declared_complete_producer(
         self, input_spec: ArtifactSpec, storage_plan: ArtifactInputPlan

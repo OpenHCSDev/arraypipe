@@ -36,6 +36,18 @@ class DatasetResultFilePreview:
     truncated: bool = False
     omitted_reason: str | None = None
 
+    def roi_area_summary_text(self) -> str:
+        """Render the bounded ROI area summary, or ``<none>`` when absent."""
+        bounds = (self.roi_area_min, self.roi_area_mean, self.roi_area_max)
+        if all(value is None for value in bounds):
+            return "<none>"
+        min_text = "<none>" if self.roi_area_min is None else str(self.roi_area_min)
+        mean_text = (
+            "<none>" if self.roi_area_mean is None else f"{self.roi_area_mean:.3f}"
+        )
+        max_text = "<none>" if self.roi_area_max is None else str(self.roi_area_max)
+        return f"min={min_text},mean={mean_text},max={max_text}"
+
 
 class DatasetResultFilePreviewReader(RoiPreviewReader):
     """Read bounded previews for analysis result files."""

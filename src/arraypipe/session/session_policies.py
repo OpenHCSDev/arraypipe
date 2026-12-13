@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import TypeVar
 
 from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
-from arraypipe.session.submission import SubmittedExecution
-from zmqruntime.messages import ExecutionRecord
+from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
+from zmqruntime.messages import ExecutionRecord, PongResponse
 
 from formbridge.contracts import AgentError
 
@@ -146,6 +146,15 @@ class NoRenderer(Renderer):
 
     def prompt(self, operation: type[Operation]) -> object | None:
         raise RuntimeError(f"{operation.__name__} needs a renderer to prompt for it.")
+
+
+@dataclass(frozen=True, slots=True)
+class SubmittedExecution:
+    """What the session submitted for one ordinary execution."""
+
+    scope_id: str
+    request: ZMQExecutionRequestBuilder
+    endpoint: PongResponse | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

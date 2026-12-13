@@ -447,9 +447,9 @@ class ImagePayloadAxisFields(ABC):
 @dataclass(slots=True)
 class ImagePayloadMetadata(
     SourceImageProvenanceFields,
+    SourceSpatialDomainFields,
     ImagePayloadAxisFields,
     ImagePayloadIntensityFields,
-    SourceSpatialDomainFields,
     SourceVoxelSpacingFields,
     PlaneMetadata,
 ):

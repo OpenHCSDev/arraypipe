@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeVar
@@ -15,8 +16,9 @@ from arraypipe.debug.debug_runtime import (
     DebugReplayMode,
     WarmArtifactReplay,
 )
+from arraypipe.debug.debug_snapshot_stores import DebugTerminalSummary
 from arraypipe.debug.debug_types import DebugArtifactExportResponse
-from arraypipe.execution.session_events import StatusReported
+from arraypipe.execution.session_events import ExecutionStateChanged, StatusReported
 from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
 from arraypipe.session.compilation import DatasetPipelineRequest, run_blocking
@@ -137,3 +139,30 @@ class DebugRuns(SessionState):
                 f"Exported debug artifact to {response.exported_ref}"
             ),
         )
+
+    def _close_debug_session(self, scope_id: str) -> None:
+        active = self.debug_sessions.pop(scope_id, None)
+        if active is None or active.subject_id != scope_id:
+            return
+        terminal_status = self.batch.terminal_status(scope_id)
+        if terminal_status is None:
+            self.debug_terminal_summaries.pop(scope_id, None)
+        else:
+            summary = DebugTerminalSummary.from_session(
+                active,
+                terminal_status=terminal_status.name,
+                completed_at_unix=time.time(),
+            )
+            snapshots = self.debug_snapshots.get(scope_id, ())
+            latest = snapshots[-1] if snapshots else None
+            self.debug_terminal_summaries[scope_id] = (
+                summary
+                if latest is None
+                else summary.with_snapshot(
+                    snapshot=latest,
+                    snapshot_id=latest.snapshot_id,
+                    snapshot_store_ref=active.snapshot_store_ref,
+                    snapshot_store_backend=active.snapshot_store_backend,
+                )
+            )
+        self.publish(ExecutionStateChanged(self.execution_state))

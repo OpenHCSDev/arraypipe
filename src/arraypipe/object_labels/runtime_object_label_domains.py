@@ -33,9 +33,8 @@ DeclaredObjectIds = tuple[int, ...] | list[int] | None
 class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
     """How declared object-label IDs apply across dense label planes.
 
-    Each scope is a subclass, used as a class; ``name`` is its spelling in
-    profiles and error text. A scope owns how its labels project onto
-    measurement planes.
+    Each scope is a subclass, registered by ``name`` and bound to one label
+    payload instance for plane-domain and measurement projections.
     """
 
     __registry__: ClassVar[dict[str, type[ObjectLabelDomainScope]]] = {}
@@ -43,6 +42,9 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
     name: ClassVar[str | None]
     ids_per_plane: ClassVar[bool]
     """Each label plane declares its own object IDs."""
+
+    def __init__(self, labels: Any) -> None:
+        self.labels = labels
 
     @staticmethod
     def require_member(value: object) -> type[ObjectLabelDomainScope]:
@@ -67,11 +69,9 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
     def validate_declared_domain(cls, domain: ObjectLabelDomain) -> None:
         """Reject declared IDs that do not fit this scope."""
 
-    @classmethod
     @abstractmethod
     def plane_domains(
-        cls,
-        labels: Any,
+        self,
         *,
         domain: ObjectLabelDomain,
     ) -> tuple[tuple[int, ...], ...]:
@@ -93,36 +93,29 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
     ) -> ObjectLabelDomainDeclaration:
         """Return a present-IDs declaration carrying this scope's required context."""
 
-    @classmethod
     @abstractmethod
     def measurement_projection(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projector: RuntimePlaneAxisProjector,
     ) -> RuntimePlaneAxisValueProjection:
         """Resolve the runtime row projection represented by label semantics."""
 
-    @classmethod
     @abstractmethod
     def measurement_axis_values(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[int, ...]:
         """Return exact measurement-row axis values represented by labels."""
 
-    @classmethod
     def required_measurement_axis_values(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[int, ...]:
         """Return row-axis values required by nonempty declared label planes."""
 
-        axis_values = cls.measurement_axis_values(labels, projection)
-        plane_domains = cls.plane_domains(
-            labels,
-            domain=labels.object_label_domain(),
+        axis_values = self.measurement_axis_values(projection)
+        plane_domains = self.plane_domains(
+            domain=self.labels.object_label_domain(),
         )
         if len(axis_values) != len(plane_domains):
             raise ValueError(
@@ -140,37 +133,23 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
             if object_ids
         )
 
-    @classmethod
     @abstractmethod
     def measurement_planes(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[ObjectLabelValue, ...]:
         """Return label values in the same order as measurement axis values."""
 
-    @classmethod
     @abstractmethod
-    def declared_measurement_planes(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> tuple[ObjectLabelValue, ...]:
+    def declared_measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
         """Project labels through their own declared plane-domain semantics."""
 
-    @classmethod
-    def declared_measurement_axis_values(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> tuple[int, ...]:
+    def declared_measurement_axis_values(self) -> tuple[int, ...]:
         """Return local row-axis values for every declared measurement plane."""
-        return tuple(range(len(cls.declared_measurement_planes(labels))))
+        return tuple(range(len(self.declared_measurement_planes())))
 
-    @classmethod
     @abstractmethod
-    def measurement_reference_source_provenance(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> SourceImageProvenance:
+    def measurement_reference_source_provenance(self) -> SourceImageProvenance:
         """Return source lineage in this domain's image-reference topology."""
 
     @classmethod
@@ -181,12 +160,8 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
     ) -> type[RuntimePlaneAxis]:
         """Return the plane axis valid for this declared domain scope."""
 
-    @classmethod
     @abstractmethod
-    def value_projection(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> RuntimePlaneAxisValueProjection | None:
+    def value_projection(self) -> RuntimePlaneAxisValueProjection | None:
         """Return the exact runtime plane projection declared by a label value."""
 
     @classmethod
@@ -238,17 +213,15 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
         """Reject operations that require per-plane object-label domains."""
         del message
 
-    @classmethod
     def slice_aligned_image_execution_mode(
-        cls,
-        labels,
+        self,
         default,
         *,
         runtime_slice_count=None,
     ):
         """Choose image execution mode for slice-aligned label inputs."""
         del runtime_slice_count
-        return default.for_plane_scoped_labels(labels.declared_plane_projection())
+        return default.for_plane_scoped_labels(self.labels.declared_plane_projection())
 
     @classmethod
     def alignment_plane_projections(cls, request):
@@ -408,15 +381,12 @@ class PayloadLabelScope(ObjectLabelDomainScope):
     def require_plane_scoped(cls, message: str) -> None:
         raise ValueError(message)
 
-    @classmethod
     def slice_aligned_image_execution_mode(
-        cls,
-        labels,
+        self,
         default,
         *,
         runtime_slice_count=None,
     ):
-        del labels
         return default.for_payload_scoped_labels(runtime_slice_count)
 
     @classmethod
@@ -544,14 +514,12 @@ class PayloadLabelScope(ObjectLabelDomainScope):
                 "object-ID domains."
             )
 
-    @classmethod
     def plane_domains(
-        cls,
-        labels: Any,
+        self,
         *,
         domain: ObjectLabelDomain,
     ) -> tuple[tuple[int, ...], ...]:
-        if domain.scope is not cls:
+        if domain.scope is not type(self):
             raise ValueError(
                 "Payload object-label domain strategy requires a payload-scoped "
                 f"declaration, got {domain.scope.name!r}."
@@ -582,19 +550,16 @@ class PayloadLabelScope(ObjectLabelDomainScope):
         del source
         return PresentObjectLabelIdsDomainDeclaration()
 
-    @classmethod
-    def present_domain(cls, labels: Any) -> ObjectLabelDomain:
-        object_ids = ObjectLabelIdDomainStrategy.for_value(labels).present_ids()
+    def present_domain(self) -> ObjectLabelDomain:
+        object_ids = ObjectLabelIdDomainStrategy.for_value(self.labels).present_ids()
         return ObjectLabelDomain.declared(
-            scope=cls,
+            scope=type(self),
             declared_object_count=0 if not object_ids else None,
             declared_object_ids=object_ids,
         )
 
-    @classmethod
     def measurement_projection(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projector: RuntimePlaneAxisProjector,
     ) -> RuntimePlaneAxisValueProjection:
         projection = RuntimePlaneAxisValueProjection.require_from_projector(
@@ -603,50 +568,35 @@ class PayloadLabelScope(ObjectLabelDomainScope):
         )
         return projection.require_single_plane_for_payload_measurement()
 
-    @classmethod
     def measurement_axis_values(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[int, ...]:
-        del labels
         return projection.measurement_axis_values_for_payload()
 
-    @classmethod
     def required_measurement_axis_values(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[int, ...]:
         """Payload-scoped measurements need no per-plane row coordinate."""
 
-        del labels, projection
+        del projection
         return ()
 
-    @classmethod
     def measurement_planes(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[ObjectLabelValue, ...]:
         del projection
-        return (labels,)
+        return (self.labels,)
 
-    @classmethod
-    def declared_measurement_planes(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> tuple[ObjectLabelValue, ...]:
-        return (labels,)
+    def declared_measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
+        return (self.labels,)
 
-    @classmethod
-    def measurement_reference_source_provenance(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> SourceImageProvenance:
+    def measurement_reference_source_provenance(self) -> SourceImageProvenance:
         """Keep volume planes as contributors to one payload-scoped image."""
 
-        return labels.source_provenance.with_runtime_planes_as_contributors()
+        return self.labels.source_provenance.with_runtime_planes_as_contributors()
 
     @classmethod
     def value_plane_axis(
@@ -656,12 +606,7 @@ class PayloadLabelScope(ObjectLabelDomainScope):
         del plane_axis
         return NoPlaneAxis
 
-    @classmethod
-    def value_projection(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> None:
-        del labels
+    def value_projection(self) -> None:
         return None
 
     @classmethod
@@ -715,20 +660,18 @@ class PlaneLabelScope(ObjectLabelDomainScope):
             )
         domain.require_no_payload_wide_ids()
 
-    @classmethod
     def plane_domains(
-        cls,
-        labels: Any,
+        self,
         *,
         domain: ObjectLabelDomain,
     ) -> tuple[tuple[int, ...], ...]:
 
-        if domain.scope is not cls:
+        if domain.scope is not type(self):
             raise ValueError(
                 "Plane object-label domain strategy requires a plane-scoped "
                 f"declaration, got {domain.scope.name!r}."
             )
-        return domain.for_domain_plane_domains(labels)
+        return domain.for_domain_plane_domains(self.labels)
 
     @classmethod
     def measurement_object_row_identity(
@@ -758,82 +701,71 @@ class PlaneLabelScope(ObjectLabelDomainScope):
         source: ObjectLabelValue,
     ) -> ObjectLabelDomainDeclaration:
         return PresentPlaneObjectLabelIdsDomainDeclaration(
-            plane_projection=cls.value_projection(source),
+            plane_projection=cls(source).value_projection(),
         )
 
-    @classmethod
     def present_domain(
-        cls,
-        labels: Any,
+        self,
         *,
         plane_projection: RuntimePlaneAxisValueProjection,
     ) -> ObjectLabelDomain:
-        if cls._project_plane_fn is None or cls._validate_plane_count_fn is None:
+        scope_cls = type(self)
+        if scope_cls._project_plane_fn is None or scope_cls._validate_plane_count_fn is None:
             raise RuntimeError("PlaneLabelScope plane operations not registered.")
-        _project_plane = cls._project_plane_fn
-        _validate_plane_count = cls._validate_plane_count_fn
+        _project_plane = scope_cls._project_plane_fn
+        _validate_plane_count = scope_cls._validate_plane_count_fn
 
         _validate_plane_count(
-            labels,
+            self.labels,
             plane_count=plane_projection.axis_size,
             context="Object-label present-domain declaration",
         )
         return ObjectLabelDomain.declared(
-            scope=cls,
+            scope=scope_cls,
             declared_object_id_domains=tuple(
                 ObjectLabelIdDomainStrategy.for_value(plane).present_ids()
                 for plane in (
-                    _project_plane(labels, index, plane_count=plane_projection.axis_size)
+                    _project_plane(self.labels, index, plane_count=plane_projection.axis_size)
                     for index in range(plane_projection.axis_size)
                 )
             ),
         )
 
-    @classmethod
     def measurement_projection(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projector: RuntimePlaneAxisProjector,
     ) -> RuntimePlaneAxisValueProjection:
         return RuntimePlaneAxisValueProjection.require_from_projector(
             projector,
-            cls.value_plane_axis(labels.plane_axis),
-            labels.source_aliases,
+            type(self).value_plane_axis(self.labels.plane_axis),
+            self.labels.source_aliases,
         )
 
-    @classmethod
     def measurement_axis_values(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[int, ...]:
         return projection.selected_planes()
 
-    @classmethod
     def measurement_planes(
-        cls,
-        labels: ObjectLabelValue,
+        self,
         projection: RuntimePlaneAxisValueProjection,
     ) -> tuple[ObjectLabelValue, ...]:
-        if cls._project_plane_fn is None:
+        scope_cls = type(self)
+        if scope_cls._project_plane_fn is None:
             raise RuntimeError("PlaneLabelScope plane operations not registered.")
-        return projection.measurement_planes_for_labels(labels, cls._project_plane_fn)
+        return projection.measurement_planes_for_labels(
+            self.labels,
+            scope_cls._project_plane_fn,
+        )
 
-    @classmethod
-    def declared_measurement_planes(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> tuple[ObjectLabelValue, ...]:
-        return cls.measurement_planes(labels, cls.value_projection(labels))
+    def declared_measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
+        return self.measurement_planes(self.value_projection())
 
-    @classmethod
-    def measurement_reference_source_provenance(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> SourceImageProvenance:
+    def measurement_reference_source_provenance(self) -> SourceImageProvenance:
         """Preserve the projectable source planes declared by plane scope."""
 
-        return labels.source_provenance
+        return self.labels.source_provenance
 
     @classmethod
     def value_plane_axis(
@@ -845,16 +777,12 @@ class PlaneLabelScope(ObjectLabelDomainScope):
         )
         return plane_axis
 
-    @classmethod
-    def value_projection(
-        cls,
-        labels: ObjectLabelValue,
-    ) -> RuntimePlaneAxisValueProjection:
-        plane_axis = cls.value_plane_axis(labels.plane_axis)
+    def value_projection(self) -> RuntimePlaneAxisValueProjection:
+        plane_axis = type(self).value_plane_axis(self.labels.plane_axis)
         return RuntimePlaneAxisValueProjection.preserve(
             axis=plane_axis,
-            axis_size=len(labels.object_label_domain().declared_object_id_domains),
-            source_aliases=labels.source_aliases,
+            axis_size=len(self.labels.object_label_domain().declared_object_id_domains),
+            source_aliases=self.labels.source_aliases,
         )
 
 
@@ -1147,7 +1075,7 @@ class PresentObjectLabelIdsDomainDeclaration(ObjectLabelDomainDeclaration):
 
     def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
         del source
-        return PayloadLabelScope.present_domain(labels)
+        return PayloadLabelScope(labels).present_domain()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1158,8 +1086,7 @@ class PresentPlaneObjectLabelIdsDomainDeclaration(ObjectLabelDomainDeclaration):
 
     def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
         del source
-        return PlaneLabelScope.present_domain(
-            labels,
+        return PlaneLabelScope(labels).present_domain(
             plane_projection=self.plane_projection,
         )
 
@@ -1184,8 +1111,7 @@ def dense_object_label_plane_id_domains(
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
     ).object_label_domain()
-    return payload_domain.scope.plane_domains(
-        labels,
+    return payload_domain.scope(labels).plane_domains(
         domain=payload_domain,
     )
 
@@ -1197,7 +1123,6 @@ def dense_object_label_identity_domains(
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
     ).object_label_domain()
-    return payload_domain.scope.plane_domains(
-        labels,
+    return payload_domain.scope(labels).plane_domains(
         domain=payload_domain,
     )

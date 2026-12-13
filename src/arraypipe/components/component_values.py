@@ -90,23 +90,18 @@ class AxisValues(
         return self._declared_values
 
     def __getitem__(self, component: type[Axis]) -> ComponentValueT:
-        return self.value_for(component)
-
-    def __iter__(self) -> Iterator[type[Axis]]:
-        return (axis for axis, _ in self._declared_values)
-
-    def __len__(self) -> int:
-        return len(self._declared_values)
-
-    def value_for(self, component: type[Axis]) -> ComponentValueT:
-        """Return the value for one declared axis."""
-
         if not is_axis(component):
             raise TypeError(f"Axis lookup requires a declared axis; got {component!r}")
         for declared_axis, value in self._declared_values:
             if declared_axis is component:
                 return value
         raise KeyError(component)
+
+    def __iter__(self) -> Iterator[type[Axis]]:
+        return (axis for axis, _ in self._declared_values)
+
+    def __len__(self) -> int:
+        return len(self._declared_values)
 
     def with_value(
         self,
@@ -115,7 +110,7 @@ class AxisValues(
     ) -> AxisValues[ComponentValueT]:
         """Return a value set with one axis replaced."""
 
-        self.value_for(component)
+        self[component]
         return type(self)(
             (
                 declared_axis,

@@ -75,7 +75,7 @@ class FilenameParseResult(ViewerFilenameParseResultABC):
     def value_for(self, component: type[Axis]) -> FilenameParseValue:
         """Return the value owned by one exact component declaration."""
 
-        return self.components.value_for(component)
+        return self.components[component]
 
     def with_value(
         self,

@@ -60,30 +60,30 @@ _CONTROL_BOUNDARY_ERRORS: tuple[type[Exception], ...] = (
 
 
 class ZMQControlMessageStrategy(ABC, metaclass=AutoRegisterMeta):
-    """Registered handler for one control message type."""
+    """Registered handler bound to one control message and server context."""
 
     __registry_family__ = RegistryFamily(RegistryKeyAttribute.REGISTRY_KEY)
 
     registry_key: ClassVar[str | None] = None
 
-    def handle(
+    def __init__(
         self,
         message: dict,
         context: ZMQControlRequestContext,
-    ) -> dict:
+    ) -> None:
+        self.message = message
+        self.context = context
+
+    def handle(self) -> dict:
         """Handle one typed control message at the ZMQ protocol boundary."""
 
         try:
-            return self._handle(message, context)
+            return self._handle()
         except _CONTROL_BOUNDARY_ERRORS as error:
             return self.error_response(error)
 
     @abstractmethod
-    def _handle(
-        self,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
+    def _handle(self) -> dict:
         """Execute one typed control message and return its wire response."""
 
     @staticmethod
@@ -140,7 +140,7 @@ class ZMQControlMessageRouter:
             raise ValueError(
                 f"Unsupported control message type {message_type!r}."
             )
-        return strategy_type().handle(message, context)
+        return strategy_type(message, context).handle()
 
 
 class CompiledArtifactInspectionMessageStrategy(ZMQControlMessageStrategy):
@@ -148,13 +148,9 @@ class CompiledArtifactInspectionMessageStrategy(ZMQControlMessageStrategy):
 
     registry_key = CompiledArtifactInspectionRequest.wire_type
 
-    def _handle(
-        self,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
-        request = CompiledArtifactInspectionRequest.from_dict(message)
-        record = context.compiled_artifacts.get(request.compile_artifact_id)
+    def _handle(self) -> dict:
+        request = CompiledArtifactInspectionRequest.from_dict(self.message)
+        record = self.context.compiled_artifacts.get(request.compile_artifact_id)
         if record is None:
             raise KeyError(
                 f"Compile artifact {request.compile_artifact_id!r} is unavailable."
@@ -177,13 +173,8 @@ class DebugSnapshotReadMessageStrategy(
 
     registry_key = DebugSnapshotReadRequest.wire_type
 
-    def _handle(
-        self,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
-        del context
-        request = DebugSnapshotReadRequest.from_dict(message)
+    def _handle(self) -> dict:
+        request = DebugSnapshotReadRequest.from_dict(self.message)
         snapshot = self.snapshot_store_for_request(request).read_snapshot(
             request.snapshot_id
         )
@@ -195,13 +186,8 @@ class DebugWorkerCommandMessageStrategy(ZMQControlMessageStrategy):
 
     registry_key = DebugWorkerCommandRequest.wire_type
 
-    def _handle(
-        self,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
-        del context
-        request = DebugWorkerCommandRequest.from_dict(message)
+    def _handle(self) -> dict:
+        request = DebugWorkerCommandRequest.from_dict(self.message)
         worker = DebugPausedWorkerRegistry.controller_for(
             request.debug_session_id
         ).apply_command(request.command_type)
@@ -216,13 +202,8 @@ class DebugArtifactExportMessageStrategy(
 
     registry_key = DebugArtifactExportRequest.wire_type
 
-    def _handle(
-        self,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
-        del context
-        request = DebugArtifactExportRequest.from_dict(message)
+    def _handle(self) -> dict:
+        request = DebugArtifactExportRequest.from_dict(self.message)
         exported_path = DebugArtifactExportPlan(
             artifact_ref=request.artifact_ref,
             export_root=Path(request.export_root),
@@ -238,13 +219,8 @@ class DebugRuntimeInspectionMessageStrategy(ZMQControlMessageStrategy):
 
     registry_key = DebugRuntimeInspectionRequest.wire_type
 
-    def _handle(
-        self,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
-        del context
-        request = DebugRuntimeInspectionRequest.from_dict(message)
+    def _handle(self) -> dict:
+        request = DebugRuntimeInspectionRequest.from_dict(self.message)
 
         controller = DebugPausedWorkerRegistry.controller_for(
             request.debug_session_id

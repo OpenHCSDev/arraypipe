@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
@@ -174,8 +174,7 @@ class ComponentGroupScope(ABC):
         fixed_component_values: Iterable[tuple[type[Axis], SourceMetadataScalar]] = (),
     ) -> RuntimeExecutionAxisScope:
         """The runtime execution scope one candidate key of this scope runs under."""
-        return RuntimeExecutionAxisScope.from_raw(
-            axis_id,
+        return RuntimeExecutionAxisScope.for_axis(axis_id).from_raw(
             component=self.component,
             value=key,
             fixed_component_values=fixed_component_values,
@@ -337,8 +336,8 @@ class UngroupedScope(ComponentGroupScope):
 
     def runtime_axis_scope(self, axis_id, key, fixed_component_values=()):
         """The one default group runs unscoped, keeping only its fixed coordinates."""
-        return RuntimeExecutionAxisScope.unscoped(
-            axis_id, fixed_component_values=fixed_component_values
+        return RuntimeExecutionAxisScope.for_axis(axis_id).unscoped(
+            fixed_component_values=fixed_component_values
         )
 
     def _contains_normalized_key(self, normalized_key):
@@ -630,6 +629,99 @@ class SingleKeyScope(NamedKeysScope):
 
 
 @dataclass(frozen=True, slots=True)
+class RuntimeExecutionAxisScopeFactory:
+    """Constructor owner bound to one runtime execution axis identifier."""
+
+    axis_id: str
+
+    def __post_init__(self) -> None:
+        if not self.axis_id:
+            raise ValueError("RuntimeExecutionAxisScope.axis_id cannot be empty.")
+        object.__setattr__(self, "axis_id", str(self.axis_id))
+
+    def classified(
+        self,
+        component: type[Axis] | None = None,
+        value: SourceMetadataScalar = None,
+        fixed_component_values: RuntimeFixedComponentValues = (),
+    ) -> RuntimeExecutionAxisScope:
+        return (
+            HasValueRuntimeExecutionAxisScope(
+                axis_id=self.axis_id,
+                component=component,
+                value=value,
+                fixed_component_values=fixed_component_values,
+            )
+            if component is not None
+            else RuntimeExecutionAxisScope(
+                axis_id=self.axis_id,
+                component=component,
+                value=value,
+                fixed_component_values=fixed_component_values,
+            )
+        )
+
+    def unscoped(
+        self,
+        *,
+        fixed_component_values: Iterable[
+            tuple[type[Axis], SourceMetadataScalar]
+        ] = (),
+    ) -> RuntimeExecutionAxisScope:
+        canonical_fixed_values = (
+            RuntimeExecutionAxisScope._canonical_fixed_component_values(
+                fixed_component_values,
+                group_component=None,
+            )
+        )
+        return self.classified(
+            component=None,
+            value=None,
+            fixed_component_values=canonical_fixed_values,
+        )
+
+    def from_raw(
+        self,
+        *,
+        component: type[Axis] | str,
+        value: SourceMetadataScalar,
+        fixed_component_values: Iterable[
+            tuple[type[Axis], SourceMetadataScalar]
+        ] = (),
+    ) -> RuntimeExecutionAxisScope:
+        resolved_component = AxisFamily.active().require(component)
+        canonical_value = None if value is None else str(value)
+        canonical_fixed_values = (
+            RuntimeExecutionAxisScope._canonical_fixed_component_values(
+                fixed_component_values,
+                group_component=resolved_component,
+            )
+        )
+        return self.classified(
+            component=resolved_component,
+            value=canonical_value,
+            fixed_component_values=canonical_fixed_values,
+        )
+
+    def for_optional_component(
+        self,
+        *,
+        component: type[Axis] | str | None,
+        value: SourceMetadataScalar,
+        fixed_component_values: Iterable[
+            tuple[type[Axis], SourceMetadataScalar]
+        ] = (),
+    ) -> RuntimeExecutionAxisScope:
+        if component is None:
+            return self.unscoped(fixed_component_values=fixed_component_values)
+        return self.from_raw(
+            component=component,
+            value=value,
+            fixed_component_values=fixed_component_values,
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class RuntimeExecutionAxisScope:
     """Typed runtime axis coordinate for component projection."""
 
@@ -639,52 +731,9 @@ class RuntimeExecutionAxisScope:
     fixed_component_values: RuntimeFixedComponentValues = ()
 
     @classmethod
-    def unscoped(
-        cls,
-        axis_id: str,
-        *,
-        fixed_component_values: Iterable[
-            tuple[type[Axis], SourceMetadataScalar]
-        ] = (),
-    ) -> RuntimeExecutionAxisScope:
-        if not axis_id:
-            raise ValueError("RuntimeExecutionAxisScope.axis_id cannot be empty.")
-        canonical_fixed_values = cls._canonical_fixed_component_values(
-            fixed_component_values,
-            group_component=None,
-        )
-        return cls.classified(
-            axis_id=str(axis_id),
-            component=None,
-            value=None,
-            fixed_component_values=canonical_fixed_values,
-        )
-
-    @classmethod
-    def from_raw(
-        cls,
-        axis_id: str,
-        *,
-        component: type[Axis] | str,
-        value: SourceMetadataScalar,
-        fixed_component_values: Iterable[
-            tuple[type[Axis], SourceMetadataScalar]
-        ] = (),
-    ) -> RuntimeExecutionAxisScope:
-        if not axis_id:
-            raise ValueError("RuntimeExecutionAxisScope.axis_id cannot be empty.")
-        resolved_component = AxisFamily.active().require(component)
-        canonical_value = None if value is None else str(value)
-        canonical_fixed_values = cls._canonical_fixed_component_values(
-            fixed_component_values,
-            group_component=resolved_component,
-        )
-        return cls.classified(
-            axis_id=str(axis_id),
-            component=resolved_component,
-            value=canonical_value,
-            fixed_component_values=canonical_fixed_values,
-        )
+    def for_axis(cls, axis_id: str) -> RuntimeExecutionAxisScopeFactory:
+        """Bind one execution axis identifier for unscoped or grouped construction."""
+        return RuntimeExecutionAxisScopeFactory(axis_id=axis_id)
 
     def __post_init__(self) -> None:
         if not self.axis_id:
@@ -692,7 +741,7 @@ class RuntimeExecutionAxisScope:
         if self.component is not None and not is_axis(self.component):
             raise TypeError(
                 "RuntimeExecutionAxisScope.component must be a declared axis. "
-                "Use RuntimeExecutionAxisScope.from_raw() for coercion."
+                "Use RuntimeExecutionAxisScope.for_axis(...).from_raw() for coercion."
             )
         if (self.component is None) != (self.value is None):
             raise ValueError(
@@ -702,7 +751,7 @@ class RuntimeExecutionAxisScope:
         if self.value is not None and not isinstance(self.value, str):
             raise TypeError(
                 "RuntimeExecutionAxisScope.value must be canonical text. Use "
-                "RuntimeExecutionAxisScope.from_raw() for coercion."
+                "RuntimeExecutionAxisScope.for_axis(...).from_raw() for coercion."
             )
         canonical_fixed_values = self._canonical_fixed_component_values(
             self.fixed_component_values,
@@ -711,8 +760,8 @@ class RuntimeExecutionAxisScope:
         if self.fixed_component_values != canonical_fixed_values:
             raise ValueError(
                 "RuntimeExecutionAxisScope.fixed_component_values must already be "
-                "canonical. Use RuntimeExecutionAxisScope.from_raw() to construct "
-                "from raw coordinates."
+                "canonical. Use RuntimeExecutionAxisScope.for_axis(...).from_raw() to "
+                "construct from raw coordinates."
             )
 
     @staticmethod
@@ -835,13 +884,7 @@ class RuntimeExecutionAxisScope:
         ):
             return None
         merged_fixed = tuple((own_fixed | other_fixed).items())
-        if self.component is None:
-            return self.__class__.unscoped(
-                self.axis_id,
-                fixed_component_values=merged_fixed,
-            )
-        return self.__class__.from_raw(
-            self.axis_id,
+        return self.__class__.for_axis(self.axis_id).for_optional_component(
             component=self.component,
             value=self.value_text,
             fixed_component_values=merged_fixed,
@@ -905,8 +948,7 @@ class RuntimeExecutionAxisScope:
     def without_group_coordinate(self) -> RuntimeExecutionAxisScope:
         """Drop the active group coordinate while retaining fixed runtime identity."""
         fixed_values = self._fixed_values_for_retargeting(None)
-        return self.__class__.unscoped(
-            self.axis_id,
+        return self.__class__.for_axis(self.axis_id).unscoped(
             fixed_component_values=tuple(fixed_values.items()),
         )
 
@@ -940,8 +982,7 @@ class RuntimeExecutionAxisScope:
                 f"for {resolved_component.name!r}: {self.value_text!r} != "
                 f"{resolved_value!r}."
             )
-        return type(self).from_raw(
-            self.axis_id,
+        return type(self).for_axis(self.axis_id).from_raw(
             component=resolved_component,
             value=resolved_value,
             fixed_component_values=tuple(fixed_values.items()),
@@ -1049,14 +1090,6 @@ class RuntimeExecutionAxisScope:
         """
 
         return None
-
-    @classmethod
-    def classified(cls, axis_id: str, component: type[Axis] | None = None, value: SourceMetadataScalar = None, fixed_component_values: RuntimeFixedComponentValues = ()) -> RuntimeExecutionAxisScope:
-        return (
-            HasValueRuntimeExecutionAxisScope(axis_id=axis_id, component=component, value=value, fixed_component_values=fixed_component_values)
-            if component is not None
-            else cls(axis_id=axis_id, component=component, value=value, fixed_component_values=fixed_component_values)
-        )
 
 
 @dataclass(frozen=True, slots=True)

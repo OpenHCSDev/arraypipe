@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Hashable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, ClassVar
 
 from arraypipe.payload.aligned_image_stacks import (
@@ -33,10 +33,9 @@ class ImagePayloadExecutionMode(KeyedAutoRegistry, registry_key="key"):
         cls,
         contract: type[ProcessingContract],
         call: ContractCall,
-        image: Any,
         kwargs: dict[str, Any],
     ) -> Any:
-        """Execute ``call.func`` on ``image`` in this mode."""
+        """Execute ``call.func`` on ``call.image`` in this mode."""
 
     @classmethod
     def batch_request(
@@ -135,8 +134,8 @@ class NaturalExecution(ImagePayloadExecutionMode):
         }
 
     @classmethod
-    def execute(cls, contract, call, image, kwargs):
-        return contract.execute(call, image, kwargs)
+    def execute(cls, contract, call, kwargs):
+        return contract.execute(call, kwargs)
 
 
 class FullStackExecution(ImagePayloadExecutionMode):
@@ -146,8 +145,8 @@ class FullStackExecution(ImagePayloadExecutionMode):
     whole_stack = True
 
     @classmethod
-    def execute(cls, contract, call, image, kwargs):
-        return contract.execute_whole_stack(call, image, kwargs)
+    def execute(cls, contract, call, kwargs):
+        return contract.execute_whole_stack(call, kwargs)
 
     @classmethod
     def for_plane_scoped_labels(cls, projection):
@@ -187,8 +186,6 @@ class AlignedStackExecution(ImagePayloadExecutionMode):
 
     @classmethod
     def batch_request(cls, request):
-        from dataclasses import replace
-
         if not isinstance(request.image, AlignedImageStack):
             raise TypeError(
                 "Aligned runtime batch execution requires AlignedImageStack, got "
@@ -231,8 +228,8 @@ class AlignedStackExecution(ImagePayloadExecutionMode):
         )
 
     @classmethod
-    def execute(cls, contract, call, image, kwargs):
-        return contract.execute_aligned_stack(call, image, kwargs)
+    def execute(cls, contract, call, kwargs):
+        return contract.execute_aligned_stack(call, kwargs)
 
 
 @dataclass(frozen=True)

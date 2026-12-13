@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache
 from hashlib import md5
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Iterable, Sequence
+from typing import Any, Callable, ClassVar, Sequence
 
 import numpy as np
 from arraybridge import MemoryType, detect_memory_type
@@ -247,6 +247,43 @@ class ImageFileRevision:
         return md5(content, usedforsecurity=False).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class ImageStorageWriteRequest:
+    """Payloads and target paths batched by compatible image storage codecs."""
+
+    payloads: Sequence[Any]
+    paths: Sequence[str | Path]
+
+    def __post_init__(self) -> None:
+        if len(self.payloads) != len(self.paths):
+            raise ValueError("Image storage payload/path cardinality mismatch.")
+
+    def batches(
+        self,
+        configured: TiffConfig | None = None,
+    ) -> tuple[tuple[tuple[int, ...], TiffConfig | None], ...]:
+        """Batch compatible declared image codecs without changing output order."""
+        grouped: list[tuple[list[int], TiffConfig | None]] = []
+        for index, (payload, path) in enumerate(
+            zip(self.payloads, self.paths, strict=True)
+        ):
+            applicable = (
+                configured
+                if configured is not None and configured.applies_to_path(path)
+                else None
+            )
+            config = (
+                ImageFileFormat.require_path(path).storage_config(payload, applicable)
+                if ImageFileFormat.is_image_path(path)
+                else None
+            )
+            if grouped and grouped[-1][1] == config:
+                grouped[-1][0].append(index)
+            else:
+                grouped.append(([index], config))
+        return tuple((tuple(indices), config) for indices, config in grouped)
+
+
 from arraypipe.registry import KeyedAutoRegistry
 
 
@@ -313,64 +350,6 @@ class ImageFileFormat(
     ) -> TiffConfig | None:
         """Non-TIFF formats retain their existing backend writer configuration."""
         return None
-
-    @classmethod
-    def _batch_storage_configs(
-        cls,
-        payloads: Sequence[Any],
-        paths: Sequence[str | Path],
-        applicable_configs: Iterable[TiffConfig | None],
-    ) -> tuple[tuple[tuple[int, ...], TiffConfig | None], ...]:
-        """Batch compatible declared image codecs without changing output order."""
-        if len(payloads) != len(paths):
-            raise ValueError("Image storage payload/path cardinality mismatch.")
-        batches = []
-        for index, (payload, path, applicable_config) in enumerate(
-            zip(payloads, paths, applicable_configs, strict=True)
-        ):
-            config = (
-                cls.require_path(path).storage_config(
-                    payload,
-                    applicable_config,
-                )
-                if cls.is_image_path(path)
-                else None
-            )
-            if batches and batches[-1][1] == config:
-                batches[-1][0].append(index)
-            else:
-                batches.append(([index], config))
-        return tuple((tuple(indices), config) for indices, config in batches)
-
-    @classmethod
-    def storage_write_batches(
-        cls,
-        payloads: Sequence[Any],
-        paths: Sequence[str | Path],
-    ) -> tuple[tuple[tuple[int, ...], TiffConfig | None], ...]:
-        """Batch compatible declared image codecs without explicit TIFF overrides."""
-        return cls._batch_storage_configs(
-            payloads,
-            paths,
-            (None for _ in paths),
-        )
-
-    @classmethod
-    def storage_write_batches_with_config(
-        cls,
-        payloads: Sequence[Any],
-        paths: Sequence[str | Path],
-        configured: TiffConfig,
-    ) -> tuple[tuple[tuple[int, ...], TiffConfig | None], ...]:
-        """Batch compatible declared image codecs with an explicit TIFF config."""
-        return cls._batch_storage_configs(
-            payloads,
-            paths,
-            (
-                configured if configured.applies_to_path(path) else None
-                for path in paths
-            ),
-        )
 
     def read(self, path: str | Path) -> np.ndarray:
         """Read pixels through this exact registered image-file format."""

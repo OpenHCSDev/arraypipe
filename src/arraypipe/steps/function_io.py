@@ -21,7 +21,7 @@ from arraypipe.axes.axis_declarations import (
 from arraypipe.components.parser_metaprogramming import FilenameParseResult
 from arraypipe.payload.image_extensions import LOADABLE_IMAGE_EXTENSIONS
 from arraypipe.payload.image_file_serialization import (
-    ImageFileFormat,
+    ImageStorageWriteRequest,
     prepare_disk_image_payloads,
 )
 from arraypipe.payload.runtime_image_values import ImagePayload
@@ -301,17 +301,11 @@ def save_materialized_data(
     batches: tuple[tuple[tuple[int, ...], Any], ...]
     if materialized_backend != Backend.DISK.value:
         batches = ((tuple(range(len(materialized_paths))), None),)
-    elif tiff_config is None:
-        batches = ImageFileFormat.storage_write_batches(
-            memory_data,
-            materialized_paths,
-        )
     else:
-        batches = ImageFileFormat.storage_write_batches_with_config(
+        batches = ImageStorageWriteRequest(
             memory_data,
             materialized_paths,
-            tiff_config,
-        )
+        ).batches(tiff_config)
     for indices, batch_config in batches:
         filemanager.save_batch(
             [payloads[index] for index in indices],

@@ -844,7 +844,7 @@ class CompiledFunctionInvocation(NormalizedFunctionItem):
         """Return whether this declaration proves the required payload axis."""
 
         transition = self.contract.payload_axis_transition
-        return transition is not None and transition.proves(requirement)
+        return transition is not None and transition.check(requirement).proves
 
     @classmethod
     def from_normalized_item(

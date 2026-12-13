@@ -597,7 +597,7 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
             }
 
             return contract.execute(
-                LibraryContractCall(func, args), image, filtered_kwargs,
+                LibraryContractCall(func, args, image), filtered_kwargs,
             )
 
         wrapper.__signature__ = public_sig.replace(parameters=new_params)

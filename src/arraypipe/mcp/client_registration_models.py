@@ -48,9 +48,9 @@ class ClientRegistrationStatus(KeyedAutoRegistry, registry_key="name"):
         result: ClientRegistrationResult,
         host: ClientRegistrationEnvironment,
     ) -> ClientSkillSyncResult | None:
-        target = McpClientRegistrationTarget.target_for_id(result.target_id)
-        assert target is not None  # Successful results came from registered owners.
-        return target.synchronise_skills(host, required=result.required)
+        target_cls = McpClientRegistrationTarget.target_for_id(result.target_id)
+        assert target_cls is not None  # Successful results came from registered owners.
+        return target_cls(host).synchronise_skills(required=result.required)
 
     @classmethod
     def report_stream(cls) -> TextIO:
@@ -149,30 +149,33 @@ class ClientRegistrationEnvironment:
         return None
 
 
+@dataclass(frozen=True)
+class EnvironmentBoundMixin:
+    """Shared client-registration environment binding for platform and target owners."""
+
+    environment: ClientRegistrationEnvironment
+
+
 class ClaudeDesktopPlatformSemanticsABC(
-    NominalTypeKeyedRegistry, registry_family=True
+    EnvironmentBoundMixin,
+    NominalTypeKeyedRegistry,
+    registry_family=True,
 ):
     """Registered owner of Claude Desktop paths for one supported platform."""
 
     @abstractmethod
-    def config_path(self, environment: ClientRegistrationEnvironment) -> Path:
+    def config_path(self) -> Path:
         """Return the documented per-user Claude Desktop configuration path."""
         raise NotImplementedError
 
     @abstractmethod
-    def installation_paths(
-        self,
-        environment: ClientRegistrationEnvironment,
-    ) -> tuple[Path, ...]:
+    def installation_paths(self) -> tuple[Path, ...]:
         """Return stable desktop-app paths, excluding Claude Code CLI paths."""
         raise NotImplementedError
 
-    def desktop_app_installed(
-        self,
-        environment: ClientRegistrationEnvironment,
-    ) -> bool:
+    def desktop_app_installed(self) -> bool:
         """Return whether a declared desktop application path exists."""
-        return any(path.exists() for path in self.installation_paths(environment))
+        return any(path.exists() for path in self.installation_paths())
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -366,7 +369,11 @@ class ClientRegistrationReport(SchemaVersionedOkResult):
         return dict(to_jsonable(self))
 
 
-class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
+class McpClientRegistrationTarget(
+    EnvironmentBoundMixin,
+    KeyedAutoRegistry,
+    registry_key="target_id",
+):
     """True owner for local MCP client detection and configuration."""
 
     __registry_name__ = "MCP client registration target"
@@ -374,31 +381,23 @@ class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
     target_id: ClassVar[str | None] = None
     display_name: ClassVar[str] = ""
 
-    @classmethod
-    def skill_directory(cls, environment: ClientRegistrationEnvironment) -> Path | None:
+    def skill_directory(self) -> Path | None:
         """Return a documented discovery directory, or no skill capability."""
-        del environment
         return None
 
-    @classmethod
-    def alternate_skill_directories(
-        cls, environment: ClientRegistrationEnvironment
-    ) -> tuple[Path, ...]:
+    def alternate_skill_directories(self) -> tuple[Path, ...]:
         """Return other known discovery paths that must not contain duplicates."""
-        del environment
         return ()
 
-    @classmethod
     def synchronise_skills(
-        cls,
-        environment: ClientRegistrationEnvironment,
+        self,
         *,
         required: bool = False,
         managed_only: bool = False,
     ) -> ClientSkillSyncResult | None:
         """Sync the packaged bundle through this client's declared capability."""
         try:
-            directory = cls.skill_directory(environment)
+            directory = self.skill_directory()
             if directory is None:
                 return None
             bundle = installed_skill_bundle()
@@ -412,7 +411,7 @@ class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
                 )
             if not roots:
                 return None
-            for alternate in cls.alternate_skill_directories(environment):
+            for alternate in self.alternate_skill_directories():
                 if alternate == directory:
                     continue
                 for root in roots:
@@ -423,7 +422,7 @@ class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
                             "Resolve duplicate discovery before enabling managed sync."
                         )
             return ClientSkillSyncResult.for_target(
-                cls,
+                type(self),
                 required=required,
                 results=sync_skills(
                     directory, bundle=bundle, managed_only=managed_only
@@ -431,14 +430,14 @@ class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
             )
         except SkillSyncPartialFailure as exc:
             return ClientSkillSyncResult.for_target(
-                cls,
+                type(self),
                 required=required,
                 results=exc.results,
                 error=str(exc),
             )
         except (OSError, ValueError, TypeError, RuntimeError, KeyError, LookupError) as exc:
             return ClientSkillSyncResult.for_target(
-                cls,
+                type(self),
                 required=required,
                 error=str(exc),
             )
@@ -465,27 +464,19 @@ class McpClientRegistrationTarget(KeyedAutoRegistry, registry_key="target_id"):
         """Resolve a target through the root registry."""
         return cls.__registry__.get(target_id)
 
-    @classmethod
     @abstractmethod
-    def detected(cls, environment: ClientRegistrationEnvironment) -> bool:
+    def detected(self) -> bool:
         """Return whether this local client is installed or configured."""
 
-    @classmethod
     @abstractmethod
     def register(
-        cls,
+        self,
         launcher: McpLauncherSpec,
-        environment: ClientRegistrationEnvironment,
     ) -> ClientConfigMutation:
         """Project the stable launcher into this client's owned surface."""
 
-    @classmethod
-    def diagnostic_config_path(
-        cls,
-        environment: ClientRegistrationEnvironment,
-    ) -> Path | None:
+    def diagnostic_config_path(self) -> Path | None:
         """Return a useful path for failure diagnostics when one exists."""
-        del environment
         return None
 
 
@@ -494,22 +485,16 @@ class ConfigPathDiagnosticMixin(McpClientRegistrationTarget):
 
     executable_candidates: ClassVar[tuple[str, ...]] = ()
 
-    @classmethod
     @abstractmethod
-    def config_path(cls, environment: ClientRegistrationEnvironment) -> Path | None:
+    def config_path(self) -> Path | None:
         """Return the client's per-user configuration path."""
 
-    @classmethod
-    def diagnostic_config_path(
-        cls,
-        environment: ClientRegistrationEnvironment,
-    ) -> Path | None:
-        return cls.config_path(environment)
+    def diagnostic_config_path(self) -> Path | None:
+        return self.config_path()
 
-    @classmethod
-    def detected(cls, environment: ClientRegistrationEnvironment) -> bool:
-        config_path = cls.config_path(environment)
+    def detected(self) -> bool:
+        config_path = self.config_path()
         return (
             config_path is not None
             and (config_path.exists() or config_path.parent.exists())
-        ) or environment.executable(cls.executable_candidates) is not None
+        ) or self.environment.executable(self.executable_candidates) is not None

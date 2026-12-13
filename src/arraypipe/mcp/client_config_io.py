@@ -18,7 +18,6 @@ from arraypipe.application import Application
 from arraypipe.mcp.client_registration_models import (
     ClientConfigMutation,
     ClientRegistered,
-    ClientRegistrationEnvironment,
     ClientUpdated,
     ConfigPathDiagnosticMixin,
     McpLauncherSpec,
@@ -33,17 +32,14 @@ class HomeJsonMcpClientRegistrationMixin(ConfigPathDiagnosticMixin):
     config_relative_path: ClassVar[Path]
     executable_candidates: ClassVar[tuple[str, ...]]
 
-    @classmethod
-    def config_path(cls, environment: ClientRegistrationEnvironment) -> Path:
-        return environment.home / cls.config_relative_path
+    def config_path(self) -> Path:
+        return self.environment.home / self.config_relative_path
 
-    @classmethod
     def register(
-        cls,
+        self,
         launcher: McpLauncherSpec,
-        environment: ClientRegistrationEnvironment,
     ) -> ClientConfigMutation:
-        return JsonMcpClientConfigFormat.update(cls.config_path(environment), launcher)
+        return JsonMcpClientConfigFormat.update(self.config_path(), launcher)
 
 
 def _atomic_write_bytes(path: Path, payload: bytes, *, mode: int) -> None:

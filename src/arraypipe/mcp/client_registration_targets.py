@@ -17,7 +17,6 @@ from arraypipe.mcp.client_registration_models import (
     ClaudeDesktopPlatformSemanticsABC,
     ClientConfigMutation,
     ClientRegistered,
-    ClientRegistrationEnvironment,
     ConfigPathDiagnosticMixin,
     McpClientRegistrationTarget,
     McpLauncherSpec,
@@ -29,24 +28,21 @@ class WindowsClaudeDesktopPlatformSemantics(ClaudeDesktopPlatformSemanticsABC):
 
     value_type = WindowsRuntimePlatform
 
-    def config_path(self, environment: ClientRegistrationEnvironment) -> Path:
-        app_data = environment.environ.get("APPDATA")
+    def config_path(self) -> Path:
+        app_data = self.environment.environ.get("APPDATA")
         if app_data:
             return Path(app_data) / "Claude" / "claude_desktop_config.json"
         return (
-            environment.home
+            self.environment.home
             / "AppData"
             / "Roaming"
             / "Claude"
             / "claude_desktop_config.json"
         )
 
-    def installation_paths(
-        self,
-        environment: ClientRegistrationEnvironment,
-    ) -> tuple[Path, ...]:
+    def installation_paths(self) -> tuple[Path, ...]:
         candidates: list[Path] = []
-        local_app_data = environment.environ.get("LOCALAPPDATA")
+        local_app_data = self.environment.environ.get("LOCALAPPDATA")
         if local_app_data:
             local_root = Path(local_app_data)
             candidates.extend(
@@ -55,21 +51,18 @@ class WindowsClaudeDesktopPlatformSemantics(ClaudeDesktopPlatformSemanticsABC):
                     local_root / "Programs" / "Claude" / "Claude.exe",
                 )
             )
-        program_files = environment.environ.get("PROGRAMFILES")
+        program_files = self.environment.environ.get("PROGRAMFILES")
         if program_files:
             candidates.append(Path(program_files) / "Claude" / "Claude.exe")
-        program_files_x86 = environment.environ.get("PROGRAMFILES(X86)")
+        program_files_x86 = self.environment.environ.get("PROGRAMFILES(X86)")
         if program_files_x86:
             candidates.append(Path(program_files_x86) / "Claude" / "Claude.exe")
         return tuple(candidates)
 
-    def desktop_app_installed(
-        self,
-        environment: ClientRegistrationEnvironment,
-    ) -> bool:
-        if super().desktop_app_installed(environment):
+    def desktop_app_installed(self) -> bool:
+        if super().desktop_app_installed():
             return True
-        local_app_data = environment.environ.get("LOCALAPPDATA")
+        local_app_data = self.environment.environ.get("LOCALAPPDATA")
         if not local_app_data:
             return False
         packages_root = Path(local_app_data) / "Packages"
@@ -83,22 +76,19 @@ class MacOSClaudeDesktopPlatformSemantics(ClaudeDesktopPlatformSemanticsABC):
 
     value_type = MacOSRuntimePlatform
 
-    def config_path(self, environment: ClientRegistrationEnvironment) -> Path:
+    def config_path(self) -> Path:
         return (
-            environment.home
+            self.environment.home
             / "Library"
             / "Application Support"
             / "Claude"
             / "claude_desktop_config.json"
         )
 
-    def installation_paths(
-        self,
-        environment: ClientRegistrationEnvironment,
-    ) -> tuple[Path, ...]:
+    def installation_paths(self) -> tuple[Path, ...]:
         return (
             Path("/Applications/Claude.app"),
-            environment.home / "Applications" / "Claude.app",
+            self.environment.home / "Applications" / "Claude.app",
         )
 
 
@@ -109,35 +99,28 @@ class CodexClientRegistrationTarget(ConfigPathDiagnosticMixin):
     display_name = "ChatGPT desktop and OpenAI Codex"
     executable_candidates = ("codex",)
 
-    @classmethod
-    def skill_directory(cls, environment: ClientRegistrationEnvironment) -> Path:
+    def skill_directory(self) -> Path:
         """Codex's documented per-user discovery is separate from CODEX_HOME."""
-        return environment.home / ".agents" / "skills"
+        return self.environment.home / ".agents" / "skills"
 
-    @classmethod
-    def alternate_skill_directories(
-        cls, environment: ClientRegistrationEnvironment
-    ) -> tuple[Path, ...]:
-        return (cls.config_path(environment).parent / "skills",)
+    def alternate_skill_directories(self) -> tuple[Path, ...]:
+        return (self.config_path().parent / "skills",)
 
-    @classmethod
-    def config_path(cls, environment: ClientRegistrationEnvironment) -> Path:
+    def config_path(self) -> Path:
         """Return the shared ChatGPT desktop and Codex configuration path."""
-        configured_home = environment.environ.get("CODEX_HOME")
+        configured_home = self.environment.environ.get("CODEX_HOME")
         codex_home = (
             Path(configured_home).expanduser()
             if configured_home
-            else environment.home / ".codex"
+            else self.environment.home / ".codex"
         )
         return codex_home / "config.toml"
 
-    @classmethod
     def register(
-        cls,
+        self,
         launcher: McpLauncherSpec,
-        environment: ClientRegistrationEnvironment,
     ) -> ClientConfigMutation:
-        return TomlMcpClientConfigFormat.update(cls.config_path(environment), launcher)
+        return TomlMcpClientConfigFormat.update(self.config_path(), launcher)
 
 
 class ClaudeDesktopClientRegistrationTarget(ConfigPathDiagnosticMixin):
@@ -146,58 +129,38 @@ class ClaudeDesktopClientRegistrationTarget(ConfigPathDiagnosticMixin):
     target_id = "claude-desktop"
     display_name = "Claude Desktop"
 
-    @staticmethod
-    def _platform_semantics(
-        environment: ClientRegistrationEnvironment,
-    ) -> ClaudeDesktopPlatformSemanticsABC | None:
+    def _platform_semantics(self) -> ClaudeDesktopPlatformSemanticsABC | None:
         semantics = ClaudeDesktopPlatformSemanticsABC.strategy_types_for_nominal_type(
-            environment.platform
+            self.environment.platform
         )
-        return semantics[0]() if semantics else None
+        return semantics[0](self.environment) if semantics else None
 
-    @classmethod
-    def config_path(
-        cls,
-        environment: ClientRegistrationEnvironment,
-    ) -> Path | None:
+    def config_path(self) -> Path | None:
         """Return the documented per-user Claude Desktop configuration."""
-        semantics = cls._platform_semantics(environment)
-        return None if semantics is None else semantics.config_path(environment)
+        semantics = self._platform_semantics()
+        return None if semantics is None else semantics.config_path()
 
-    @classmethod
-    def installation_paths(
-        cls,
-        environment: ClientRegistrationEnvironment,
-    ) -> tuple[Path, ...]:
+    def installation_paths(self) -> tuple[Path, ...]:
         """Return stable desktop-app paths, never Claude Code CLI paths."""
-        semantics = cls._platform_semantics(environment)
-        return () if semantics is None else semantics.installation_paths(environment)
+        semantics = self._platform_semantics()
+        return () if semantics is None else semantics.installation_paths()
 
-    @classmethod
-    def desktop_app_installed(
-        cls,
-        environment: ClientRegistrationEnvironment,
-    ) -> bool:
+    def desktop_app_installed(self) -> bool:
         """Detect a desktop app, including the documented Windows MSIX form."""
-        semantics = cls._platform_semantics(environment)
-        return (
-            False if semantics is None else semantics.desktop_app_installed(environment)
-        )
+        semantics = self._platform_semantics()
+        return False if semantics is None else semantics.desktop_app_installed()
 
-    @classmethod
-    def detected(cls, environment: ClientRegistrationEnvironment) -> bool:
-        config_path = cls.config_path(environment)
+    def detected(self) -> bool:
+        config_path = self.config_path()
         return (
             config_path is not None and config_path.exists()
-        ) or cls.desktop_app_installed(environment)
+        ) or self.desktop_app_installed()
 
-    @classmethod
     def register(
-        cls,
+        self,
         launcher: McpLauncherSpec,
-        environment: ClientRegistrationEnvironment,
     ) -> ClientConfigMutation:
-        config_path = cls.config_path(environment)
+        config_path = self.config_path()
         if config_path is None:
             raise RuntimeError(
                 "Claude Desktop local MCP configuration is supported on "
@@ -240,21 +203,17 @@ class VsCodeClientRegistrationTarget(McpClientRegistrationTarget):
     display_name = "Visual Studio Code"
     executable_candidates = ("code", "code-insiders")
 
-    @classmethod
-    def executable(cls, environment: ClientRegistrationEnvironment) -> str | None:
-        return environment.executable(cls.executable_candidates)
+    def executable(self) -> str | None:
+        return self.environment.executable(self.executable_candidates)
 
-    @classmethod
-    def detected(cls, environment: ClientRegistrationEnvironment) -> bool:
-        return cls.executable(environment) is not None
+    def detected(self) -> bool:
+        return self.executable() is not None
 
-    @classmethod
     def register(
-        cls,
+        self,
         launcher: McpLauncherSpec,
-        environment: ClientRegistrationEnvironment,
     ) -> ClientConfigMutation:
-        executable = cls.executable(environment)
+        executable = self.executable()
         if executable is None:
             raise RuntimeError("No usable VS Code command-line executable was found.")
         app = Application.active()
@@ -262,7 +221,7 @@ class VsCodeClientRegistrationTarget(McpClientRegistrationTarget):
             "name": app.mcp_server_name(),
             **launcher.stdio_server_entry(),
         }
-        completed = environment.process_runner(
+        completed = self.environment.process_runner(
             [
                 executable,
                 "--add-mcp",

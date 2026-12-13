@@ -11,6 +11,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from typing import ClassVar
 
+from formbridge.contracts import AgentCliRequest
 from metaclass_registry import AutoRegisterMeta, register_once
 from metaclass_registry.own_declarations import OwnDeclarations
 from python_introspect import JsonValue, to_jsonable
@@ -29,6 +30,7 @@ from arraypipe.mcp.dev_client_cli_models import (
     add_ui_connection_options,
     mcp_dev_command_key,
 )
+from arraypipe.mcp.dev_client_cli_options import ui_request_tool_arguments
 from arraypipe.mcp.dev_client_cli_projection import McpDevCliProjection
 from arraypipe.mcp.dev_client_commands import ensure_dev_client_commands_registered
 from arraypipe.mcp.dev_client_models import (
@@ -432,6 +434,28 @@ class SingleToolCommandSpec(CapabilityBackedCommandSpec):
                 self.tool_name,
                 tool_arguments,
             ),
+        )
+
+
+class UiRequestCommandSpec(SingleToolCommandSpec):
+    """Single-tool command projecting CLI args onto a request + UI connection envelope."""
+
+    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+        self.configure_request_parser(parser)
+        add_ui_connection_options(parser)
+
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
+        """Add command-specific CLI arguments before UI connection options."""
+
+    @abstractmethod
+    def build_request(self, args: argparse.Namespace) -> AgentCliRequest:
+        """Build the typed request DTO for this command."""
+
+    def tool_arguments(self, args: argparse.Namespace) -> dict[str, JsonValue]:
+        return ui_request_tool_arguments(
+            args,
+            self.build_request(args),
+            timeout_ms=args.timeout_ms,
         )
 
 

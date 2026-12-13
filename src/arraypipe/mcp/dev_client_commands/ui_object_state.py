@@ -12,23 +12,18 @@ from formbridge.bridge.dto import (
 )
 
 from arraypipe.agent.capability_declarations import agent_capabilities
-from arraypipe.mcp.dev_client_call_models import (
-    McpDevCliUsageError,
-    McpDevToolCall,
-)
-from arraypipe.mcp.dev_client_cli_models import add_ui_connection_options
-from arraypipe.mcp.dev_client_cli_options import ui_request_tool_arguments
+from arraypipe.mcp.dev_client_call_models import McpDevCliUsageError
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_object_state_field_filter_options,
     parse_cli_json_value,
 )
-from arraypipe.mcp.dev_client_commanding import CapabilityBackedCommandSpec
+from arraypipe.mcp.dev_client_commanding import UiRequestCommandSpec
 
 
-class ObjectStateScopesCommandSpec(CapabilityBackedCommandSpec):
+class ObjectStateScopesCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_list_object_state_scopes
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "scope_ids",
             nargs="*",
@@ -52,14 +47,13 @@ class ObjectStateScopesCommandSpec(CapabilityBackedCommandSpec):
             default=200,
         )
         parser.add_argument("--field-offset", type=int, default=0)
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
+    ) -> UiObjectStateScopeListRequest:
         scope_ids = list(dict.fromkeys([*args.scope_ids, *args.scope_id]))
-        request = UiObjectStateScopeListRequest.from_fields(
+        return UiObjectStateScopeListRequest.from_fields(
             scope_ids=tuple(scope_ids),
             include_system_scopes=args.include_system_scopes,
             include_fields=args.include_fields,
@@ -68,22 +62,12 @@ class ObjectStateScopesCommandSpec(CapabilityBackedCommandSpec):
             field_limit=args.field_limit,
             field_offset=args.field_offset,
         )
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                ui_request_tool_arguments(
-                    args,
-                    request,
-                    timeout_ms=args.timeout_ms,
-                ),
-            ),
-        )
 
 
-class ObjectStateFieldsCommandSpec(CapabilityBackedCommandSpec):
+class ObjectStateFieldsCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_get_object_state_fields
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "scope_ids",
             nargs="*",
@@ -133,14 +117,13 @@ class ObjectStateFieldsCommandSpec(CapabilityBackedCommandSpec):
         parser.add_argument("--max-fields", type=int, default=100)
         parser.add_argument("--max-value-items", type=int, default=20)
         parser.add_argument("--max-value-chars", type=int, default=1000)
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
+    ) -> UiObjectStateFieldListQuery:
         scope_ids = list(dict.fromkeys([*args.scope_ids, *args.scope_id]))
-        request = UiObjectStateFieldListQuery.from_fields(
+        return UiObjectStateFieldListQuery.from_fields(
             scope_ids=tuple(scope_ids),
             field_paths=tuple(args.field_path),
             field_path_contains=tuple(args.contains),
@@ -157,22 +140,12 @@ class ObjectStateFieldsCommandSpec(CapabilityBackedCommandSpec):
             max_value_items=args.max_value_items,
             max_value_chars=args.max_value_chars,
         )
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                ui_request_tool_arguments(
-                    args,
-                    request,
-                    timeout_ms=args.timeout_ms,
-                ),
-            ),
-        )
 
 
-class ObjectStateFieldHelpCommandSpec(CapabilityBackedCommandSpec):
+class ObjectStateFieldHelpCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_describe_object_state_field
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "scope_id",
             nargs="?",
@@ -198,12 +171,11 @@ class ObjectStateFieldHelpCommandSpec(CapabilityBackedCommandSpec):
         )
         parser.add_argument("--window-id")
         parser.add_argument("--max-description-chars", type=int, default=4_000)
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
+    ) -> UiObjectStateFieldHelpQuery:
         scope_id = args.scope_id_option or args.scope_id
         field_path = args.field_path_option or args.field_path
         if field_path is None and args.scope_id is not None:
@@ -212,28 +184,18 @@ class ObjectStateFieldHelpCommandSpec(CapabilityBackedCommandSpec):
                 scope_id = None
         if not field_path:
             raise McpDevCliUsageError("object-state-field-help requires a field path.")
-        request = UiObjectStateFieldHelpQuery.from_fields(
+        return UiObjectStateFieldHelpQuery.from_fields(
             field_path=field_path,
             object_state_scope_id=scope_id,
             window_id=args.window_id,
             max_description_chars=args.max_description_chars,
         )
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                ui_request_tool_arguments(
-                    args,
-                    request,
-                    timeout_ms=args.timeout_ms,
-                ),
-            ),
-        )
 
 
-class ObjectStateSetCommandSpec(CapabilityBackedCommandSpec):
+class ObjectStateSetCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_mutate_object_state_field
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("scope_id", nargs="?")
         parser.add_argument("field_path", nargs="?")
         parser.add_argument("--scope-id", dest="scope_id_option")
@@ -259,12 +221,11 @@ class ObjectStateSetCommandSpec(CapabilityBackedCommandSpec):
             action="store_false",
             default=True,
         )
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
+    ) -> UiObjectStateFieldMutationRequest:
         scope_id = args.scope_id_option or args.scope_id
         field_path = args.field_path_option or args.field_path
         if not scope_id:
@@ -275,7 +236,7 @@ class ObjectStateSetCommandSpec(CapabilityBackedCommandSpec):
             raise McpDevCliUsageError("--reset cannot be combined with --value.")
         if not args.reset and args.value is None:
             raise McpDevCliUsageError("object-state-set requires --value or --reset.")
-        request = UiObjectStateFieldMutationRequest.from_fields(
+        return UiObjectStateFieldMutationRequest.from_fields(
             object_state_scope_id=scope_id,
             field_path=field_path,
             value=(None if args.value is None else parse_cli_json_value(args.value)),
@@ -283,14 +244,4 @@ class ObjectStateSetCommandSpec(CapabilityBackedCommandSpec):
             window_id=args.window_id,
             include_field_values=args.include_field_values,
             request_token=args.request_token,
-        )
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                ui_request_tool_arguments(
-                    args,
-                    request,
-                    timeout_ms=args.timeout_ms,
-                ),
-            ),
         )

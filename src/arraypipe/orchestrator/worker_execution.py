@@ -7,7 +7,8 @@ from arraypipe.application import Application
 import concurrent.futures
 import logging
 import multiprocessing
-from typing import Any, Callable
+import os
+from typing import Any
 
 from arraypipe.execution.native_threading import configure_native_thread_count
 from arraypipe.orchestrator.cancellation import ExecutionCancellationSignal
@@ -106,17 +107,11 @@ class WorkerExecutorFactory:
         multiprocessing_context: Any,
         actual_max_workers: int,
     ) -> concurrent.futures.ProcessPoolExecutor:
-        if self._log_file_base is None:
-            initializer: Callable[..., None] = _configure_worker_process
-            initargs: tuple[Any, ...] = (self._progress_queue,)
-        else:
-            initializer = _configure_worker_process_with_log_file
-            initargs = (self._log_file_base, self._progress_queue)
         return concurrent.futures.ProcessPoolExecutor(
             max_workers=actual_max_workers,
             mp_context=multiprocessing_context,
-            initializer=initializer,
-            initargs=initargs,
+            initializer=_configure_worker_process,
+            initargs=(self._progress_queue, self._log_file_base),
         )
 
 
@@ -124,9 +119,6 @@ def _configure_worker_process_runtime(
     progress_queue: ProgressQueue | None = None,
 ) -> int:
     """Prepare process-local signals, thread caps, and progress transport."""
-
-    import logging
-    import os
 
     WorkerExecutorResources.initialize_process_signals()
 
@@ -152,27 +144,15 @@ def _configure_worker_process_runtime(
 
 def _configure_worker_process(
     progress_queue: ProgressQueue | None = None,
+    log_file_base: str | None = None,
 ) -> None:
-    """Prepare process-local registries, standard logging, and progress transport."""
-
-    import logging
+    """Prepare process-local registries, logging, and progress transport."""
 
     worker_log_level = _configure_worker_process_runtime(progress_queue)
-    logging.basicConfig(level=worker_log_level)
-    logging.getLogger().setLevel(worker_log_level)
-    logging.getLogger(Application.active().name).setLevel(worker_log_level)
-
-
-def _configure_worker_process_with_log_file(
-    log_file_base: str,
-    progress_queue: ProgressQueue | None = None,
-) -> None:
-    """Prepare process-local registries, file logging, and progress transport."""
-
-    import logging
-
-    worker_log_level = _configure_worker_process_runtime(progress_queue)
-    _configure_worker_logging(log_file_base)
+    if log_file_base is None:
+        logging.basicConfig(level=worker_log_level)
+    else:
+        _configure_worker_logging(log_file_base)
     logging.getLogger().setLevel(worker_log_level)
     logging.getLogger(Application.active().name).setLevel(worker_log_level)
 

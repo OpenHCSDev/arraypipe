@@ -3,8 +3,6 @@ from __future__ import annotations
 import argparse
 
 from arraypipe.agent.capability_declarations import agent_capabilities
-from python_introspect import JsonValue
-
 from arraypipe.agent.dto.dataset_inspection import SelectedDatasetFileQueryTarget
 from arraypipe.agent.dto.dataset_selected import (
     SelectedDatasetFileQueryRequest,
@@ -13,25 +11,23 @@ from arraypipe.agent.dto.dataset_selected import (
     SelectedDatasetImageSampleRequest,
 )
 from arraypipe.dataset_sources.file_inventory import DatasetFileSelection
-from arraypipe.mcp.dev_client_cli_models import add_ui_connection_options
-from arraypipe.mcp.dev_client_cli_options import McpToolArguments, ui_connection_arguments
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_component_filter_option,
     add_request_field_option,
     component_filter_argument,
     request_field_bool_default,
 )
-from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
+from arraypipe.mcp.dev_client_commanding import UiRequestCommandSpec
 from arraypipe.mcp.dev_client_commands.dataset_file_commands import (
     DatasetFileStreamCommandOptions,
     dataset_file_stream_kind_default,
 )
 
 
-class SelectedDatasetImagesCommandSpec(SingleToolCommandSpec):
+class SelectedDatasetImagesCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_inspect_selected_dataset_images
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         add_request_field_option(
             parser,
             SelectedDatasetImageInspectionRequest,
@@ -78,13 +74,12 @@ class SelectedDatasetImagesCommandSpec(SingleToolCommandSpec):
             "max_files_to_parse",
             "--max-files-to-parse",
         )
-        add_ui_connection_options(parser)
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = SelectedDatasetImageInspectionRequest.from_fields(
+    ) -> SelectedDatasetImageInspectionRequest:
+        return SelectedDatasetImageInspectionRequest.from_fields(
             source_format=args.source_format,
             pattern_format=args.pattern_format,
             target=args.target,
@@ -93,18 +88,12 @@ class SelectedDatasetImagesCommandSpec(SingleToolCommandSpec):
             max_parse_failure_samples=args.max_parse_failure_samples,
             max_files_to_parse=args.max_files_to_parse,
         )
-        payload = request.as_tool_arguments()
-        payload["connection"] = ui_connection_arguments(
-            args,
-            timeout_ms=args.timeout_ms,
-        )
-        return McpToolArguments.from_payload(payload)
 
 
-class SelectedDatasetFilesCommandSpec(SingleToolCommandSpec):
+class SelectedDatasetFilesCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_query_selected_dataset_files
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         add_request_field_option(
             parser,
             SelectedDatasetFileQueryRequest,
@@ -183,13 +172,12 @@ class SelectedDatasetFilesCommandSpec(SingleToolCommandSpec):
             "max_preview_bytes",
             "--max-preview-bytes",
         )
-        add_ui_connection_options(parser)
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = SelectedDatasetFileQueryRequest.from_fields(
+    ) -> SelectedDatasetFileQueryRequest:
+        return SelectedDatasetFileQueryRequest.from_fields(
             source_format=args.source_format,
             pattern_format=args.pattern_format,
             kind=args.kind,
@@ -202,18 +190,12 @@ class SelectedDatasetFilesCommandSpec(SingleToolCommandSpec):
             max_preview_lines=args.max_preview_lines,
             max_preview_bytes=args.max_preview_bytes,
         )
-        payload = request.as_tool_arguments()
-        payload["connection"] = ui_connection_arguments(
-            args,
-            timeout_ms=args.timeout_ms,
-        )
-        return McpToolArguments.from_payload(payload)
 
 
-class SelectedDatasetSampleCommandSpec(SingleToolCommandSpec):
+class SelectedDatasetSampleCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_sample_selected_dataset_image
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "image_path",
             nargs="?",
@@ -302,13 +284,12 @@ class SelectedDatasetSampleCommandSpec(SingleToolCommandSpec):
             ),
             help="Include sampled pixel values in the response.",
         )
-        add_ui_connection_options(parser)
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = SelectedDatasetImageSampleRequest.from_fields(
+    ) -> SelectedDatasetImageSampleRequest:
+        return SelectedDatasetImageSampleRequest.from_fields(
             image_path=args.image_path,
             source_format=args.source_format,
             pattern_format=args.pattern_format,
@@ -322,32 +303,25 @@ class SelectedDatasetSampleCommandSpec(SingleToolCommandSpec):
             include_array_values=not args.no_array_values,
             max_array_elements=args.max_array_elements,
         )
-        payload = request.as_tool_arguments()
-        payload["connection"] = ui_connection_arguments(
-            args,
-            timeout_ms=args.timeout_ms,
-        )
-        return McpToolArguments.from_payload(payload)
 
 
-class SelectedDatasetStreamCommandSpec(SingleToolCommandSpec):
+class SelectedDatasetStreamCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_stream_selected_dataset_files_to_viewer
     default_timeout_seconds = 60.0
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         DatasetFileStreamCommandOptions.configure_parser(
             parser,
             include_dataset_path=False,
             include_selected_target=True,
             request_type=SelectedDatasetFileStreamRequest,
         )
-        add_ui_connection_options(parser)
 
-    def tool_arguments(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        request = SelectedDatasetFileStreamRequest.from_fields(
+    ) -> SelectedDatasetFileStreamRequest:
+        return SelectedDatasetFileStreamRequest.from_fields(
             file_paths=list(args.file_paths),
             source_format=args.source_format,
             pattern_format=args.pattern_format,
@@ -370,9 +344,3 @@ class SelectedDatasetStreamCommandSpec(SingleToolCommandSpec):
             persistent=args.persistent,
             fresh_viewer=args.fresh_viewer,
         )
-        payload = request.as_tool_arguments()
-        payload["connection"] = ui_connection_arguments(
-            args,
-            timeout_ms=args.timeout_ms,
-        )
-        return McpToolArguments.from_payload(payload)

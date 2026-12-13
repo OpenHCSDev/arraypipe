@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import TypeVar
 
 from arraypipe.agent.capability_transport import tool_name
 from arraypipe.authoring.ui_identities import DatasetListStateSurfaceIdentity
@@ -30,12 +31,20 @@ from arraypipe.agent.dto.dataset_selected import (
     SelectedDatasetImageInspectionResult,
     SelectedDatasetImageSampleRequest,
     SelectedDatasetImageSampleResult,
+    SelectedDatasetResultEnvelope,
     SelectedDatasetStateResolution,
+    SelectedDatasetTargetOptions,
 )
 from arraypipe.agent.services.dataset_inspection_service import DatasetInspectionService
 from arraypipe.agent.services.dataset_streaming_service import DatasetStreamingService
 from formbridge.bridge.service import UiBridgeGetStateSurfaceOperation, UiBridgeService
 from arraypipe.dataset_sources.file_inventory import DatasetFileSelection
+
+
+SelectedDatasetResultT = TypeVar(
+    "SelectedDatasetResultT",
+    bound=SelectedDatasetResultEnvelope,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,23 +61,26 @@ class SelectedDatasetService:
     dataset_inspection_service: DatasetInspectionService
     dataset_streaming_service: DatasetStreamingService
 
-    def inspect_images(
+    def _run_with_selected_dataset_target(
         self,
-        request: SelectedDatasetImageInspectionRequest,
+        request: SelectedDatasetTargetOptions,
         connection: UiBridgeConnectionSpec,
-    ) -> SelectedDatasetImageInspectionResult:
+        result_type: type[SelectedDatasetResultT],
+        operation: Callable[
+            [SelectedDatasetStateResolution, SelectedDatasetTargetRoot],
+            SelectedDatasetResultT,
+        ],
+    ) -> SelectedDatasetResultT:
         selected_dataset = self.selected_dataset_state(connection)
         if selected_dataset.errors:
-            return SelectedDatasetImageInspectionResult.from_selected_dataset_errors(
-                selected_dataset
-            )
+            return result_type.from_selected_dataset_errors(selected_dataset)
         target_root, target_error = self.selected_dataset_target_root(
             selected_dataset,
             target=request.target,
             source_format=request.source_format,
         )
         if target_error is not None:
-            return SelectedDatasetImageInspectionResult.for_selected_dataset(
+            return result_type.for_selected_dataset(
                 selected_dataset,
                 target=request.target,
                 errors=(target_error,),
@@ -77,17 +89,34 @@ class SelectedDatasetService:
             raise RuntimeError(
                 "Selected dataset target resolution returned no root and no error."
             )
+        return operation(selected_dataset, target_root)
 
-        inspection = self.dataset_inspection_service.inspect(
-            request.to_dataset_path_inspection_request(
-                dataset_path=target_root.dataset_root,
-                source_format=target_root.source_format,
+    def inspect_images(
+        self,
+        request: SelectedDatasetImageInspectionRequest,
+        connection: UiBridgeConnectionSpec,
+    ) -> SelectedDatasetImageInspectionResult:
+        def _inspect(
+            selected_dataset: SelectedDatasetStateResolution,
+            target_root: SelectedDatasetTargetRoot,
+        ) -> SelectedDatasetImageInspectionResult:
+            inspection = self.dataset_inspection_service.inspect(
+                request.to_dataset_path_inspection_request(
+                    dataset_path=target_root.dataset_root,
+                    source_format=target_root.source_format,
+                )
             )
-        )
-        return SelectedDatasetImageInspectionResult.for_selected_dataset(
-            selected_dataset,
-            target=request.target,
-            inspection=inspection,
+            return SelectedDatasetImageInspectionResult.for_selected_dataset(
+                selected_dataset,
+                target=request.target,
+                inspection=inspection,
+            )
+
+        return self._run_with_selected_dataset_target(
+            request,
+            connection,
+            SelectedDatasetImageInspectionResult,
+            _inspect,
         )
 
     def query_files(
@@ -95,39 +124,29 @@ class SelectedDatasetService:
         request: SelectedDatasetFileQueryRequest,
         connection: UiBridgeConnectionSpec,
     ) -> SelectedDatasetFileQueryResult:
-        selected_dataset = self.selected_dataset_state(connection)
-        if selected_dataset.errors:
-            return SelectedDatasetFileQueryResult.from_selected_dataset_errors(
-                selected_dataset
+        def _query(
+            selected_dataset: SelectedDatasetStateResolution,
+            target_root: SelectedDatasetTargetRoot,
+        ) -> SelectedDatasetFileQueryResult:
+            query = self.dataset_inspection_service.query_files(
+                request.to_dataset_file_query_request(
+                    dataset_path=target_root.dataset_root,
+                    source_format=target_root.source_format,
+                )
             )
-        target_root, target_error = self.selected_dataset_target_root(
-            selected_dataset,
-            target=request.target,
-            source_format=request.source_format,
-        )
-        if target_error is not None:
             return SelectedDatasetFileQueryResult.for_selected_dataset(
                 selected_dataset,
                 target=request.target,
-                errors=(target_error,),
-            )
-        if target_root is None:
-            raise RuntimeError(
-                "Selected dataset target resolution returned no root and no error."
+                query=query,
+                errors=query.errors,
+                extra_warnings=query.warnings,
             )
 
-        query = self.dataset_inspection_service.query_files(
-            request.to_dataset_file_query_request(
-                dataset_path=target_root.dataset_root,
-                source_format=target_root.source_format,
-            )
-        )
-        return SelectedDatasetFileQueryResult.for_selected_dataset(
-            selected_dataset,
-            target=request.target,
-            query=query,
-            errors=query.errors,
-            extra_warnings=query.warnings,
+        return self._run_with_selected_dataset_target(
+            request,
+            connection,
+            SelectedDatasetFileQueryResult,
+            _query,
         )
 
     def sample_image(
@@ -135,67 +154,57 @@ class SelectedDatasetService:
         request: SelectedDatasetImageSampleRequest,
         connection: UiBridgeConnectionSpec,
     ) -> SelectedDatasetImageSampleResult:
-        selected_dataset = self.selected_dataset_state(connection)
-        if selected_dataset.errors:
-            return SelectedDatasetImageSampleResult.from_selected_dataset_errors(
-                selected_dataset
+        def _sample(
+            selected_dataset: SelectedDatasetStateResolution,
+            target_root: SelectedDatasetTargetRoot,
+        ) -> SelectedDatasetImageSampleResult:
+            image_path = request.image_path
+            auto_selected_image_path = image_path is None
+            extra_warnings: tuple[AgentWarning, ...] = ()
+            if image_path is None:
+                image_path, auto_warnings, auto_errors = (
+                    self.first_selected_dataset_image_path(
+                        dataset_root=target_root.dataset_root,
+                        source_format=target_root.source_format,
+                        pattern_format=request.pattern_format,
+                    )
+                )
+                extra_warnings = auto_warnings
+                if auto_errors:
+                    return SelectedDatasetImageSampleResult.for_selected_dataset(
+                        selected_dataset,
+                        target=request.target,
+                        auto_selected_image_path=auto_selected_image_path,
+                        errors=auto_errors,
+                        extra_warnings=extra_warnings,
+                    )
+            if image_path is None:
+                raise RuntimeError(
+                    "Auto-selected image path returned no image and no error."
+                )
+
+            sample = self.dataset_inspection_service.sample_image(
+                request.to_dataset_image_sample_request(
+                    dataset_path=target_root.dataset_root,
+                    image_path=image_path,
+                    source_format=target_root.source_format,
+                )
             )
-        target_root, target_error = self.selected_dataset_target_root(
-            selected_dataset,
-            target=request.target,
-            source_format=request.source_format,
-        )
-        if target_error is not None:
             return SelectedDatasetImageSampleResult.for_selected_dataset(
                 selected_dataset,
                 target=request.target,
-                errors=(target_error,),
-            )
-        if target_root is None:
-            raise RuntimeError(
-                "Selected dataset target resolution returned no root and no error."
-            )
-
-        image_path = request.image_path
-        auto_selected_image_path = image_path is None
-        extra_warnings: tuple[AgentWarning, ...] = ()
-        if image_path is None:
-            image_path, auto_warnings, auto_errors = (
-                self.first_selected_dataset_image_path(
-                    dataset_root=target_root.dataset_root,
-                    source_format=target_root.source_format,
-                    pattern_format=request.pattern_format,
-                )
-            )
-            extra_warnings = auto_warnings
-            if auto_errors:
-                return SelectedDatasetImageSampleResult.for_selected_dataset(
-                    selected_dataset,
-                    target=request.target,
-                    auto_selected_image_path=auto_selected_image_path,
-                    errors=auto_errors,
-                    extra_warnings=extra_warnings,
-                )
-        if image_path is None:
-            raise RuntimeError(
-                "Auto-selected image path returned no image and no error."
-            )
-
-        sample = self.dataset_inspection_service.sample_image(
-            request.to_dataset_image_sample_request(
-                dataset_path=target_root.dataset_root,
                 image_path=image_path,
-                source_format=target_root.source_format,
+                auto_selected_image_path=auto_selected_image_path,
+                sample=sample,
+                errors=sample.errors,
+                extra_warnings=(*extra_warnings, *sample.warnings),
             )
-        )
-        return SelectedDatasetImageSampleResult.for_selected_dataset(
-            selected_dataset,
-            target=request.target,
-            image_path=image_path,
-            auto_selected_image_path=auto_selected_image_path,
-            sample=sample,
-            errors=sample.errors,
-            extra_warnings=(*extra_warnings, *sample.warnings),
+
+        return self._run_with_selected_dataset_target(
+            request,
+            connection,
+            SelectedDatasetImageSampleResult,
+            _sample,
         )
 
     def stream_files(
@@ -203,45 +212,35 @@ class SelectedDatasetService:
         request: SelectedDatasetFileStreamRequest,
         connection: UiBridgeConnectionSpec,
     ) -> SelectedDatasetFileStreamResult:
-        selected_dataset = self.selected_dataset_state(connection)
-        if selected_dataset.errors:
-            return SelectedDatasetFileStreamResult.from_selected_dataset_errors(
-                selected_dataset
+        def _stream(
+            selected_dataset: SelectedDatasetStateResolution,
+            target_root: SelectedDatasetTargetRoot,
+        ) -> SelectedDatasetFileStreamResult:
+            stream = self.dataset_streaming_service.stream_files(
+                request.to_dataset_file_stream_request(
+                    dataset_path=target_root.dataset_root,
+                    context_dataset_path=self.stream_context_dataset_root(
+                        selected_dataset,
+                        target=request.target,
+                        kind=request.kind,
+                    ),
+                    source_format=target_root.source_format,
+                ),
+                ui_bridge_connection=connection,
             )
-        target_root, target_error = self.selected_dataset_target_root(
-            selected_dataset,
-            target=request.target,
-            source_format=request.source_format,
-        )
-        if target_error is not None:
             return SelectedDatasetFileStreamResult.for_selected_dataset(
                 selected_dataset,
                 target=request.target,
-                errors=(target_error,),
-            )
-        if target_root is None:
-            raise RuntimeError(
-                "Selected dataset target resolution returned no root and no error."
+                stream=stream,
+                errors=stream.errors,
+                extra_warnings=stream.warnings,
             )
 
-        stream = self.dataset_streaming_service.stream_files(
-            request.to_dataset_file_stream_request(
-                dataset_path=target_root.dataset_root,
-                context_dataset_path=self.stream_context_dataset_root(
-                    selected_dataset,
-                    target=request.target,
-                    kind=request.kind,
-                ),
-                source_format=target_root.source_format,
-            ),
-            ui_bridge_connection=connection,
-        )
-        return SelectedDatasetFileStreamResult.for_selected_dataset(
-            selected_dataset,
-            target=request.target,
-            stream=stream,
-            errors=stream.errors,
-            extra_warnings=stream.warnings,
+        return self._run_with_selected_dataset_target(
+            request,
+            connection,
+            SelectedDatasetFileStreamResult,
+            _stream,
         )
 
     def selected_dataset_state(

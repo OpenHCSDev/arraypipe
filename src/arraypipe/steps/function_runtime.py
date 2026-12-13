@@ -1151,8 +1151,8 @@ class PatternGroupData(PatternGroupExecutionScope):
 
     artifact_inputs: Mapping[ArtifactSpecRef, ArtifactInputPlan]
     artifact_outputs: ArtifactOutputPlans
-    runtime_plane_index: int
-    runtime_plane_count: int
+    component_index: int
+    plane_projection: RuntimePlaneProjection
     matching_files: list[str]
     main_data_stack: RuntimeArrayData
 
@@ -1182,10 +1182,12 @@ class PatternGroupData(PatternGroupExecutionScope):
             compiled_group=request.compiled_group,
             artifact_inputs=artifact_inputs,
             artifact_outputs=artifact_outputs,
-            runtime_plane_index=request.component_index,
-            runtime_plane_count=request.loaded_plane_count(
-                matching_files,
-                main_data_stack,
+            component_index=request.component_index,
+            plane_projection=RuntimePlaneProjection.stack(
+                request.loaded_plane_count(
+                    matching_files,
+                    main_data_stack,
+                )
             ),
             component_value=request.component_value,
             fixed_component_values=request.loaded_fixed_component_values(
@@ -1358,9 +1360,7 @@ class FunctionCoreExecutor:
                 compiled_output_plans=active_outputs,
             ),
             group_key=group_key,
-            plane_projection=RuntimePlaneProjection.stack(
-                group_data.runtime_plane_count
-            ),
+            plane_projection=group_data.plane_projection,
             main_data_arg=main_data_arg,
             source_memory_type=source_memory_type,
         )
@@ -1561,7 +1561,7 @@ class FunctionCoreExecutor:
             step_index=self.group_data.execution_plan.step_index,
             step_scope_id=self.group_data.execution_plan.step_scope_id,
             invocation=self.invocation,
-            pattern_group_identity=str(self.group_data.runtime_plane_index),
+            pattern_group_identity=str(self.group_data.component_index),
         )
 
     def debug_artifacts(

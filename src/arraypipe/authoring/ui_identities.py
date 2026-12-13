@@ -48,6 +48,11 @@ class LogViewerWindowIdentity(UiStableWindowIdentityDeclaration):
     title = "Log Viewer"
 
 
+class DatasetBrowserWindowIdentity(UiStableWindowIdentityDeclaration):
+    value = "dataset_browser"
+    title = "Dataset Browser"
+
+
 class DatasetListCodeDocumentIdentity(UiCodeDocumentIdentityDeclaration):
     value = "datasets.orchestrator_config"
     widget_identity = DatasetListWidgetIdentity

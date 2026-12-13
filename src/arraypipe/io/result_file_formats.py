@@ -28,12 +28,29 @@ class ResultFilePreviewReader(ABC):
         """Preview the file as text lines plus parsed columns and rows."""
 
 
+class RoiPreviewReader(ResultFilePreviewReader):
+    """A preview reader that can also summarize an ROI archive."""
+
+    @classmethod
+    @abstractmethod
+    def roi_preview(cls, record, *, max_examples: int, max_bytes: int):
+        """Preview the ROIs the archive holds."""
+
+
 class ResultFileOpener(ABC):
     """What a file browser can do with a result file."""
 
     @abstractmethod
     def open_in_default_app(self, file_path: Path) -> None:
         """Hand the file to the desktop's default application."""
+
+
+class RoiStreamOpener(ResultFileOpener):
+    """A result-file opener that can also send ROIs to enabled viewers."""
+
+    @abstractmethod
+    def stream_rois(self, file_path: Path) -> None:
+        """Send the file's ROIs to the enabled viewers."""
 
 
 class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):

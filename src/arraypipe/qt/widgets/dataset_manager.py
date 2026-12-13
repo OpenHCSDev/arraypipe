@@ -40,6 +40,7 @@ from arraypipe.authoring.session.operations.datasets import (
     AddDatasets,
     EditDatasetConfig,
     ShowDatasetCode,
+    ShowDatasetImages,
     ShowLiveResults,
 )
 from arraypipe.authoring.session.views import DatasetListView
@@ -74,6 +75,7 @@ from arraypipe.qt.widgets.shared.services.dataset_manager_workflows import (
     DatasetManagerCodeWorkflow,
 )
 from arraypipe.qt.windows.config_window import ArrayPipeConfigWindow
+from arraypipe.qt.windows.dataset_viewer_window import DatasetViewerWindow
 from arraypipe.qt.windows.live_measurements_window import (
     ArrayPipeLiveMeasurementsWindow,
 )
@@ -120,6 +122,9 @@ class ArrayPipeDatasetManagerWidget(
     UI_BRIDGE_WIDGET_IDENTITY = DatasetListWidgetIdentity
     live_measurements_window_class: ClassVar[type[ArrayPipeLiveMeasurementsWindow]] = (
         ArrayPipeLiveMeasurementsWindow
+    )
+    dataset_viewer_window_class: ClassVar[type[DatasetViewerWindow]] = (
+        DatasetViewerWindow
     )
     HELP_KNOWLEDGE_TARGET: ClassVar[object | None] = None
     HELP_BUTTON_OBJECT_NAME: ClassVar[str] = "dataset_manager_help_button"
@@ -306,6 +311,8 @@ class ArrayPipeDatasetManagerWidget(
         self.session.reorder_dataset(from_index, to_index)
 
     def _get_current_orchestrator(self):
+        if not self.selected_dataset_path:
+            return None
         return ObjectStateRegistry.get_object(self.selected_dataset_path)
 
     def action_add(self) -> None:
@@ -488,3 +495,17 @@ class ShowLiveResultsPresenter(OperationPresenter):
     def present(self, renderer: GuiRenderer, request) -> None:
         del request
         renderer.main_window.dataset_manager_widget.show_live_results_window()
+
+
+class ShowDatasetImagesPresenter(OperationPresenter):
+    operation = ShowDatasetImages
+
+    def present(self, renderer: GuiRenderer, request) -> None:
+        manager = renderer.main_window.dataset_manager_widget
+        for scope_id in request.scope_ids:
+            manager.dataset_viewer_window_class(
+                orchestrator=ObjectStateRegistry.get_object(scope_id),
+                zmq_config=manager._ui_config.zmq,
+                progress_config=manager._ui_config.progress,
+                parent=manager,
+            ).show()

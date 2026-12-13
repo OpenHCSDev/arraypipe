@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from objectstate import ScopeKey
 from pyqt_reactive.theming import ColorScheme
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -23,9 +24,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from arraypipe.authoring.ui_identities import DatasetBrowserWindowIdentity
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.qt.config import ProgressUIConfig
+from arraypipe.qt.widgets.dataset_browser import DatasetBrowserWidget
+from arraypipe.qt.widgets.dataset_browser_model import OrchestratorDataset
 from arraypipe.session.live_measurements import (
     LiveMeasurementTable,
     LiveMeasurementTableEntry,
@@ -36,6 +40,8 @@ class ArrayPipeLiveMeasurementsWindow(QDialog):
     """Read-only window showing live tabular measurement previews."""
 
     STATE_SCOPE_SEGMENT: ClassVar[str] = "live_measurements"
+    artifact_viewer_tab_label: ClassVar[str] = "Files / Viewers"
+    browser_scope_segment: ClassVar[str] = DatasetBrowserWindowIdentity.require_value()
 
     def __init__(
         self,
@@ -160,24 +166,82 @@ class ArrayPipeLiveMeasurementsWindow(QDialog):
         self.refresh(select_latest=True)
 
     def _init_artifact_viewer_state(self) -> None:
-        """Optional hook for subclass artifact-viewer tab state initialization."""
+        self._file_browser: DatasetBrowserWidget | None = None
+        self._file_browser_placeholder: QWidget | None = None
+        self._file_browser_tab_index: int | None = None
 
     def _supports_artifact_viewer(self) -> bool:
-        """Whether this window hosts a domain artifact viewer tab."""
-        return False
+        """Whether this window hosts an embedded dataset file browser tab."""
+        return True
 
     def _reset_artifact_viewer_tab(self) -> None:
-        """Optional hook to recreate the domain artifact viewer tab."""
+        self._dispose_artifact_viewer_tab()
+        if self._orchestrator is None:
+            return
+        self._file_browser_placeholder = QWidget(self)
+        self._file_browser_placeholder.setObjectName("LiveResultsFileBrowserPending")
+        self._file_browser_tab_index = self.tabs.addTab(
+            self._file_browser_placeholder,
+            self.artifact_viewer_tab_label,
+        )
 
     def _dispose_artifact_viewer_tab(self) -> None:
-        """Optional hook to dispose the domain artifact viewer tab on close/reset."""
+        if self._file_browser_tab_index is not None:
+            tab_widget = self.tabs.widget(self._file_browser_tab_index)
+            file_browser = self._file_browser
+            self.tabs.removeTab(self._file_browser_tab_index)
+            self._file_browser_tab_index = None
+            self._file_browser = None
+            self._file_browser_placeholder = None
+            if file_browser is not None:
+                file_browser.cleanup()
+            if tab_widget is not None:
+                tab_widget.deleteLater()
 
     def _show_selected_artifact(self) -> None:
-        """Optional hook invoked when the user clicks 'Show Artifact'."""
+        entry = self._selected_entry()
+        if entry is None:
+            return
+        self._ensure_file_browser()
+        if self._file_browser is None:
+            return
+        self.tabs.setCurrentWidget(self._file_browser)
+        self._file_browser.focus_file_by_path(entry.preview.address.location.path)
 
     def _activate_tab(self, index: int) -> None:
-        """Optional hook invoked when the active tab changes."""
-        del index
+        if index == self._file_browser_tab_index:
+            self._ensure_file_browser()
+
+    def _ensure_file_browser(self) -> None:
+        if self._file_browser is not None:
+            return
+        if self._orchestrator is None or self._file_browser_tab_index is None:
+            return
+
+        file_browser = DatasetBrowserWidget(
+            OrchestratorDataset(
+                self._orchestrator,
+                scope_parent=ScopeKey(str(self._orchestrator.dataset_root)).child(
+                    self.STATE_SCOPE_SEGMENT
+                ),
+                browser_scope_segment=self.browser_scope_segment,
+            ),
+            color_scheme=self.color_scheme,
+            zmq_config=self._zmq_config,
+            progress_config=self._progress_config,
+            parent=self,
+        )
+        tab_index = self._file_browser_tab_index
+        self.tabs.removeTab(tab_index)
+        self.tabs.insertTab(
+            tab_index,
+            file_browser,
+            self.artifact_viewer_tab_label,
+        )
+        self._file_browser = file_browser
+        self._file_browser_placeholder = None
+        self.tabs.setCurrentIndex(tab_index)
+        self._render_selected_entry()
 
     def set_orchestrator(self, orchestrator: object | None) -> None:
         """Set the dataset orchestrator context used by optional artifact tabs."""

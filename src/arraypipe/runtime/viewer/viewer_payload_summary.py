@@ -142,15 +142,15 @@ class ViewerPayloadField(str, Enum):
 
 def semantic_roi_identity_from_metadata(metadata: Mapping) -> object:
     """Return a hashable semantic ROI identity from ROI metadata."""
-    return _hashable_json_value(to_jsonable(metadata))
+    return hashable_json_value(to_jsonable(metadata))
 
 
-def _hashable_json_value(jsonable: JsonValue) -> object:
+def hashable_json_value(jsonable: JsonValue) -> object:
     """Freeze an encoded value: mappings become sorted pairs, lists tuples."""
     if isinstance(jsonable, Mapping):
         return tuple(
-            sorted((key, _hashable_json_value(item)) for key, item in jsonable.items())
+            sorted((key, hashable_json_value(item)) for key, item in jsonable.items())
         )
     if isinstance(jsonable, list):
-        return tuple(_hashable_json_value(item) for item in jsonable)
+        return tuple(hashable_json_value(item) for item in jsonable)
     return jsonable

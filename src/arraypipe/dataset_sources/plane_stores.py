@@ -170,7 +170,7 @@ class SourcePlaneStoreAdapter(ABC, metaclass=AutoRegisterMeta):
             return SourcePlaneDataset.aggregate(tuple(datasets))
         except SourceDatasetConflictError as exc:
             raise PlaneStoreAmbiguityError(
-                f"Cannot project {root_path} as one exact OpenHCS source dataset: "
+                f"Cannot project {root_path} as one exact source dataset: "
                 f"{exc} Keep distinct embedded datasets in separate submitted roots, "
                 "and repair colliding embedded axis identities instead of "
                 "namespacing them by filename."

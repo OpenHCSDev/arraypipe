@@ -791,7 +791,7 @@ class VirtualWorkspaceSourceProjectionBuilder:
         if not self.workspace_source_refs:
             raise RuntimeError(
                 "virtual_workspace source binding resolution requires "
-                "workspace_mapping entries in OpenHCS metadata."
+                "workspace_mapping entries in workspace metadata."
             )
         return VirtualWorkspaceSourceProjection(
             source_refs_by_virtual_path=MappingProxyType(self.workspace_source_refs),

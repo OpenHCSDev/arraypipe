@@ -29,7 +29,7 @@ class PipelineArtifactPlanRenderer(McpDevOutputRenderer):
         cls, payload: ArtifactPlanInspection, options: McpDevOutputRenderOptions
     ) -> str:
         lines = [
-            f"Artifact plan: plate={payload.plate_path} axes={payload.axis_count} steps={payload.step_count} progress_events={payload.progress_event_count}"
+            f"Artifact plan: dataset={payload.plate_path} axes={payload.axis_count} steps={payload.step_count} progress_events={payload.progress_event_count}"
         ]
         if payload.axes:
             lines.append(f"Axes: {_sequence_text(payload.axes)}")

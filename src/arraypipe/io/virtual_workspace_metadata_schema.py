@@ -101,12 +101,12 @@ class WorkspaceMetadataSubdirectories:
         if subdirectories is None:
             return ()
         if not isinstance(subdirectories, Mapping):
-            raise RuntimeError("OpenHCS metadata subdirectories must be a mapping.")
+            raise RuntimeError("Workspace metadata subdirectories must be a mapping.")
         items: list[tuple[str, WorkspaceSubdirectoryPayload]] = []
         for name, subdirectory in subdirectories.items():
             if not isinstance(subdirectory, Mapping):
                 raise RuntimeError(
-                    f"OpenHCS metadata subdirectory {name!r} must be a mapping."
+                    f"Workspace metadata subdirectory {name!r} must be a mapping."
                 )
             items.append((str(name), subdirectory))
         return tuple(items)
@@ -154,7 +154,7 @@ class VirtualWorkspaceMapping:
         source_ref = self.entries.get(virtual_path)
         if source_ref is None:
             raise ValueError(
-                "OpenHCS workspace metadata is missing a source mapping for "
+                "Workspace metadata is missing a source mapping for "
                 f"{virtual_path!r}."
             )
         return source_ref

@@ -52,14 +52,21 @@ def _active_app() -> type[Application]:
 from formbridge.contracts import AgentError
 from formbridge.bridge.dto import UiBridgeConnectionSpec
 from importlib import import_module
-from arraypipe.agent.capability_declarations import CapabilityMcpBinder
-from arraypipe.agent.context import AgentContext
+from arraypipe.agent.context import AgentContext, HostedAgentContext
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.agent.profile import AgentProfile
+from arraypipe.agent.ui_connection import UiBridgeCapabilityMcpBinder
+from arraypipe.agent.viewer_capabilities import ViewerCapabilityMcpBinder
 from arraypipe.registry import KeyedAutoRegistry
 from arraypipe.mcp.lifecycle import (
     McpProcessLifecycle,
     McpProcessRecoveryStatus,
+)
+from arraypipe.mcp.server_connection_args import (
+    McpUiBridgeConnectionRequest,
+    McpViewerConnectionToolArgs,
+    McpViewerConnectionToolFields,
+    UiBridgeConnectionToolArgs,
 )
 from arraypipe.mcp.server_tool_helpers import (
     RegisteredFamilyJsonSchema,
@@ -71,6 +78,7 @@ from arraypipe.mcp.server_tool_helpers import (
     _request_parameter_annotation,
     _verbose_blocking_operation_diagnostics,
 )
+from arraypipe.mcp.viewer_timeout import McpViewerTimeoutPolicy
 
 MCP_SERVER_INSTRUCTIONS = CapabilityTransport.LOCAL_STDIO.server_instructions()
 
@@ -174,7 +182,7 @@ MCP_SERVER_IMPORT_MTIME_NS = _required_mcp_source_mtime_ns(MCP_SERVER_SOURCE_PAT
 MCP_SERVER_PROCESS_ID = os.getpid()
 MCP_SERVER_IMPORTED_AT_UNIX = time.time()
 MCP_SERVER_PROCESS_LIFECYCLE = McpProcessLifecycle.from_environment(
-    fallback_restart_command=(sys.executable, "-m", __package__),
+    fallback_restart_command=(sys.executable, "-m", _active_app().mcp_module()),
 )
 
 
@@ -277,7 +285,10 @@ def _mcp_resource_function_name(resource_name: str) -> str:
     )
 
 
-class McpCapabilityBinder(CapabilityMcpBinder):
+class McpCapabilityBinder(
+    UiBridgeCapabilityMcpBinder,
+    ViewerCapabilityMcpBinder,
+):
     """MCP transport primitives an invocation composes into its tool or resource.
 
     Each capability's invocation decides its parameters, decoding and execution;
@@ -386,6 +397,39 @@ class McpCapabilityBinder(CapabilityMcpBinder):
     def server_health() -> McpServerHealthResult:
         return _mcp_server_health()
 
+    @staticmethod
+    def ui_connection_parameter() -> Parameter:
+        return Parameter(
+            "connection",
+            Parameter.KEYWORD_ONLY,
+            default=None,
+            annotation=McpUiBridgeConnectionRequest | None,
+        )
+
+    def ui_connection(
+        self, arguments: Mapping[str, JsonValue]
+    ) -> UiBridgeConnectionSpec:
+        connection = arguments["connection"]
+        tool_args = (
+            UiBridgeConnectionToolArgs.default()
+            if connection is None
+            else UiBridgeConnectionToolArgs.from_request(connection)
+        )
+        return tool_args.resolve(self.context)
+
+    @staticmethod
+    def viewer_connection_parameters() -> tuple[Parameter, ...]:
+        return McpViewerConnectionToolFields.signature_parameters(
+            McpViewerTimeoutPolicy
+        )
+
+    @staticmethod
+    def viewer_control(
+        arguments: Mapping[str, JsonValue],
+    ) -> McpViewerConnectionToolArgs:
+        return McpViewerConnectionToolFields.from_tool_arguments(
+            arguments
+        ).to_control_args(McpViewerTimeoutPolicy)
 
 
 class McpServerProfile(KeyedAutoRegistry, registry_key="application"):
@@ -403,7 +447,10 @@ class McpServerProfile(KeyedAutoRegistry, registry_key="application"):
 
     @classmethod
     def create_hosted_agent_context(cls) -> AgentContext:
-        return cls.create_agent_context()
+        return HostedAgentContext(
+            path_policy=AgentPathPolicy.from_environment(),
+            session_transport_config=_active_app().zmq_config,
+        )
 
     @classmethod
     def active(cls) -> type[McpServerProfile]:

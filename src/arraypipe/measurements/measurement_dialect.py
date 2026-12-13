@@ -43,12 +43,19 @@ from arraypipe.measurements.measurement_declarations import (
 FeatureParts = tuple[str, ...]
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeMeasurementSourceQualifiedFeature:
-    """Feature identity after applying a dialect's source-name encoding."""
+@dataclass(frozen=True, kw_only=True)
+class SourceQualifiedFeatureNameFields:
+    """Shared normalized feature name and optional source qualifier fields."""
+
+    __slots__ = ()
 
     feature_name: str
     source_name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeMeasurementSourceQualifiedFeature(SourceQualifiedFeatureNameFields):
+    """Feature identity after applying a dialect's source-name encoding."""
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -100,12 +107,18 @@ class SeparateKeySourceName(SourceNameEncoding):
     @classmethod
     def encode(cls, dialect, feature_name, source_name, qualifiers):
         del dialect, qualifiers
-        return RuntimeMeasurementSourceQualifiedFeature(feature_name, source_name)
+        return RuntimeMeasurementSourceQualifiedFeature(
+            feature_name=feature_name,
+            source_name=source_name,
+        )
 
     @classmethod
     def bind_family(cls, feature_name, source_name, families):
         if feature_name in families:
-            return RuntimeMeasurementSourceQualifiedFeature(feature_name, source_name)
+            return RuntimeMeasurementSourceQualifiedFeature(
+                feature_name=feature_name,
+                source_name=source_name,
+            )
         return None
 
 
@@ -116,26 +129,28 @@ class FeatureSuffixSourceName(SourceNameEncoding):
     def encode(cls, dialect, feature_name, source_name, qualifiers):
         source_tokens = runtime_source_name_tokens(source_name)
         if not source_tokens:
-            return RuntimeMeasurementSourceQualifiedFeature(feature_name)
+            return RuntimeMeasurementSourceQualifiedFeature(feature_name=feature_name)
         feature_tokens = tuple(token for token in feature_name.split("_") if token)
         encoded_tokens = dialect.place_feature_suffix_source_tokens(
             feature_tokens,
             source_tokens,
             dialect.source_qualified_feature_qualifier_tokens(qualifiers),
         )
-        return RuntimeMeasurementSourceQualifiedFeature("_".join(encoded_tokens))
+        return RuntimeMeasurementSourceQualifiedFeature(
+            feature_name="_".join(encoded_tokens)
+        )
 
     @classmethod
     def bind_family(cls, feature_name, source_name, families):
         del source_name
         if feature_name in families:
-            return RuntimeMeasurementSourceQualifiedFeature(feature_name)
+            return RuntimeMeasurementSourceQualifiedFeature(feature_name=feature_name)
         for family in families:
             prefix = f"{family}_"
             if feature_name.startswith(prefix):
                 return RuntimeMeasurementSourceQualifiedFeature(
-                    family,
-                    feature_name[len(prefix) :],
+                    feature_name=family,
+                    source_name=feature_name[len(prefix) :],
                 )
         return None
 
@@ -655,7 +670,9 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
             else normalize_runtime_source_name(source_name)
         )
         if normalized_source_name is None:
-            return RuntimeMeasurementSourceQualifiedFeature(normalized_feature_name)
+            return RuntimeMeasurementSourceQualifiedFeature(
+                feature_name=normalized_feature_name
+            )
         return self.source_name_encoding(scope).encode(
             self,
             normalized_feature_name,

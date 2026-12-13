@@ -26,13 +26,21 @@ from polystore.filemanager import FileManager
 
 
 
-@dataclass(frozen=True)
-class WorkspaceSourceProjections:
-    """Projection authority for source-workspace metadata owned by a plate handler."""
+@dataclass(frozen=True, kw_only=True)
+class DatasetRootFileManagerFields:
+    """Shared dataset root path and FileManager fields."""
+
+    __slots__ = ()
 
     dataset_root: Path
-    metadata_handler: MetadataHandler
     filemanager: FileManager
+
+
+@dataclass(frozen=True)
+class WorkspaceSourceProjections(DatasetRootFileManagerFields):
+    """Projection authority for source-workspace metadata owned by a plate handler."""
+
+    metadata_handler: MetadataHandler
     cache: VirtualWorkspaceSourceProjectionCache | None = None
     source_bindings: SourceBindingsConfig | None = None
     _workspace_metadata_handler: WorkspaceMetadataHandler | None = field(

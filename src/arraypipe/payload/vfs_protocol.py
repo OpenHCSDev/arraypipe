@@ -100,6 +100,16 @@ class FileManagerLike(ABC):
         """Ensure a directory exists in the selected backend."""
 
 
+@dataclass(frozen=True, kw_only=True)
+class FileManagerBackendFields:
+    """Shared FileManager instance and selected backend name fields."""
+
+    __slots__ = ()
+
+    filemanager: FileManagerLike
+    backend: str
+
+
 class DatasetPathDeclaration(ABC):
     """Nominal declaration for a path resolved against one compilation dataset."""
 

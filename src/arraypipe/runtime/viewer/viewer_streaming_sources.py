@@ -4,7 +4,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import ViewerStreamSourceIdentity
 from zmqruntime.viewer_protocol import ViewerWireMapping
 
@@ -20,6 +19,7 @@ from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
 )
 from arraypipe.source.source_workspace_projection_cache import (
+    DatasetRootFileManagerFields,
     WorkspaceSourceProjections,
 )
 from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
@@ -29,12 +29,13 @@ from arraypipe.steps.stream_payload_metadata_projector import (
 
 
 @dataclass(frozen=True, kw_only=True)
-class ViewerStreamingSource(ViewerStreamSourceIdentity):
+class ViewerStreamingSource(
+    DatasetRootFileManagerFields,
+    ViewerStreamSourceIdentity,
+):
     """Source authority for viewer streaming from one initialized dataset."""
 
-    filemanager: FileManager
     source_handler: DatasetSource
-    dataset_root: Path
 
     def source_workspace_projection(self) -> VirtualWorkspaceSourceProjection:
         return WorkspaceSourceProjections.from_dataset_metadata(

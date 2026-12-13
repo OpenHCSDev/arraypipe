@@ -10,7 +10,9 @@ from arraypipe.agent.dto.common import (
     NamedStepDescriptorFields,
     SCHEMA_VERSION,
 )
+from arraypipe.debug.debug_session_projection import TargetCompilationLifecycleFields
 from arraypipe.runtime.observation_export_scope import ZMQRuntimeObservationExportScope
+from arraypipe.session.compilation import NamedPipelinePathFields
 
 from formbridge.contracts import AgentDataclassCliRequest, AgentError
 from enum import Enum
@@ -181,23 +183,25 @@ class OutputRelation:
 
 
 @dataclass(frozen=True, kw_only=True)
-class DatasetExecutionLifecycleFields:
+class DatasetExecutionLifecycleFields(TargetCompilationLifecycleFields):
     """Shared initialization, compilation, execution id, and terminal status."""
 
-    initialized: bool
-    compiled: bool
+    __slots__ = ()
+
     execution_id: str | None
     terminal_status: str | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class DatasetRowState(DatasetExecutionLifecycleFields, OutputRelation):
+class DatasetRowState(
+    NamedPipelinePathFields,
+    DatasetExecutionLifecycleFields,
+    OutputRelation,
+):
     """One dataset row as every client sees it."""
 
     scope_id: str
-    name: str
     root: str
-    pipeline_path: str | None
     selected: bool
     init_pending: bool
     compile_pending: bool

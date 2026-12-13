@@ -111,6 +111,16 @@ class KeywordRuntimeParameter(RuntimeParameterDeclarationABC):
         )
 
 
+@dataclass(frozen=True, kw_only=True)
+class OptionalModuleCallableNameFields:
+    """Shared callable function name and optional declaring module name."""
+
+    __slots__ = ()
+
+    function_name: str
+    module_name: str | None
+
+
 class FunctionStepExecutionScope(TypeIdentityValue, ABC):
     """Lifecycle scope of one compiled FunctionStep callable; each scope is a subclass.
 

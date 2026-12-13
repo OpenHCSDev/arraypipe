@@ -277,6 +277,16 @@ class ExecutionSubjectIdentityMixin:
 
 
 @dataclass(frozen=True, kw_only=True)
+class OptionalStepIdentityFields:
+    """Shared optional step index and step name fields."""
+
+    __slots__ = ()
+
+    step_index: int | None = None
+    step_name: str | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class AxisStepFieldsMixin:
     """Shared axis and step-name identifiers."""
 

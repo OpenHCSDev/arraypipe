@@ -10,7 +10,10 @@ from arraypipe.agent.capability_declarations import (
     FullLocalCapabilitySurfaceProfile,
     LocalCapabilitySurfaceProfile,
 )
-from arraypipe.agent.dto.common import ExceptionDiagnosticFields
+from arraypipe.agent.dto.common import (
+    ExceptionDiagnosticFields,
+    NamedDescriptionFields,
+)
 from arraypipe.agent.dto.mcp import McpFailurePayload
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.application import Application
@@ -207,11 +210,9 @@ class McpDevPayloadFailure(McpFailurePayload):
 
 
 @dataclass(frozen=True, slots=True)
-class McpDevToolMetadata:
+class McpDevToolMetadata(NamedDescriptionFields):
     """JSON-facing metadata for one advertised MCP tool."""
 
-    name: str
-    description: str | None
     input_schema: JsonValue
     title: str | None = None
     annotations: JsonValue | None = None

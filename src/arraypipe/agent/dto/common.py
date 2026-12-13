@@ -90,12 +90,16 @@ class ImageSampleWindowFields:
 class DescriptionFields:
     """Shared optional description field for agent DTOs."""
 
+    __slots__ = ()
+
     description: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
 class NamedDescriptionFields(DescriptionFields):
     """Shared name and optional description fields for agent DTOs."""
+
+    __slots__ = ()
 
     name: str
 

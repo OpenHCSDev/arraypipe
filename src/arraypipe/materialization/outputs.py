@@ -15,6 +15,7 @@ from typing import ClassVar
 
 import numpy as np
 import pandas as pd
+from arraypipe.artifacts.plans import PathVariableComponentsFields
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.materialization.options import TabularExtractionOptions
@@ -219,11 +220,9 @@ def expanded_tabular_rows(
 
 
 @dataclass(frozen=True)
-class Output:
-    path: str
+class Output(PathVariableComponentsFields):
     content: MaterializationValue
     metadata: ImagePayloadMetadata | None = None
-    variable_components: tuple[type[Axis], ...] = ()
     sample_numbers_by_axis: Mapping[str, tuple[int, ...]] | None = None
 
     def table_shape(self) -> tuple[tuple[str, ...], int] | None:

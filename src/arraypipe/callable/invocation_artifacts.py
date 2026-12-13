@@ -21,6 +21,7 @@ from arraypipe.config.pipeline_config import (
     StepSourceBindingsConfig,
 )
 from arraypipe.pipeline.artifact_declarations import ArtifactProducer
+from arraypipe.progress.types import OptionalStepIdentityFields
 
 
 from arraypipe.artifacts.kinds import ArtifactType
@@ -65,11 +66,9 @@ def unnamed_main_flow_artifact_name(
 
 
 @dataclass(frozen=True)
-class ArtifactDeclarationStepContext:
+class ArtifactDeclarationStepContext(OptionalStepIdentityFields):
     """Compile-time step context available to artifact declaration providers."""
 
-    step_name: str | None = None
-    step_index: int | None = None
     source_bindings: StepSourceBindingsConfig = EMPTY_SOURCE_BINDINGS
     group_by: type[GroupingDeclaration] = Ungrouped
     input_source: type[InputSource] = ReadPreviousStep

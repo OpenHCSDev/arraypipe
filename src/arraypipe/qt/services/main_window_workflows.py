@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
-from formbridge.bridge.server import UiBridgeControlServer, UiBridgeServerConfig
+from formbridge.bridge.server import UiBridgeControlServer
 from pyqt_reactive.services.window_manager import WindowManager
 from pyqt_reactive.widgets.shared.dock_layout import DockPanes
 from PySide6.QtWidgets import (
@@ -32,6 +32,7 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.io.pipeline_import import PipelineImporter
 from arraypipe.progress.execution_runtime_projection import ExecutionRuntimeProjection
+from arraypipe.qt.config import ArrayPipeUiBridgeServerConfig
 from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
 from arraypipe.qt.services.window_config import (
     WindowClassInitializeOnStartupMixin,
@@ -258,10 +259,10 @@ class MainWindowUiBridgeLifecycle:
     def reconcile(
         self,
         *,
-        config: UiBridgeServerConfig,
+        config: ArrayPipeUiBridgeServerConfig,
         transport_config: CheckoutZMQConfig,
         create_server: Callable[
-            [UiBridgeServerConfig, CheckoutZMQConfig],
+            [ArrayPipeUiBridgeServerConfig, CheckoutZMQConfig],
             UiBridgeControlServer,
         ],
     ):

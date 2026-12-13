@@ -30,8 +30,8 @@ class ExecutionBatchMember(ABC):
         """Current row activity, distinct from this member's batch outcome."""
 
     @abstractmethod
-    def active_dataset_paths(self, plate_path: str) -> tuple[str, ...]:
-        """Yield ``(plate_path,)`` when active, else ``()``."""
+    def active_dataset_paths(self, dataset_scope: str) -> tuple[str, ...]:
+        """Yield ``(dataset_scope,)`` when active, else ``()``."""
 
     def with_execution(self, execution_id: str) -> ExecutionBatchMember:
         return replace(self, execution_id=execution_id)
@@ -53,7 +53,7 @@ class ExecutionBatchMember(ABC):
         """End terminal row activity while retaining the completed batch outcome."""
 
     @abstractmethod
-    def for_member_terminal_items(self, plate_path: str):
+    def for_member_terminal_items(self, dataset_scope: str):
         """Handle member presence for ExecutionBatchRuntime.terminal_items."""
 
 
@@ -67,14 +67,14 @@ class ActiveExecutionBatchMember(ExecutionBatchMember):
     def current_terminal_status(self) -> type[TerminalExecutionStatus] | None:
         return None
 
-    def active_dataset_paths(self, plate_path: str) -> tuple[str, ...]:
-        return (plate_path,)
+    def active_dataset_paths(self, dataset_scope: str) -> tuple[str, ...]:
+        return (dataset_scope,)
 
     def supersede(self) -> ExecutionBatchMember:
         raise RuntimeError("Cannot supersede an active execution batch member.")
 
-    def for_member_terminal_items(self, plate_path: str):
-        del plate_path
+    def for_member_terminal_items(self, dataset_scope: str):
+        del dataset_scope
         return ()
 
 
@@ -91,50 +91,50 @@ class TerminatedExecutionBatchMember(ExecutionBatchMember):
     def current_terminal_status(self) -> type[TerminalExecutionStatus] | None:
         return None if self.superseded else self.terminal_status
 
-    def active_dataset_paths(self, plate_path: str) -> tuple[str, ...]:
-        del plate_path
+    def active_dataset_paths(self, dataset_scope: str) -> tuple[str, ...]:
+        del dataset_scope
         return ()
 
     def supersede(self) -> ExecutionBatchMember:
         return replace(self, execution_id=None, superseded=True)
 
-    def for_member_terminal_items(self, plate_path: str):
-        yield (plate_path, self.terminal_status)
+    def for_member_terminal_items(self, dataset_scope: str):
+        yield (dataset_scope, self.terminal_status)
 
 
 class ExecutionBatchRuntime:
     """Sole mutable authority for one manager execution batch."""
 
     def __init__(self) -> None:
-        self._members_by_plate: dict[str, ExecutionBatchMember] = {}
+        self._members_by_dataset: dict[str, ExecutionBatchMember] = {}
 
-    def begin_batch(self, plate_paths: Iterable[str]) -> None:
-        self._members_by_plate = {
-            plate_path: ActiveExecutionBatchMember()
-            for plate_path in dict.fromkeys(str(path) for path in plate_paths)
+    def begin_batch(self, dataset_scopes: Iterable[str]) -> None:
+        self._members_by_dataset = {
+            dataset_scope: ActiveExecutionBatchMember()
+            for dataset_scope in dict.fromkeys(str(path) for path in dataset_scopes)
         }
 
-    def record_execution(self, plate_path: str, execution_id: str) -> None:
+    def record_execution(self, dataset_scope: str, execution_id: str) -> None:
         """Associate the runtime identity returned for one batch member."""
 
-        member = self._require_batch_member(plate_path)
-        self._members_by_plate[plate_path] = member.with_execution(execution_id)
+        member = self._require_batch_member(dataset_scope)
+        self._members_by_dataset[dataset_scope] = member.with_execution(execution_id)
 
-    def execution_id(self, plate_path: str) -> str | None:
-        member = self._members_by_plate.get(plate_path)
+    def execution_id(self, dataset_scope: str) -> str | None:
+        member = self._members_by_dataset.get(dataset_scope)
         return None if member is None else member.execution_id
 
     def mark_terminal(
         self,
-        plate_path: str,
+        dataset_scope: str,
         status: str | type[TerminalExecutionStatus],
     ) -> None:
-        member = self._require_batch_member(plate_path)
-        self._members_by_plate[plate_path] = member.with_terminal_status(status)
+        member = self._require_batch_member(dataset_scope)
+        self._members_by_dataset[dataset_scope] = member.with_terminal_status(status)
 
-    def is_active(self, plate_path: str) -> bool:
-        member = self._members_by_plate.get(plate_path)
-        return member is not None and bool(member.active_dataset_paths(plate_path))
+    def is_active(self, dataset_scope: str) -> bool:
+        member = self._members_by_dataset.get(dataset_scope)
+        return member is not None and bool(member.active_dataset_paths(dataset_scope))
 
     @property
     def active_datasets(self) -> tuple[str, ...]:
@@ -142,60 +142,64 @@ class ExecutionBatchRuntime:
 
         return tuple(
             active_path
-            for plate_path, member in self._members_by_plate.items()
-            for active_path in member.active_dataset_paths(plate_path)
+            for dataset_scope, member in self._members_by_dataset.items()
+            for active_path in member.active_dataset_paths(dataset_scope)
         )
 
-    def terminal_status(self, plate_path: str) -> type[TerminalExecutionStatus] | None:
-        member = self._members_by_plate.get(plate_path)
+    def terminal_status(self, dataset_scope: str) -> type[TerminalExecutionStatus] | None:
+        member = self._members_by_dataset.get(dataset_scope)
         return None if member is None else member.current_terminal_status
 
-    def supersede_terminal(self, plate_path: str) -> str | None:
+    def supersede_terminal(self, dataset_scope: str) -> str | None:
         """End terminal row activity while retaining the completed batch outcome."""
-        member = self._members_by_plate.get(plate_path)
+        member = self._members_by_dataset.get(dataset_scope)
         if member is None:
             return None
-        self._members_by_plate[plate_path] = member.supersede()
+        self._members_by_dataset[dataset_scope] = member.supersede()
         return member.execution_id
 
     def terminal_items(self) -> tuple[tuple[str, TerminalExecutionStatus], ...]:
         """Project terminal outcomes in stable batch order."""
 
-        return tuple(_item for plate_path, member in self._members_by_plate.items() for _item in member.for_member_terminal_items(plate_path))
+        return tuple(
+            _item
+            for dataset_scope, member in self._members_by_dataset.items()
+            for _item in member.for_member_terminal_items(dataset_scope)
+        )
 
-    def retire_execution(self, plate_path: str) -> str | None:
+    def retire_execution(self, dataset_scope: str) -> str | None:
         """Retire one runtime identity while preserving its batch outcome."""
 
-        member = self._members_by_plate.get(plate_path)
+        member = self._members_by_dataset.get(dataset_scope)
         if member is None:
             return None
-        self._members_by_plate[plate_path] = member.without_execution()
+        self._members_by_dataset[dataset_scope] = member.without_execution()
         return member.execution_id
 
-    def remove_dataset(self, plate_path: str) -> str | None:
+    def remove_dataset(self, dataset_scope: str) -> str | None:
         """Remove one dataset and every execution fact owned for it."""
 
-        member = self._members_by_plate.pop(plate_path, None)
+        member = self._members_by_dataset.pop(dataset_scope, None)
         return None if member is None else member.execution_id
 
     def clear_batch(self) -> None:
-        self._members_by_plate.clear()
+        self._members_by_dataset.clear()
 
     def all_batch_terminal(self) -> bool:
-        return all(not member.active for member in self._members_by_plate.values())
+        return all(not member.active for member in self._members_by_dataset.values())
 
     def terminal_counts(self) -> tuple[int, int]:
-        statuses = tuple(status for _plate_path, status in self.terminal_items())
+        statuses = tuple(status for _dataset_scope, status in self.terminal_items())
         completed = sum(
             1 for status in statuses if status is ExecutionCompleted
         )
         failed = sum(status.answer_counts_as_failed() for status in statuses)
         return completed, failed
 
-    def _require_batch_member(self, plate_path: str) -> ExecutionBatchMember:
+    def _require_batch_member(self, dataset_scope: str) -> ExecutionBatchMember:
         try:
-            return self._members_by_plate[plate_path]
+            return self._members_by_dataset[dataset_scope]
         except KeyError:
             raise KeyError(
-                f"Dataset {plate_path!r} is not a member of the active batch"
+                f"Dataset {dataset_scope!r} is not a member of the active batch"
             ) from None

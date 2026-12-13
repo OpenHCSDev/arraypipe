@@ -92,7 +92,7 @@ class StepSettingsTab(StepEditorTab):
         self.editor.tree_helper.cleanup_subscriptions()
 
     def on_dataset_config_changed(self, event: DatasetConfigChanged) -> None:
-        if event.scope_id == self.edit.plate_scope:
+        if event.scope_id == self.edit.dataset_scope:
             self.editor.use_pipeline_config(self.edit.orchestrator.pipeline_config)
 
     def _on_form_parameter_changed(self, param_name: str, value) -> None:
@@ -189,16 +189,16 @@ class ArtifactsTab(StepEditorTab):
         self.view.set_inspection(None)
 
     def on_compiled_state_changed(self, event: CompiledStateChanged) -> None:
-        if event.scope_id == self.edit.plate_scope:
+        if event.scope_id == self.edit.dataset_scope:
             self.view.set_inspection(None if event.compiled is None else event.compiled.inspection)
 
     def on_runtime_artifact_available(self, event: RuntimeArtifactAvailable) -> None:
         notification = event.notification
-        if notification.event.subject_id == self.edit.plate_scope:
+        if notification.event.subject_id == self.edit.dataset_scope:
             self.view.apply_runtime_notification(notification)
 
     def on_debug_snapshot_available(self, event: DebugSnapshotAvailable) -> None:
         notification = event.notification
         snapshot = notification.snapshot
-        if notification.progress_event.subject_id == self.edit.plate_scope and snapshot is not None:
+        if notification.progress_event.subject_id == self.edit.dataset_scope and snapshot is not None:
             self.view.apply_debug_snapshot(snapshot)

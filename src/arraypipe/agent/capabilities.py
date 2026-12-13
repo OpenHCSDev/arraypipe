@@ -177,8 +177,8 @@ class DesktopLocalCapabilitySurfaceProfile(WorkflowGroupCapabilitySurfaceMixin):
             CapabilityWorkflowGroup.KNOWLEDGE,
             CapabilityWorkflowGroup.FUNCTION_AUTHORING,
             CapabilityWorkflowGroup.PIPELINE_AUTHORING,
-            CapabilityWorkflowGroup.PLATE_DATA,
-            CapabilityWorkflowGroup.UI_SELECTED_PLATE,
+            CapabilityWorkflowGroup.DATASET_DATA,
+            CapabilityWorkflowGroup.UI_SELECTED_DATASET,
             CapabilityWorkflowGroup.HEADLESS_EXECUTION,
             CapabilityWorkflowGroup.UI_CONTROL,
             CapabilityWorkflowGroup.UI_STATE_EDITING,
@@ -209,7 +209,7 @@ class CoreLocalCapabilitySurfaceProfile(
     workflow_groups = frozenset(
         (
             *AuthoringLocalCapabilitySurfaceProfile.workflow_groups,
-            CapabilityWorkflowGroup.PLATE_DATA,
+            CapabilityWorkflowGroup.DATASET_DATA,
             CapabilityWorkflowGroup.HEADLESS_EXECUTION,
         )
     )

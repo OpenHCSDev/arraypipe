@@ -15,6 +15,7 @@ from arraypipe.authoring.ui_identities import (
     PipelineEditorWidgetIdentity,
     ZmqServerManagerWindowIdentity,
 )
+from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from arraypipe.qt.widgets.pipeline_editor import PipelineEditorWidget
 from arraypipe.qt.widgets.shared.zmq_server_manager import ZMQServerManagerWidget
 
@@ -32,7 +33,7 @@ class ManagedChildCleanupWindow(QDialog):
 class DatasetManagerWindow(ManagedChildCleanupWindow):
     """A floating dataset list rendering the main window's session."""
 
-    manager_widget_class: ClassVar[type[QWidget]]
+    manager_widget_class: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
 
     def __init__(self, main_window, service_adapter):
         super().__init__(main_window)

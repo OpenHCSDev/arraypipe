@@ -167,6 +167,19 @@ class BaseShortcutConfig:
         validate_annotated_dataclass(self)
 
 
+@dataclass(frozen=True, slots=True)
+class ArrayPipeUiBridgeServerConfig(UiBridgeServerConfig):
+    """Process UI bridge endpoint configuration with an explicit enable toggle."""
+
+    enabled: bool = True
+    """Start the authenticated UI bridge and publish its descriptor with the GUI."""
+
+
+def _active_application_zmq_config() -> CheckoutZMQConfig:
+    """Return the active application's declared execution transport config."""
+    return Application.active().zmq_config
+
+
 @dataclass(frozen=True)
 class BaseUIConfig:
     """Domainless process-level policy for one ArrayPipe desktop session.
@@ -192,10 +205,12 @@ class BaseUIConfig:
     shortcuts: BaseShortcutConfig = field(default_factory=BaseShortcutConfig)
     """Application-wide key sequences for declared main-window actions."""
 
-    zmq: CheckoutZMQConfig = field(default_factory=CheckoutZMQConfig)
+    zmq: CheckoutZMQConfig = field(default_factory=_active_application_zmq_config)
     """Execution-server transport topology, discovery deadlines, and connection policy."""
 
-    agent_bridge: UiBridgeServerConfig = field(default_factory=UiBridgeServerConfig)
+    agent_bridge: ArrayPipeUiBridgeServerConfig = field(
+        default_factory=ArrayPipeUiBridgeServerConfig
+    )
     """Authenticated local endpoint through which MCP clients inspect and edit the live UI."""
 
     logging: LoggingConfig = field(default_factory=LoggingConfig)

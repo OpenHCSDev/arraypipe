@@ -285,9 +285,9 @@ class UiListStateSurfacesCapability(UiBridgeCapability):
     )
     operation = UiBridgeListStateSurfacesOperation
     exposition = UiBridgeCapability.exposition.refine(
-        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_PLATE,
+        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_DATASET,
         workflow_stage=CapabilityWorkflowStage.STATUS,
-        target_context=CapabilityTargetContext.UI_SELECTED_PLATE,
+        target_context=CapabilityTargetContext.UI_SELECTED_DATASET,
         role=CapabilityRole.PRIMARY,
     )
 
@@ -302,9 +302,9 @@ class UiGetStateSurfaceCapability(UiBridgeCapability):
     )
     operation = UiBridgeGetStateSurfaceOperation
     exposition = UiBridgeCapability.exposition.refine(
-        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_PLATE,
+        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_DATASET,
         workflow_stage=CapabilityWorkflowStage.STATUS,
-        target_context=CapabilityTargetContext.UI_SELECTED_PLATE,
+        target_context=CapabilityTargetContext.UI_SELECTED_DATASET,
         role=CapabilityRole.PRIMARY,
     )
     data_exposure = ("local_paths",)
@@ -654,9 +654,9 @@ class UiSelectedDatasetWorkflowCapability(
     )
     operation = UiBridgeSelectedDatasetWorkflowOperation
     exposition = UiBridgeCapability.exposition.refine(
-        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_PLATE,
+        workflow_group=CapabilityWorkflowGroup.UI_SELECTED_DATASET,
         workflow_stage=CapabilityWorkflowStage.EXECUTION,
-        target_context=CapabilityTargetContext.UI_SELECTED_PLATE,
+        target_context=CapabilityTargetContext.UI_SELECTED_DATASET,
         role=CapabilityRole.PRIMARY,
     )
 

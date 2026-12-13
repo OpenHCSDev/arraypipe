@@ -244,6 +244,8 @@ class PatternGroupExecutionScope:
     ) -> tuple[Any, ...] | None:
         if not self._passes_producer_outputs_through(num_outputs, len(matching_files)):
             return None
-        return step_output_manifest(self.context).producer_output_records_for_paths(
-            self.execution_plan, matching_files, self.context.source_handler.parser
+        return step_output_manifest(
+            self.context, self.execution_plan
+        ).producer_output_records_for_paths(
+            matching_files, self.context.source_handler.parser
         )

@@ -303,12 +303,49 @@ class StepOutputManifestStore:
         ],
     ] = field(default_factory=dict)
 
+    def for_plan(self, plan: CompiledStepPlan) -> StepPlanOutputManifest:
+        """Bind this store to one compiled step plan."""
+        return StepPlanOutputManifest(self, plan)
+
+    def _invalidate_record_selection_caches(self, key: StepOutputManifestKey) -> None:
+        self.selected_records_by_source.pop(key, None)
+
+    def records_for_key(
+        self,
+        key: StepOutputManifestKey,
+    ) -> tuple[ProducedOutputSemantics, ...]:
+        return tuple(self.records_by_key.get(key, {}).values())
+
+    @staticmethod
+    def relative_output_path(output_path: str, output_dir: Path) -> str:
+        return source_path_relative_to(output_path, str(output_dir))
+
+
+@dataclass(frozen=True, slots=True)
+class StepPlanOutputManifest:
+    """Main-flow output lineage bound to one compiled step plan."""
+
+    store: StepOutputManifestStore
+    plan: CompiledStepPlan
+
+    @property
+    def producer_key(self) -> StepOutputManifestKey | None:
+        if not self.plan.step_scope_id:
+            return None
+        return StepOutputManifestKey(self.plan.step_scope_id, self.plan.axis_id)
+
+    @property
+    def main_input_producer_key(self) -> StepOutputManifestKey | None:
+        return self.plan.main_input_dependency.when_step_output_scope(
+            lambda scope_id: StepOutputManifestKey(scope_id, self.plan.axis_id),
+            default=None,
+        )
+
     def begin_step(
         self,
-        plan: CompiledStepPlan,
         input_records: Sequence[ProducedOutputSemantics] = (),
     ) -> None:
-        key = self.key_for_producer(plan)
+        key = self.producer_key
         if key is None:
             return
         records = {
@@ -316,49 +353,46 @@ class StepOutputManifestStore:
             for record in input_records
             for published in (record.published(),)
         }
-        self.records_by_key[key] = records
-        self.own_output_counts[key] = sum(
+        self.store.records_by_key[key] = records
+        self.store.own_output_counts[key] = sum(
             record.producer_identity.step_scope_id == key.step_scope_id
             for record in records.values()
         )
-        self._invalidate_record_selection_caches(key)
+        self.store._invalidate_record_selection_caches(key)
 
-    @staticmethod
     def _replaces_inherited_records(
+        self,
         records: Mapping[_MainFlowAddress, ProducedOutputSemantics],
         current_outputs: tuple[ProducedOutputSemantics, ...],
         *,
-        plan: CompiledStepPlan,
         collapsed_input_domain: bool,
     ) -> bool:
         """Whether newly published outputs replace inherited main-flow records."""
         if (
             collapsed_input_domain
-            or plan.require_compiled_function_pattern().replaces_inherited_main_flow_domain
+            or self.plan.require_compiled_function_pattern().replaces_inherited_main_flow_domain
         ):
             return True
         return any(record.main_flow_address not in records for record in current_outputs)
 
     def record_outputs(
         self,
-        plan: CompiledStepPlan,
         output_records: Sequence[ProducedOutputSemantics],
         *,
         collapsed_input_domain: bool = False,
     ) -> None:
-        key = self.key_for_producer(plan)
+        key = self.producer_key
         if key is None:
             return
         if not output_records:
             return
-        records = self.records_by_key.setdefault(key, {})
+        records = self.store.records_by_key.setdefault(key, {})
         current_outputs = tuple(record.published() for record in output_records)
-        own_output_count = self.own_output_counts.get(key, 0)
+        own_output_count = self.store.own_output_counts.get(key, 0)
         if records and not own_output_count:
             if self._replaces_inherited_records(
                 records,
                 current_outputs,
-                plan=plan,
                 collapsed_input_domain=collapsed_input_domain,
             ):
                 records.clear()
@@ -371,35 +405,17 @@ class StepOutputManifestStore:
                 )
             records[address] = record
             own_output_count += record.producer_identity.step_scope_id == key.step_scope_id
-        self.own_output_counts[key] = own_output_count
-        self._invalidate_record_selection_caches(key)
+        self.store.own_output_counts[key] = own_output_count
+        self.store._invalidate_record_selection_caches(key)
 
-    def _invalidate_record_selection_caches(self, key: StepOutputManifestKey) -> None:
-        self.selected_records_by_source.pop(key, None)
-
-    def producer_records_for(
-        self,
-        plan: CompiledStepPlan,
-    ) -> tuple[ProducedOutputSemantics, ...] | None:
-        key = self._main_input_producer_key(plan)
+    def producer_records(self) -> tuple[ProducedOutputSemantics, ...] | None:
+        key = self.main_input_producer_key
         if key is None:
             return None
-        return self.records_for_key(key)
+        return self.store.records_for_key(key)
 
-    @staticmethod
-    def _main_input_producer_key(
-        plan: CompiledStepPlan,
-    ) -> StepOutputManifestKey | None:
-        return plan.main_input_dependency.when_step_output_scope(
-            lambda scope_id: StepOutputManifestKey(scope_id, plan.axis_id),
-            default=None,
-        )
-
-    def producer_paths_for(
-        self,
-        plan: CompiledStepPlan,
-    ) -> tuple[str, ...] | None:
-        records = self.producer_records_for(plan)
+    def producer_paths(self) -> tuple[str, ...] | None:
+        records = self.producer_records()
         if records is None:
             return None
         records = self._unique_output_path_records(records)
@@ -407,15 +423,14 @@ class StepOutputManifestStore:
 
     def producer_patterns_by_execution_group(
         self,
-        plan: CompiledStepPlan,
         patterns: Sequence[str],
         parser: FilenameParser,
     ) -> dict[str | None, tuple[str, ...]] | None:
         """Group producer pixels by semantic coordinates, not storage filenames."""
-        records = self._selected_unique_producer_records_for(plan)
+        records = self._selected_unique_producer_records()
         if records is None:
             return None
-        component = plan.execution_group_scope.component
+        component = self.plan.execution_group_scope.component
         records_by_group: dict[str | None, list[ProducedOutputSemantics]] = {}
         for record in records:
             value = (
@@ -426,9 +441,9 @@ class StepOutputManifestStore:
             key = (
                 None
                 if value is None
-                else plan.execution_group_scope.normalize_key(value)
+                else self.plan.execution_group_scope.normalize_key(value)
             )
-            if plan.execution_group_scope.contains_runtime_key(key):
+            if self.plan.execution_group_scope.contains_runtime_key(key):
                 records_by_group.setdefault(key, []).append(record)
         patterns = tuple(dict.fromkeys(patterns))
         groups = {}
@@ -439,42 +454,28 @@ class StepOutputManifestStore:
             )
         return groups
 
-    def produced_records_for(
-        self,
-        plan: CompiledStepPlan,
-    ) -> tuple[ProducedOutputSemantics, ...]:
-        key = self.key_for_producer(plan)
+    def produced_records(self) -> tuple[ProducedOutputSemantics, ...]:
+        key = self.producer_key
         if key is None:
             return ()
-        return self.records_for_key(key)
+        return self.store.records_for_key(key)
 
-    def produced_paths_for(
-        self,
-        plan: CompiledStepPlan,
-    ) -> tuple[str, ...]:
-        return tuple(
-            record.relative_output_path for record in self.produced_records_for(plan)
-        )
-
-    def image_records_for(
-        self, plan: CompiledStepPlan
-    ) -> tuple[ProducedOutputSemantics, ...]:
+    def image_records(self) -> tuple[ProducedOutputSemantics, ...]:
         """Select image occurrences directly from this step's current producer cohort."""
         return tuple(
             record
-            for record in self.produced_records_for(plan)
+            for record in self.produced_records()
             if record.is_image_payload
         )
 
     def producer_output_contexts_for_paths(
         self,
-        plan: CompiledStepPlan,
         paths: Sequence[str],
         parser: FilenameParser,
     ) -> tuple[AlignedImageSliceContext, ...]:
         """Return producer output contexts aligned to concrete input paths."""
 
-        records = self.producer_output_records_for_paths(plan, paths, parser)
+        records = self.producer_output_records_for_paths(paths, parser)
         if records is None:
             return tuple(
                 AlignedImageSliceContext.anonymous_main_flow() for _path in paths
@@ -483,22 +484,20 @@ class StepOutputManifestStore:
 
     def producer_output_records_for_paths(
         self,
-        plan: CompiledStepPlan,
         paths: Sequence[str],
         parser: FilenameParser,
     ) -> tuple[ProducedOutputSemantics, ...] | None:
         """Resolve exact producer declarations in the requested physical path order."""
 
-        index = self.producer_record_index_for(plan, parser)
+        index = self.producer_record_index(parser)
         return None if index is None else index.records_for_paths(paths)
 
-    def producer_record_index_for(
+    def producer_record_index(
         self,
-        plan: CompiledStepPlan,
         parser: FilenameParser,
     ) -> ProducedPathRecordIndex | None:
         """Admit one current producer cohort with its correlated address aliases."""
-        records = self._selected_unique_producer_records_for(plan, path_ordered=True)
+        records = self._selected_unique_producer_records(path_ordered=True)
         return (
             None
             if records is None
@@ -507,11 +506,10 @@ class StepOutputManifestStore:
 
     def filter_to_producer_paths(
         self,
-        plan: CompiledStepPlan,
         paths: Sequence[str],
         parser: FilenameParser,
     ) -> list[str]:
-        index = self.producer_record_index_for(plan, parser)
+        index = self.producer_record_index(parser)
         if index is None:
             return list(paths)
         selected = [path for path in paths if index.contains(path)]
@@ -521,20 +519,19 @@ class StepOutputManifestStore:
             raise NoStepOutputManifestMatch
         return []
 
-    def _selected_unique_producer_records_for(
+    def _selected_unique_producer_records(
         self,
-        plan: CompiledStepPlan,
         *,
         path_ordered: bool = False,
     ) -> tuple[ProducedOutputSemantics, ...] | None:
-        producer_key = self._main_input_producer_key(plan)
+        producer_key = self.main_input_producer_key
         if producer_key is None:
             return None
-        requested = self._requested_producer_outputs(plan)
-        selections = self.selected_records_by_source.setdefault(producer_key, {})
+        requested = self._requested_producer_outputs()
+        selections = self.store.selected_records_by_source.setdefault(producer_key, {})
         insertion_key = (requested, False)
         if insertion_key not in selections:
-            producer_records = self.records_for_key(producer_key)
+            producer_records = self.store.records_for_key(producer_key)
             selected = self._select_requested_producer_records(requested, producer_records)
             selections[insertion_key] = self._unique_output_path_records(selected)
         if not path_ordered:
@@ -564,8 +561,8 @@ class StepOutputManifestStore:
             records_by_path.setdefault(record.output_path, record)
         return tuple(records_by_path.values())
 
+    @staticmethod
     def _select_requested_producer_records(
-        self,
         requested: frozenset[tuple[str, str, str | None]],
         producer_records: Sequence[ProducedOutputSemantics],
     ) -> tuple[ProducedOutputSemantics, ...]:
@@ -589,18 +586,15 @@ class StepOutputManifestStore:
             return tuple(producer_records)
         raise NoStepOutputManifestMatch
 
-    @staticmethod
-    def _requested_producer_outputs(
-        plan: CompiledStepPlan,
-    ) -> frozenset[tuple[str, str, str | None]]:
-        return plan.main_input_dependency.when_step_output_scope(
+    def _requested_producer_outputs(self) -> frozenset[tuple[str, str, str | None]]:
+        return self.plan.main_input_dependency.when_step_output_scope(
             lambda producer_scope_id: frozenset(
                 (
                     AlignedImageSliceContext.MAIN_FLOW_OUTPUT_KIND,
                     edge.spec.name,
                     edge.spec.artifact_type.value,
                 )
-                for invocation in plan.require_compiled_function_pattern().iter_invocations()
+                for invocation in self.plan.require_compiled_function_pattern().iter_invocations()
                 for edge in invocation.artifact_input_edges
                 if edge.requests_producer_output(
                     invocation.contract.output_group_scope_sources,
@@ -610,24 +604,6 @@ class StepOutputManifestStore:
             default=frozenset(),
         )
 
-    def records_for_key(
-        self,
-        key: StepOutputManifestKey,
-    ) -> tuple[ProducedOutputSemantics, ...]:
-        return tuple(self.records_by_key.get(key, {}).values())
-
-    @staticmethod
-    def key_for_producer(
-        plan: CompiledStepPlan,
-    ) -> StepOutputManifestKey | None:
-        if not plan.step_scope_id:
-            return None
-        return StepOutputManifestKey(plan.step_scope_id, plan.axis_id)
-
-    @staticmethod
-    def relative_output_path(output_path: str, output_dir: Path) -> str:
-        return source_path_relative_to(output_path, str(output_dir))
-
 
 _STEP_OUTPUT_MANIFESTS: WeakKeyDictionary[
     ExecutingContext,
@@ -635,13 +611,16 @@ _STEP_OUTPUT_MANIFESTS: WeakKeyDictionary[
 ] = WeakKeyDictionary()
 
 
-def step_output_manifest(context: ExecutingContext) -> StepOutputManifestStore:
-    """Return execution-local main-flow output lineage for a context."""
-    if context in _STEP_OUTPUT_MANIFESTS:
-        return _STEP_OUTPUT_MANIFESTS[context]
-    manifest = StepOutputManifestStore()
-    _STEP_OUTPUT_MANIFESTS[context] = manifest
-    return manifest
+def step_output_manifest(
+    context: ExecutingContext,
+    plan: CompiledStepPlan,
+) -> StepPlanOutputManifest:
+    """Return execution-local main-flow output lineage bound to one step plan."""
+    store = _STEP_OUTPUT_MANIFESTS.get(context)
+    if store is None:
+        store = StepOutputManifestStore()
+        _STEP_OUTPUT_MANIFESTS[context] = store
+    return store.for_plan(plan)
 
 
 @dataclass(frozen=True)

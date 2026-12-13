@@ -102,7 +102,7 @@ def _write_manifest_images(
     backend: str,
 ) -> int:
     """Persist memory-backed step image outputs to one storage destination."""
-    produced_outputs = step_output_manifest(context).image_records_for(plan)
+    produced_outputs = step_output_manifest(context, plan).image_records()
     if not produced_outputs:
         return 0
     filemanager = context.require_filemanager()

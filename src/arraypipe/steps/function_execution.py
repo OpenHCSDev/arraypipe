@@ -47,7 +47,6 @@ from arraypipe.steps.function_runtime import (
     PatternGroupExecutionRequest,
     _process_single_pattern_group,
 )
-from polystore.constants import Backend
 
 
 logger = logging.getLogger(__name__)
@@ -177,9 +176,8 @@ class FunctionStepExecutor:
 
         if source_owns_groups:
             producer_groups = step_output_manifest(
-                self.context
+                self.context, self.plan
             ).producer_patterns_by_execution_group(
-                self.plan,
                 tuple(
                     pattern
                     for patterns in grouped_patterns.values()
@@ -429,8 +427,9 @@ class FunctionStepExecutor:
             pattern_list: tuple[SourceCandidatePath, ...],
         ) -> Sequence[SourceCandidatePath]:
             try:
-                return step_output_manifest(self.context).filter_to_producer_paths(
-                    self.plan,
+                return step_output_manifest(
+                    self.context, self.plan
+                ).filter_to_producer_paths(
                     tuple(pattern_list),
                     self.context.source_handler.parser,
                 )
@@ -644,10 +643,9 @@ class FunctionStepExecutor:
         plan = self.plan
         step_started_at = time.perf_counter()
         self._log_execution_start()
-        output_manifest = step_output_manifest(self.context)
+        output_manifest = step_output_manifest(self.context, plan)
         output_manifest.begin_step(
-            plan,
-            output_manifest.producer_records_for(plan) or (),
+            output_manifest.producer_records() or (),
         )
 
         phase_started_at = time.perf_counter()
@@ -756,7 +754,7 @@ class FunctionStepExecutor:
 
     def _detect_patterns(self) -> dict[str, DiscoveredPatternCollection]:
         plan = self.plan
-        source_files = step_output_manifest(self.context).producer_paths_for(plan)
+        source_files = step_output_manifest(self.context, plan).producer_paths()
         if source_files is None:
             source_projection = self.context.runtime_source_workspace_projections.projection_if_available()
             source_files = plan.main_input_dependency.handle_detect_patterns(source_projection, plan, source_files)

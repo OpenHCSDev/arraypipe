@@ -316,7 +316,7 @@ class StreamOutputsAuthority:
                     context.axis_id,
                 )
                 continue
-            produced_outputs = step_output_manifest(context).image_records_for(plan)
+            produced_outputs = step_output_manifest(context, plan).image_records()
             memory_paths = [record.memory_path(plan) for record in produced_outputs]
             if not memory_paths:
                 logger.info(

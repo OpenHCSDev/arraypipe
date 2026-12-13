@@ -32,7 +32,6 @@ def _tiff_stack_slice_path(
     slice_count: int,
 ) -> str:
     return paths.patterned_output_path(
-        options,
         options.slice_pattern,
         index=index,
         preserve_single_source_output=slice_count == 1,

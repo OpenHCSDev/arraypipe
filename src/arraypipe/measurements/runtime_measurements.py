@@ -1067,9 +1067,9 @@ class MeasurementSubject(MeasurementScopeFields):
             raise ValueError(f'Projected table {table.table_name!r} requires a named subject.')
         return self.name
 
-    def for_subject_tables_for_object_feature(self, table, schema) -> bool:
+    def for_subject_tables_for_object_feature(self, schema) -> bool:
         """Handle table.subject presence for ColumnarMeasurementTableSchema.tables_for_object_feature."""
-        return self.object_id_field is not None and (not schema.object_names(table))
+        return self.object_id_field is not None and (not schema.object_names())
 
     def for_subject_table_summaries(self, query_object_name, schema, object_mask):
         """Handle table.subject presence for MeasurementFeatureQuery.table_summaries."""

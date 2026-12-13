@@ -88,7 +88,7 @@ class MaterializationCandidatePathAuthority:
     @staticmethod
     def single_output(options: FileOutputOptions, base_path: str) -> tuple[str, ...]:
         paths = PathHelper(base_path, options)
-        return (paths.primary_output_path(options),)
+        return (paths.primary_output_path(),)
 
 
 class TiffStackCandidatePathAuthority:
@@ -104,12 +104,11 @@ class TiffStackCandidatePathAuthority:
         paths = PathHelper(base_path, options)
         return (
             paths.patterned_output_path(
-                options,
                 options.slice_pattern,
                 index=0,
                 preserve_single_source_output=True,
             ),
-            paths.related_output_path(options, options.summary_suffix),
+            paths.related_output_path(options.summary_suffix),
         )
 
 
@@ -204,6 +203,6 @@ class ImageFileCandidatePathAuthority:
                 _image_template_candidate_path(template),
             )
         else:
-            candidate = PathHelper(base_path, options).primary_output_path(options)
+            candidate = PathHelper(base_path, options).primary_output_path()
         ImageFileFormat.require_path(candidate)
         return (candidate,)

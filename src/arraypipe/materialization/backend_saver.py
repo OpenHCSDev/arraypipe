@@ -31,6 +31,7 @@ class PathHelper:
     """Path helper parameterized by output options."""
 
     def __init__(self, base_path: str, options: FileOutputOptions):
+        self.options = options
         self.base_path = self._strip_path(base_path, options)
         self.parent = self.base_path.parent
         self.name = self.base_path.name
@@ -47,50 +48,48 @@ class PathHelper:
     def with_suffix(self, suffix: str) -> str:
         return str(self.parent / f"{self.name}{suffix}")
 
-    def source_identity_base_path(self, options: FileOutputOptions) -> Path | None:
+    def source_identity_base_path(self) -> Path | None:
         """Return the source-identity base path when it already names this output."""
-        suffix = options.primary_output_suffix
-        return options.filename_identity.handle_source_identity_base_path(suffix, self)
+        suffix = self.options.primary_output_suffix
+        return self.options.filename_identity.handle_source_identity_base_path(suffix, self)
 
-    def primary_output_path(self, options: FileOutputOptions) -> str:
+    def primary_output_path(self) -> str:
         """Return a writer output path, preserving matching source-identity paths."""
-        source_path = self.source_identity_base_path(options)
+        source_path = self.source_identity_base_path()
         if source_path is not None:
             return str(source_path)
-        return self.with_suffix(options.primary_output_suffix)
+        return self.with_suffix(self.options.primary_output_suffix)
 
-    def primary_output_basename(self, options: FileOutputOptions) -> str:
+    def primary_output_basename(self) -> str:
         """Return basename for derived outputs from the same writer."""
-        source_path = self.source_identity_base_path(options)
+        source_path = self.source_identity_base_path()
         if source_path is None:
             return self.name
-        return source_path.name[: -len(options.primary_output_suffix)]
+        return source_path.name[: -len(self.options.primary_output_suffix)]
 
     def related_output_path(
         self,
-        options: FileOutputOptions,
         related_suffix: str,
     ) -> str:
         """Return a side output path sharing the primary output basename."""
         return str(
-            self.parent / f"{self.primary_output_basename(options)}{related_suffix}"
+            self.parent / f"{self.primary_output_basename()}{related_suffix}"
         )
 
     def patterned_output_path(
         self,
-        options: FileOutputOptions,
         pattern: str,
         *,
         index: int,
         preserve_single_source_output: bool = False,
     ) -> str:
         """Return an indexed output path using this writer's primary basename."""
-        source_path = self.source_identity_base_path(options)
+        source_path = self.source_identity_base_path()
         if preserve_single_source_output and source_path is not None:
             return str(source_path)
         return str(
             self.parent
-            / f"{self.primary_output_basename(options)}{pattern.format(index=index)}"
+            / f"{self.primary_output_basename()}{pattern.format(index=index)}"
         )
 
 

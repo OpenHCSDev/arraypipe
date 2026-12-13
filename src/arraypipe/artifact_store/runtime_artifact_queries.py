@@ -103,7 +103,7 @@ class MeasurementObjectQuery:
             return table.subject.name == self.object_name
         return self.object_name in ColumnarMeasurementTableSchema.from_table(
             table
-        ).object_names(table)
+        ).object_names()
 
 
 @dataclass(frozen=True)

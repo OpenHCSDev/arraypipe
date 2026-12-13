@@ -74,7 +74,7 @@ class SingleFileWriterAuthority:
                 validate_payload(payload, options)
             return [
                 TextOutput(
-                    path=ctx.paths(options).primary_output_path(options),
+                    path=ctx.paths(options).primary_output_path(),
                     content=render(payload, options),
                 )
             ]
@@ -94,30 +94,27 @@ class TextPayloadAuthority:
             )
 
 
-class TiffArrayAuthority:
-    """Own array inspection and normalization for TIFF stack materialization."""
+@dataclass(frozen=True, slots=True)
+class TiffArrayValue:
+    """Own array inspection and normalization for one TIFF stack payload."""
+
+    value: MaterializationValue
 
     UINT8_DTYPE: ClassVar[np.dtype] = np.dtype("uint8")
 
-    @classmethod
-    def output_array(
-        cls,
-        value: MaterializationValue,
-        options: TiffStackOptions,
-    ) -> MaterializationValue:
+    def output_array(self, options: TiffStackOptions) -> MaterializationValue:
         if options.normalize_uint8:
-            return cls.as_uint8(value)
-        return value
+            return self.as_uint8()
+        return self.value
 
-    @classmethod
-    def as_uint8(cls, value: MaterializationValue) -> MaterializationValue:
-        array = np.asarray(value)
-        if array.dtype == cls.UINT8_DTYPE:
-            return value
-        max_val = cls.max_value(array)
+    def as_uint8(self) -> MaterializationValue:
+        array = np.asarray(self.value)
+        if array.dtype == self.UINT8_DTYPE:
+            return self.value
+        max_val = self.max_value(array)
         if max_val <= 1.0:
-            return (array * 255).astype(cls.UINT8_DTYPE)
-        return array.astype(cls.UINT8_DTYPE)
+            return (array * 255).astype(self.UINT8_DTYPE)
+        return array.astype(self.UINT8_DTYPE)
 
     @staticmethod
     def max_value(array: np.ndarray) -> float:
@@ -125,17 +122,15 @@ class TiffArrayAuthority:
             return 0.0
         return float(np.max(array))
 
-    @staticmethod
-    def dtype_name(value: MaterializationValue) -> str:
-        if value is None:
+    def dtype_name(self) -> str:
+        if self.value is None:
             return "unknown"
-        return str(np.asarray(value).dtype)
+        return str(np.asarray(self.value).dtype)
 
-    @staticmethod
-    def shape_text(value: MaterializationValue) -> str:
-        if value is None:
+    def shape_text(self) -> str:
+        if self.value is None:
             return "unknown"
-        return str(np.shape(value))
+        return str(np.shape(self.value))
 
 
 class BackendSequenceAuthority:

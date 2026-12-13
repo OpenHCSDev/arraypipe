@@ -66,17 +66,17 @@ class DebugToolbarActionProjector:
         declaration: type[PipelineDebugActionDeclarationBase],
         context: DebugSessionProjectionContext,
     ) -> DebugActionRenderModel:
-        phase = context.phase
-        disabled_reason = cls.disabled_reason(declaration, context)
+        bound = declaration(context)
+        disabled_reason = bound.disabled_reason()
         return DebugActionRenderModel(
             declaration=declaration,
             action_id=declaration.action_id(),
-            label=declaration.label_for(context),
-            tooltip=declaration.tooltip_for(context),
+            label=bound.resolved_label(),
+            tooltip=declaration.tooltip,
             placement=declaration.toolbar_placement,
             enabled=disabled_reason is None,
             disabled_reason=disabled_reason,
-            phase=phase,
+            phase=context.phase,
             side_effects=declaration.side_effects,
             confirmation_required=declaration.confirmation_required,
             requires_active_debug_session=declaration.requires_active_debug_session,
@@ -89,29 +89,6 @@ class DebugToolbarActionProjector:
     ) -> tuple[str, ...]:
         scope_id = context.target_scope_id()
         return () if scope_id is None else (scope_id,)
-
-    @classmethod
-    def disabled_reason(
-        cls,
-        declaration: type[PipelineDebugActionDeclarationBase],
-        context: DebugSessionProjectionContext,
-    ) -> DebugActionDisabledReason | None:
-        target_reason = context.target_disabled_reason(DebugActionDisabledReason)
-        if target_reason is not None:
-            return target_reason
-        if cls.execution_pending_without_session(context):
-            return declaration.answer_enabled_during_pending_execution()
-        override = declaration.availability_override(context)
-        if override is not None:
-            return override
-        return declaration.answer_requires_active_or_pending_execution(context)
-
-    @classmethod
-    def execution_pending_without_session(
-        cls,
-        context: DebugSessionProjectionContext,
-    ) -> bool:
-        return context.phase.handle_execution_pending_without_session
 
 
 @dataclass(frozen=True, slots=True)

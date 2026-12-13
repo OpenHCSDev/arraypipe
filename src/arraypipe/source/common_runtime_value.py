@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Self
+
+
+class SourceContextFallbackMergeMixin(ABC):
+    """Nominal contract for source-context values that fill absent fields from a fallback."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def with_missing_from(self, fallback: Self) -> Self:
+        """Return a copy with missing source-context fields filled from ``fallback``."""
 
 
 @dataclass(frozen=True, slots=True)

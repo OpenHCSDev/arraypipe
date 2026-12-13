@@ -14,7 +14,10 @@ from dataclasses import dataclass, field, fields, replace
 from typing import Any, ClassVar, Generic, Self, TypeVar
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.source.common_runtime_value import CommonRuntimeValue
+from arraypipe.source.common_runtime_value import (
+    CommonRuntimeValue,
+    SourceContextFallbackMergeMixin,
+)
 from arraypipe.util.jsonable import MappingJsonable
 
 
@@ -76,7 +79,11 @@ class SpatialShapeYX:
 
 
 @dataclass(frozen=True, slots=True)
-class SourceSpatialDomain(MappingJsonable, metaclass=AutoRegisterMeta):
+class SourceSpatialDomain(
+    SourceContextFallbackMergeMixin,
+    MappingJsonable,
+    metaclass=AutoRegisterMeta,
+):
     """Dense XY placement contract for a source-image coordinate domain.
 
     Args:
@@ -245,7 +252,7 @@ class SourceSpatialDomain(MappingJsonable, metaclass=AutoRegisterMeta):
             source_shape_yx=self.source_shape_yx,
         ).to_wire_mapping()
 
-    def with_missing_from(self, fallback: SourceSpatialDomain) -> Self:
+    def with_missing_from(self, fallback: Self) -> Self:
         """Fill missing spatial placement values from another source domain."""
         owner = fallback if fallback.spatial_rank > self.spatial_rank else self
         return replace(
@@ -282,7 +289,7 @@ class SourceSpatialDomain(MappingJsonable, metaclass=AutoRegisterMeta):
 
     def with_native_image_context(
         self,
-        native_domain: SourceSpatialDomain,
+        native_domain: Self,
         *,
         image_shape_yx: tuple[int, int],
     ) -> Self:

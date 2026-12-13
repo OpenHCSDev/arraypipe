@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from abc import ABC
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Sequence, Mapping
 from dataclasses import InitVar, dataclass, field, fields, replace
 from pathlib import Path
@@ -14,6 +14,7 @@ from typing import Any, ClassVar, Generic, Self, TypeVar, get_type_hints
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.payload.field_spec import FieldSpec
 from arraypipe.payload.plane_provenance import PlaneProvenance
+from arraypipe.source.common_runtime_value import SourceContextFallbackMergeMixin
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
@@ -71,8 +72,23 @@ class _ProvenancePlaneMapping:
     identity: int | None = None
 
 
+class RepresentedSourceImageNamesMixin(ABC):
+    """Nominal contract for provenance values exposing represented source-image aliases."""
+
+    __slots__ = ()
+
+    @property
+    @abstractmethod
+    def represented_source_image_names(self) -> tuple[str, ...]:
+        """Return every source-image alias represented by this provenance value."""
+
+
 @dataclass(slots=True)
-class SourceImageProvenancePlane(ABC, metaclass=AutoRegisterMeta):
+class SourceImageProvenancePlane(
+    SourceContextFallbackMergeMixin,
+    RepresentedSourceImageNamesMixin,
+    metaclass=AutoRegisterMeta,
+):
     """Nominal source identity contributing to a runtime image payload."""
 
     __registry_key__ = "identity_kind"
@@ -293,7 +309,11 @@ class SourceImageProvenanceContributor(SourceImageProvenancePlane):
 
 
 @dataclass(slots=True)
-class SourceImageProvenancePlanes(MappingJsonable):
+class SourceImageProvenancePlanes(
+    SourceContextFallbackMergeMixin,
+    RepresentedSourceImageNamesMixin,
+    MappingJsonable,
+):
     """Nominal carrier for runtime-plane and pixel-contributor provenance."""
 
     planes: tuple[SourceImageProvenancePlane, ...] = ()
@@ -674,8 +694,8 @@ class SourceImageProvenancePlanes(MappingJsonable):
 
     def with_missing_from(
         self,
-        fallback: SourceImageProvenancePlanes,
-    ) -> SourceImageProvenancePlanes:
+        fallback: Self,
+    ) -> Self:
         if not self.planes:
             return fallback
         if not fallback.planes or len(self.planes) != len(fallback.planes):
@@ -688,7 +708,12 @@ class SourceImageProvenancePlanes(MappingJsonable):
         )
 
 
-class SourceImageProvenance(SourceImageIdentity, PlaneProvenance, Jsonable):
+class SourceImageProvenance(
+    SourceImageIdentity,
+    RepresentedSourceImageNamesMixin,
+    PlaneProvenance,
+    Jsonable,
+):
     """Source-image identity carried by image and object-label payloads."""
 
     __slots__ = (
@@ -1303,7 +1328,7 @@ class SourceImageProvenance(SourceImageIdentity, PlaneProvenance, Jsonable):
             return NotImplemented
         return self.equality_identity == other.equality_identity
 
-    def with_missing_from(self, fallback: SourceImageProvenance) -> Self:
+    def with_missing_from(self, fallback: Self) -> Self:
         source_identity = self.source_identity.with_missing_from(
             fallback.source_identity
         )

@@ -16,9 +16,9 @@ import logging
 import inspect
 import sys as _sys
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
-from typing import Optional, List, Annotated, ClassVar, Self
+from typing import Optional, List, Annotated, ClassVar, Self, TypeVar
 from enum import Enum
 from arraybridge.decorators import DtypeConversion, DtypeConversionConfig
 from arraypipe.axes.axis_declarations import (
@@ -80,6 +80,7 @@ from zmqruntime.config import PositiveInteger
 
 
 from objectstate import (
+    DataclassFieldAccess,
     abbreviation,
     auto_create_decorator,
     get_base_config_type,
@@ -253,12 +254,27 @@ class MultiprocessingStartMethod(Enum):
         return self is MultiprocessingStartMethod.FORK
 
 
+_ConfigSectionT = TypeVar("_ConfigSectionT")
+
+
 class PipelineConfigDelegateMixin:
     """Boundary delegate checks inherited by generated pipeline config classes."""
 
     @classmethod
     def matches_exact_delegate(cls, value: object) -> bool:
         return type(value) is cls
+
+    def require_section(self, section_type: type[_ConfigSectionT]) -> _ConfigSectionT:
+        """Return the injected config section instance matching ``section_type``."""
+        if not is_dataclass(self):
+            raise TypeError(f"{type(self).__name__} is not a dataclass config.")
+        for declared_field in fields(self):
+            value = DataclassFieldAccess.raw_value(self, declared_field.name)
+            if isinstance(value, section_type):
+                return value
+        raise LookupError(
+            f"{type(self).__name__} has no config section of type {section_type.__name__}."
+        )
 
 
 @abbreviation("gpc")

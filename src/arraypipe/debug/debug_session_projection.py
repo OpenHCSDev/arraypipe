@@ -3,9 +3,35 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar, TypeVar
+from typing import ClassVar, Protocol, TypeVar
 
-_ReasonT = TypeVar("_ReasonT")
+_ReasonT = TypeVar("_ReasonT", covariant=True)
+
+
+class _DisabledReasonFactory(Protocol[_ReasonT]):
+    @classmethod
+    def for_missing_debug_session(
+        cls,
+        action_label: str,
+        *,
+        requirement: str = "an active debug session",
+    ) -> _ReasonT: ...
+
+    @classmethod
+    def for_missing_target(cls) -> _ReasonT: ...
+
+    @classmethod
+    def for_uninitialized_target(cls) -> _ReasonT: ...
+
+    @classmethod
+    def for_uncompiled_target(cls) -> _ReasonT: ...
+
+
+class _PendingExecutionDebugAction(Protocol[_ReasonT]):
+    def availability_disabled_reason(self) -> _ReasonT | None: ...
+
+    @classmethod
+    def answer_enabled_during_pending_execution(cls) -> _ReasonT | None: ...
 
 from arraypipe.execution.execution_state import (
     ExecutionCancelled,
@@ -108,11 +134,11 @@ class DebugSessionProjectionContext:
 
     def active_session_disabled_reason(
         self,
-        reason_cls: object,
+        reason_cls: type[_DisabledReasonFactory[_ReasonT]],
         action_label: str,
         *,
         requirement: str = "an active debug session",
-    ) -> object | None:
+    ) -> _ReasonT | None:
         if self.active_session is not None:
             return None
         return reason_cls.for_missing_debug_session(
@@ -120,7 +146,10 @@ class DebugSessionProjectionContext:
             requirement=requirement,
         )
 
-    def target_disabled_reason(self, reason_cls: object) -> object | None:
+    def target_disabled_reason(
+        self,
+        reason_cls: type[_DisabledReasonFactory[_ReasonT]],
+    ) -> _ReasonT | None:
         if self.target is None:
             return reason_cls.for_missing_target()
         if not self.target.initialized:
@@ -215,7 +244,12 @@ class DebugSessionPhase(KeyedAutoRegistry, registry_key="name"):
                 return declaration
         raise ValueError("No debugger session phase matched the projection context.")
 
-    handle_execution_pending_without_session: ClassVar[bool] = False
+    @classmethod
+    def disabled_reason_for_action(
+        cls,
+        action: _PendingExecutionDebugAction[_ReasonT],
+    ) -> _ReasonT | None:
+        return action.availability_disabled_reason()
 
 
 class NoDatasetDebugSessionPhase(DebugSessionPhase):
@@ -258,7 +292,12 @@ class PendingExecutionDebugSessionPhase(DebugSessionPhase):
     def matches(cls, context: DebugSessionProjectionContext) -> bool:
         return context.matches_pending_execution()
 
-    handle_execution_pending_without_session = True
+    @classmethod
+    def disabled_reason_for_action(
+        cls,
+        action: _PendingExecutionDebugAction[_ReasonT],
+    ) -> _ReasonT | None:
+        return action.answer_enabled_during_pending_execution()
 
 
 class ActiveDebugSessionPhase(DebugSessionPhase):

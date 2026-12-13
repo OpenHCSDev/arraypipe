@@ -3,8 +3,10 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, fields
 from pathlib import Path
+from typing import Self
 
 from arraypipe.dataset_sources.filename_parser import FilenameParser
+from arraypipe.source.common_runtime_value import SourceContextFallbackMergeMixin
 from arraypipe.source.source_matching import (
     SourceImageSetIdentity,
     source_component_metadata_items,
@@ -47,7 +49,7 @@ SourceImageProvenanceIdentity = tuple[
 
 
 @dataclass(slots=True)
-class SourceImageIdentity:
+class SourceImageIdentity(SourceContextFallbackMergeMixin):
     """Scalar source-image address from path and parsed component metadata."""
 
     path: str | None = None
@@ -132,8 +134,8 @@ class SourceImageIdentity:
 
     def with_missing_from(
         self,
-        fallback: SourceImageIdentity,
-    ) -> SourceImageIdentity:
+        fallback: Self,
+    ) -> Self:
         return type(self)(
             path=self.path if self.path is not None else fallback.path,
             component_metadata=self.component_metadata_with_missing_from(fallback),

@@ -14,6 +14,7 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import CompilingContext
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.vfs_protocol import DatasetPathDeclaration, FileManagerLike
+from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.source.source_metadata import SourceMetadataFields
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
@@ -24,14 +25,14 @@ from objectstate import DataclassFieldAccess
 
 @dataclass(frozen=True)
 class CompilationDatasetScope:
-    """Plate-root identity used for compiler ObjectState scopes and paths."""
+    """Dataset-root identity used for compiler ObjectState scopes and paths."""
 
     path: Path
 
     def __post_init__(self) -> None:
         if not self.path.is_absolute():
             raise ValueError(
-                f"Compilation plate scope must be absolute, got {self.path}."
+                f"Compilation dataset scope must be absolute, got {self.path}."
             )
 
     @classmethod
@@ -132,7 +133,7 @@ def resolve_declared_dataclass_paths(
         if declaration is not None and field_value is not None:
             if not isinstance(field_value, (str, Path)):
                 raise TypeError(
-                    f"{owner}.{dataclass_field.name} declares a plate path but "
+                    f"{owner}.{dataclass_field.name} declares a dataset path but "
                     f"contains {type(field_value).__name__}."
                 )
             resolved_value = resolver.resolve(
@@ -170,6 +171,7 @@ class CompilationSession:
     metadata_writer: bool = False
     dataset_scope: CompilationDatasetScope | None = None
     is_zmq_execution: bool = False
+    compile_validators: tuple[PipelineCompileValidator, ...] = ()
 
     _source_literal_field_types: Mapping[str, type[object] | None] | None = field(
         default=None, init=False, repr=False
@@ -188,6 +190,7 @@ class CompilationSession:
         metadata_writer: bool = False,
         dataset_root: Path | None = None,
         is_zmq_execution: bool = False,
+        compile_validators: tuple[PipelineCompileValidator, ...] = (),
     ) -> CompilationSession:
         plans = context.require_step_plans()
         return cls(
@@ -209,6 +212,7 @@ class CompilationSession:
                 else None
             ),
             is_zmq_execution=is_zmq_execution,
+            compile_validators=compile_validators,
         )
 
     def __post_init__(self) -> None:

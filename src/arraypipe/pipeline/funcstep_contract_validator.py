@@ -1,5 +1,5 @@
 """
-FuncStep memory contract validator for OpenHCS.
+FuncStep memory contract validator.
 
 This module provides the FuncStepContractValidator class, which is responsible for
 validating memory type declarations for FunctionStep instances in a pipeline.
@@ -12,6 +12,7 @@ from arraypipe.application import Application
 import importlib
 import inspect
 import logging
+import re
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import (
@@ -73,18 +74,15 @@ _PARAMETER_KIND_POLICY_BY_KIND = _parameter_kind_policy_by_kind(
 
 # Simple, direct error messages
 def missing_memory_type_error(func_name, step_name):
+    active_app = Application.active()
     return (
         f"Function '{func_name}' in step '{step_name}' needs memory type decorator (@numpy, @cupy, @torch, etc.)\n"
         f"\n"
-        f"💡 SOLUTION: Use OpenHCS registry functions instead of raw external library functions:\n"
-        f"\n"
-        f"❌ WRONG:\n"
-        f"   import pyclesperanto as cle\n"
-        f"   step = FunctionStep(func=cle.{func_name}, name='{step_name}')\n"
+        f"💡 SOLUTION: Use {active_app.display_name} registry functions instead of raw external library functions:\n"
         f"\n"
         f"✅ CORRECT:\n"
-        f"   from {Application.active().function_registry_module} import get_function\n"
-        f"   {func_name}_func = get_function('pyclesperanto:{func_name}')\n"
+        f"   from {active_app.function_registry_module} import get_function\n"
+        f"   {func_name}_func = get_function('<library>:{func_name}')\n"
         f"   step = FunctionStep(func={func_name}_func, name='{step_name}')\n"
         f"\n"
         f"📋 Available functions: query the function catalog for canonical IDs"
@@ -175,13 +173,10 @@ class FuncStepContractValidator:
             return
 
         # Extract the top-level package name
-        # e.g., "openhcs.processing.backends.analysis.skan_axon_analysis" -> "openhcs"
-        # e.g., "skimage.measure" -> "skimage"
-        # e.g., "skan" -> "skan"
         top_level_package = module_name.split(".")[0]
 
         # For the application's own modules, parse source code for import statements
-        if top_level_package == Application.active().name:
+        if top_level_package == Application.active().import_authority().package_name:
             # Extract import statements from the module's source code
             import_statements = extract_import_statements(func)
 
@@ -196,8 +191,6 @@ class FuncStepContractValidator:
 
                     # Try to extract the missing module from the error message
                     if "No module named" in error_str:
-                        import re
-
                         match = re.search(r"No module named '([^']+)'", error_str)
                         if match:
                             missing_module = match.group(1)
@@ -225,8 +218,6 @@ class FuncStepContractValidator:
                 # Try to extract the missing module from the error message
                 if "No module named" in error_str:
                     # Extract module name from quotes
-                    import re
-
                     match = re.search(r"No module named '([^']+)'", error_str)
                     if match:
                         missing_module = match.group(1)

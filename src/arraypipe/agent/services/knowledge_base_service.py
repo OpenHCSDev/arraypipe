@@ -152,13 +152,10 @@ class KnowledgeBaseService:
         if section_id is not None:
             section = target.find_section(parsed.sections)
             if section is None:
-                return KnowledgeBaseDocument(
-                    schema_version=SCHEMA_VERSION,
+                return KnowledgeBaseDocument.for_parsed(
                     document=self._document_summary(parsed),
                     sections=parsed.sections,
-                    content="",
                     selected_section_id=section_id,
-                    truncated=False,
                     max_chars=bounds.effective_max_chars(MAX_DOCUMENT_CHARS),
                     errors=(
                         AgentError(
@@ -179,13 +176,10 @@ class KnowledgeBaseService:
                 section,
             )
             if selection_error is not None:
-                return KnowledgeBaseDocument(
-                    schema_version=SCHEMA_VERSION,
+                return KnowledgeBaseDocument.for_parsed(
                     document=self._document_summary(parsed),
                     sections=parsed.sections,
-                    content="",
                     selected_section_id=section_id,
-                    truncated=False,
                     max_chars=bounds.effective_max_chars(MAX_DOCUMENT_CHARS),
                     errors=(selection_error,),
                 )
@@ -194,8 +188,7 @@ class KnowledgeBaseService:
             "\n".join(selected_lines),
             MAX_DOCUMENT_CHARS,
         )
-        return KnowledgeBaseDocument(
-            schema_version=SCHEMA_VERSION,
+        return KnowledgeBaseDocument.for_parsed(
             document=self._document_summary(parsed),
             sections=parsed.sections,
             content=content,
@@ -250,10 +243,8 @@ class KnowledgeBaseService:
                     (
                         score,
                         document_index * 1_000,
-                        KnowledgeBaseSearchHit(
+                        KnowledgeBaseSearchHit.for_match(
                             document=summary,
-                            section=None,
-                            line_number=None,
                             snippet=spec.document.summary,
                             score=score,
                             matched_terms=matched_terms,
@@ -280,7 +271,7 @@ class KnowledgeBaseService:
                     (
                         score,
                         document_index * 1_000 + section_index + 1,
-                        KnowledgeBaseSearchHit(
+                        KnowledgeBaseSearchHit.for_match(
                             document=summary,
                             section=section,
                             line_number=query.first_matching_line(

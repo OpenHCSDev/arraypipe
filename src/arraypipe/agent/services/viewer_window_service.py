@@ -448,13 +448,9 @@ class ViewerWindowService:
                 include_response=False,
             )
             if state.errors:
-                return ViewerWindowLayerIsolationResult(
-                    schema_version=SCHEMA_VERSION,
+                return ViewerWindowLayerIsolationResult.from_state(
                     connection=request.connection,
-                    observed=state.observed,
-                    applied=False,
-                    errors=state.errors,
-                    warnings=state.warnings,
+                    state=state,
                 )
             mounted_layers = tuple(layer for layer in state.layers if layer.mounted)
             missing_routes = self._required_typed_tuple(
@@ -475,10 +471,9 @@ class ViewerWindowService:
                 if missing_routes
                 else ()
             )
-            return ViewerWindowLayerIsolationResult(
-                schema_version=SCHEMA_VERSION,
+            return ViewerWindowLayerIsolationResult.from_state(
                 connection=request.connection,
-                observed=state.observed,
+                state=state,
                 applied=self._required_scalar(
                     response,
                     ViewerLayerIsolationField.APPLIED,
@@ -504,18 +499,10 @@ class ViewerWindowService:
                 current_step=state.current_step,
                 axis_labels=state.axis_labels,
                 available_layers=self._layer_visibility_records(mounted_layers),
-                visible_layers=tuple(
-                    ViewerWindowLayerVisibilityRecord(
-                        route_key=layer.route_key,
-                        title=layer.title,
-                        visible=layer.visible,
-                        selected=layer.selected,
-                    )
-                    for layer in mounted_layers
-                    if layer.visible
+                visible_layers=self._layer_visibility_records(
+                    tuple(layer for layer in mounted_layers if layer.visible)
                 ),
                 errors=errors,
-                warnings=state.warnings,
             )
         except _VIEWER_RESPONSE_ERRORS as exc:
             return ViewerWindowLayerIsolationResult.from_error(

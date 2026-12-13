@@ -218,6 +218,21 @@ class ViewerWindowPayloadRequest(ViewerWindowControlRequest):
         default_factory=ViewerPayloadProjectionOptions
     )
 
+    @classmethod
+    def for_control_request(
+        cls,
+        request: ViewerWindowControlRequest,
+        *,
+        payload_projection: ViewerPayloadProjectionOptions,
+        include_response: bool = False,
+    ) -> ViewerWindowPayloadRequest:
+        return cls(
+            connection=request.connection,
+            timeout_ms=request.timeout_ms,
+            include_response=include_response,
+            payload_projection=payload_projection,
+        )
+
     @staticmethod
     def array_slices_from_fields(
         value: tuple[tuple[int, int], ...] | list[tuple[int, int]] | list[list[int]],
@@ -904,6 +919,46 @@ class ViewerWindowLayerIsolationResult(
     changed_route_count: int = 0
     layer_count: int = 0
     visible_layers: tuple[ViewerWindowLayerVisibilityRecord, ...] = ()
+
+    @classmethod
+    def from_state(
+        cls,
+        *,
+        connection: ExecutionConnectionSpec,
+        state: ViewerWindowStateResult,
+        applied: bool = False,
+        selected_route_key: str | None = None,
+        visible_route_keys: tuple[str, ...] = (),
+        hidden_route_keys: tuple[str, ...] = (),
+        missing_route_keys: tuple[str, ...] = (),
+        available_layers: tuple[ViewerWindowLayerVisibilityRecord, ...] = (),
+        changed_route_count: int = 0,
+        layer_count: int = 0,
+        visible_layers: tuple[ViewerWindowLayerVisibilityRecord, ...] = (),
+        active_dimension_label_route: str | None = None,
+        current_step: tuple[int, ...] = (),
+        axis_labels: tuple[str, ...] = (),
+        errors: tuple[AgentError, ...] = (),
+    ) -> ViewerWindowLayerIsolationResult:
+        return cls(
+            schema_version=SCHEMA_VERSION,
+            connection=connection,
+            observed=state.observed,
+            applied=applied,
+            selected_route_key=selected_route_key,
+            visible_route_keys=visible_route_keys,
+            hidden_route_keys=hidden_route_keys,
+            missing_route_keys=missing_route_keys,
+            available_layers=available_layers,
+            changed_route_count=changed_route_count,
+            layer_count=layer_count,
+            visible_layers=visible_layers,
+            active_dimension_label_route=active_dimension_label_route,
+            current_step=current_step,
+            axis_labels=axis_labels,
+            errors=(*state.errors, *errors),
+            warnings=state.warnings,
+        )
 
 
 @dataclass(frozen=True, slots=True)

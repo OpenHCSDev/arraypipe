@@ -58,7 +58,6 @@ from arraypipe.runtime.viewer.viewer_streaming_lifecycle import (
 from arraypipe.runtime.viewer.viewer_streaming_service import (
     FullWindowImageStreamingRequest,
     ImageStreamingRequest,
-    StreamingService,
 )
 from arraypipe.dataset_sources.file_inventory import (
     AllFileSelection,
@@ -387,13 +386,27 @@ class DatasetFileStreamRequest(
         if self.context_dataset_path is not None:
             resolved_dataset_path, path_errors = owner._dataset_inspection_service.resolve_dataset_path(self.dataset_path)
             if path_errors:
-                return DatasetFileStreamResult(schema_version=SCHEMA_VERSION, dataset_path=self.dataset_path, requested_source_format=self.source_format, viewer_config_key=self.viewer_config_key, errors=path_errors, warnings=warnings)
+                return DatasetFileStreamResult.for_request(
+                    self,
+                    dataset_path=self.dataset_path,
+                    errors=path_errors,
+                    warnings=warnings,
+                )
             if resolved_dataset_path is None:
                 raise RuntimeError('Dataset path resolution returned no path and no error.')
             inventory_dataset_path = resolved_dataset_path
         config = None
         connection = self.connection
-        result = DatasetFileStreamResult(schema_version=SCHEMA_VERSION, dataset_path=str(inventory_dataset_path), requested_source_format=self.source_format, detected_source_format=context.source_format, handler_class=type(context.handler).__name__, parser_class=context.for_context_stream_files(), viewer_config_key=self.viewer_config_key, connection=connection, requested_paths=self.file_paths, warnings=warnings)
+        result = DatasetFileStreamResult.for_request(
+            self,
+            dataset_path=str(inventory_dataset_path),
+            detected_source_format=context.source_format,
+            handler_class=type(context.handler).__name__,
+            parser_class=context.for_context_stream_files(),
+            connection=connection,
+            requested_paths=self.file_paths,
+            warnings=warnings,
+        )
         try:
             stream_context = replace(context, dataset_path=inventory_dataset_path)
             config = owner._streaming_config(self)
@@ -431,15 +444,37 @@ class DatasetFileStreamRequest(
             owner._report_progress('Checking managed viewer lifecycle and readiness')
             viewer = StreamingViewerLifecycle.get_or_create_visualizer(filemanager=stream_context.filemanager, config=config, fresh=self.fresh_viewer, ready_timeout=30.0, launch_context=launch_context)
             owner._report_progress('Managed viewer ready; preparing selected artifacts')
-            streaming_service = StreamingService(filemanager=stream_context.filemanager, source_handler=stream_context.handler, dataset_path=stream_context.dataset_path)
+            streaming_service = stream_context.streaming_service()
             status_messages: list[str] = []
             record_status = partial(owner._record_stream_status, status_messages)
             if image_paths:
-                streaming_service.stream_images(image_request_type(viewer=viewer, config=config, status_callback=record_status, error_callback=record_status, filenames=image_paths, read_backend=read_backend, source_projection=source_projection, producer=producer))
+                streaming_service.stream_images(
+                    image_request_type.for_viewer(
+                        viewer,
+                        config=config,
+                        status_callback=record_status,
+                        error_callback=record_status,
+                        filenames=image_paths,
+                        read_backend=read_backend,
+                        source_projection=source_projection,
+                        producer=producer,
+                    )
+                )
             if roi_paths:
                 roi_producer = ViewerStreamProducer.from_identities((StreamProducerIdentity.fixed_output(FixedStreamProducerIdentityKind.MANUAL, record.key) for record in resolved_records if record.for_record_stream_files()))
-                roi_streaming_service = StreamingService(filemanager=context.filemanager, source_handler=context.handler, dataset_path=context.dataset_path)
-                roi_streaming_service.stream_rois(RoiStreamingRequest(viewer=viewer, config=config, status_callback=record_status, error_callback=record_status, roi_filenames=roi_paths, component_metadata_by_path=roi_component_metadata_by_path, producer=roi_producer, require_source_metadata=self.result_directory is not None))
+                roi_streaming_service = context.streaming_service()
+                roi_streaming_service.stream_rois(
+                    RoiStreamingRequest.for_viewer(
+                        viewer,
+                        config=config,
+                        status_callback=record_status,
+                        error_callback=record_status,
+                        roi_filenames=roi_paths,
+                        component_metadata_by_path=roi_component_metadata_by_path,
+                        producer=roi_producer,
+                        require_source_metadata=self.result_directory is not None,
+                    )
+                )
             owner._report_progress('Selected artifacts published and viewer settlement completed')
         except ViewerGraphicalSessionUnavailableError as exc:
             return replace(
@@ -531,6 +566,46 @@ class DatasetFileStreamResult(DatasetPathRequestedSourceFormatMixin, AgentResult
     streamed_roi_paths: tuple[str, ...] = ()
     skipped_records: tuple[DatasetFileQueryRecordSummary, ...] = ()
     status_messages: tuple[str, ...] = ()
+
+    @classmethod
+    def for_request(
+        cls,
+        request: DatasetFileStreamRequest,
+        *,
+        dataset_path: str,
+        warnings: tuple[AgentWarning, ...],
+        detected_source_format: str | None = None,
+        handler_class: str | None = None,
+        parser_class: str | None = None,
+        viewer_type: Enum | None = None,
+        connection: ExecutionConnectionSpec = ExecutionConnectionSpec(),
+        requested_paths: tuple[str, ...] = (),
+        resolved_records: tuple[DatasetFileQueryRecordSummary, ...] = (),
+        streamed_image_paths: tuple[str, ...] = (),
+        streamed_roi_paths: tuple[str, ...] = (),
+        skipped_records: tuple[DatasetFileQueryRecordSummary, ...] = (),
+        status_messages: tuple[str, ...] = (),
+        errors: tuple[AgentError, ...] = (),
+    ) -> DatasetFileStreamResult:
+        return cls(
+            schema_version=SCHEMA_VERSION,
+            dataset_path=dataset_path,
+            requested_source_format=request.source_format,
+            detected_source_format=detected_source_format,
+            handler_class=handler_class,
+            parser_class=parser_class,
+            viewer_config_key=request.viewer_config_key,
+            viewer_type=viewer_type,
+            connection=connection,
+            requested_paths=requested_paths,
+            resolved_records=resolved_records,
+            streamed_image_paths=streamed_image_paths,
+            streamed_roi_paths=streamed_roi_paths,
+            skipped_records=skipped_records,
+            status_messages=status_messages,
+            errors=errors,
+            warnings=warnings,
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

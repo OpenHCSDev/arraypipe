@@ -210,6 +210,26 @@ class DatasetInspectionResultFileRecordSummary:
 class DatasetInspectionResultFilePreview(DatasetResultFilePreview):
     """Bounded preview for one analysis artifact."""
 
+    @classmethod
+    def from_preview(
+        cls,
+        preview: DatasetResultFilePreview,
+    ) -> DatasetInspectionResultFilePreview:
+        return cls(
+            text_lines=preview.text_lines,
+            csv_columns=preview.csv_columns,
+            csv_rows=tuple(dict(row) for row in preview.csv_rows),
+            roi_count=preview.roi_count,
+            roi_member_count=preview.roi_member_count,
+            roi_duplicate_member_count=preview.roi_duplicate_member_count,
+            roi_area_min=preview.roi_area_min,
+            roi_area_max=preview.roi_area_max,
+            roi_area_mean=preview.roi_area_mean,
+            roi_examples=tuple(dict(row) for row in preview.roi_examples),
+            truncated=preview.truncated,
+            omitted_reason=preview.omitted_reason,
+        )
+
     def render_preview_lines(self, owner) -> list[str]:
         """Handle preview presence for ResultPreviewPresentation.lines."""
         if self.omitted_reason is not None:

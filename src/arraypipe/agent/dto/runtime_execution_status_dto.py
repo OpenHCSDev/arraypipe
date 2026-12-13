@@ -25,6 +25,25 @@ class RuntimeExecutionStatus(ExecutionConnectionFields):
     response: JsonObject = field(default_factory=dict)
     errors: tuple[AgentError, ...] = ()
 
+    @classmethod
+    def create(
+        cls,
+        *,
+        connection: ExecutionConnectionSpec,
+        execution_id: str | None,
+        status: str,
+        response: JsonObject | None = None,
+        errors: tuple[AgentError, ...] = (),
+    ) -> RuntimeExecutionStatus:
+        return cls(
+            schema_version=SCHEMA_VERSION,
+            connection=connection,
+            execution_id=execution_id,
+            status=status,
+            response={} if response is None else response,
+            errors=errors,
+        )
+
 
 def execution_status_from_response(
     response: JsonObject,
@@ -138,8 +157,7 @@ def runtime_execution_status_from_response(
     bounded_response = bounded_execution_status_response(response)
     status = execution_status_from_response(bounded_response, fallback="unknown")
     failure_error = execution_status_failure_error(bounded_response, status)
-    return RuntimeExecutionStatus(
-        schema_version=SCHEMA_VERSION,
+    return RuntimeExecutionStatus.create(
         connection=connection,
         execution_id=execution_id,
         status=status,
@@ -154,8 +172,7 @@ def runtime_execution_status_error(
     execution_id: str | None,
     error: AgentError,
 ) -> RuntimeExecutionStatus:
-    return RuntimeExecutionStatus(
-        schema_version=SCHEMA_VERSION,
+    return RuntimeExecutionStatus.create(
         connection=connection,
         execution_id=execution_id,
         status="status_error",

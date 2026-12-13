@@ -18,6 +18,7 @@ from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetWorkspacePreparationOperation,
 )
 
+from arraypipe.runtime.viewer.viewer_streaming_service import StreamingService
 from polystore.filemanager import FileManager
 
 
@@ -61,7 +62,6 @@ class DatasetInspectionFileManagerFactory:
 
     def create(self) -> FileManager:
         from polystore.base import ensure_storage_registry, storage_registry
-        from polystore.filemanager import FileManager
 
         ensure_storage_registry()
         return FileManager(storage_registry)
@@ -84,6 +84,14 @@ class DatasetInspectionContext:
     def for_context_stream_files(self):
         """Handle context presence for DatasetStreamingService.stream_files."""
         return None if self.parser is None else type(self.parser).__name__
+
+    def streaming_service(self) -> StreamingService:
+        """Create a StreamingService bound to this resolved dataset context."""
+        return StreamingService(
+            filemanager=self.filemanager,
+            source_handler=self.handler,
+            dataset_path=self.dataset_path,
+        )
 
 
 @dataclass(frozen=True)

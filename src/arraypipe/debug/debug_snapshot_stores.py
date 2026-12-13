@@ -13,7 +13,7 @@ from arraypipe.debug.debug_runtime import (
     DebugSnapshotStore,
 )
 from arraypipe.debug.debug_types import (
-    DebugCursor,
+    DebugSessionCursorFields,
     DebugSessionExecutionFieldsMixin,
     SnapshotStoreRefSnapshotStoreBackendMixin,
 )
@@ -31,13 +31,11 @@ class SnapshotIdSnapshotStoreRefMixin(SnapshotStoreRefSnapshotStoreBackendMixin)
 
 
 @dataclass(frozen=True, kw_only=True)
-class DebugSessionIdAxisIdMixin:
+class DebugSessionIdAxisIdMixin(DebugSessionCursorFields):
     """Shared debug_session_id, axis_id, command_type declarations."""
 
-    debug_session_id: str
     axis_id: str | None = None
     command_type: type[DebugCommandType] | None = None
-    cursor: DebugCursor | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

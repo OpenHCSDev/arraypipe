@@ -12,6 +12,7 @@ from arraypipe.equivalence.keys import (
     RuntimeMeasurementSubjectKey,
 )
 from arraypipe.equivalence.measurement_name_parts import (
+    DialectPartsProjectionFields,
     RuntimeAggregateFeatureIdentity,
     RuntimeMeasurementNamePartsProjection,
 )
@@ -36,11 +37,9 @@ from arraypipe.payload.runtime_identifier import (
 
 
 @dataclass(frozen=True)
-class SemanticAggregatePrefixedFeatureProjection:
+class SemanticAggregatePrefixedFeatureProjection(DialectPartsProjectionFields):
     """Projection of an aggregate-prefixed feature into semantic core form."""
 
-    parts: tuple[str, ...]
-    dialect: MeasurementDialect
     known_source_names: tuple[str, ...]
 
     def project(self) -> tuple[str, str | None] | None:

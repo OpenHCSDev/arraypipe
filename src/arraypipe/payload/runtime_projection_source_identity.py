@@ -16,6 +16,7 @@ from arraypipe.payload.runtime_slice_projection import (
     RuntimeProjectedPayloadItem,
     RuntimeProjectionData,
     RuntimeProjectionPlaneMetadata,
+    RuntimeProjectionSourceValueFields,
     RuntimeSliceProjection,
 )
 
@@ -57,11 +58,9 @@ def preserve_declared_image_payload_axis(
 
 
 @dataclass(frozen=True)
-class RuntimeProjectionSourceIdentityRequest:
+class RuntimeProjectionSourceIdentityRequest(RuntimeProjectionSourceValueFields):
     """Nominal request for runtime-slice projection with source identity rules."""
 
-    value: RuntimeProjectionData
-    source_description: str
     variable_components: Sequence[type[Axis]] = field(default_factory=tuple)
     plane_projection: RuntimePlaneAxisValueProjection | None = None
 

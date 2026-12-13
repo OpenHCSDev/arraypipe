@@ -27,6 +27,7 @@ from arraypipe.orchestrator.bundle_execution_results import (
 )
 from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
     DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
+    ProgressQueueObserverFields,
     _emit_execution_progress,
 )
 from arraypipe.orchestrator.dataset_step_observer import DatasetStepObserver
@@ -295,11 +296,12 @@ def execute_dataset_scoped_steps(
 
 
 @dataclass(kw_only=True)
-class _DatasetStepProgressHeartbeat(BackgroundProgressHeartbeat):
+class _DatasetStepProgressHeartbeat(
+    ProgressQueueObserverFields,
+    BackgroundProgressHeartbeat,
+):
     """Keep one compiler-owned dataset-scoped step visible while it is executing."""
 
-    progress_queue: ProgressQueue
-    progress_context: ProgressExecutionContext
     step_index: int
     step_name: str
     total_steps: int

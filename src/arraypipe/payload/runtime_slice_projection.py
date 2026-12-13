@@ -85,11 +85,17 @@ class RuntimeProjectionPlaneMetadata:
 
 
 @dataclass(frozen=True)
-class RuntimeProjectedPayloadItem:
-    """One runtime payload projected into an execution-addressable value."""
+class RuntimeProjectionSourceValueFields:
+    """Shared runtime projection value and human-readable source description."""
 
     value: RuntimeProjectionData
     source_description: str
+
+
+@dataclass(frozen=True)
+class RuntimeProjectedPayloadItem(RuntimeProjectionSourceValueFields):
+    """One runtime payload projected into an execution-addressable value."""
+
     runtime_plane_metadata: RuntimeProjectionPlaneMetadata | None = None
 
     @property

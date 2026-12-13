@@ -171,6 +171,14 @@ class ArtifactMaterializationPayload(ABC):
         return {RuntimeArtifactAddress.from_record(owner.record): tuple((RuntimeArtifactLocation(path=output.path, backend=backend) for output in outputs))}
 
 
+@dataclass(kw_only=True)
+class NamedSourceImageArtifactFields:
+    """Shared artifact name and optional source-image qualification on mutable payloads."""
+
+    name: str
+    source_image_name: str | None = None
+
+
 @dataclass(frozen=True)
 class NoMainFlowOutput:
     """Nominal return value for invocations that record artifacts only."""

@@ -26,6 +26,7 @@ from arraypipe.payload.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
+    DeclaredObjectMeasurementDomainFields,
     MeasurementObjectRowIdentity,
     measurement_row_mapping,
 )
@@ -88,14 +89,15 @@ class RuntimeSliceProjectedMeasurementColumnarRows(ColumnarRows):
 
 
 @dataclass(frozen=True, slots=True)
-class DeclaredObjectMeasurementDomainFlagColumnarRows(ColumnarRows):
+class DeclaredObjectMeasurementDomainFlagColumnarRows(
+    DeclaredObjectMeasurementDomainFields,
+    ColumnarRows,
+):
     """Columnar measurement rows declaring object-domain coverage via a boolean field."""
 
     columns: Mapping[str, Sequence[Any]]
     _: KW_ONLY
     fields: tuple[FieldSpec, ...] = ()
-    declared_object_measurement_domain_covered: bool = False
-    object_row_identity: MeasurementObjectRowIdentity | None = None
 
     def __post_init__(self) -> None:
         self.validate_fields()

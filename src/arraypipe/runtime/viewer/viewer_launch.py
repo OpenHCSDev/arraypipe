@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TypeAlias
 
 from arraypipe.application import Application
+from arraypipe.callable.callable_declarations import CallableImportIdentityFields
 from arraypipe.config.streaming_config_declarations import ViewerFamily
 from arraypipe.config.streaming_config_factory import ViewerProcessLaunchConfig
 from arraypipe.runtime.viewer.viewer_launch_environment import (
@@ -23,7 +24,7 @@ from zmqruntime.process_launch import BackgroundProcessLaunchPolicy
 ViewerLaunchLiteral: TypeAlias = str | int | float | bool | None
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class ViewerFamilyIdentity:
     """Inherited viewer identity for runtime protocol records."""
 
@@ -227,12 +228,13 @@ class DetachedViewerLaunchRequest(ViewerFamilyIdentity, ViewerProcessPortLaunchR
         )
 
 
-@dataclass(frozen=True, slots=True)
-class DetachedViewerServerEntrypointSpec(ViewerFamilyIdentity):
+@dataclass(frozen=True, kw_only=True)
+class DetachedViewerServerEntrypointSpec(
+    ViewerFamilyIdentity,
+    CallableImportIdentityFields,
+):
     """Declared server function used to launch one detached viewer family."""
 
-    module_name: str
-    function_name: str
     extra_imports: tuple[str, ...] = ()
 
     def log_file_for(self, port: int) -> Path:

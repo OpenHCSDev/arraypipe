@@ -58,6 +58,7 @@ from arraypipe.agent.ui_connection import UiBridgeCapabilityMcpBinder
 from arraypipe.agent.viewer_capabilities import ViewerCapabilityMcpBinder
 from arraypipe.registry import KeyedAutoRegistry
 from arraypipe.mcp.lifecycle import (
+    McpFileMtimeSnapshot,
     McpProcessLifecycle,
     McpProcessRecoveryStatus,
 )
@@ -102,10 +103,8 @@ McpInvocationObserver = Callable[
 _LOGGER = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
-class McpSourceSnapshot:
-    exists: bool
-    mtime_ns: int | None
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpSourceSnapshot(McpFileMtimeSnapshot):
 
     @classmethod
     def from_path(cls, source_path: Path) -> McpSourceSnapshot:

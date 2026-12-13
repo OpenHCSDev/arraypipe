@@ -6,12 +6,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, is_dataclass
 import math
 from types import MappingProxyType
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 import numpy as np
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.measurements.measurement_row_values import is_structural_missing_measurement_cell
+from arraypipe.measurements.qualified_measurement_rows import (
+    MeasurementRowOwnershipFields,
+)
 from arraypipe.measurements.runtime_measurements import MeasurementTable
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 from arraypipe.progress.types import ProgressContextPayload
@@ -39,8 +42,11 @@ class LiveMeasurementRowPreview:
     row_count: int
 
 
-@dataclass(frozen=True)
-class LiveMeasurementTablePreview(LiveMeasurementRowPreview):
+@dataclass(frozen=True, kw_only=True)
+class LiveMeasurementTablePreview(
+    MeasurementRowOwnershipFields,
+    LiveMeasurementRowPreview,
+):
     """Bounded row preview for one measurement artifact write."""
 
     address: RuntimeArtifactAddress
@@ -48,8 +54,6 @@ class LiveMeasurementTablePreview(LiveMeasurementRowPreview):
     truncated_rows: bool
     truncated_columns: bool
     materialized_locations: tuple[RuntimeArtifactLocation, ...] = ()
-    object_name: str | None = None
-    source_image_name: str | None = None
 
     @classmethod
     def from_record(

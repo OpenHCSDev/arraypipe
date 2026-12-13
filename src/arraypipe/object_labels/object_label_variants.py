@@ -9,7 +9,10 @@ from typing import Any, Self
 
 import numpy as np
 from arraybridge.types import MemoryType
-from arraypipe.artifacts.payloads import NamedArtifactPayload
+from arraypipe.artifacts.payloads import (
+    NamedArtifactPayload,
+    NamedSourceImageArtifactFields,
+)
 from arraypipe.object_labels.label_declarations import (
     ObjectLabelRepresentation,
     ObjectLabelVariant,
@@ -248,7 +251,12 @@ class ObjectLabelPlaneVariantData(ProjectedObjectLabelVariantData):
 
 
 @dataclass(kw_only=True)
-class ObjectLabelSet(ObjectLabelMetadataFields, ObjectLabelValue, NamedArtifactPayload):
+class ObjectLabelSet(
+    NamedSourceImageArtifactFields,
+    ObjectLabelMetadataFields,
+    ObjectLabelValue,
+    NamedArtifactPayload,
+):
     """Native OpenHCS object-label value."""
 
     def validate_admitted(self) -> None:
@@ -256,9 +264,7 @@ class ObjectLabelSet(ObjectLabelMetadataFields, ObjectLabelValue, NamedArtifactP
         if self.source_image_name == "":
             raise ValueError("ObjectLabelSet.source_image_name cannot be empty.")
 
-    name: str
     dimensions: tuple[str, ...] = ()
-    source_image_name: str | None = None
 
     def project_declared_source(self, source_image_name: str) -> ObjectLabelSet:
         """A named label set resolves only its own declared source name."""

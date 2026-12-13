@@ -29,7 +29,7 @@ from arraypipe.measurements.measurement_sparse_columnar_rows import MeasurementS
 from arraypipe.payload.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
-    MeasurementObjectRowIdentity,
+    DeclaredObjectMeasurementDomainFields,
 )
 
 
@@ -250,7 +250,10 @@ class ColumnarCsvOutput(Output):
 
 @dataclass(frozen=True, kw_only=True)
 class RenderedColumnarCsvOutput(
-    Utf8TextOutput, ColumnarRows, Mapping[str, Sequence[object]]
+    Utf8TextOutput,
+    DeclaredObjectMeasurementDomainFields,
+    ColumnarRows,
+    Mapping[str, Sequence[object]],
 ):
     """Immutable CSV with a derived formatting view and exact raw partition keys.
 
@@ -271,8 +274,6 @@ class RenderedColumnarCsvOutput(
     raw_columns: Mapping[str, np.ndarray]
     data_row_count: int
     header_content: bytes
-    declared_object_measurement_domain_covered: bool = False
-    object_row_identity: MeasurementObjectRowIdentity | None = None
     _format_fields: tuple[FieldSpec, ...] = field(init=False, repr=False, compare=False)
     _decoded_columns: dict[str, np.ndarray] = field(
         default_factory=dict, init=False, repr=False, compare=False

@@ -18,6 +18,7 @@ from arraypipe.debug.debug_types import (
     DebugArtifactNameKind,
     DebugCursor,
     DebugInvocationParameter,
+    DebugSessionCursorFields,
     DebugSessionExecutionFieldsMixin,
     DebugStoreManifest,
     DebugWorkerState,
@@ -240,12 +241,10 @@ class ExceptionDebugBoundary(ReportsOutputArtifactsDebugBoundary):
 
 
 @dataclass(frozen=True)
-class DebugPausedWorkerStatus:
+class DebugPausedWorkerStatus(DebugSessionCursorFields):
     """Status of a paused persistent debug worker."""
 
-    debug_session_id: str
     state: type[DebugWorkerState]
-    cursor: DebugCursor | None = None
 
     @classmethod
     def from_controller(

@@ -63,12 +63,18 @@ class MeasurementRowQualifier:
         return FieldSpec(self.field_name, str)
 
 
-@dataclass(frozen=True, slots=True)
-class MeasurementRowOwnership:
-    """Shared object/source ownership qualifiers for measurement rows."""
+@dataclass(frozen=True)
+class MeasurementRowOwnershipFields:
+    """Shared optional object and source-image ownership fields."""
 
+    __slots__ = ()
     object_name: str | None = None
     source_image_name: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MeasurementRowOwnership(MeasurementRowOwnershipFields):
+    """Shared object/source ownership qualifiers for measurement rows."""
 
     def scope(self, default: MeasurementScope) -> MeasurementScope:
         """Return the semantic row scope declared by this ownership."""

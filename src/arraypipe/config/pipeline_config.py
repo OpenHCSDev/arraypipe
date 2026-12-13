@@ -112,32 +112,54 @@ class VfsBackendChoice(KeyedAutoRegistry):
     backend: ClassVar[Backend]
 
 
+class AutoVfsBackendMixin:
+    """Automatic backend resolution delegated to the active dataset source."""
+
+    name: ClassVar[str | None] = "auto"
+    backend: ClassVar[Backend] = Backend.AUTO
+
+
+class MemoryVfsBackendMixin:
+    """In-memory PolyStore backend identity."""
+
+    name: ClassVar[str | None] = "memory"
+    backend: ClassVar[Backend] = Backend.MEMORY
+
+
+class DiskVfsBackendMixin:
+    """Disk-backed PolyStore backend identity."""
+
+    name: ClassVar[str | None] = "disk"
+    backend: ClassVar[Backend] = Backend.DISK
+
+
+class ZarrVfsBackendMixin:
+    """Zarr PolyStore backend identity."""
+
+    name: ClassVar[str | None] = "zarr"
+    backend: ClassVar[Backend] = Backend.ZARR
+
+
 class ReadBackend(VfsBackendChoice, registry_key="name"):
     """A storage backend that pipeline compilation may read inputs from."""
 
     __registry__: ClassVar[dict[str, type[ReadBackend]]] = {}
 
 
-class ReadAuto(ReadBackend):
+class ReadAuto(AutoVfsBackendMixin, ReadBackend):
     """Let the active dataset source handler choose its primary read backend."""
 
-    name = "auto"
-    backend = Backend.AUTO
+
+class ReadDisk(DiskVfsBackendMixin, ReadBackend):
+    """Read inputs from disk."""
 
 
-class ReadDisk(ReadBackend):
-    name = "disk"
-    backend = Backend.DISK
+class ReadMemory(MemoryVfsBackendMixin, ReadBackend):
+    """Read inputs from in-memory storage."""
 
 
-class ReadMemory(ReadBackend):
-    name = "memory"
-    backend = Backend.MEMORY
-
-
-class ReadZarr(ReadBackend):
-    name = "zarr"
-    backend = Backend.ZARR
+class ReadZarr(ZarrVfsBackendMixin, ReadBackend):
+    """Read inputs from a Zarr store."""
 
 
 class ReadVirtualWorkspace(ReadBackend):
@@ -151,19 +173,16 @@ class IntermediateBackend(VfsBackendChoice, registry_key="name"):
     __registry__: ClassVar[dict[str, type[IntermediateBackend]]] = {}
 
 
-class IntermediateMemory(IntermediateBackend):
-    name = "memory"
-    backend = Backend.MEMORY
+class IntermediateMemory(MemoryVfsBackendMixin, IntermediateBackend):
+    """Store intermediate values in memory."""
 
 
-class IntermediateDisk(IntermediateBackend):
-    name = "disk"
-    backend = Backend.DISK
+class IntermediateDisk(DiskVfsBackendMixin, IntermediateBackend):
+    """Store intermediate values on disk."""
 
 
-class IntermediateZarr(IntermediateBackend):
-    name = "zarr"
-    backend = Backend.ZARR
+class IntermediateZarr(ZarrVfsBackendMixin, IntermediateBackend):
+    """Store intermediate values in Zarr."""
 
 
 class MaterializationBackend(VfsBackendChoice, registry_key="name"):
@@ -186,18 +205,12 @@ class MaterializationBackend(VfsBackendChoice, registry_key="name"):
         del session
 
 
-class MaterializeAuto(MaterializationBackend):
+class MaterializeAuto(AutoVfsBackendMixin, MaterializationBackend):
     """Use the dataset source's primary backend."""
 
-    name = "auto"
-    backend = Backend.AUTO
 
-
-class MaterializeToZarr(MaterializationBackend):
+class MaterializeToZarr(ZarrVfsBackendMixin, MaterializationBackend):
     """Write a Zarr store, which needs a Zarr config and converted inputs."""
-
-    name = "zarr"
-    backend = Backend.ZARR
 
     @classmethod
     def configure_input_conversion(cls, compiler: object) -> None:
@@ -220,9 +233,8 @@ class MaterializeToZarr(MaterializationBackend):
         )
 
 
-class MaterializeToDisk(MaterializationBackend):
-    name = "disk"
-    backend = Backend.DISK
+class MaterializeToDisk(DiskVfsBackendMixin, MaterializationBackend):
+    """Write materialized outputs to disk."""
 
 
 class MultiprocessingStartMethod(Enum):

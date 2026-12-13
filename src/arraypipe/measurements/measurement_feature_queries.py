@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, dataclass, field
 from types import MappingProxyType
 from typing import Any
 
@@ -663,14 +663,19 @@ class ColumnarMeasurementTableSchema:
 
 
 @dataclass(frozen=True)
-class MeasurementFeatureQuery:
-    """Query for measurement rows carrying one semantic feature value."""
+class MeasurementDialectFeatureQueryFields:
+    """Shared feature name and measurement dialect on feature queries."""
 
     feature_name: str
+    _: KW_ONLY
+    dialect: MeasurementDialectLike = EXECUTING_MEASUREMENT_DIALECT
+
+
+@dataclass(frozen=True)
+class MeasurementFeatureQuery(MeasurementDialectFeatureQueryFields):
+    """Query for measurement rows carrying one semantic feature value."""
+
     object_name: str | None = None
-    dialect: MeasurementDialectLike = (
-        EXECUTING_MEASUREMENT_DIALECT
-    )
 
     def __post_init__(self) -> None:
         if not self.feature_name:

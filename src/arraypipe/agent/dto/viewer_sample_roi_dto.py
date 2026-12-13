@@ -21,6 +21,9 @@ from arraypipe.runtime.viewer.viewer_controls import (
     ViewerImageSpatialSampleControls,
     ViewerPayloadProjectionOptions,
 )
+from arraypipe.runtime.viewer.viewer_measurement_controls import (
+    MeanMedianStatisticsFields,
+)
 from arraypipe.runtime.viewer.viewer_payload_summary import ViewerPayloadContent
 from arraypipe.runtime.viewer.viewer_protocol import ViewerProjectionRecord
 from pydantic import StrictInt
@@ -145,10 +148,11 @@ class ViewerWindowImageSampleResult(ObservedRouteKeyMixin, AgentResultEnvelope):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowRoiNumericStatistics(ViewerProjectionRecord):
+class ViewerWindowRoiNumericStatistics(
+    MeanMedianStatisticsFields,
+    ViewerProjectionRecord,
+):
     min: float
-    median: float
-    mean: float
     max: float
 
 

@@ -12,7 +12,10 @@ from arraypipe.dataset_sources.source import (
     ProjectsDeclaredSourceBindingsDatasetSource,
 )
 from arraypipe.dataset_sources.source_schema import SourceSchemaFilenameParser
-from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandler
+from arraypipe.dataset_sources.workspace_metadata import (
+    WorkspaceMetadataBackedSource,
+    WorkspaceMetadataHandler,
+)
 from arraypipe.io.virtual_workspace_metadata_schema import FIELDS, workspace_metadata_config
 from arraypipe.source.source_binding_workspace import (
     SourceBindingWorkspaceProjector,
@@ -25,15 +28,14 @@ from polystore.constants import Backend
 
 
 class SourceBindingsSource(
+    WorkspaceMetadataBackedSource,
     DeclaredFileSource,
     DiskOnlyDatasetSource,
     ProjectsDeclaredSourceBindingsDatasetSource,
 ):
-    metadata_handler: WorkspaceMetadataHandler
     """Handler for arbitrary image folders using source-binding declarations."""
 
     source_name = "source_bindings"
-    metadata_handler_class = WorkspaceMetadataHandler
 
     @classmethod
     def source_selection_guidance(cls) -> str:

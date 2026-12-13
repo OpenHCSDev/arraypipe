@@ -33,13 +33,21 @@ class MissingArtifactInputError(ValueError):
         )
 
 
-@dataclass(frozen=True)
-class ArtifactProducer:
-    """Compiled artifact producer identity and scope."""
+@dataclass(frozen=True, kw_only=True)
+class ArtifactInvocationEndpoint:
+    """Shared artifact spec and invocation keys for producers and consumers."""
+
+    __slots__ = ()
 
     spec: ArtifactSpec
-    groups: tuple[Optional[str], ...]
     invocation_keys: tuple[FunctionInvocationKey, ...]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ArtifactProducer(ArtifactInvocationEndpoint):
+    """Compiled artifact producer identity and scope."""
+
+    groups: tuple[Optional[str], ...]
     producer_step_index: int | None = None
 
     def __post_init__(self) -> None:

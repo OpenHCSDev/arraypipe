@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -256,12 +255,20 @@ def _runtime_artifact_viewer_output_payloads(
     return tuple(payloads)
 
 
-@dataclass(slots=True)
-class RuntimeArtifactExecutionObservation:
-    """Observed runtime artifacts and file exports from one execution."""
+@dataclass(frozen=True, kw_only=True)
+class ObservedAxisRuntimeArtifactsFields:
+    """Shared per-axis stored artifact records and file export observations."""
+
+    __slots__ = ()
 
     records_by_axis: Mapping[str, tuple[StoredRuntimeValue, ...]]
     exports: RuntimeExportObservation
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuntimeArtifactExecutionObservation(ObservedAxisRuntimeArtifactsFields):
+    """Observed runtime artifacts and file exports from one execution."""
+
     source_image_set_identity_policy: SourceImageSetIdentityPolicy = (
         SourceImageSetIdentityPolicy()
     )
@@ -294,11 +301,15 @@ class RuntimeArtifactExecutionObservation:
         )
 
     def __post_init__(self) -> None:
-        self.records_by_axis = MappingProxyType(
-            {
-                str(axis): tuple(records)
-                for axis, records in self.records_by_axis.items()
-            }
+        object.__setattr__(
+            self,
+            "records_by_axis",
+            MappingProxyType(
+                {
+                    str(axis): tuple(records)
+                    for axis, records in self.records_by_axis.items()
+                }
+            ),
         )
 
     @property

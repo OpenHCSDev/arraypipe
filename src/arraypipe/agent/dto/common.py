@@ -12,6 +12,14 @@ from formbridge.contracts import AgentCliRequest, AgentError, AgentWarning
 SCHEMA_VERSION = "arraypipe.agent.v1"
 
 
+@dataclass(frozen=True)
+class NamedKindFields:
+    """Shared name and kind fields for artifact summary and specification DTOs."""
+
+    name: str
+    kind: str
+
+
 @dataclass(frozen=True, kw_only=True)
 class SchemaVersionedOkResult:
     """Shared schema_version and ok status fields for MCP/registration payloads."""

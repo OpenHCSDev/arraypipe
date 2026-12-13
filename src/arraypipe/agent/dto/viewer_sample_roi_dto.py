@@ -24,10 +24,13 @@ from arraypipe.runtime.viewer.viewer_controls import (
 from arraypipe.runtime.viewer.viewer_measurement_controls import (
     MeanMedianStatisticsFields,
 )
-from arraypipe.runtime.viewer.viewer_payload_summary import ViewerPayloadContent
+from arraypipe.runtime.viewer.viewer_payload_summary import (
+    ViewerPathComponentsFields,
+    ViewerPayloadContent,
+)
 from arraypipe.runtime.viewer.viewer_protocol import ViewerProjectionRecord
 from pydantic import StrictInt
-from python_introspect import JsonObject, JsonValue
+from python_introspect import JsonValue
 
 from formbridge.contracts import AgentError, AgentResultEnvelope, AgentWarning
 
@@ -176,9 +179,10 @@ class ViewerWindowRoiExample(ViewerWindowRoiMetadataFields, ViewerProjectionReco
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ViewerWindowRoiPayloadSummary(ViewerWindowLayerPayloadAssociation):
-    path: str
-    components: JsonObject
+class ViewerWindowRoiPayloadSummary(
+    ViewerPathComponentsFields,
+    ViewerWindowLayerPayloadAssociation,
+):
     axis_indices: tuple[StrictInt, ...]
     roi_count: StrictInt
     returned_roi_count: StrictInt

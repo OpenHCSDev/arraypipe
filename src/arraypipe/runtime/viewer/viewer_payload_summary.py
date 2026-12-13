@@ -85,12 +85,18 @@ class ViewerPayloadSummary(
 
 
 @dataclass(frozen=True, kw_only=True)
-class ViewerPayloadContent(ViewerProjectionRecord):
+class ViewerPathComponentsFields:
+    """Shared path and coordinate component metadata for viewer payload records."""
+
+    path: str
+    components: JsonObject
+
+
+@dataclass(frozen=True, kw_only=True)
+class ViewerPayloadContent(ViewerPathComponentsFields, ViewerProjectionRecord):
     """Shared content on the original native payload and its sample projection."""
 
     data_type: str
-    path: str
-    components: JsonObject
     axis_indices: tuple[StrictInt, ...] = ()
     aggregate_axis_indices: tuple[StrictInt, ...] = ()
     summary: ViewerPayloadSummary = field(default_factory=ViewerPayloadSummary)

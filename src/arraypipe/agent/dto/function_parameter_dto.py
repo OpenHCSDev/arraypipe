@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import ClassVar
 
-from arraypipe.agent.dto.common import NamedDescriptionFields
+from arraypipe.agent.dto.common import NamedDescriptionFields, NamedKindFields
 from arraypipe.agent.dto.config import DefaultReprRequiredMixin
 from arraypipe.artifacts.streaming import AutomaticStreaming
 
@@ -143,9 +143,7 @@ class FunctionParameterSpec(NamedDescriptionFields, DefaultReprRequiredMixin):
 
 
 @dataclass(frozen=True, slots=True)
-class FunctionArtifactSpec:
-    name: str
-    kind: str
+class FunctionArtifactSpec(NamedKindFields):
     required: bool = True
     sidecar_role: str | None = None
     materialization_uses_source_identity_filename: bool = False

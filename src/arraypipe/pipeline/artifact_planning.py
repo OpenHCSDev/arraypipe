@@ -37,8 +37,8 @@ from arraypipe.callable.invocation_contract_providers import (
     callable_contract_artifact_declarations,
 )
 from arraypipe.pipeline.artifact_declarations import (
+    ArtifactInvocationEndpoint,
     ArtifactProducer,
-    MissingArtifactInputError,
 )
 from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
@@ -119,12 +119,9 @@ def artifact_producers_for_outputs(
     )
 
 
-@dataclass(frozen=True)
-class ArtifactConsumer:
+@dataclass(frozen=True, kw_only=True)
+class ArtifactConsumer(ArtifactInvocationEndpoint):
     """Compiled artifact consumer identity and declared contract."""
-
-    spec: ArtifactSpec
-    invocation_keys: tuple[FunctionInvocationKey, ...]
 
     @property
     def groups(self) -> tuple[Optional[str], ...]:

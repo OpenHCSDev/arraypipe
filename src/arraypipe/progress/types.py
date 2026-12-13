@@ -105,6 +105,7 @@ class ProgressLifecycleOutcome(KeyedAutoRegistry):
     """Shared terminal/failure flags for progress statuses and phases."""
 
     __slots__ = ()
+    name: ClassVar[str]
     is_terminal: ClassVar[bool] = False
     is_failure: ClassVar[bool] = False
     is_success_terminal: ClassVar[bool] = False

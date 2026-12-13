@@ -9,6 +9,7 @@ from arraypipe.agent.profile import AgentProfile
 from arraypipe.agent.services.architecture_projection_service import (
     ArchitectureProjectionService,
 )
+from arraypipe.agent.services.artifact_plan_inspection_service import ArtifactPlanInspectionService
 from arraypipe.agent.services.artifact_plan_inspection_summary import (
     ArtifactPlanProjectionService,
 )
@@ -43,6 +44,14 @@ class AgentContext:
     cached properties. A test or embedding replaces a service by assigning it
     before first use.
     """
+
+    @cached_property
+    def artifact_plan_service(self) -> ArtifactPlanInspectionService:
+        return ArtifactPlanInspectionService(
+            path_policy=self.path_policy,
+            config_service=self.config_service,
+            projection_service=self.artifact_plan_projection_service,
+        )
 
     def __init__(
         self,

@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
+from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan, ArtifactPlan
 from arraypipe.execution.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
@@ -182,7 +183,7 @@ def _viewer_streaming_summaries(
     return tuple(summaries)
 
 
-def _artifact_input_summary(plan) -> ArtifactInputPlanSummary:
+def _artifact_input_summary(plan: ArtifactInputPlan) -> ArtifactInputPlanSummary:
     return ArtifactInputPlanSummary(
         name=str(plan.name),
         kind=str(plan.artifact_type.value),
@@ -198,7 +199,7 @@ def _artifact_summary(
     context,
     step_plan: CompiledStepPlan,
     output_key: str,
-    plan,
+    plan: ArtifactOutputPlan,
 ) -> ArtifactPlanSummary:
     return ArtifactPlanSummary(
         name=str(plan.name),
@@ -215,7 +216,7 @@ def _artifact_summary(
     )
 
 
-def _artifact_paths_by_group(plan) -> tuple[JsonObject, ...]:
+def _artifact_paths_by_group(plan: ArtifactPlan) -> tuple[JsonObject, ...]:
     return plan.path_entries_by_group()
 
 
@@ -223,7 +224,7 @@ def _artifact_materialization_summary(
     context,
     step_plan: CompiledStepPlan,
     output_key: str,
-    output_plan,
+    output_plan: ArtifactOutputPlan,
 ) -> ArtifactMaterializationPlanSummary | None:
     persistent_plan = step_plan.runtime_artifact_materialization
     if not output_plan.has_materialization():

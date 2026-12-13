@@ -25,6 +25,7 @@ from arraypipe.axes.component_group_scope import ComponentGroupScope, UngroupedS
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from metaclass_registry import AutoRegisterMeta
+from python_introspect import JsonObject
 
 from arraypipe.artifacts.kinds import (
     ArtifactType,
@@ -540,7 +541,7 @@ class ArtifactPlan(DeclaredRelations, ABC, metaclass=AutoRegisterMeta):
         """Dispatch behavior for settings_digest_for_plan."""
         return None
 
-    def path_entries_by_group(self) -> tuple[dict[str, object], ...]:
+    def path_entries_by_group(self) -> tuple[JsonObject, ...]:
         """Return group-keyed path summaries for inspection."""
         if self.paths_by_group is None:
             return ()
@@ -739,10 +740,6 @@ class ArtifactOutputPlan(ArtifactPlan, ArtifactOutputPublishing, OutputTarget):
                 return None
         single_key = output_scope.single_key()
         return self if single_key is None else self.for_group(single_key)
-
-    @property
-    def has_materialization(self) -> bool:
-        return self.materialization is not None
 
     @property
     def missing_materialization(self) -> bool:

@@ -26,7 +26,7 @@ from typing import (
 )
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactBatch
-from arraypipe.axes.axis_declarations import AxisFamily, Ungrouped
+from arraypipe.axes.axis_declarations import Axis, AxisFamily, Ungrouped
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.callable.function_pattern_normalization import normalize_function_pattern
 from arraypipe.callable.variable_component_stack_requirement import VariableComponentStackRequirementRequest
@@ -390,42 +390,16 @@ class FuncStepContractValidator:
                     )
             return
         group_by = step_plan.group_by
-        if step_plan.variable_components is None:
-            variable_components = ()
-        else:
-            variable_components = step_plan.variable_components
-
-        group_by = FuncStepContractValidator.normalized_group_by(
-            group_by,
-            variable_components,
+        StepVariableComponentContractValidator.for_step(
+            step_plan.variable_components,
             step_name,
-            compiled_pattern,
-        )
-
-        validation_result = ValidationResult.validate_step(
-            AxisFamily.active(),
-            variable_components,
-            Ungrouped if group_by is None else group_by,
-            compiled_pattern.is_grouped,
-            step_name,
-        )
-        if not validation_result.is_valid:
-            raise ValueError(validation_result.error_message)
-
-        FuncStepContractValidator.validate_required_axis_roles(
-            variable_components,
-            contracts,
-            step_name,
-        )
-        FuncStepContractValidator.validate_processing_contract_chain(
-            variable_components,
-            tuple(group.invocations for group in compiled_pattern.groups),
-            step_name,
-        )
-        FuncStepContractValidator.validate_allowed_group_by(
-            group_by,
-            contracts,
-            step_name,
+        ).validate_step_axes(
+            group_by=group_by,
+            pattern=compiled_pattern,
+            contracts=contracts,
+            invocation_groups=tuple(
+                group.invocations for group in compiled_pattern.groups
+            ),
         )
 
     @staticmethod
@@ -487,41 +461,14 @@ class FuncStepContractValidator:
             )
             return
 
-        # Check for constraint violation: group_by ∈ variable_components
-        group_by = FuncStepContractValidator.normalized_group_by(
-            group_by,
+        group_by = StepVariableComponentContractValidator.for_step(
             variable_components,
             step_name,
-            normalized,
-        )
-
-        # Sequential processing validation removed - it's now pipeline-level, not per-step
-
-        # Validate step configuration after auto-resolution
-        validation_result = ValidationResult.validate_step(
-            AxisFamily.active(),
-            variable_components,
-            Ungrouped if group_by is None else group_by,
-            normalized.is_grouped,
-            step_name,
-        )
-        if not validation_result.is_valid:
-            raise ValueError(validation_result.error_message)
-
-        FuncStepContractValidator.validate_required_axis_roles(
-            variable_components,
-            contracts,
-            step_name,
-        )
-        FuncStepContractValidator.validate_processing_contract_chain(
-            variable_components,
-            tuple(group.items for group in normalized.groups),
-            step_name,
-        )
-        FuncStepContractValidator.validate_allowed_group_by(
-            group_by,
-            contracts,
-            step_name,
+        ).validate_step_axes(
+            group_by=group_by,
+            pattern=normalized,
+            contracts=contracts,
+            invocation_groups=tuple(group.items for group in normalized.groups),
         )
 
         # Validate dict pattern keys if orchestrator is available
@@ -772,112 +719,6 @@ class FuncStepContractValidator:
             raise ValueError(invalid_pattern_error(func)) from exc
 
     @staticmethod
-    def validate_required_axis_roles(
-        variable_components,
-        contracts: Sequence[CallableContract],
-        step_name: str,
-    ) -> None:
-        """Require the step's variable axes to cover each callable's roles."""
-        resolved_components = tuple(variable_components or ())
-        for contract in contracts:
-            missing = tuple(
-                role
-                for role in contract.required_axis_roles
-                if not any(issubclass(axis, role) for axis in resolved_components)
-            )
-            if not missing:
-                continue
-            family = AxisFamily.active()
-            required = ", ".join(
-                f"{role.__name__} "
-                f"({', '.join(axis.name for axis in family.with_role(role)) or 'none'})"
-                for role in missing
-            )
-
-            actual = ", ".join(component.name for component in resolved_components)
-            raise ValueError(
-                f"Step '{step_name}' callable '{contract.function_name}' requires "
-                f"variable_components with role {required}; resolved "
-                f"{actual or 'none'}."
-            )
-
-    @staticmethod
-    def validate_processing_contract_variable_components(
-        variable_components,
-        invocations: Sequence[NormalizedFunctionItem],
-        step_name: str,
-    ) -> None:
-        """Validate declared stack semantics against resolved axes."""
-        FuncStepContractValidator.validate_processing_contract_chain(
-            variable_components,
-            (tuple(invocations),),
-            step_name,
-        )
-
-    @staticmethod
-    def validate_processing_contract_chain(
-        variable_components,
-        invocation_groups: Sequence[Sequence[NormalizedFunctionItem]],
-        step_name: str,
-    ) -> None:
-        """Validate stack requirements against prior transforms in each chain.
-
-        ``variable_components`` proves that each chain starts with a leading
-        stack axis.  Processing-contract declarations then own how that proof
-        changes as the chain executes: a volumetric-to-slice invocation consumes
-        the axis, while each invocation's stack requirement declares whether the
-        axis must still be present at that position.
-        """
-
-        starts_with_stack = bool(tuple(variable_components or ()))
-        for invocations in invocation_groups:
-            stack_available = starts_with_stack
-            collapsed_by: NormalizedFunctionItem | None = None
-            for invocation in invocations:
-                requirement = invocation.contract.variable_component_stack_requirement
-                func = (
-                    invocation.contract.func
-                    if callable(invocation.contract.func)
-                    else None
-                )
-                requires_stack = requirement is not None and requirement.is_required(
-                    VariableComponentStackRequirementRequest(
-                        func=func,
-                        kwargs=invocation.kwargs_dict,
-                    )
-                )
-                if requires_stack and not stack_available:
-                    if collapsed_by is not None:
-                        raise ValueError(
-                            f"Step '{step_name}' callable "
-                            f"'{invocation.contract.function_name}' requires a real "
-                            "variable-component stack, but earlier callable "
-                            f"'{collapsed_by.contract.function_name}' collapsed the "
-                            "leading plane axis. Reorder the callable chain or enable "
-                            "the callable's declared slice-by-slice mode."
-                        )
-                    processing_contract = invocation.contract.processing_contract
-                    contract_label = (
-                        type(requirement).__name__
-                        if processing_contract is None
-                        else processing_contract.key
-                    )
-                    raise ValueError(
-                        f"Step '{step_name}' callable "
-                        f"'{invocation.contract.function_name}' uses "
-                        f"{contract_label} stack semantics but resolved "
-                        "variable_components none. Full-stack processing contracts "
-                        "require at least one variable component so each invocation "
-                        "receives a real stack axis."
-                    )
-                if (
-                    invocation.contract.collapses_input_plane_axis
-                    and not invocation.contract.preserves_input_main_flow()
-                ):
-                    stack_available = False
-                    collapsed_by = invocation
-
-    @staticmethod
     def validate_allowed_group_by(
         group_by,
         contracts: Sequence[CallableContract],
@@ -902,4 +743,144 @@ class FuncStepContractValidator:
                 f"group_by axes with role {allowed_names}; resolved "
                 f"{resolved_group_by.name}."
             )
+
+
+@dataclass(frozen=True)
+class StepVariableComponentContractValidator:
+    """Contract validator bound to one step's resolved variable_components and name."""
+
+    variable_components: tuple[type[Axis], ...]
+    step_name: str
+
+    @classmethod
+    def for_step(
+        cls,
+        variable_components: Sequence[type[Axis]] | None,
+        step_name: str,
+    ) -> StepVariableComponentContractValidator:
+        return cls(
+            variable_components=tuple(variable_components or ()),
+            step_name=step_name,
+        )
+
+    def validate_required_axis_roles(
+        self,
+        contracts: Sequence[CallableContract],
+    ) -> None:
+        """Require the step's variable axes to cover each callable's roles."""
+        for contract in contracts:
+            missing = tuple(
+                role
+                for role in contract.required_axis_roles
+                if not any(issubclass(axis, role) for axis in self.variable_components)
+            )
+            if not missing:
+                continue
+            family = AxisFamily.active()
+            required = ", ".join(
+                f"{role.__name__} "
+                f"({', '.join(axis.name for axis in family.with_role(role)) or 'none'})"
+                for role in missing
+            )
+
+            actual = ", ".join(component.name for component in self.variable_components)
+            raise ValueError(
+                f"Step '{self.step_name}' callable '{contract.function_name}' requires "
+                f"variable_components with role {required}; resolved "
+                f"{actual or 'none'}."
+            )
+
+    def validate_processing_contract_chain(
+        self,
+        invocation_groups: Sequence[Sequence[NormalizedFunctionItem]],
+    ) -> None:
+        """Validate stack requirements against prior transforms in each chain.
+
+        ``variable_components`` proves that each chain starts with a leading
+        stack axis.  Processing-contract declarations then own how that proof
+        changes as the chain executes: a volumetric-to-slice invocation consumes
+        the axis, while each invocation's stack requirement declares whether the
+        axis must still be present at that position.
+        """
+
+        starts_with_stack = bool(self.variable_components)
+        for invocations in invocation_groups:
+            stack_available = starts_with_stack
+            collapsed_by: NormalizedFunctionItem | None = None
+            for invocation in invocations:
+                requirement = invocation.contract.variable_component_stack_requirement
+                func = (
+                    invocation.contract.func
+                    if callable(invocation.contract.func)
+                    else None
+                )
+                requires_stack = requirement is not None and requirement.is_required(
+                    VariableComponentStackRequirementRequest(
+                        func=func,
+                        kwargs=invocation.kwargs_dict,
+                    )
+                )
+                if requires_stack and not stack_available:
+                    if collapsed_by is not None:
+                        raise ValueError(
+                            f"Step '{self.step_name}' callable "
+                            f"'{invocation.contract.function_name}' requires a real "
+                            "variable-component stack, but earlier callable "
+                            f"'{collapsed_by.contract.function_name}' collapsed the "
+                            "leading plane axis. Reorder the callable chain or enable "
+                            "the callable's declared slice-by-slice mode."
+                        )
+                    processing_contract = invocation.contract.processing_contract
+                    contract_label = (
+                        type(requirement).__name__
+                        if processing_contract is None
+                        else processing_contract.key
+                    )
+                    raise ValueError(
+                        f"Step '{self.step_name}' callable "
+                        f"'{invocation.contract.function_name}' uses "
+                        f"{contract_label} stack semantics but resolved "
+                        "variable_components none. Full-stack processing contracts "
+                        "require at least one variable component so each invocation "
+                        "receives a real stack axis."
+                    )
+                if (
+                    invocation.contract.collapses_input_plane_axis
+                    and not invocation.contract.preserves_input_main_flow()
+                ):
+                    stack_available = False
+                    collapsed_by = invocation
+
+    def validate_step_axes(
+        self,
+        *,
+        group_by,
+        pattern,
+        contracts: Sequence[CallableContract],
+        invocation_groups: Sequence[Sequence[NormalizedFunctionItem]],
+    ):
+        """Normalize group_by and validate all variable_components/axis contracts."""
+        resolved_group_by = FuncStepContractValidator.normalized_group_by(
+            group_by,
+            self.variable_components,
+            self.step_name,
+            pattern,
+        )
+        validation_result = ValidationResult.validate_step(
+            AxisFamily.active(),
+            self.variable_components,
+            Ungrouped if resolved_group_by is None else resolved_group_by,
+            pattern.is_grouped,
+            self.step_name,
+        )
+        if not validation_result.is_valid:
+            raise ValueError(validation_result.error_message)
+        self.validate_required_axis_roles(contracts)
+        self.validate_processing_contract_chain(invocation_groups)
+        FuncStepContractValidator.validate_allowed_group_by(
+            resolved_group_by,
+            contracts,
+            self.step_name,
+        )
+        return resolved_group_by
 

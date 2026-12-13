@@ -79,43 +79,61 @@ class RuntimeProjectionSourceIdentityRequest(RuntimeProjectionSourceValueFields)
             "shape cannot declare the runtime axis."
         )
 
-    def projected_value(
+    def for_plane(
         self, context: RuntimePlaneAxisValueProjection
-    ) -> RuntimeProjectionData:
-        """Project only through the axis declared by this request."""
-        return RuntimeSliceProjection.value_for_slice(self.value, context)
-
-    def source_plane_indices(
-        self,
-        context: RuntimePlaneAxisValueProjection,
-    ) -> tuple[int, ...] | None:
-        """Return exact provenance projection for the request-declared stack axis."""
-        source_plane_count = as_runtime_value(
-            self.value
-        ).image_metadata.source_provenance.source_plane_count
-        if source_plane_count == 0:
-            return None
-        if source_plane_count != context.axis_size:
-            raise ValueError(
-                "Runtime stack source provenance must exactly match the declared "
-                f"variable-component axis: {source_plane_count} != {context.axis_size}."
-            )
-        return (context.require_plane_index(),)
-
-    def plane_metadata(
-        self,
-        context: RuntimePlaneAxisValueProjection,
-    ) -> RuntimeProjectionPlaneMetadata | None:
-        """Return plane identity derived from this request's declared axis."""
-        return RuntimeProjectionPlaneMetadata(
-            plane_indices=(context.require_plane_index(),),
-            plane_shape=(context.axis_size,),
-            source_plane_indices=self.source_plane_indices(context) or (),
-        )
+    ) -> RuntimeProjectedSlice:
+        """Bind this projection request to one selected plane context."""
+        return RuntimeProjectedSlice(request=self, context=context)
 
     def slice_description(self, slice_index: int) -> str:
         """Return the diagnostic description for one projected runtime slice."""
         return f"{self.source_description} runtime slice {slice_index}"
+
+
+@dataclass(frozen=True)
+class RuntimeProjectedSlice:
+    """One runtime-slice projection request bound to a single selected plane."""
+
+    request: RuntimeProjectionSourceIdentityRequest
+    context: RuntimePlaneAxisValueProjection
+
+    def projected_value(self) -> RuntimeProjectionData:
+        """Project only through the axis declared by this request."""
+        return RuntimeSliceProjection.value_for_slice(
+            self.request.value, self.context
+        )
+
+    def source_plane_indices(self) -> tuple[int, ...] | None:
+        """Return exact provenance projection for the request-declared stack axis."""
+        source_plane_count = as_runtime_value(
+            self.request.value
+        ).image_metadata.source_provenance.source_plane_count
+        if source_plane_count == 0:
+            return None
+        if source_plane_count != self.context.axis_size:
+            raise ValueError(
+                "Runtime stack source provenance must exactly match the declared "
+                f"variable-component axis: {source_plane_count} != {self.context.axis_size}."
+            )
+        return (self.context.require_plane_index(),)
+
+    def plane_metadata(self) -> RuntimeProjectionPlaneMetadata:
+        """Return plane identity derived from this request's declared axis."""
+        return RuntimeProjectionPlaneMetadata(
+            plane_indices=(self.context.require_plane_index(),),
+            plane_shape=(self.context.axis_size,),
+            source_plane_indices=self.source_plane_indices() or (),
+        )
+
+    def projected_item(self) -> RuntimeProjectedPayloadItem:
+        """Materialize the projected payload item for this selected plane."""
+        return RuntimeProjectedPayloadItem(
+            value=self.projected_value(),
+            source_description=self.request.slice_description(
+                self.context.require_plane_index()
+            ),
+            runtime_plane_metadata=self.plane_metadata(),
+        )
 
 
 class RuntimeProjectionSourceIdentityRequirement(ABC):
@@ -156,17 +174,10 @@ class RuntimeProjectionSourceIdentityRequirement(ABC):
             axis=RuntimeSlicePlaneAxis,
             axis_size=slice_count,
         )
-        items: list[RuntimeProjectedPayloadItem] = []
-        for slice_index in range(slice_count):
-            context = projection.selected_plane(slice_index)
-            items.append(
-                RuntimeProjectedPayloadItem(
-                    value=request.projected_value(context),
-                    source_description=request.slice_description(slice_index),
-                    runtime_plane_metadata=request.plane_metadata(context),
-                )
-            )
-        return tuple(items)
+        return tuple(
+            request.for_plane(projection.selected_plane(slice_index)).projected_item()
+            for slice_index in range(slice_count)
+        )
 
 
 class OptionalSourceIdentity(RuntimeProjectionSourceIdentityRequirement):

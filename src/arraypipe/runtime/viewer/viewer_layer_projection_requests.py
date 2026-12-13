@@ -12,44 +12,53 @@ ComponentCoordinate: TypeAlias = tuple[ComponentValue, ...]
 
 
 @dataclass(frozen=True)
+class ViewerComponentAxisDomain:
+    """One component axis bound to a named viewer component value domain."""
+
+    domain: ViewerComponentValueDomainView
+    component: str
+
+    def required_values(self) -> list[ComponentValue]:
+        if self.component not in self.domain.values:
+            raise ValueError(
+                f"{self.domain.domain_name} component domain missing '{self.component}'."
+            )
+        component_values = self.domain.values[self.component]
+        if len(component_values) == 0:
+            raise ValueError(
+                f"{self.domain.domain_name} component domain for '{self.component}' is empty; "
+                f"domain={self.domain.values!r}."
+            )
+        return component_values
+
+    def require_contains(
+        self,
+        route_values: Sequence[ComponentValue],
+    ) -> None:
+        domain_values = self.required_values()
+        missing = tuple(value for value in route_values if value not in domain_values)
+        if missing:
+            raise ValueError(
+                f"{self.domain.domain_name} component domain for '{self.component}' does not contain "
+                f"route value(s) {missing!r}; domain={domain_values!r}."
+            )
+
+    def has_multiple_values(self) -> bool:
+        if self.component not in self.domain.values:
+            return False
+        return len(self.domain.values[self.component]) > 1
+
+
+@dataclass(frozen=True)
 class ViewerComponentValueDomainView:
     """Named view over component values used by layer-axis projection."""
 
     values: ComponentValues
     domain_name: str
 
-    def required_values(self, component: str) -> list[ComponentValue]:
-        if component not in self.values:
-            raise ValueError(
-                f"{self.domain_name} component domain missing '{component}'."
-            )
-        component_values = self.values[component]
-        if len(component_values) == 0:
-            raise ValueError(
-                f"{self.domain_name} component domain for '{component}' is empty; "
-                f"domain={self.values!r}."
-            )
-        return component_values
-
-    def require_contains(
-        self,
-        component: str,
-        route_values: Sequence[ComponentValue],
-        *,
-        owner: str,
-    ) -> None:
-        domain_values = self.required_values(component)
-        missing = tuple(value for value in route_values if value not in domain_values)
-        if missing:
-            raise ValueError(
-                f"{owner} component domain for '{component}' does not contain "
-                f"route value(s) {missing!r}; domain={domain_values!r}."
-            )
-
-    def has_multiple_values(self, component: str) -> bool:
-        if component not in self.values:
-            return False
-        return len(self.values[component]) > 1
+    def for_component(self, component: str) -> ViewerComponentAxisDomain:
+        """Bind this component domain view to one component axis."""
+        return ViewerComponentAxisDomain(domain=self, component=component)
 
 
 @dataclass(frozen=True)
@@ -87,13 +96,25 @@ class ViewerLayerAxisProjectionStep:
             return None
         return list(route_values)
 
+    @property
+    def route_axis(self) -> ViewerComponentAxisDomain:
+        return self.request.route_domain.for_component(self.component)
+
+    @property
+    def declared_axis(self) -> ViewerComponentAxisDomain:
+        return self.request.declared_domain.for_component(self.component)
+
+    @property
+    def viewer_axis(self) -> ViewerComponentAxisDomain:
+        return self.request.viewer_domain.for_component(self.component)
+
     def collapses_to_coordinate_singleton(
         self,
         coordinate_values: Sequence[ComponentValue],
     ) -> bool:
         return len(coordinate_values) == 1 and not (
-            self.request.declared_domain.has_multiple_values(self.component)
-            or self.request.viewer_domain.has_multiple_values(self.component)
+            self.declared_axis.has_multiple_values()
+            or self.viewer_axis.has_multiple_values()
         )
 
     def route_domain_values(self) -> list[ComponentValue]:
@@ -104,22 +125,14 @@ class ViewerLayerAxisProjectionStep:
                 f"declared_domain={self.request.declared_domain.values!r}; "
                 f"viewer_domain={self.request.viewer_domain.values!r}."
             )
-        route_values = self.request.route_domain.required_values(self.component)
-        self.request.declared_domain.require_contains(
-            self.component,
-            route_values,
-            owner="declared",
-        )
-        self.request.viewer_domain.require_contains(
-            self.component,
-            route_values,
-            owner="viewer",
-        )
+        route_values = self.route_axis.required_values()
+        self.declared_axis.require_contains(route_values)
+        self.viewer_axis.require_contains(route_values)
         return route_values
 
     def project_component_values(self) -> tuple[list[ComponentValue], int]:
         route_values = self.route_domain_values()
-        coordinate_values = self.request.viewer_domain.required_values(self.component)
+        coordinate_values = self.viewer_axis.required_values()
         route_indices = tuple(
             self.viewer_index(value, coordinate_values) for value in route_values
         )

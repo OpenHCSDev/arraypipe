@@ -147,7 +147,7 @@ class RuntimeSourceResolutionSnapshot:
             )
         context = replace(context, source_metadata_by_path=MappingProxyType(records))
         resolutions = {
-            path: context._candidate_path_resolution(path)
+            path: context.candidate(path).path_resolution
             for path in context.source_paths_by_virtual_path
         }
         components = {

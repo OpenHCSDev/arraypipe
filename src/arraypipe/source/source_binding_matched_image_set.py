@@ -296,7 +296,8 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         self,
         candidate: SourceCandidatePath,
     ) -> SourceImageSetIdentity:
-        metadata_candidates = self.candidate_metadata(candidate)
+        candidate_view = self.candidate(candidate)
+        metadata_candidates = candidate_view.metadata()
         metadata = (
             metadata_candidates.values[0]
             if metadata_candidates.values
@@ -304,7 +305,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         )
         return SourceImageSetIdentity.from_metadata(
             metadata,
-            fallback_source_path=self.source_path_for(candidate),
+            fallback_source_path=candidate_view.source_path(),
             policy=self.identity_policy,
         )
 
@@ -316,7 +317,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         selector_bindings: tuple[NamedSourceBinding, ...],
         source_universe: Sequence[SourceCandidatePath],
     ) -> tuple[SourceCandidatePath, ...]:
-        anchor_metadata = self.candidate_metadata(anchor).first_required(anchor)
+        anchor_metadata = self.candidate(anchor).metadata().first_required(anchor)
         anchor_values = self._dimension_values(
             anchor_metadata,
             anchor_binding,
@@ -420,7 +421,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
             source_context=self,
         ):
             return False
-        metadata = self.candidate_metadata(candidate).first_required(candidate)
+        metadata = self.candidate(candidate).metadata().first_required(candidate)
         candidate_values = self._dimension_values(
             metadata,
             binding,

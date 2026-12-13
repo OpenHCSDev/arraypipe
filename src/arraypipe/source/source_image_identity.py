@@ -199,7 +199,7 @@ class SourceImageIdentity:
         component_items = source_component_metadata_items(self.component_metadata or {})
         if not component_items:
             return self.path is not None
-        return any((all(((candidate_value := source_component_metadata_value(metadata, component)) is not None and source_metadata_values_equal(candidate_value, expected_value) for component, expected_value in component_items)) for metadata in owner.candidate_metadata(candidate)))
+        return any((all(((candidate_value := source_component_metadata_value(metadata, component)) is not None and source_metadata_values_equal(candidate_value, expected_value) for component, expected_value in component_items)) for metadata in owner.candidate(candidate).metadata()))
 
     def for_source_identity_source_stack_source_identity(self, parser: FilenameParser, owner, identity_cache, identity_index: int):
         """Handle source_identity presence for FunctionOutputIdentity._source_stack_source_identity."""

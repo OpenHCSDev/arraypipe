@@ -217,50 +217,12 @@ class StreamOutputBatch:
             ).values
         )
 
-    def viewer_source_metadata(
-        self, component_order: tuple[str, ...]
-    ) -> ViewerStreamSourceMetadata:
-        """Keep one scalar route address per image, excluding its plane axes."""
-        return StreamViewerComponentMetadataProjector.for_item_fields(
-            component_order,
-            self.item_fields(component_order),
-        ).indexed_source_metadata(
-            tuple(item.source_component_metadata for item in self.items)
-        )
-
-    def item_fields(self, component_order: tuple[str, ...]) -> dict:
-        fields_by_item = tuple(
-            StreamImagePayloadMetadataProjector.item_fields(
-                item.metadata,
-                component_order,
-            )
-            for item in self.items
-        )
-        if not fields_by_item:
-            return {}
-        item_fields = fields_by_item[0]
-        if any(fields != item_fields for fields in fields_by_item[1:]):
-            raise ValueError(
-                "One viewer stream batch cannot mix image-axis metadata fields."
-            )
-        return item_fields
-
-    def partition_by_item_fields(
+    def for_component_order(
         self,
         component_order: tuple[str, ...],
-    ) -> tuple[StreamOutputBatch, ...]:
-        """Partition this producer projection into transport-homogeneous batches."""
-        return tuple(
-            type(self)(
-                items=tuple(self.items[index] for index in indices),
-                producer=ViewerStreamProducer.from_identities(
-                    tuple(self.items[index].producer_identity for index in indices)
-                ),
-            )
-            for indices in StreamImagePayloadMetadataProjector.partition_indices(
-                (item.metadata for item in self.items), component_order
-            )
-        )
+    ) -> OrderedStreamOutputBatch:
+        """Bind this batch to one authoritative display component order."""
+        return OrderedStreamOutputBatch(batch=self, component_order=component_order)
 
     @staticmethod
     def project_item(
@@ -292,6 +254,61 @@ class StreamOutputBatch:
         identity = produced_output.apply_filename_qualifier(identity)
         filename = identity.filename(parser)
         return str(Path(produced_path).parent / filename)
+
+
+@dataclass(frozen=True)
+class OrderedStreamOutputBatch:
+    """A stream output batch bound to one display component order."""
+
+    batch: StreamOutputBatch
+    component_order: tuple[str, ...]
+
+    def viewer_source_metadata(self) -> ViewerStreamSourceMetadata:
+        """Keep one scalar route address per image, excluding its plane axes."""
+        return StreamViewerComponentMetadataProjector.for_item_fields(
+            self.component_order,
+            self.item_fields(),
+        ).indexed_source_metadata(
+            tuple(item.source_component_metadata for item in self.batch.items)
+        )
+
+    def item_fields(self) -> dict:
+        fields_by_item = tuple(
+            StreamImagePayloadMetadataProjector.item_fields(
+                item.metadata,
+                self.component_order,
+            )
+            for item in self.batch.items
+        )
+        if not fields_by_item:
+            return {}
+        item_fields = fields_by_item[0]
+        if any(fields != item_fields for fields in fields_by_item[1:]):
+            raise ValueError(
+                "One viewer stream batch cannot mix image-axis metadata fields."
+            )
+        return item_fields
+
+    def partition_by_item_fields(self) -> tuple[OrderedStreamOutputBatch, ...]:
+        """Partition this producer projection into transport-homogeneous batches."""
+        return tuple(
+            OrderedStreamOutputBatch(
+                batch=type(self.batch)(
+                    items=tuple(self.batch.items[index] for index in indices),
+                    producer=ViewerStreamProducer.from_identities(
+                        tuple(
+                            self.batch.items[index].producer_identity
+                            for index in indices
+                        )
+                    ),
+                ),
+                component_order=self.component_order,
+            )
+            for indices in StreamImagePayloadMetadataProjector.partition_indices(
+                (item.metadata for item in self.batch.items),
+                self.component_order,
+            )
+        )
 
 
 class StreamOutputsAuthority:
@@ -358,9 +375,10 @@ class StreamOutputsAuthority:
                     context=context,
                     source_metadata_items=producer_batch.source_metadata_items,
                 )
-                for stream_batch in producer_batch.partition_by_item_fields(
+                for ordered_batch in producer_batch.for_component_order(
                     producer_metadata.layout.component_order
-                ):
+                ).partition_by_item_fields():
+                    stream_batch = ordered_batch.batch
                     stream_backend_kwargs = (
                         StreamComponentMessageExtraAuthority.from_context(
                             viewer_surface,
@@ -368,15 +386,13 @@ class StreamOutputsAuthority:
                             source_metadata_items=stream_batch.source_metadata_items,
                         ).viewer_backend_kwargs(
                             producer=stream_batch.producer,
-                            source_metadata=stream_batch.viewer_source_metadata(
-                                producer_metadata.layout.component_order,
-                            ),
+                            source_metadata=ordered_batch.viewer_source_metadata(),
                         )
                     )
                     stream_backend_kwargs = stream_backend_kwargs.with_item_fields(
-                        stream_batch.item_fields(
+                        stream_batch.for_component_order(
                             stream_backend_kwargs.stream_request.display_semantics.component_order
-                        )
+                        ).item_fields()
                     )
                     context.filemanager.save_batch(
                         stream_batch.data_list,

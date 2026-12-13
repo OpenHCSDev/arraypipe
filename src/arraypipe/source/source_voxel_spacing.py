@@ -239,16 +239,18 @@ class SourceVoxelSpacing:
             )
         return self.values_zyx[-ndim:]
 
+    @staticmethod
+    def _has_valid_yx_axis_labels(labels: tuple[str, ...]) -> bool:
+        if len(labels) < 2 or labels[-2:] != ("y", "x"):
+            return False
+        return len(set(labels)) == len(labels)
+
     def layer_coordinate_kwargs(
         self, axis_labels: Sequence[str]
     ) -> dict[str, tuple[float, ...] | tuple[str, ...]]:
         """Project source calibration onto semantic layer axes and payload bands."""
         labels = tuple(axis_labels)
-        if (
-            len(labels) < 2
-            or labels[-2:] != ("y", "x")
-            or len(set(labels)) != len(labels)
-        ):
+        if not self._has_valid_yx_axis_labels(labels):
             raise ValueError(
                 "Source calibration requires unique semantic axes ending in Y/X."
             )

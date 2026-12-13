@@ -130,7 +130,7 @@ class SourceCandidate:
             raise ValueError("SourceCandidate.relative_path cannot be empty.")
         source_axis_shape = tuple(self.source_axis_shape)
         for size in source_axis_shape:
-            if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+            if type(size) is not int or size <= 0:
                 raise TypeError(
                     "SourceCandidate.source_axis_shape must contain positive integers."
                 )

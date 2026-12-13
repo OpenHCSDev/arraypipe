@@ -425,12 +425,7 @@ def write_image_file(
     if len(projected_items) > 1 and not materialization_emits_variable_component_planes(
         options, data
     ):
-        projected_items = (
-            MaterializationInputItem(
-                value=data,
-                source_description="materialization payload",
-            ),
-        )
+        projected_items = (MaterializationInputItem.from_payload(data),)
 
     paths = context.paths(options)
     source_stem_authority = SourceStemAuthority.from_processing_context(context.context)
@@ -646,18 +641,16 @@ def materialization_outputs(
 ) -> tuple[Output, ...]:
     """Derive selected writer outputs without saving."""
 
-    materialization_context = MaterializationContext(
+    materialization_context = MaterializationContext.for_spec(
+        spec,
         base_path=path,
-        backends=[],
-        backend_kwargs={},
         filemanager=filemanager,
-        extra_inputs={} if extra_inputs is None else extra_inputs,
         context=context,
+        extra_inputs=extra_inputs,
         artifact_source_identity=artifact_source_identity,
         artifact_filename_identity=artifact_filename_identity,
-        variable_components=tuple(variable_components),
-        write_mode=spec.write_mode,
-        source_paths=tuple(str(p) for p in source_paths),
+        variable_components=variable_components,
+        source_paths=source_paths,
         pipeline_position=pipeline_position,
         output_plan=output_plan,
     )
@@ -690,23 +683,19 @@ def prepare_materialization(
     normalized_backends = BackendSequenceAuthority.normalize(backends)
     AllowedBackendsAuthority.validate(spec, normalized_backends)
     effective_backend_kwargs = BackendKwargsAuthority.normalize(backend_kwargs)
-    if extra_inputs is None:
-        effective_extra_inputs = {}
-    else:
-        effective_extra_inputs = extra_inputs
 
-    ctx = MaterializationContext(
+    ctx = MaterializationContext.for_spec(
+        spec,
         base_path=path,
+        filemanager=filemanager,
         backends=normalized_backends,
         backend_kwargs=effective_backend_kwargs,
-        filemanager=filemanager,
-        extra_inputs=effective_extra_inputs,
         context=context,
+        extra_inputs=extra_inputs,
         artifact_source_identity=artifact_source_identity,
         artifact_filename_identity=artifact_filename_identity,
-        variable_components=tuple(variable_components),
-        write_mode=spec.write_mode,
-        source_paths=tuple(str(p) for p in source_paths),
+        variable_components=variable_components,
+        source_paths=source_paths,
         pipeline_position=pipeline_position,
         output_plan=output_plan,
     )

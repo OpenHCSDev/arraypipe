@@ -216,6 +216,15 @@ class VirtualWorkspaceSourceProjection:
             )
         return projection
 
+    @staticmethod
+    def _has_distinct_source_aliases(
+        source_aliases: tuple[str, ...],
+        projection_count: int,
+    ) -> bool:
+        if len(source_aliases) != projection_count or len(source_aliases) <= 1:
+            return False
+        return len(set(source_aliases)) == len(source_aliases)
+
     def payload_composition_mode(
         self,
         lookups: tuple[VirtualWorkspacePathLookup, ...],
@@ -225,11 +234,7 @@ class VirtualWorkspaceSourceProjection:
             self.require_source_projection_for(lookup) for lookup in lookups
         )
         source_aliases = tuple(_item for projection in projections for _item in projection.for_projection_payload_composition_mode())
-        if (
-            len(source_aliases) == len(projections)
-            and len(source_aliases) > 1
-            and len(set(source_aliases)) == len(source_aliases)
-        ):
+        if self._has_distinct_source_aliases(source_aliases, len(projections)):
             return SourceBindingPlaneAxis
         return RuntimeSlicePlaneAxis
 

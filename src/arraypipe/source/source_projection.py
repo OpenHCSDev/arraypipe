@@ -11,7 +11,7 @@ from functools import lru_cache
 from typing import Any, ClassVar, Mapping, get_type_hints
 from urllib.parse import quote
 
-from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
+from arraypipe.axes.axis_declarations import Axis, AxisFamily, StackAxis
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.plane_address import PlaneAddress
@@ -21,6 +21,7 @@ from arraypipe.source.source_binding_roles import (
     SourceProjectionRole,
 )
 from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
+from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
 from arraypipe.source.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_metadata_records import ResolvedSourceMetadataRecord
 from polystore.virtual_workspace import SourcePixelRef
@@ -395,16 +396,23 @@ class SourceArtifactProjection(SourceMediaProjectionFields, SourceProjection):
             return identity
         return (*identity, self.execution_scope, self.ref)
 
+    def _cohort_stack_axis(
+        self, image_set_policy: SourceImageSetIdentityPolicy
+    ) -> type[Axis] | None:
+        stack_axes = AxisFamily.active().with_role(StackAxis)
+        if not stack_axes or self.address is None:
+            return None
+        stack_axis = stack_axes[0]
+        if image_set_policy.is_identity_component(stack_axis):
+            return None
+        return stack_axis
+
     def image_plane_cohort_key(
         self, image_set_policy: SourceImageSetIdentityPolicy
     ) -> tuple[object, ...] | None:
         """Derive an exact scalar stack cohort, or retain this whole image export."""
-        stack_axes = AxisFamily.active().with_role(StackAxis)
-        if (
-            not stack_axes
-            or image_set_policy.is_identity_component(stack_axes[0])
-            or self.address is None
-        ):
+        stack_axis = self._cohort_stack_axis(image_set_policy)
+        if stack_axis is None:
             return None
         return (
             self.source_alias,
@@ -413,7 +421,7 @@ class SourceArtifactProjection(SourceMediaProjectionFields, SourceProjection):
             tuple(
                 (component, value)
                 for component, value in self.source_component_values()
-                if component is not stack_axes[0]
+                if component is not stack_axis
             ),
         )
 

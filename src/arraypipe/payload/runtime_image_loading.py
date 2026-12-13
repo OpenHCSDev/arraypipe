@@ -109,6 +109,10 @@ class ImagePayloadSourceMetadataContext:
                         component_metadata=indexed_metadata.component_metadata(),
                     )
                 )
+        source_spatial_domain = SourceSpatialDomain(
+            origin_yx=spatial_origin_yx,
+            source_shape_yx=source_spatial_shape_yx,
+        )
         if source_dtype is None:
             array_metadata = ImagePayloadMetadata.for_array(
                 image.data,
@@ -117,10 +121,7 @@ class ImagePayloadSourceMetadataContext:
             metadata = array_metadata.replace_fields(
                 source_component_metadata=source_component_metadata,
                 source_image_provenance_planes=source_image_provenance_planes,
-                source_spatial_domain=SourceSpatialDomain(
-                    origin_yx=spatial_origin_yx,
-                    source_shape_yx=source_spatial_shape_yx,
-                ),
+                source_spatial_domain=source_spatial_domain,
                 source_voxel_spacing=source_voxel_spacing,
                 axes=colour_axes,
                 plane_axis=plane_axis,
@@ -132,10 +133,7 @@ class ImagePayloadSourceMetadataContext:
                 source_path=source_identity_path,
                 source_component_metadata=source_component_metadata,
                 source_image_provenance_planes=source_image_provenance_planes,
-                source_spatial_domain=SourceSpatialDomain(
-                    origin_yx=spatial_origin_yx,
-                    source_shape_yx=source_spatial_shape_yx,
-                ),
+                source_spatial_domain=source_spatial_domain,
                 source_voxel_spacing=source_voxel_spacing,
                 axes=colour_axes,
                 plane_axis=plane_axis,

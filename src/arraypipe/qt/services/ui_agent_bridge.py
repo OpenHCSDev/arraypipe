@@ -122,13 +122,6 @@ class UiCodeDocumentSourcePolicy:
             roots.add(active_app.import_authority().package_name)
         return frozenset(roots)
 
-    def validate(self, source: str) -> tuple[AgentError, ...]:
-        try:
-            self.prepare(source)
-        except UiCodeDocumentValidationError as exc:
-            return exc.errors
-        return ()
-
     def prepare(
         self,
         source: str,

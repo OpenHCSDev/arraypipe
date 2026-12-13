@@ -92,6 +92,40 @@ class MaterializationContext(MaterializationTargetIdentityFields):
     source_paths: tuple[str, ...] = ()
     materialization_spec: MaterializationSpec | None = None
 
+    @classmethod
+    def for_spec(
+        cls,
+        spec: MaterializationSpec,
+        *,
+        base_path: str,
+        filemanager: FileManager,
+        backends: Sequence[str] = (),
+        backend_kwargs: NormalizedBackendKwargs | None = None,
+        context: ExecutingContext | None = None,
+        extra_inputs: dict | None = None,
+        artifact_source_identity: SourceImageIdentity | None = None,
+        artifact_filename_identity: SourceImageIdentity | None = None,
+        variable_components: Sequence[type[Axis]] = (),
+        source_paths: Sequence[str] = (),
+        pipeline_position: int | None = None,
+        output_plan: ArtifactOutputPlan,
+    ) -> MaterializationContext:
+        return cls(
+            base_path=base_path,
+            backends=list(backends),
+            backend_kwargs={} if backend_kwargs is None else backend_kwargs,
+            filemanager=filemanager,
+            extra_inputs={} if extra_inputs is None else extra_inputs,
+            context=context,
+            artifact_source_identity=artifact_source_identity,
+            artifact_filename_identity=artifact_filename_identity,
+            variable_components=tuple(variable_components),
+            write_mode=spec.write_mode,
+            source_paths=tuple(str(p) for p in source_paths),
+            pipeline_position=pipeline_position,
+            output_plan=output_plan,
+        )
+
     def scoped_relative_path(
         self,
         relative_path: PurePosixPath,

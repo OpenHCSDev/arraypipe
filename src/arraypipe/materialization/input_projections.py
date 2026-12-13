@@ -61,6 +61,15 @@ def _materialization_sequence_type(value: MaterializationValue) -> type | None:
 class MaterializationInputItem(RuntimeProjectedPayloadItem):
     """One materialization payload item with semantic metadata preserved."""
 
+    @classmethod
+    def from_payload(
+        cls,
+        value: MaterializationValue,
+        *,
+        source_description: str = "materialization payload",
+    ) -> MaterializationInputItem:
+        return cls(value=value, source_description=source_description)
+
     @property
     def data(self) -> MaterializationValue:
         return runtime_array_operand(as_runtime_value(self.value).array_data)
@@ -118,10 +127,7 @@ class MaterializationInput:
         )
         source_payloads = _materialization_sequence(projected)
         items = tuple(
-            MaterializationInputItem(
-                value=item,
-                source_description="materialization payload",
-            )
+            MaterializationInputItem.from_payload(item)
             for item in source_payloads
         )
         return cls.classified(
@@ -174,10 +180,7 @@ class MaterializationInput:
                 )
             ),
             unprojected_items=tuple(
-                MaterializationInputItem(
-                    value=source_payload,
-                    source_description="materialization payload",
-                )
+                MaterializationInputItem.from_payload(source_payload)
                 for source_payload in source_payloads
             ),
             sequence_type=_materialization_sequence_type(projected),

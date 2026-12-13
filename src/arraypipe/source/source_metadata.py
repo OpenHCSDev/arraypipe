@@ -533,15 +533,8 @@ class DeclaredSourceMetadata:
         )
         for key, value in self.fields:
             existing_value = merged.get(key)
-            if (
-                existing_value is not None
-                and existing_value != value
-                and not (
-                    isinstance(existing_value, str)
-                    and isinstance(value, str)
-                    and normalized_path_metadata_value(existing_value)
-                    == normalized_path_metadata_value(value)
-                )
+            if existing_value is not None and not self._metadata_values_agree(
+                existing_value, value
             ):
                 raise RuntimeError(
                     f"Conflicting original source metadata field {key!r} "
@@ -550,6 +543,19 @@ class DeclaredSourceMetadata:
                 )
             merged[key] = value
         target[DECLARED_SOURCE_METADATA_FIELD] = merged
+
+    @staticmethod
+    def _metadata_values_agree(
+        existing_value: SourceMetadataValue,
+        value: SourceMetadataValue,
+    ) -> bool:
+        if existing_value == value:
+            return True
+        if not isinstance(existing_value, str) or not isinstance(value, str):
+            return False
+        return normalized_path_metadata_value(
+            existing_value
+        ) == normalized_path_metadata_value(value)
 
     def overlay_into(
         self,

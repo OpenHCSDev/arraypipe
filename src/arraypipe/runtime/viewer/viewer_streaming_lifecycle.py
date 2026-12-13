@@ -84,7 +84,7 @@ class ViewerStreamingContext:
 class ManualImageStreamProjectionIdentity:
     """Exact route identity for one manually selected source-image set."""
 
-    plate_path: str
+    dataset_root: str
     filenames: tuple[str, ...]
 
     OUTPUT_KEY: ClassVar[str] = "selected_images"
@@ -94,7 +94,7 @@ class ManualImageStreamProjectionIdentity:
 
         canonical_selection = dumps(
             {
-                "plate_path": self.plate_path,
+                "dataset_root": self.dataset_root,
                 "filenames": sorted(self.filenames),
             },
             sort_keys=True,

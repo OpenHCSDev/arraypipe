@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.config.streaming_config_declarations import ViewerFamily
-from arraypipe.debug.debug_runtime import (
+from arraypipe.debug.debug_artifacts import (
     DebugArtifactRef,
     DebugSnapshot,
     DebugSnapshotStore,

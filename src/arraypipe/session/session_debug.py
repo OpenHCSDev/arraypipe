@@ -6,9 +6,9 @@ import logging
 
 from arraypipe.application import Application
 from arraypipe.dataset_sources.dataset_scopes import DatasetScope
+from arraypipe.debug.debug_artifacts import DebugSnapshot
 from arraypipe.debug.debug_runtime import (
     DebugCommandType,
-    DebugSnapshot,
     PersistentPausedWorkerReplay,
     RunDebugCommand,
 )

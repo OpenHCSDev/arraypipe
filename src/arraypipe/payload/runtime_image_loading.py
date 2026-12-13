@@ -18,7 +18,7 @@ from arraypipe.payload.runtime_plane_projection import (
 )
 from arraypipe.payload.vfs_protocol import FileManagerLike
 from arraypipe.source.source_image_identity import SourceImageIdentity
-from arraypipe.source.source_image_provenance import SourceImageProvenancePlanes
+from arraypipe.source.source_image_provenance_planes import SourceImageProvenancePlanes
 from arraypipe.source.source_plane_indexed_metadata import SourcePlaneIndexedMetadata
 from arraypipe.source.source_spatial_domain import SourceSpatialDomain
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing

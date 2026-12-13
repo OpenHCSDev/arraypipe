@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from typing import Mapping, Sequence
 
 from arraypipe.debug.debug_event_sinks import DebugProgressContext
-from arraypipe.debug.debug_runtime import DebugSnapshot
+from arraypipe.debug.debug_artifacts import DebugSnapshot
 from arraypipe.debug.debug_snapshot_stores import (
     DebugSession,
     DebugTerminalSummary,

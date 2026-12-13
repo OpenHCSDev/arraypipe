@@ -7,12 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from arraypipe.debug.debug_runtime import (
-    DebugArtifactRef,
-    DebugCommandType,
-    DebugPausedWorkerStatus,
-    DebugSnapshot,
-)
+from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
+from arraypipe.debug.debug_runtime import DebugCommandType, DebugPausedWorkerStatus
 from arraypipe.debug.debug_types import (
     DebugControlResponse,
     DebugSessionRequest,

@@ -8,8 +8,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypeVar
 
+from arraypipe.debug.debug_artifacts import DebugArtifactRef
 from arraypipe.debug.debug_runtime import (
-    DebugArtifactRef,
     DebugCommandType,
     DebugExecutionConfig,
     DebugPausedWorkerStatus,

@@ -34,12 +34,8 @@ from arraypipe.debug.debug_event_sinks import (
     NoOpDebugEventSink,
     debug_event_sink_from_context,
 )
-from arraypipe.debug.debug_runtime import (
-    DebugArtifactRefProjection,
-    DebugBoundary,
-    DebugEvent,
-    DebugEventSink,
-)
+from arraypipe.debug.debug_artifacts import DebugArtifactRefProjection
+from arraypipe.debug.debug_runtime import DebugBoundary, DebugEvent, DebugEventSink
 from arraypipe.debug.debug_types import DebugCursor, DebugInvocationParameter
 from arraypipe.payload.aligned_image_output_bundle import ImageOutputBundle
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext

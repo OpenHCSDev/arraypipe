@@ -42,10 +42,10 @@ from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.source.source_image_provenance import SourceImageProvenanceFields
 from arraypipe.source.source_matching import source_component_metadata_items
 from arraypipe.source.source_metadata import SourceMetadataFields
-from arraypipe.steps.function_output_identity import (
-    FunctionOutputIdentity,
+from arraypipe.steps.function_output_identity_formatting import (
     IncompleteFunctionOutputFilenameIdentityError,
 )
+from arraypipe.steps.function_output_identity import FunctionOutputIdentity
 from arraypipe.steps.stream_component_semantics import StreamComponentMessageExtraAuthority
 from arraypipe.steps.stream_payload_metadata_projector import StreamSourceComponentMetadataItems
 from arraypipe.util.post_execute import PostExecuteHook

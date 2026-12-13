@@ -17,7 +17,7 @@ from pathlib import Path
 from arraypipe.application import Application
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
-from arraypipe.debug.debug_runtime import DebugSnapshot
+from arraypipe.debug.debug_artifacts import DebugSnapshot
 from arraypipe.debug.debug_snapshot_stores import (
     DebugSession,
     DebugTerminalSummary,

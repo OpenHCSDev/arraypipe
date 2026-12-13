@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-import re
-from typing import ClassVar, Mapping, Sequence, TypeAlias
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.components.parser_metaprogramming import MissingFilenameComponentError
 from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.payload.image_file_serialization import ImageFileFormat
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
@@ -17,54 +14,15 @@ from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
-    SourceImageProvenanceIdentity,
 )
-from arraypipe.source.source_matching import source_component_metadata_items
-from arraypipe.source.source_metadata import SourceMetadataFields
 from arraypipe.source.source_path_identity import source_path_identity
-
-
-ParsedFilenameValue: TypeAlias = str | int | float | bool | None
-FunctionOutputComponentValue: TypeAlias = str | int
-FunctionOutputComponentValues: TypeAlias = Mapping[str, FunctionOutputComponentValue]
-
-
-class IncompleteFunctionOutputFilenameIdentityError(ValueError):
-    """A parser-backed output identity lacks one required source component."""
-
-    def __init__(self, component_name: str, message: str):
-        self.component_name = component_name
-        super().__init__(message)
-
-
-@dataclass(frozen=True)
-class FunctionOutputParsedPathIdentityCacheKey:
-    """Context-local cache identity for parser-derived output identity."""
-
-    parser_id: int
-    path_name: str
-    source: str
-
-
-@dataclass(frozen=True)
-class FunctionOutputFilenameCacheKey:
-    """Context-local cache identity for constructed output filenames."""
-
-    parser_id: int
-    component_values: tuple[tuple[str, FunctionOutputComponentValue], ...]
-    extension: str | None
-    filename_qualifier: str | None
-
-
-@dataclass(frozen=True)
-class FunctionOutputMetadataIdentityCacheKey:
-    """Context-local cache identity for payload-metadata-derived output identity."""
-
-    parser_id: int
-    source_provenance_identity: SourceImageProvenanceIdentity
-    fallback_identity_path: str
-    identity_components: tuple[str, ...]
-    input_aligned_output: bool
+from arraypipe.steps.function_output_identity_formatting import (
+    FunctionOutputComponentValue,
+    FunctionOutputFilenameCacheKey,
+    FunctionOutputIdentityFormattingBase,
+    FunctionOutputMetadataIdentityCacheKey,
+    FunctionOutputParsedPathIdentityCacheKey,
+)
 
 
 @dataclass(slots=True)
@@ -99,77 +57,53 @@ class FunctionOutputPathRequest:
         default_factory=FunctionOutputIdentityCache
     )
 
-    def for_request_input_aligned_identity(self, owner: type[FunctionOutputIdentity]) -> FunctionOutputIdentity:
+    def for_request_input_aligned_identity(
+        self, owner: type[FunctionOutputIdentity]
+    ) -> FunctionOutputIdentity:
         """Handle request presence for FunctionOutputIdentity._input_aligned_identity."""
         if self.input_path is None:
-            raise ValueError('FunctionStep output payload has no component identity and no input path is available for input-aligned output identity.')
-        parsed_identity = owner._parsed_path_identity_with_cache(self.parser, self.input_path, source='input-aligned parsed filename', identity_cache=self.identity_cache)
+            raise ValueError(
+                "FunctionStep output payload has no component identity and no input path is available for input-aligned output identity."
+            )
+        parsed_identity = owner._parsed_path_identity_with_cache(
+            self.parser,
+            self.input_path,
+            source="input-aligned parsed filename",
+            identity_cache=self.identity_cache,
+        )
         if parsed_identity is None:
-            raise ValueError(f'FunctionStep output payload has no component identity and the input path cannot be parsed: {self.input_path!r}.')
+            raise ValueError(
+                f"FunctionStep output payload has no component identity and the input path cannot be parsed: {self.input_path!r}."
+            )
         return parsed_identity
 
-    def for_request_input_aligned_payload_identity(self, identity: FunctionOutputIdentity, owner: type[FunctionOutputIdentity]) -> FunctionOutputIdentity:
+    def for_request_input_aligned_payload_identity(
+        self,
+        identity: FunctionOutputIdentity,
+        owner: type[FunctionOutputIdentity],
+    ) -> FunctionOutputIdentity:
         """Handle request presence for FunctionOutputIdentity._input_aligned_payload_identity."""
         if self.input_path is None:
             return identity
-        parsed_identity = owner._parsed_path_identity_with_cache(self.parser, self.input_path, source='input-aligned parsed filename', identity_cache=self.identity_cache)
+        parsed_identity = owner._parsed_path_identity_with_cache(
+            self.parser,
+            self.input_path,
+            source="input-aligned parsed filename",
+            identity_cache=self.identity_cache,
+        )
         if parsed_identity is None:
             return identity
-        split_component_values = owner._source_stack_identity_component_values(self.variable_components)
-        return identity.for_identity_input_aligned_payload_identity(self, split_component_values, parsed_identity, owner)
+        split_component_values = owner._source_stack_identity_component_values(
+            self.variable_components
+        )
+        return identity.for_identity_input_aligned_payload_identity(
+            self, split_component_values, parsed_identity, owner
+        )
 
 
 @dataclass(frozen=True)
-class FunctionOutputIdentity:
+class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
     """Semantic component identity used for one output filename."""
-
-    component_values: FunctionOutputComponentValues
-    extension: str | None
-    source: str
-    filename_component_values: FunctionOutputComponentValues | None = field(
-        default=None,
-        kw_only=True,
-    )
-    filename_qualifier: str | None = field(default=None, kw_only=True)
-
-    @staticmethod
-    def validate_output_paths(
-        output_paths: Sequence[str],
-        *,
-        input_paths: Sequence[str],
-        step_name: str,
-        pattern_repr: str,
-        identities: Sequence[FunctionOutputIdentity] = (),
-    ) -> None:
-        """Reject filename collisions before publishing a resolved output batch."""
-        counts: dict[str, int] = {}
-        for path in output_paths:
-            counts[path] = counts.get(path, 0) + 1
-        duplicates = tuple(path for path, count in counts.items() if count > 1)
-        if not duplicates:
-            return
-        details = tuple(
-            f"#{index}: input={input_paths[index] if index < len(input_paths) else None!r}, "
-            f"output={output_paths[index]!r}, "
-            f"identity={dict(identity.component_values)!r}, "
-            f"filename_identity={dict(identity.filename_values)!r}, "
-            f"source={identity.source!r}"
-            for index, identity in enumerate(identities)
-        )
-        raise ValueError(
-            f"Step {step_name!r} produced duplicate output path(s) "
-            f"for pattern {pattern_repr}: {duplicates!r}. Input files: "
-            f"{tuple(input_paths)!r}. Output identity details: {details!r}."
-        )
-
-    @property
-    def filename_values(self) -> FunctionOutputComponentValues:
-        """Storage coordinates, distinct from collapsed semantic components."""
-        return (
-            self.filename_component_values
-            if self.filename_component_values is not None
-            else self.component_values
-        )
 
     @property
     def filename_address(self) -> PlaneAddress:
@@ -179,51 +113,12 @@ class FunctionOutputIdentity:
             for component in AxisFamily.active().axes
         )
 
-    def component_metadata(
-        self,
-        source_metadata: SourceComponentMetadata | None = None,
-    ) -> SourceComponentMetadata:
-        """Project semantic coordinates without rewriting acquisition file facts.
-
-        The output's storage extension belongs to filename_component_metadata;
-        it is not a new fact about the source carried by an image payload.
-        """
-        metadata = source_metadata if source_metadata is not None else {}
-        return SourceMetadataFields.with_fields(
-            SourceMetadataFields.composition_snapshot(metadata),
-            self.component_values,
-            components=source_component_metadata_items(self.component_values),
-        )
-
     def filename_component_metadata(self) -> SourceComponentMetadata:
         """Return parser-compatible metadata used to construct the output filename."""
         metadata = dict(self.filename_values)
         if self.extension is not None:
             metadata["extension"] = self.extension
         return metadata
-
-    def with_filename_qualifier(self, qualifier: str) -> FunctionOutputIdentity:
-        """Return this identity qualified by a declared output surface name."""
-        return replace(
-            self,
-            filename_qualifier=self._normalize_filename_qualifier(qualifier),
-        )
-
-    def without_filename_qualifier(self) -> FunctionOutputIdentity:
-        """Return this identity without its output-surface filename qualifier."""
-        return replace(self, filename_qualifier=None)
-
-    _unsafe_qualifier_pattern: ClassVar[re.Pattern[str]] = re.compile(
-        r"[^A-Za-z0-9_.-]+"
-    )
-
-    @classmethod
-    def _normalize_filename_qualifier(cls, value: str) -> str:
-        qualifier = cls._unsafe_qualifier_pattern.sub("_", str(value).strip())
-        qualifier = qualifier.strip("_.-")
-        if not qualifier:
-            raise ValueError("Filename qualifier cannot be empty.")
-        return qualifier
 
     def path_for_request(self, request: FunctionOutputPathRequest) -> Path:
         """Construct this identity's path in the request's output directory."""
@@ -249,82 +144,6 @@ class FunctionOutputIdentity:
         filename = self.filename(parser)
         identity_cache.filenames_by_identity[cache_key] = filename
         return filename
-
-    def filename(self, parser: FilenameParser) -> str:
-        """Construct this value's storage filename through the external parser."""
-        component_values = dict(self.filename_values)
-        extension = self.extension
-        try:
-            bound = parser.bind_component_values(component_values, extension=extension)
-            filename = parser.construct_filename(bound)
-            if self.filename_qualifier is None:
-                return filename
-            return self._qualified_filename(
-                filename,
-                self.filename_qualifier,
-                extension=bound.extension,
-            )
-        except MissingFilenameComponentError as exc:
-            raise IncompleteFunctionOutputFilenameIdentityError(
-                exc.component_name,
-                self._construction_error_message(component_values, extension),
-            ) from exc
-        except Exception as exc:
-            raise ValueError(
-                self._construction_error_message(component_values, extension),
-            ) from exc
-
-    def _construction_error_message(
-        self,
-        component_values: FunctionOutputComponentValues,
-        extension: str | None,
-    ) -> str:
-        return (
-            "Cannot construct FunctionStep output filename from "
-            f"{self.source} identity. Components={component_values!r}, "
-            f"extension={extension!r}."
-        )
-
-    @staticmethod
-    def _qualified_filename(
-        filename: str,
-        qualifier: str,
-        *,
-        extension: str,
-    ) -> str:
-        if not filename.endswith(extension):
-            raise ValueError(
-                "Constructed filename does not retain its declared extension."
-            )
-        return f"{filename[:-len(extension)]}_{qualifier}{extension}"
-
-    def _filename_cache_key(
-        self, parser: FilenameParser
-    ) -> FunctionOutputFilenameCacheKey:
-        return FunctionOutputFilenameCacheKey(
-            parser_id=id(parser),
-            component_values=tuple(
-                sorted((str(key), value) for key, value in self.filename_values.items())
-            ),
-            extension=self.extension,
-            filename_qualifier=self.filename_qualifier,
-        )
-
-    @classmethod
-    def _first_extension(cls, *extensions: str | None) -> str | None:
-        for extension in extensions:
-            if extension is not None:
-                return extension
-        return None
-
-    @classmethod
-    def _extension_from_metadata(
-        cls,
-        metadata: SourceComponentMetadata | None,
-    ) -> str | None:
-        return cls._extension_from_raw(
-            SourceImageIdentity(component_metadata=metadata).filename_extension
-        )
 
     @classmethod
     def _extension_from_path(
@@ -362,40 +181,6 @@ class FunctionOutputIdentity:
         return cls._extension_from_path(
             path, parser=parser, identity_cache=identity_cache
         )
-
-    @staticmethod
-    def _extension_from_raw(raw_extension: ParsedFilenameValue) -> str | None:
-        if raw_extension is None:
-            return None
-        extension = str(raw_extension)
-        if not extension:
-            return None
-        return extension
-
-    @classmethod
-    def _component_values_from_source_metadata(
-        cls,
-        metadata: SourceComponentMetadata,
-    ) -> dict[str, FunctionOutputComponentValue]:
-        return {
-            component.name: SourceMetadataFields.canonical_component_value(
-                component, value
-            )
-            for component, value in source_component_metadata_items(metadata)
-        }
-
-    @classmethod
-    def component_values_from_parsed(
-        cls,
-        parsed: FilenameParseResult,
-    ) -> dict[str, FunctionOutputComponentValue]:
-        return {
-            str(component.name): SourceMetadataFields.canonical_component_value(
-                component, value
-            )
-            for component, value in parsed.declared_values()
-            if value is not None
-        }
 
     @classmethod
     def from_request(cls, request: FunctionOutputPathRequest) -> FunctionOutputIdentity:
@@ -436,7 +221,11 @@ class FunctionOutputIdentity:
     def _source_stack_identity_component_values(
         variable_components: Sequence[type[Axis]],
     ) -> frozenset[str]:
-        return frozenset(_item for component in variable_components for _item in component.for_component_source_stack_identity_component_values())
+        return frozenset(
+            _item
+            for component in variable_components
+            for _item in component.for_component_source_stack_identity_component_values()
+        )
 
     @classmethod
     def _identity_from_metadata_with_cache(
@@ -702,7 +491,9 @@ class FunctionOutputIdentity:
         candidates: tuple[tuple[str | None, str], ...],
         identity_cache: FunctionOutputIdentityCache,
     ) -> FunctionOutputIdentity:
-        return identity.for_identity_complete_identity_from_paths(candidates, parser, cls, identity_cache)
+        return identity.for_identity_complete_identity_from_paths(
+            candidates, parser, cls, identity_cache
+        )
 
     @classmethod
     def _parsed_path_identity_with_cache(
@@ -835,7 +626,9 @@ class FunctionOutputIdentity:
                 ),
                 identity_cache,
             )
-        return source_identity.for_source_identity_source_stack_source_identity(parser, cls, identity_cache, identity_index)
+        return source_identity.for_source_identity_source_stack_source_identity(
+            parser, cls, identity_cache, identity_index
+        )
 
     @classmethod
     def _source_stack_semantic_component_values(
@@ -888,7 +681,9 @@ class FunctionOutputIdentity:
             - identity_component_values
         )
         ordered_keys = tuple(
-            component.name for component in AxisFamily.active().axes if component.name in keys
+            component.name
+            for component in AxisFamily.active().axes
+            if component.name in keys
         )
         extra_keys = tuple(sorted(keys - frozenset(ordered_keys)))
         return (*ordered_keys, *extra_keys)
@@ -913,7 +708,11 @@ class FunctionOutputIdentity:
             if fallback_extension is not None:
                 return fallback_extension
 
-        extensions = tuple(_item for identity in plane_identities for _item in identity.for_identity_source_stack_extension())
+        extensions = tuple(
+            _item
+            for identity in plane_identities
+            for _item in identity.for_identity_source_stack_extension()
+        )
         if not extensions:
             return None
         extension = extensions[0]
@@ -958,28 +757,54 @@ class FunctionOutputIdentity:
             source=source,
         )
 
-    def for_identity_complete_identity_from_paths(self, candidates: tuple[tuple[str | None, str], ...], parser: FilenameParser, owner: type[FunctionOutputIdentity], identity_cache: FunctionOutputIdentityCache) -> FunctionOutputIdentity:
+    def for_identity_complete_identity_from_paths(
+        self,
+        candidates: tuple[tuple[str | None, str], ...],
+        parser: FilenameParser,
+        owner: type[FunctionOutputIdentity],
+        identity_cache: FunctionOutputIdentityCache,
+    ) -> FunctionOutputIdentity:
         """Handle identity presence for FunctionOutputIdentity._complete_identity_from_paths."""
-        if self.extension is not None and all((component.name in self.component_values for component in AxisFamily.active().axes)):
+        if self.extension is not None and all(
+            (component.name in self.component_values for component in AxisFamily.active().axes)
+        ):
             return self
         for path, source in candidates:
             if path is None:
                 continue
-            parsed_identity = owner._parsed_path_identity_with_cache(parser, path, source=source, identity_cache=identity_cache)
+            parsed_identity = owner._parsed_path_identity_with_cache(
+                parser, path, source=source, identity_cache=identity_cache
+            )
             if parsed_identity is None:
                 continue
             component_values = dict(parsed_identity.component_values)
             component_values.update(self.component_values)
-            return FunctionOutputIdentity(component_values=component_values, extension=owner._first_extension(self.extension, parsed_identity.extension), source=f'{self.source} over {parsed_identity.source}')
+            return FunctionOutputIdentity(
+                component_values=component_values,
+                extension=owner._first_extension(
+                    self.extension, parsed_identity.extension
+                ),
+                source=f"{self.source} over {parsed_identity.source}",
+            )
         return self
 
-    def for_identity_input_aligned_payload_identity(self, request: FunctionOutputPathRequest, split_component_values, parsed_identity, owner: type[FunctionOutputIdentity]) -> FunctionOutputIdentity:
+    def for_identity_input_aligned_payload_identity(
+        self,
+        request: FunctionOutputPathRequest,
+        split_component_values,
+        parsed_identity,
+        owner: type[FunctionOutputIdentity],
+    ) -> FunctionOutputIdentity:
         """Handle identity presence for FunctionOutputIdentity._input_aligned_payload_identity."""
         if self.filename_component_values is not None:
             component_values = dict(self.component_values)
             if request.input_aligned_output:
-                for component_name in split_component_values & parsed_identity.component_values.keys():
-                    component_values.setdefault(component_name, parsed_identity.component_values[component_name])
+                for component_name in (
+                    split_component_values & parsed_identity.component_values.keys()
+                ):
+                    component_values.setdefault(
+                        component_name, parsed_identity.component_values[component_name]
+                    )
             else:
                 for component_name in split_component_values:
                     component_values.pop(component_name, None)
@@ -989,18 +814,36 @@ class FunctionOutputIdentity:
                     continue
                 filename_component_values[component_name] = component_value
             filename_component_values.update(component_values)
-            return replace(self, component_values=component_values, extension=owner._first_extension(self.extension, parsed_identity.extension), filename_component_values=filename_component_values)
+            return replace(
+                self,
+                component_values=component_values,
+                extension=owner._first_extension(
+                    self.extension, parsed_identity.extension
+                ),
+                filename_component_values=filename_component_values,
+            )
         component_values = dict(parsed_identity.component_values)
         component_values.update(self.component_values)
-        return replace(self, component_values=component_values, extension=owner._first_extension(self.extension, parsed_identity.extension), filename_component_values=dict(component_values))
+        return replace(
+            self,
+            component_values=component_values,
+            extension=owner._first_extension(self.extension, parsed_identity.extension),
+            filename_component_values=dict(component_values),
+        )
 
     def for_identity_source_stack_extension(self):
         """Handle identity presence for FunctionOutputIdentity._source_stack_extension."""
         if self.extension is not None:
             yield self.extension
 
-    def for_payload_identity_from_request(self, request: FunctionOutputPathRequest, owner: type[FunctionOutputIdentity]) -> FunctionOutputIdentity:
+    def for_payload_identity_from_request(
+        self,
+        request: FunctionOutputPathRequest,
+        owner: type[FunctionOutputIdentity],
+    ) -> FunctionOutputIdentity:
         """Handle payload_identity presence for FunctionOutputIdentity.from_request."""
         if self.extension is None:
-            raise ValueError('FunctionStep output payload carries component identity but no source path or extension. Refusing to borrow an input extension for a semantic payload identity.')
+            raise ValueError(
+                "FunctionStep output payload carries component identity but no source path or extension. Refusing to borrow an input extension for a semantic payload identity."
+            )
         return owner._input_aligned_payload_identity(request, self)

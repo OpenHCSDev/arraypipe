@@ -51,6 +51,9 @@ from arraypipe.qt.services.ui_bridge_dataset_orchestrator_document import (
     DatasetManagerOrchestratorCodeDocumentProvider,
     bind_snapshot_backed_provider,
 )
+from arraypipe.qt.services.ui_bridge_live_measurements import (
+    LiveMeasurementsStateSurfaceProvider,
+)
 from arraypipe.qt.services.ui_bridge_session_actions import (
     SessionOperationActionProvider,
 )
@@ -332,6 +335,9 @@ class DatasetManagerBridgeProviderSet(UiBridgeProviderSetABC):
     state_surface_provider_class: ClassVar[type[DatasetManagerStateSurfaceProvider]] = (
         DatasetManagerStateSurfaceProvider
     )
+    live_measurements_provider_class: ClassVar[
+        type[LiveMeasurementsStateSurfaceProvider]
+    ] = LiveMeasurementsStateSurfaceProvider
     actions_title: ClassVar[str] = "Dataset manager actions"
 
     def __init__(self, manager, *, execution_service=None) -> None:
@@ -362,6 +368,12 @@ class DatasetManagerBridgeProviderSet(UiBridgeProviderSetABC):
         )
         context.registry.register_state_surface_provider(
             self.state_surface_provider_class(
+                self._manager,
+                snapshot_provider=context.snapshot_provider,
+            )
+        )
+        context.registry.register_state_surface_provider(
+            self.live_measurements_provider_class(
                 self._manager,
                 snapshot_provider=context.snapshot_provider,
             )

@@ -40,11 +40,13 @@ from arraypipe.authoring.session.operations.datasets import (
     AddDatasets,
     EditDatasetConfig,
     ShowDatasetCode,
+    ShowLiveResults,
 )
 from arraypipe.authoring.session.views import DatasetListView
 from arraypipe.authoring.ui_identities import (
     DatasetListStateSurfaceIdentity,
     DatasetListWidgetIdentity,
+    DatasetLiveMeasurementsStateSurfaceIdentity,
 )
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import (
@@ -53,6 +55,7 @@ from arraypipe.execution.session_events import (
     DatasetStateChanged,
     ErrorReported,
     GlobalConfigChanged,
+    LiveMeasurementAvailable,
     LogsCleared,
     PipelineChanged,
     RuntimeProjectionChanged,
@@ -71,6 +74,9 @@ from arraypipe.qt.widgets.shared.services.dataset_manager_workflows import (
     DatasetManagerCodeWorkflow,
 )
 from arraypipe.qt.windows.config_window import ArrayPipeConfigWindow
+from arraypipe.qt.windows.live_measurements_window import (
+    ArrayPipeLiveMeasurementsWindow,
+)
 from arraypipe.session.dataset_document import (
     DatasetDocument,
     DatasetDocumentScope,
@@ -104,8 +110,17 @@ class ArrayPipeDatasetManagerWidget(
                 operation.operation_id for operation in DatasetListView.operations
             ),
         ),
+        UiOwnedStateSurfaceDeclaration(
+            identity=DatasetLiveMeasurementsStateSurfaceIdentity,
+            title="Live measurement results",
+            payload_schema="arraypipe.ui.live_measurements_state.v1",
+            related_action_ids=(ShowLiveResults.operation_id,),
+        ),
     )
     UI_BRIDGE_WIDGET_IDENTITY = DatasetListWidgetIdentity
+    live_measurements_window_class: ClassVar[type[ArrayPipeLiveMeasurementsWindow]] = (
+        ArrayPipeLiveMeasurementsWindow
+    )
     HELP_KNOWLEDGE_TARGET: ClassVar[object | None] = None
     HELP_BUTTON_OBJECT_NAME: ClassVar[str] = "dataset_manager_help_button"
     ITEM_NAME_SINGULAR = "dataset"
@@ -145,6 +160,7 @@ class ArrayPipeDatasetManagerWidget(
             raise TypeError(f"{type(self).__name__} requires a resolved UI config")
         self._ui_config = gui_config
         self.session = session
+        self.live_measurements_window: ArrayPipeLiveMeasurementsWindow | None = None
         super().__init__(service_adapter, color_scheme, parent=parent)
         self.code_execution_workflow = DatasetManagerCodeWorkflow(session)
         self._events = QtSessionEventRelay(session, parent=self)
@@ -221,9 +237,18 @@ class ArrayPipeDatasetManagerWidget(
     def on_runtime_projection_changed(self, event: RuntimeProjectionChanged) -> None:
         self.runtime_progress_projection_changed.emit(event.projection)
 
+    def on_live_measurement_available(self, event: LiveMeasurementAvailable) -> None:
+        if self.live_measurements_window is not None:
+            self.live_measurements_window.set_orchestrator(
+                self.results_orchestrator(event.notification.event.subject_id)
+            )
+            self.live_measurements_window.refresh(select_latest=True)
+
     def on_logs_cleared(self, event: LogsCleared) -> None:
         del event
         self.clear_subprocess_logs.emit()
+        if self.live_measurements_window is not None:
+            self.live_measurements_window.refresh()
 
     def on_global_config_changed(self, event: GlobalConfigChanged) -> None:
         self.service_adapter.set_global_config(event.config)
@@ -353,6 +378,26 @@ class ArrayPipeDatasetManagerWidget(
             else orchestrator.state.initialized_orchestrator(orchestrator)
         )
 
+    def show_live_results_window(self) -> None:
+        """Open or refresh the live measurements window for the active orchestrator."""
+        orchestrator = self.selected_results_orchestrator()
+        if self.live_measurements_window is None:
+            self.live_measurements_window = self.live_measurements_window_class(
+                self.session.live_measurements,
+                orchestrator=orchestrator,
+                color_scheme=self.color_scheme,
+                zmq_config=self._ui_config.zmq,
+                progress_config=self._ui_config.progress,
+                parent=self,
+            )
+        else:
+            self.live_measurements_window.set_orchestrator(orchestrator)
+        window = self.live_measurements_window
+        window.refresh(select_latest=True)
+        window.show()
+        window.raise_()
+        window.activateWindow()
+
 
 class DatasetImport(PathCacheKey):
     """The directory a dataset was last added from."""
@@ -435,3 +480,11 @@ class ShowDatasetCodePresenter(OperationPresenter):
     def present(self, renderer: GuiRenderer, request) -> None:
         del request
         renderer.main_window.dataset_manager_widget.show_dataset_code(SelectedItems)
+
+
+class ShowLiveResultsPresenter(OperationPresenter):
+    operation = ShowLiveResults
+
+    def present(self, renderer: GuiRenderer, request) -> None:
+        del request
+        renderer.main_window.dataset_manager_widget.show_live_results_window()

@@ -602,6 +602,8 @@ class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
     activation_variable = ACTIVE_FAMILY_VARIABLE
     not_active_error = AxisFamilyNotActive
     axes: ClassVar[tuple[type[Axis], ...]] = ()
+    partition_display_name: ClassVar[str] = "Partition"
+    """User-facing noun for this family's partition axis (e.g. ``"Sample"`` in microscopy)."""
     payload_spatial_rank: ClassVar[int]
     """Spatial rank of a payload that declares no spatial domain of its own.
 

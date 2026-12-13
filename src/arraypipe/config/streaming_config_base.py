@@ -32,7 +32,9 @@ from polystore.streaming.viewer_transport import (
 )
 from python_introspect import (
     AnnotatedDataclassValidationMixin,
+    DeclaredDisplayLabel,
     Enableable,
+    FieldLabel,
     RegisteredClassChoices,
     dataclass_from_mapping,
 )
@@ -155,6 +157,24 @@ def role_slot_field(
     )
 
 
+def active_partition_display_name() -> str:
+    """Return the active axis family's user-facing partition term."""
+    family = AxisFamily.active_or_none()
+    return (
+        AxisFamily.partition_display_name
+        if family is None
+        else family.partition_display_name
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class PartitionTermFieldLabel(FieldLabel):
+    """Field label template substituting ``{term}`` with the active partition noun."""
+
+    def resolve(self) -> str:
+        return self.text.format(term=active_partition_display_name())
+
+
 class ShowUnfilteredPreviewMixin:
     """Show the config preview label even when ``partition_filter`` is ``None``."""
 
@@ -164,7 +184,11 @@ class ShowUnfilteredPreviewMixin:
 
 @abbreviation("pfc")
 @dataclass(frozen=True)
-class PartitionFilterConfig(AnnotatedDataclassValidationMixin, GlobalConfigSection):
+class PartitionFilterConfig(
+    AnnotatedDataclassValidationMixin,
+    DeclaredDisplayLabel,
+    GlobalConfigSection,
+):
     """Base execution-domain filter inherited by specialized partition policies.
 
     At pipeline scope this constrains which partition values compile and execute. Nominal
@@ -176,6 +200,12 @@ class PartitionFilterConfig(AnnotatedDataclassValidationMixin, GlobalConfigSecti
         "preview_label": "FILT",
         "inherit_as_none": False,
     }
+
+    @classmethod
+    def declared_display_label(cls) -> str | None:
+        if (get_base_type_for_lazy(cls) or cls) is PartitionFilterConfig:
+            return f"{active_partition_display_name()} Filter Config"
+        return None
 
     def unfiltered_preview_label(self, label: str) -> str | None:
         """Return preview text when ``partition_filter`` is ``None``."""
@@ -196,9 +226,11 @@ class PartitionFilterConfig(AnnotatedDataclassValidationMixin, GlobalConfigSecti
             list(available_values),
         )
 
-    partition_filter: Annotated[Optional[Union[List[str], str, int]], abbreviation("")] = (
-        None
-    )
+    partition_filter: Annotated[
+        Optional[Union[List[str], str, int]],
+        abbreviation(""),
+        PartitionTermFieldLabel("{term} Filter"),
+    ] = None
     """Selection matched against the dataset's ordered partition values.
 
     Use a list for exact IDs; a string for one ID, comma-separated IDs,
@@ -212,6 +244,7 @@ class PartitionFilterConfig(AnnotatedDataclassValidationMixin, GlobalConfigSecti
         type[PartitionFilterMode],
         abbreviation("filter_mode"),
         RegisteredClassChoices(PartitionFilterMode),
+        PartitionTermFieldLabel("{term} Filter Mode"),
     ] = IncludePartitions
     """Apply ``partition_filter`` as the values to include or the values to exclude.
 
@@ -259,6 +292,12 @@ class StepPartitionFilterConfig(PartitionFilterConfig):
         "always_viewable_fields": ["partition_filter"],
         "inherit_as_none": False,
     }
+
+    @classmethod
+    def declared_display_label(cls) -> str | None:
+        if (get_base_type_for_lazy(cls) or cls) is StepPartitionFilterConfig:
+            return f"Step {active_partition_display_name()} Filter Config"
+        return None
 
 
 @abbreviation("stream")

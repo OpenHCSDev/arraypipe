@@ -84,17 +84,21 @@ class MaterializationFlagPlanner:
             len(pipeline_definition),
         )
 
+        intermediate_backend = vfs_config.intermediate_backend.backend.value
+
         for i, step in enumerate(pipeline_definition):
             step_plan = step_plans[i]
             step_plan.main_flow_axis_persistence_enabled = materializes_main_flow_axis
             if i == 0:
-                step_plan.read_backend = self.resolve_backend(vfs_config.read_backend)
+                step_plan.read_backend = self.resolve_backend(
+                    vfs_config.read_backend.backend
+                )
             elif step_plan.missing_read_backend:
                 step.processing_config.input_source.assign_missing_read_backend(
                     step_plan,
                     first_step_plan=step_plans[0],
                     zarr_backend=Backend.ZARR.value,
-                    memory_backend=Backend.MEMORY.value,
+                    memory_backend=intermediate_backend,
                 )
 
             if materializes_main_flow_axis and (
@@ -105,7 +109,7 @@ class MaterializationFlagPlanner:
                     vfs_config.materialization_backend.backend,
                 )
             else:
-                step_plan.write_backend = Backend.MEMORY.value
+                step_plan.write_backend = intermediate_backend
 
             step_plan.apply_materialized_output_backend(
                 self.resolve_backend(vfs_config.materialization_backend.backend),

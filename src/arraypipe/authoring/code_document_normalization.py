@@ -20,6 +20,10 @@ from arraypipe.callable.function_step_document import (
 )
 from arraypipe.config.config_document import ConfigDocumentCodec
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
+from arraypipe.session.code_document import (
+    PlateManagerCodeDocumentAuthority,
+    PlateManagerOrchestratorCodePayload,
+)
 from arraypipe.steps.function_step import FunctionStep
 
 DeclarationT = TypeVar("DeclarationT")
@@ -143,5 +147,22 @@ class FunctionPatternDocumentNormalizationStrategy(
         service = FunctionPatternCodeDocumentService()
         return service.generate_complete_function_pattern_code(
             service.pattern_from_source(source),
+            clean_mode=clean_mode,
+        )
+
+
+class PlateManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+    value_type = PlateManagerOrchestratorCodePayload
+
+    def normalize_source(
+        self,
+        source: str,
+        *,
+        declaration_type: type[DeclarationT],
+        clean_mode: bool,
+    ) -> str:
+        del declaration_type
+        return PlateManagerCodeDocumentAuthority.render(
+            PlateManagerCodeDocumentAuthority.from_source(source),
             clean_mode=clean_mode,
         )

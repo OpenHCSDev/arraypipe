@@ -1050,6 +1050,7 @@ _register_declared_global_sections()
 class CompilationDebugConfig(AnnotatedDataclassValidationMixin, Enableable):
     """Optional persistence of compiler-owned diagnostic artifacts."""
 
+    enabled: bool = False
     compiled_execution_bundle_path: Annotated[
         Optional[DatasetOutputFile], abbreviation("bundle")
     ] = None

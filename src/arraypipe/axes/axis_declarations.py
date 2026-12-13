@@ -768,10 +768,6 @@ class AxisRoleKeyedStrategyMixin(metaclass=AutoRegisterMeta):
             )
         return matches[0]
 
-    @classmethod
-    def for_axis(cls, axis: type[Axis]):
-        return cls.strategy_type_for_axis(axis)()
-
 
 def _declared_roles(axes: tuple[type[Axis], ...]) -> tuple[type[AxisRole], ...]:
     roles: list[type[AxisRole]] = []

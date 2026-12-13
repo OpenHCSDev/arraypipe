@@ -1,5 +1,5 @@
 """
-Materialization flag planner for OpenHCS.
+Materialization flag planner for pipeline compilation.
 
 This module provides the MaterializationFlagPlanner class, which is responsible for
 determining materialization flags and backend selection for each step in a pipeline.
@@ -8,10 +8,11 @@ from __future__ import annotations
 
 
 import logging
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
 
+from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.config.partition_filter import PartitionFilterProcessor
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.dataset_sources.source import DatasetSource
@@ -81,7 +82,7 @@ class MaterializationFlagPlanner:
             self._materialization_axes is None
             or str(context.axis_id) in self._materialization_axes
         )
-        last_image_materialization_step = self._last_image_materialization_step(
+        last_main_flow_materialization_step = self._last_main_flow_materialization_step(
             step_plans,
             len(pipeline_definition),
         )
@@ -101,7 +102,7 @@ class MaterializationFlagPlanner:
 
             if materializes_main_flow_axis and (
                 step_plan.has_zarr_config
-                or i == last_image_materialization_step
+                or i == last_main_flow_materialization_step
             ):
                 step_plan.write_backend = self.resolve_backend(
                     vfs_config.materialization_backend.backend,
@@ -121,20 +122,23 @@ class MaterializationFlagPlanner:
             )
 
     @staticmethod
-    def _last_image_materialization_step(step_plans, step_count: int) -> int | None:
-        """Return the last step index whose outputs should seed the output plate."""
+    def _last_main_flow_materialization_step(step_plans, step_count: int) -> int | None:
+        """Return the last step index whose outputs should seed the output dataset."""
         for step_index in range(step_count - 1, -1, -1):
-            if MaterializationFlagPlanner._step_materializes_images(
+            if MaterializationFlagPlanner._step_materializes_main_flow(
                 step_plans[step_index]
             ):
                 return step_index
         return None
 
     @staticmethod
-    def _step_materializes_images(step_plan) -> bool:
-        """Return whether automatic final materialization should flush images."""
+    def _step_materializes_main_flow(step_plan) -> bool:
+        """Return whether automatic final materialization should flush main-flow outputs."""
         if not step_plan.artifact_outputs:
-            return True
+            return (
+                AxisFamily.active().payload_spatial_rank > 0
+                and not step_plan.preserves_input_main_flow()
+            )
         return any(
             output.artifact_type.participates_in_main_flow_output
             and output.has_materialization()

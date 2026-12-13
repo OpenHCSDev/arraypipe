@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import inspect
 from collections import Counter, OrderedDict, defaultdict
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar, Iterable, Mapping, Optional
 
@@ -359,7 +359,7 @@ class ArtifactGraph:
         self,
         context: ArtifactDeclarationStepContext,
     ) -> ArtifactDeclarationStepContext:
-        """Advance plate-fixed named and anonymous flow before axis specialization."""
+        """Advance dataset-fixed named and anonymous flow before axis specialization."""
         producers = tuple(
             replace(producer, producer_step_index=context.step_index)
             for producer in self.producers

@@ -54,7 +54,7 @@ class CompilationDatasetScope:
         filemanager: FileManagerLike,
         backend: str,
     ) -> Path:
-        """Resolve one address through VFS with this exact plate base."""
+        """Resolve one address through VFS with this exact dataset base."""
 
         resolved = Path(
             filemanager.resolve_address(
@@ -73,7 +73,7 @@ class CompilationDatasetScope:
 
 @dataclass(frozen=True)
 class CompilationPathResolver(DeclaredPathResolver):
-    """Resolve declaration-owned paths for one compilation plate."""
+    """Resolve declaration-owned paths for one compilation dataset."""
 
     dataset_scope: CompilationDatasetScope
     filemanager: FileManagerLike

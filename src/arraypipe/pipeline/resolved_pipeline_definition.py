@@ -155,7 +155,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         orchestrator: PipelineOrchestrator,
         global_config: GlobalPipelineConfig,
     ) -> None:
-        """Validate declaration-owned group keys once against the whole plate."""
+        """Validate declaration-owned group keys once against the whole dataset."""
 
         validator = GenericValidator(AxisFamily.active())
 

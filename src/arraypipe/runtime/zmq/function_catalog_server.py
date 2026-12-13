@@ -43,6 +43,10 @@ from arraypipe.agent.services.function_catalog_service_base import (
 from arraypipe.agent.services.local_function_catalog_service import (
     LocalFunctionCatalogService,
 )
+from arraypipe.callable.virtual_module_registry import (
+    initialize_registry,
+    pipeline_source_requires_import_projection,
+)
 from arraypipe.runtime.zmq.function_catalog_preparation import (
     FunctionCatalogPreparation,
 )
@@ -344,6 +348,11 @@ class FunctionCatalogExecutionServer(ZMQExecutionServer):
             super().stop()
         finally:
             self._function_catalog_preparation.cancel_and_join()
+
+    def prepare_pipeline_source(self, pipeline_code: str) -> None:
+        """Load the application's callable import projection when the source imports from it."""
+        if pipeline_source_requires_import_projection(pipeline_code):
+            initialize_registry()
 
     def control_request_context(self) -> FunctionCatalogControlRequestContext:
         return FunctionCatalogControlRequestContext(

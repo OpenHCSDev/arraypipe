@@ -103,6 +103,9 @@ class Application(ProcessDeclaration["Application"]):
     mcp_command_packages: ClassVar[tuple[str, ...]] = ()
     """Additional package names declaring application-specific MCP dev-client commands."""
 
+    viewer_visualizer_modules: ClassVar[tuple[str, ...]] = ()
+    """Module names declaring managed viewer visualizers registered on ManagedViewerLifecycleMixin."""
+
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:
         """XDG data, cache, config and log locations under :attr:`name`."""

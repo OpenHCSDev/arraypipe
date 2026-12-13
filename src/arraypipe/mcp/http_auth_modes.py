@@ -33,14 +33,14 @@ class McpHttpAuthenticationMode(KeyedAutoRegistry, registry_key="name"):
     ) -> tuple[dict[str, object], ...]:
         """Project this mode into MCP tool security-scheme metadata."""
 
-    @staticmethod
-    def named(name: str) -> type[McpHttpAuthenticationMode]:
+    @classmethod
+    def named(cls, name: str) -> type[McpHttpAuthenticationMode]:
         """Return the mode spelled ``name``."""
-        mode = McpHttpAuthenticationMode.__registry__.get(name)
+        mode = super().named(name)
         if mode is None:
             raise ValueError(
                 "Hosted MCP authentication mode must be one of: "
-                + ", ".join(McpHttpAuthenticationMode.__registry__)
+                + ", ".join(cls.__registry__)
             )
         return mode
 

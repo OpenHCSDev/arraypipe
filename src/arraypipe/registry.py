@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import ClassVar
+from collections.abc import Mapping
+from typing import ClassVar, TypeVar, cast
 
 from metaclass_registry import AutoRegisterMeta, RegistryKeyAttribute
 from metaclass_registry.strategies import NominalTypeKeyedStrategyMixin
+
+_KeyedRegistryT = TypeVar("_KeyedRegistryT", bound="KeyedAutoRegistry")
 
 
 class KeyedAutoRegistry(ABC, metaclass=AutoRegisterMeta):
@@ -15,6 +18,7 @@ class KeyedAutoRegistry(ABC, metaclass=AutoRegisterMeta):
     __slots__ = ()
     __skip_if_no_key__ = True
     __registry_key__: ClassVar[str]
+    __registry__: ClassVar[Mapping[str, type[KeyedAutoRegistry]]]
 
     def __init_subclass__(
         cls,
@@ -29,6 +33,11 @@ class KeyedAutoRegistry(ABC, metaclass=AutoRegisterMeta):
                 cls.__registry__ = {}
             if registry_key not in cls.__dict__:
                 setattr(cls, registry_key, None)
+
+    @classmethod
+    def named(cls: type[_KeyedRegistryT], name: str) -> type[_KeyedRegistryT] | None:
+        """Return the member registered under ``name``, or ``None`` if unknown."""
+        return cast(type[_KeyedRegistryT] | None, cls.__registry__.get(name))
 
 
 class NominalTypeKeyedRegistry(

@@ -32,6 +32,7 @@ from arraypipe.agent.ui_connection import AgentConnectionRequestServiceInvocatio
 class DatasetPathCapability(AgentCapabilityDeclaration):
     """Capability that works from an explicit local dataset path."""
 
+    security_requirements = ("AgentPathPolicy readable root",)
     exposition = AgentCapabilityExposition(
         workflow_group=CapabilityWorkflowGroup.DATASET_DATA,
         workflow_stage=CapabilityWorkflowStage.DATA_PREPARATION,
@@ -67,7 +68,6 @@ class InspectDatasetPathCapability(ProgressAcknowledgedCapability, DatasetPathCa
         "result_artifact_names",
         "filename_parse_summaries",
     )
-    security_requirements = ("AgentPathPolicy readable root",)
     input_contract = DatasetPathInspectionRequest
     output_contract = DatasetPathInspectionResult
     invocation = AgentFromFieldsServiceInvocation(
@@ -97,7 +97,6 @@ class QueryDatasetFilesCapability(MainThreadProgressCapability, DatasetPathCapab
         "result_artifact_names",
         "file_metadata",
     )
-    security_requirements = ("AgentPathPolicy readable root",)
     input_contract = DatasetFileQueryRequest
     output_contract = DatasetFileQueryResult
     invocation = AgentFromFieldsServiceInvocation(
@@ -124,7 +123,6 @@ class SampleDatasetImageCapability(MainThreadProgressCapability, DatasetPathCapa
         "dataset_source_image_path",
         "bounded_image_pixels",
     )
-    security_requirements = ("AgentPathPolicy readable root",)
     input_contract = DatasetImageSampleRequest
     output_contract = DatasetImageSampleResult
     invocation = AgentFromFieldsServiceInvocation(
@@ -159,7 +157,6 @@ class StreamDatasetFilesToViewerCapability(
     )
     runtime_requirements = ("streaming_viewer_runtime",)
     required_extras = ("viz",)
-    security_requirements = ("AgentPathPolicy readable root",)
     input_contract = DatasetFileStreamRequest
     output_contract = DatasetFileStreamResult
     invocation = AgentConnectionRequestServiceInvocation(

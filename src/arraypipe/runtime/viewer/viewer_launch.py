@@ -140,6 +140,18 @@ class DetachedViewerLaunchFailure(RuntimeError):
         super().__init__(f"{cause}\nDetached viewer log: {log_file}{details}")
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ViewerServerLaunchRequest:
+    """Shared launch request fields for viewer server processes."""
+
+    port: int
+    log_file_path: str | None = None
+    transport_mode: TransportMode = TransportMode.IPC
+    process_launch: ViewerProcessLaunchConfig = field(
+        default_factory=ViewerProcessLaunchConfig
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class DetachedViewerLaunchRequest(ViewerFamilyIdentity):
     """Authoritative detached launch request for a viewer process."""

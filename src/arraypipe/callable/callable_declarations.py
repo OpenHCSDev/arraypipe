@@ -84,6 +84,15 @@ class KeywordRuntimeParameter(RuntimeParameterDeclarationABC):
         return cls.parameter_default
 
     @classmethod
+    def bind_dataset_scoped_kwarg(
+        cls,
+        runtime_kwargs: dict[str, object],
+        owner_context: object,
+    ) -> None:
+        """Keyword runtime parameters are supplied per-plane, not from dataset context."""
+        del runtime_kwargs, owner_context
+
+    @classmethod
     def parameter(cls) -> inspect.Parameter:
         """Return the keyword-only signature parameter for this declaration."""
 

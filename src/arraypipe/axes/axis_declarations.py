@@ -163,6 +163,11 @@ class PartitionAxis(HandleDeclaredRolesAxisRole):
     def handle_for_candidate_source_set_projections(cls, partition, projection_index, source_set, owner, SourceAxisProjection):
         return partition
 
+    @classmethod
+    def single_directory_axis_values(cls, directory_name: str) -> list[str]:
+        """A single-directory dataset populates its partition axis with the directory name."""
+        return [directory_name]
+
 
 class StackAxis(HandleDeclaredRolesAxisRole):
     """Ordered planes; a "plane" is one slice along this axis."""
@@ -520,6 +525,12 @@ class Axis(GroupingDeclaration):
     def handle_for_candidate_source_set_projections(cls, partition, projection_index, source_set, owner, SourceAxisProjection):
         """Dispatch behavior for for_candidate_source_set_projections."""
         return SourceAxisProjection.project_bound(cls, set_metadata=source_set.metadata, set_index=source_set.index, candidate_metadata=owner.metadata, candidate_index=projection_index)
+
+    @classmethod
+    def single_directory_axis_values(cls, directory_name: str) -> list[str]:
+        """Non-partition axes carry no value in a single-directory dataset."""
+        del directory_name
+        return []
 
 
 

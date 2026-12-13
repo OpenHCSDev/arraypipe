@@ -334,7 +334,3 @@ def _boundary_agent_errors(value: Mapping) -> tuple[AgentError, ...]:
 @_agent_errors.register(tuple)
 def _sequence_agent_errors(value) -> tuple[AgentError, ...]:
     return tuple(error for child in value for error in _agent_errors(child))
-
-
-def _contains_agent_error(value: object) -> bool:
-    return bool(_agent_errors(value))

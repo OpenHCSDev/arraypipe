@@ -183,6 +183,10 @@ class LifecycleControlAction(ABC):
 
     message_type: ClassVar[str]
 
+    @abstractmethod
+    def handle(self, server: ViewerServerPort, message: Mapping[str, object]) -> ControlReply:
+        """Answer one lifecycle control message."""
+
     @classmethod
     def declared(cls) -> tuple[type[LifecycleControlAction], ...]:
         return tuple(

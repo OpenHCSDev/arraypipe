@@ -523,9 +523,11 @@ finally {
         finally:
             script_path.unlink(missing_ok=True)
 
-    def refresh(
+    def _refresh_platform(
         self,
         context: DesktopDeploymentContext,
+        *,
+        icon_path: Path,
     ) -> DesktopDeploymentReport:
         powershell_executable = self._powershell_executable(os.environ)
         expected_pointer_name = (
@@ -546,7 +548,6 @@ finally {
             / "Scripts"
             / f"{context.application.command_entry_point}.exe"
         )
-        icon_path = self._require_icon_path()
         for required_path in (gui_executable, entry_executable, icon_path):
             if not required_path.is_file():
                 raise DesktopDeploymentError(

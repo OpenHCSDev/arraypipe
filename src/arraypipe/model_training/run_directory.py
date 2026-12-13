@@ -13,7 +13,7 @@ from pathlib import Path
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, LabelValued, PartitionAxis
 from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import MetadataComponentValueSet
-from arraypipe.dataset_sources.source import DiskOnlyDatasetSource, SourceSelectionRole
+from arraypipe.dataset_sources.source import DiskOnlyDatasetSource, NoLocalMetadataSourceRole
 
 
 class ModelTraining(AxisFamily):
@@ -21,20 +21,16 @@ class ModelTraining(AxisFamily):
 
     payload_spatial_rank = 0
 
-    class Model(Axis, PartitionAxis, LabelValued):
+    class Model(PartitionAxis, Axis, LabelValued):
         """The model a run directory trains, labelled by the directory's name."""
 
         name = "model"
 
 
-class ModelRunRole(SourceSelectionRole):
+class ModelRunRole(NoLocalMetadataSourceRole):
     """A run directory is selected explicitly; it carries no format to detect."""
 
     role_name = "model_run"
-
-    @classmethod
-    def should_create_local_metadata(cls) -> bool:
-        return False
 
 
 class ModelRunMetadata(MetadataHandler):
@@ -68,7 +64,8 @@ class ModelRunSource(ModelRunRole, DiskOnlyDatasetSource):
 
     def axis_values(self, input_dir, filemanager, axes):
         del filemanager
+        run_name = Path(input_dir).name
         return {
-            axis: ([Path(input_dir).name] if axis is ModelTraining.Model else [])
+            axis: axis.single_directory_axis_values(run_name)
             for axis in axes
         }

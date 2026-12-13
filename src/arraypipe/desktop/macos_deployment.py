@@ -165,9 +165,11 @@ class MacOSDesktopDeployment(DesktopDeployment):
         )
         app_launcher.chmod(0o755)
 
-    def refresh(
+    def _refresh_platform(
         self,
         context: DesktopDeploymentContext,
+        *,
+        icon_path: Path,
     ) -> DesktopDeploymentReport:
         if context.installation_pointer.name != "current":
             raise DesktopDeploymentError(
@@ -176,7 +178,6 @@ class MacOSDesktopDeployment(DesktopDeployment):
         entry_point = (
             context.environment_root / "bin" / context.application.command_entry_point
         )
-        icon_path = self._require_icon_path()
         for required_path in (entry_point, icon_path):
             if not required_path.is_file():
                 raise DesktopDeploymentError(

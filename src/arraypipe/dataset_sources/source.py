@@ -13,7 +13,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Sequence
 from inspect import isabstract
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, List, Optional, Type, Union
+from typing import ClassVar, List, Optional, Type, Union
 
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
@@ -35,9 +35,6 @@ from polystore.virtual_workspace import VirtualWorkspaceBackend
 from python_introspect import AnnotationChoices
 
 from polystore.constants import Backend
-
-if TYPE_CHECKING:
-    from arraypipe.config.pipeline_config import SourceBindingsConfig
 
 logger = logging.getLogger(__name__)
 
@@ -176,14 +173,18 @@ class DeclaredFileSource(SourceSelectionRole):
     owns_declared_file_ingestion = True
 
 
-class RemoteServiceSource(SourceSelectionRole):
-    """Datasets addressed through a remote service, not a local directory."""
-
-    role_name = "remote_service"
+class NoLocalMetadataSourceRole(SourceSelectionRole):
+    """Source role that does not create local metadata files on disk."""
 
     @classmethod
     def should_create_local_metadata(cls) -> bool:
         return False
+
+
+class RemoteServiceSource(NoLocalMetadataSourceRole):
+    """Datasets addressed through a remote service, not a local directory."""
+
+    role_name = "remote_service"
 
     @classmethod
     def require_available_source(cls, source_path: Path) -> None:
@@ -390,7 +391,7 @@ class DatasetSource(
         cls,
         dataset_root: Path,
         filemanager: FileManager,
-        source_bindings_config: Optional[SourceBindingsConfig] = None,
+        source_bindings_config: Optional[SourceBindingDeclarationsMixin] = None,
     ) -> bool:
         """Detect this source through its metadata handler's metadata file.
 
@@ -447,7 +448,7 @@ class DatasetSource(
         *,
         filemanager: FileManager,
         pattern_format: Optional[str] = None,
-        source_bindings_config: Optional[SourceBindingsConfig] = None,
+        source_bindings_config: Optional[SourceBindingDeclarationsMixin] = None,
     ) -> DatasetSource:
         """Construct this source from factory inputs."""
         del source_bindings_config
@@ -459,7 +460,7 @@ class DatasetSource(
 
         return False
 
-    def source_bindings_still_required(self) -> Optional[SourceBindingsConfig]:
+    def source_bindings_still_required(self) -> Optional[SourceBindingDeclarationsMixin]:
         """Declarations still required to select from a retained source set."""
         return None
 

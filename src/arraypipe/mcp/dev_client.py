@@ -14,10 +14,7 @@ from typing import TextIO
 
 from arraypipe.agent.capability_declarations import LocalCapabilitySurfaceProfile
 from arraypipe.application import Application, ApplicationNotActive
-from arraypipe.mcp.dev_client_call_models import (
-    McpDevCliUsageError,
-    McpDevToolCall,
-)
+from arraypipe.mcp.dev_client_call_models import McpDevCliUsageError
 from arraypipe.mcp.dev_client_commanding import McpDevCommandSpec
 from arraypipe.mcp.dev_client_models import (
     McpDevToolBatchResponse,
@@ -33,12 +30,6 @@ from arraypipe.mcp.dev_client_wire_models import (
     DEFAULT_REGISTRY_DISCOVERY_TIMEOUT_SECONDS,
     McpDevServerSpec,
 )
-
-
-def _calls_from_args(args: argparse.Namespace) -> tuple[McpDevToolCall, ...]:
-    command_spec = McpDevCommandSpec.for_name(args.command)
-    command_spec.prepare_input(args)
-    return command_spec.calls_from_args(args)
 
 
 def write_stdout(text: str) -> bool:

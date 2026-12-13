@@ -4,45 +4,75 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Any, Self
+from typing import Any, ClassVar, Self
 
 import numpy as np
 from arraybridge import ArrayGeometry, ArrayPayload, detect_memory_type
+from arraypipe.registry import KeyedAutoRegistry
 
 
+class _UfuncMethodInvoker(KeyedAutoRegistry, registry_key="method_name"):
+    """Nominal NumPy ``__array_ufunc__`` protocol method dispatcher."""
 
-def _ufunc_call(ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
-    return ufunc(*inputs, **kwargs)
+    __registry__: ClassVar[dict[str, type[_UfuncMethodInvoker]]] = {}
+    method_name: ClassVar[str | None] = None
 
-
-def _ufunc_reduce(ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
-    return ufunc.reduce(*inputs, **kwargs)
-
-
-def _ufunc_accumulate(ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
-    return ufunc.accumulate(*inputs, **kwargs)
-
-
-def _ufunc_reduceat(ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
-    return ufunc.reduceat(*inputs, **kwargs)
-
-
-def _ufunc_outer(ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
-    return ufunc.outer(*inputs, **kwargs)
+    @classmethod
+    @abstractmethod
+    def invoke(
+        cls,
+        ufunc: Any,
+        inputs: tuple[Any, ...],
+        kwargs: Mapping[str, Any],
+    ) -> Any: ...
 
 
-def _ufunc_at(ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
-    return ufunc.at(*inputs, **kwargs)
+class _UfuncCallInvoker(_UfuncMethodInvoker):
+    method_name = "__call__"
+
+    @classmethod
+    def invoke(cls, ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
+        return ufunc(*inputs, **kwargs)
 
 
-_UFUNC_METHOD_INVOKERS = {
-    "__call__": _ufunc_call,
-    "reduce": _ufunc_reduce,
-    "accumulate": _ufunc_accumulate,
-    "reduceat": _ufunc_reduceat,
-    "outer": _ufunc_outer,
-    "at": _ufunc_at,
-}
+class _UfuncReduceInvoker(_UfuncMethodInvoker):
+    method_name = "reduce"
+
+    @classmethod
+    def invoke(cls, ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
+        return ufunc.reduce(*inputs, **kwargs)
+
+
+class _UfuncAccumulateInvoker(_UfuncMethodInvoker):
+    method_name = "accumulate"
+
+    @classmethod
+    def invoke(cls, ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
+        return ufunc.accumulate(*inputs, **kwargs)
+
+
+class _UfuncReduceatInvoker(_UfuncMethodInvoker):
+    method_name = "reduceat"
+
+    @classmethod
+    def invoke(cls, ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
+        return ufunc.reduceat(*inputs, **kwargs)
+
+
+class _UfuncOuterInvoker(_UfuncMethodInvoker):
+    method_name = "outer"
+
+    @classmethod
+    def invoke(cls, ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
+        return ufunc.outer(*inputs, **kwargs)
+
+
+class _UfuncAtInvoker(_UfuncMethodInvoker):
+    method_name = "at"
+
+    @classmethod
+    def invoke(cls, ufunc: Any, inputs: tuple[Any, ...], kwargs: Mapping[str, Any]) -> Any:
+        return ufunc.at(*inputs, **kwargs)
 
 
 def runtime_array_ufunc_result(
@@ -52,10 +82,10 @@ def runtime_array_ufunc_result(
     kwargs: Mapping[str, Any],
 ) -> Any:
     """Invoke a NumPy ``__array_ufunc__`` protocol method without dynamic lookup."""
-    invoker = _UFUNC_METHOD_INVOKERS.get(method)
+    invoker = _UfuncMethodInvoker.__registry__.get(method)
     if invoker is None:
         return NotImplemented
-    return invoker(ufunc, inputs, kwargs)
+    return invoker.invoke(ufunc, inputs, kwargs)
 
 
 class RuntimeArrayPayload(ArrayPayload, ABC):

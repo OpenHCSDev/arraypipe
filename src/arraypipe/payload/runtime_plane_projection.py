@@ -1028,22 +1028,24 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
             raise ValueError(f"Unknown runtime plane axis {name!r}.") from None
 
     @classmethod
-    @abstractmethod
     def plane_index(
         cls,
         projector: RuntimePlaneAxisProjector,
         source_aliases: tuple[str, ...],
     ) -> int | None:
         """Resolve this axis against an execution-local projector."""
+        del projector, source_aliases
+        return None
 
     @classmethod
-    @abstractmethod
     def axis_size(
         cls,
         projector: RuntimePlaneAxisProjector,
         source_aliases: tuple[str, ...],
     ) -> int | None:
         """Resolve this axis cardinality against an execution-local projector."""
+        del projector, source_aliases
+        return None
 
     @classmethod
     @abstractmethod
@@ -1262,26 +1264,6 @@ class SourceBindingPlaneAxis(RuntimePlaneAxis):
     name = "source_binding"
     one_plane_per_source_binding = True
     keeps_image_whole = False
-
-    @classmethod
-    def plane_index(
-        cls,
-        projector: RuntimePlaneAxisProjector,
-        source_aliases: tuple[str, ...],
-    ) -> int | None:
-        """Bound sources are bundled inside one invocation; no projector indexes them."""
-        del projector, source_aliases
-        return None
-
-    @classmethod
-    def axis_size(
-        cls,
-        projector: RuntimePlaneAxisProjector,
-        source_aliases: tuple[str, ...],
-    ) -> int | None:
-        """Bound sources are bundled inside one invocation; no projector sizes them."""
-        del projector, source_aliases
-        return None
 
     @classmethod
     def prepare_batch_object_intensity_labels(
@@ -1760,24 +1742,6 @@ class NoPlaneAxis(RuntimePlaneAxis):
         cls, fallback: type[RuntimePlaneAxis]
     ) -> type[RuntimePlaneAxis]:
         return fallback
-
-    @classmethod
-    def plane_index(
-        cls,
-        projector: RuntimePlaneAxisProjector,
-        source_aliases: tuple[str, ...],
-    ) -> int | None:
-        del projector, source_aliases
-        return None
-
-    @classmethod
-    def axis_size(
-        cls,
-        projector: RuntimePlaneAxisProjector,
-        source_aliases: tuple[str, ...],
-    ) -> int | None:
-        del projector, source_aliases
-        return None
 
     @classmethod
     def projected_axis(cls, projected_plane_count: int) -> type[RuntimePlaneAxis]:

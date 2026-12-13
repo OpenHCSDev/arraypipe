@@ -10,7 +10,7 @@ import inspect
 from collections.abc import Callable
 from contextlib import AbstractContextManager, ExitStack
 from types import TracebackType
-from typing import ClassVar, Generic, NoReturn, Self, SupportsIndex, TypeVar
+from typing import ClassVar, Generic, NoReturn, Protocol, Self, SupportsIndex, TypeVar
 
 from python_introspect import RuntimeParameterDeclarationABC
 
@@ -74,6 +74,10 @@ class ExecutionScopedValue(ProcessLocalValue, AbstractContextManager):
         return None
 
 
+class _RuntimeExecutionValueProvider(Protocol):
+    def runtime_execution_value(self, value_type: type[_Value]) -> _Value: ...
+
+
 class ExecutionRuntimeParameter(ExecutionScopedValue, RuntimeParameterDeclarationABC):
     """An ``ExecutionScopedValue`` that can be declared via ``runtime_bound_parameters``.
 
@@ -84,6 +88,17 @@ class ExecutionRuntimeParameter(ExecutionScopedValue, RuntimeParameterDeclaratio
     """
 
     parameter_name: ClassVar[str | None] = None
+
+    @classmethod
+    def bind_dataset_scoped_kwarg(
+        cls,
+        runtime_kwargs: dict[str, object],
+        owner_context: _RuntimeExecutionValueProvider,
+    ) -> None:
+        """Bind this execution-scoped value from the owning executing context."""
+        runtime_kwargs[cls.require_parameter_name()] = (
+            owner_context.runtime_execution_value(cls)
+        )
 
     @classmethod
     def require_parameter_name(cls) -> str:

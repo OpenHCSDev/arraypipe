@@ -169,29 +169,19 @@ class DesktopUpdateDialogPresenter:
         ).exec()
 
 
-def _resolve_official_release_path(official_release_path: str | None) -> str:
-    resolved = (
-        Application.active().github_official_release_path()
-        if official_release_path is None
-        else official_release_path
-    )
-    if not resolved:
+def is_official_release_url(
+    url: str,
+    *,
+    official_release_path: str,
+    asset: bool = False,
+) -> bool:
+    if not official_release_path:
         raise DesktopUpdateError(
             f"{Application.active().display_name} does not declare an official "
             "release repository."
         )
-    return resolved
-
-
-def is_official_release_url(
-    url: str,
-    *,
-    official_release_path: str | None = None,
-    asset: bool = False,
-) -> bool:
-    release_path = _resolve_official_release_path(official_release_path)
     parsed = urlparse(url)
-    required_path = f"{release_path}download/" if asset else release_path
+    required_path = f"{official_release_path}download/" if asset else official_release_path
     return (
         parsed.scheme == "https"
         and parsed.hostname == _OFFICIAL_RELEASE_HOST
@@ -248,10 +238,14 @@ def parse_latest_release(
     *,
     installed_version: str,
     system_name: str,
-    official_release_path: str | None = None,
+    official_release_path: str,
 ) -> DesktopUpdate:
     """Parse an official GitHub latest-release response into a safe handoff."""
-    release_path = _resolve_official_release_path(official_release_path)
+    if not official_release_path:
+        raise DesktopUpdateError(
+            f"{Application.active().display_name} does not declare an official "
+            "release repository."
+        )
     if not isinstance(payload, dict):
         raise DesktopUpdateError("The release service returned an invalid response.")
     tag_name, release_url, assets = _LatestReleaseWirePayload(
@@ -260,7 +254,7 @@ def parse_latest_release(
         tag_name=payload.get("tag_name"),
         html_url=payload.get("html_url"),
         assets=payload.get("assets"),
-    ).validated_fields(official_release_path=release_path)
+    ).validated_fields(official_release_path=official_release_path)
 
     try:
         current = Version(installed_version)
@@ -282,7 +276,7 @@ def parse_latest_release(
                 continue
             if isinstance(download_url, str) and is_official_release_url(
                 download_url,
-                official_release_path=release_path,
+                official_release_path=official_release_path,
                 asset=True,
             ):
                 matching_urls.append(download_url)
@@ -325,8 +319,8 @@ class DesktopUpdateService(QObject):
             if release_api_url is None
             else release_api_url
         )
-        self._official_release_path = (
-            active_app.github_official_release_path()
+        self._official_release_path: str = (
+            (active_app.github_official_release_path() or "")
             if official_release_path is None
             else official_release_path
         )

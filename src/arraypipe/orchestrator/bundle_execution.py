@@ -388,13 +388,8 @@ def _requires_worker_pool(validated: ValidatedBundleExecution) -> bool:
         for plan in context.step_plans.values():
             if not plan.execution_scope.spans_dataset:
                 return True
-            if validated.actual_max_workers > 1 and plan.compiled_function_pattern is not None:
-                for invocation in plan.compiled_function_pattern.default_group.invocations:
-                    if (
-                        invocation.contract.runtime_batch_executor(
-                            RuntimeBatchExecutionDomain.ARTIFACT_PARTITIONS
-                        )
-                        is not None
-                    ):
-                        return True
+            if validated.actual_max_workers > 1 and plan.has_batch_executor(
+                RuntimeBatchExecutionDomain.ARTIFACT_PARTITIONS
+            ):
+                return True
     return False

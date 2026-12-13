@@ -178,16 +178,13 @@ class RuntimePlaneStackAxesProjectionSelection(
         if not metadata_values:
             return None
         for metadata in metadata_values:
-            indexed_metadata = SourcePlaneIndexedMetadata.from_metadata(
-                metadata,
-                expected_plane_count=runtime_shape[0],
+            metadata_source = SourcePlaneIndexedMetadata.for_metadata(metadata)
+            indexed_metadata = metadata_source.for_expected_plane_count(
+                runtime_shape[0]
             )
             if indexed_metadata is None:
-                indexed_metadata = (
-                    SourcePlaneIndexedMetadata.from_declared_runtime_stack_origin(
-                        metadata,
-                        source_plane_count=runtime_shape[0],
-                    )
+                indexed_metadata = metadata_source.for_runtime_stack_origin(
+                    runtime_shape[0]
                 )
             if indexed_metadata is None:
                 return None

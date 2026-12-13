@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import _MISSING_TYPE, MISSING, dataclass, field, replace
+from functools import cached_property
 from typing import ClassVar
 
 import numpy as np
@@ -78,6 +79,25 @@ class MaterializationInputItem(RuntimeProjectedPayloadItem):
         """Whether the payload's first dimension is a declared plane axis."""
         return self.metadata.plane_axis.leading_plane_dimensions > 0
 
+    def projected_items(self) -> tuple[MaterializationInputItem, ...]:
+        """Project this payload item into its runtime-slice materialization items."""
+        return tuple(
+            MaterializationInputItem(
+                value=item.value,
+                source_description=item.source_description,
+                runtime_plane_metadata=item.runtime_plane_metadata,
+            )
+            for item in OptionalSourceIdentity.project_payload_items(
+                RuntimeProjectionSourceIdentityRequest(
+                    value=self.value,
+                    source_description=self.source_description,
+                    plane_projection=as_runtime_value(
+                        self.value
+                    ).materialization_plane_projection(),
+                )
+            )
+        )
+
 
 @dataclass(frozen=True)
 class SourcePlaneProjectionContract:
@@ -116,112 +136,17 @@ class MaterializationInput:
         default_factory=SourcePlaneProjectionContract
     )
 
-    @staticmethod
-    def _project_source_payloads(
-        value: MaterializationValue,
-        options: SourceOptions,
-    ) -> tuple[
-        tuple[MaterializationValue, ...],
-        tuple[MaterializationInputItem, ...],
-        type | None,
-    ]:
-        projected = MaterializationSourceProjection.from_source(options.source).project(
-            value
-        )
-        source_payloads = _materialization_sequence(projected)
-        unprojected_items = tuple(
-            MaterializationInputItem.from_payload(source_payload)
-            for source_payload in source_payloads
-        )
-        return source_payloads, unprojected_items, _materialization_sequence_type(projected)
-
     @classmethod
-    def from_value(
+    def from_source(
         cls,
         value: MaterializationValue,
         options: SourceOptions,
-    ) -> MaterializationInput:
-        _, items, sequence_type = cls._project_source_payloads(value, options)
-        return cls.classified(
-            items=items,
-            unprojected_items=items,
-            sequence_type=sequence_type,
-        )
-
-    @classmethod
-    def _projected_items_for_payload(
-        cls,
-        value: MaterializationValue,
-        *,
-        source_description: str,
-    ) -> tuple[MaterializationInputItem, ...]:
-        return tuple(
-            MaterializationInputItem(
-                value=item.value,
-                source_description=item.source_description,
-                runtime_plane_metadata=item.runtime_plane_metadata,
-            )
-            for item in OptionalSourceIdentity.project_payload_items(
-                RuntimeProjectionSourceIdentityRequest(
-                    value=value,
-                    source_description=source_description,
-                    plane_projection=as_runtime_value(
-                        value
-                    ).materialization_plane_projection(),
-                )
-            )
-        )
-
-    @classmethod
-    def from_runtime_slice_projected_value(
-        cls,
-        value: MaterializationValue,
-        options: SourceOptions,
-    ) -> MaterializationInput:
-        source_payloads, unprojected_items, sequence_type = cls._project_source_payloads(
-            value, options
-        )
-        return cls.classified(
-            items=tuple(
-                item
-                for source_payload in source_payloads
-                for item in cls._projected_items_for_payload(
-                    source_payload,
-                    source_description="materialization payload",
-                )
-            ),
-            unprojected_items=unprojected_items,
-            sequence_type=sequence_type,
-            source_plane_projection=SourcePlaneProjectionContract.from_payloads(
-                source_payloads
-            ),
-        )
-
-    @classmethod
-    def from_image_value(
-        cls,
-        value: MaterializationValue,
-        options: SourceOptions,
-    ) -> MaterializationInput:
-        """Preserve intrinsic images while projecting ordinary runtime planes."""
-        unprojected = cls.from_value(value, options)
-        items = []
-        for image in unprojected.items:
-            if image.metadata.persists_whole_image():
-                items.append(image)
-            else:
-                items.extend(
-                    cls._projected_items_for_payload(
-                        image.value,
-                        source_description=image.source_description,
-                    )
-                )
-        return replace(
-            unprojected,
-            items=tuple(items),
-            source_plane_projection=SourcePlaneProjectionContract.from_payloads(
-                tuple(item.value for item in unprojected.items)
-            ),
+    ) -> MaterializationInputSource:
+        """Bind a writer payload and source options for projection."""
+        return MaterializationInputSource(
+            source_value=value,
+            source_options=options,
+            input_cls=cls,
         )
 
     is_sequence: ClassVar[bool] = False
@@ -265,3 +190,74 @@ class IsSequenceMaterializationInput(MaterializationInput):
 
     def slices(self) -> tuple[MaterializationValue, ...]:
         return tuple((item.data for item in self.items))
+
+
+@dataclass(frozen=True)
+class MaterializationInputSource:
+    """Writer payload and source options bound for single-pass projection."""
+
+    source_value: MaterializationValue
+    source_options: SourceOptions
+    input_cls: type[MaterializationInput] = MaterializationInput
+
+    @cached_property
+    def projected_source(
+        self,
+    ) -> tuple[
+        tuple[MaterializationValue, ...],
+        tuple[MaterializationInputItem, ...],
+        type | None,
+    ]:
+        projected = MaterializationSourceProjection.from_source(
+            self.source_options.source
+        ).project(self.source_value)
+        source_payloads = _materialization_sequence(projected)
+        unprojected_items = tuple(
+            MaterializationInputItem.from_payload(source_payload)
+            for source_payload in source_payloads
+        )
+        return (
+            source_payloads,
+            unprojected_items,
+            _materialization_sequence_type(projected),
+        )
+
+    def unprojected(self) -> MaterializationInput:
+        _, items, sequence_type = self.projected_source
+        return self.input_cls.classified(
+            items=items,
+            unprojected_items=items,
+            sequence_type=sequence_type,
+        )
+
+    def runtime_slice_projected(self) -> MaterializationInput:
+        source_payloads, unprojected_items, sequence_type = self.projected_source
+        return self.input_cls.classified(
+            items=tuple(
+                item
+                for unprojected_item in unprojected_items
+                for item in unprojected_item.projected_items()
+            ),
+            unprojected_items=unprojected_items,
+            sequence_type=sequence_type,
+            source_plane_projection=SourcePlaneProjectionContract.from_payloads(
+                source_payloads
+            ),
+        )
+
+    def image_projected(self) -> MaterializationInput:
+        """Preserve intrinsic images while projecting ordinary runtime planes."""
+        unprojected = self.unprojected()
+        items: list[MaterializationInputItem] = []
+        for image in unprojected.items:
+            if image.metadata.persists_whole_image():
+                items.append(image)
+            else:
+                items.extend(image.projected_items())
+        return replace(
+            unprojected,
+            items=tuple(items),
+            source_plane_projection=SourcePlaneProjectionContract.from_payloads(
+                tuple(item.value for item in unprojected.items)
+            ),
+        )

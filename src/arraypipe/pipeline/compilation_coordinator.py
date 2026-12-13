@@ -50,7 +50,10 @@ from arraypipe.pipeline.compilation_session import (
 )
 from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.pipeline.compiler import PipelineCompiler
-from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
+from arraypipe.pipeline.materialization_flag_planner import (
+    DatasetInputSourceFields,
+    MaterializationFlagPlanner,
+)
 from arraypipe.pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.pipeline.step_attribute_stripper import StepAttributeStripper
 from arraypipe.progress.types import (
@@ -71,13 +74,11 @@ from arraypipe.util.post_execute import PostExecuteHook
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True, slots=True)
-class InitializedOrchestratorInputs:
+@dataclass(frozen=True, kw_only=True)
+class InitializedOrchestratorInputs(DatasetInputSourceFields):
     """Validated initialized dataset paths and source handler for compilation."""
 
     dataset_root: Path
-    input_dir: Path
-    source_handler: DatasetSource
 
 
 class CompilationOrchestratorPort(ABC):

@@ -23,20 +23,19 @@ class InitializedDatasetOperation(SessionOperation):
 
     selection_mode = "current"
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
         if not request.scope_id:
             return AgentError(
                 code="dataset_selection_required",
-                message=f"{cls.label} needs a current dataset.",
+                message=f"{self.label} needs a current dataset.",
             )
-        if not session.is_initialized(request.scope_id):
+        if not self.session.is_initialized(request.scope_id):
             return AgentError(
                 code="dataset_not_initialized",
-                message=f"{cls.label} needs an initialized dataset.",
+                message=f"{self.label} needs an initialized dataset.",
             )
         return None
 
@@ -44,12 +43,11 @@ class InitializedDatasetOperation(SessionOperation):
 class EditablePipelineOperation(InitializedDatasetOperation):
     """Also needs the dataset's definition not to be in preparation."""
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        if session.has_pending_definition_work(request.scope_id):
+        if self.session.has_pending_definition_work(request.scope_id):
             return AgentError(
                 code="dataset_definition_pending",
                 message="The dataset is initializing or compiling.",
@@ -60,29 +58,26 @@ class EditablePipelineOperation(InitializedDatasetOperation):
 class CurrentDatasetRequestMixin(SessionOperation):
     request = DatasetRequest
 
-    @classmethod
-    def selection_request_args(cls, session, scope_ids):
+    def selection_request_args(self, scope_ids):
         del scope_ids
-        return (session.current_scope_id,)
+        return (self.session.current_scope_id,)
 
 
 class SelectedStepsOperation(EditablePipelineOperation):
     request = PipelineStepTargetsRequest
     selection_mode = "selected"
 
-    @classmethod
-    def selection_request_args(cls, session, scope_ids):
-        return (session.current_scope_id, tuple(scope_ids))
+    def selection_request_args(self, scope_ids):
+        return (self.session.current_scope_id, tuple(scope_ids))
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
         if not request.step_scope_ids:
             return AgentError(
                 code="step_selection_required",
-                message=f"{cls.label} needs selected steps.",
+                message=f"{self.label} needs selected steps.",
             )
         return None
 
@@ -103,10 +98,9 @@ class DeletePipelineSteps(SelectedStepsOperation, HeadlessOperation):
     description = "Deletes steps from one dataset's pipeline."
     side_effects = ("mutates_pipeline",)
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.delete_steps(request.scope_id, request.step_scope_ids)
-        return cls.completed(session, request.step_scope_ids)
+    def run(self, request) -> SessionOperationResult:
+        self.session.delete_steps(request.scope_id, request.step_scope_ids)
+        return self.completed(request.step_scope_ids)
 
 
 class EditPipelineStep(SelectedStepsOperation, EditRendererOperation):
@@ -125,10 +119,9 @@ class LoadExamplePipeline(
     description = "Replaces the dataset's pipeline with the application's example pipeline."
     side_effects = ("mutates_pipeline",)
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.load_example_pipeline(request.scope_id)
-        return cls.completed(session, (request.scope_id,))
+    def run(self, request) -> SessionOperationResult:
+        self.session.load_example_pipeline(request.scope_id)
+        return self.completed((request.scope_id,))
 
 
 class LoadPipelineFile(HeadlessOperation):
@@ -142,19 +135,17 @@ class LoadPipelineFile(HeadlessOperation):
     request = PipelineFileRequest
     side_effects = ("mutates_pipeline",)
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        if request.scope_id not in session.dataset_scope_ids():
+    def available(self, request) -> AgentError | None:
+        if request.scope_id not in self.session.dataset_scope_ids():
             return AgentError(
                 code="unknown_dataset",
                 message=f"Unknown dataset scope id: {request.scope_id}.",
             )
         return None
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.load_pipeline_file(request.scope_id, request.path)
-        return cls.completed(session, (request.scope_id,))
+    def run(self, request) -> SessionOperationResult:
+        self.session.load_pipeline_file(request.scope_id, request.path)
+        return self.completed((request.scope_id,))
 
 
 class ShowPipelineCode(

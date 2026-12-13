@@ -227,8 +227,8 @@ class CatalogFilterText:
             return CatalogTextMatch(NoMatch, 0)
         return min(matches, key=lambda match: (-match.score, match.rank.order))
 
-    def _text_score(self, value: str) -> int:
-        text = _normalized_search_text(value)
+    def _text_score(self, candidate_text: str) -> int:
+        text = _normalized_search_text(candidate_text)
         if self.text in text:
             # An exact phrase in a concise declaration is stronger evidence than
             # the same phrase buried in a long imported docstring. This remains

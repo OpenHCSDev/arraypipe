@@ -73,10 +73,10 @@ class SessionView(ABC, metaclass=AutoRegisterMeta):
         """Operations (as each slot resolves now) available for ``selection``."""
 
         return tuple(
-            operation
+            type(operation)
             for slot in cls.operations
-            if (operation := slot.resolved(session)).available(
-                session, operation.request_for_selection(session, selection)
+            if (operation := slot(session).resolved()).available(
+                operation.request_for_selection(selection)
             )
             is None
         )

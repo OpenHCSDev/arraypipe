@@ -97,9 +97,9 @@ class ImagePayloadSourceMetadataContext:
         source_image_provenance_planes = SourceImageProvenancePlanes()
         plane_axis = NoPlaneAxis
         if source_component_metadata is not None:
-            indexed_metadata = SourcePlaneIndexedMetadata.from_declared_source_metadata(
+            indexed_metadata = SourcePlaneIndexedMetadata.for_metadata(
                 source_component_metadata
-            )
+            ).declared_metadata()
             if indexed_metadata is not None:
                 plane_axis = RuntimeSlicePlaneAxis
                 source_image_provenance_planes = (

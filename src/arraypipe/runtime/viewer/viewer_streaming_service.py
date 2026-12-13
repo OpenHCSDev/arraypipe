@@ -261,15 +261,16 @@ class StreamingService:
         source_projection = (
             request.for_request_stream_images(self)
         )
-        all_metadata_by_path = self.source.image_component_metadata_by_path(
-            list(request.filenames), source_projection
+        source_paths = self.source.for_paths(request.filenames)
+        all_metadata_by_path = source_paths.image_component_metadata_by_path(
+            source_projection
         )
         viewer_surface = request.config.viewer_surface(
             self.source,
             self.transport_config,
         )
-        source_metadata_items = self.source.image_source_metadata_items(
-            request.filenames, all_metadata_by_path, source_projection
+        source_metadata_items = source_paths.image_source_metadata_items(
+            all_metadata_by_path, source_projection
         )
         message_authority = StreamComponentMessageExtraAuthority.from_viewer_surface(
             viewer_surface,
@@ -528,9 +529,9 @@ class StreamingService:
                 for path in external_paths
             }
         else:
-            metadata_by_path = self.source.roi_component_metadata_by_path(
+            metadata_by_path = self.source.for_paths(
                 external_paths
-            )
+            ).roi_component_metadata_by_path()
         metadata_by_path.update(
             (
                 path,

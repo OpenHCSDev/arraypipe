@@ -218,4 +218,4 @@ class SessionOperationInvocation(AgentDataclassInputMixin, AgentCapabilityInvoca
 
     def execute(self, context: object, *arguments: object) -> object:
         (request,) = arguments
-        return self.operation.invoke(context.session, request)
+        return self.operation(context.session).invoke(request)

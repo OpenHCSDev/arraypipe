@@ -38,21 +38,19 @@ from arraypipe.authoring.session.operations import (
 class PromptedOperation(SessionOperation):
     """A renderer asks its user for this operation's request (a dialog)."""
 
-    @classmethod
-    def handle_dispatch(cls, owner):
-        return owner._session.renderer.prompt(cls)
+    def handle_dispatch(self, owner):
+        del owner
+        return self.session.renderer.prompt(type(self))
 
-    @classmethod
-    def handle_request_for(cls, owner) -> object | None:
-        return owner.session.renderer.prompt(cls)
+    def handle_request_for(self, owner) -> object | None:
+        del owner
+        return self.session.renderer.prompt(type(self))
 
 
 class RequestForSelectionSessionOperation(SessionOperation):
     """Shared selection_request_args override beneath SessionOperation."""
 
-    @classmethod
-    def selection_request_args(cls, session, scope_ids):
-        del session
+    def selection_request_args(self, scope_ids):
         return (tuple(scope_ids),)
 
 
@@ -61,18 +59,17 @@ class DatasetTargetsOperation(RequestForSelectionSessionOperation):
 
     request: ClassVar[type[DatasetTargetsRequest]] = DatasetTargetsRequest
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
         if not request.scope_ids:
             return AgentError(
                 code="dataset_selection_required",
-                message=f"{cls.label} needs at least one dataset.",
+                message=f"{self.label} needs at least one dataset.",
                 hint="Select datasets, or pass scope_ids from the dataset list view.",
             )
-        unknown = sorted(set(request.scope_ids) - set(session.dataset_scope_ids()))
+        unknown = sorted(set(request.scope_ids) - set(self.session.dataset_scope_ids()))
         if unknown:
             return AgentError(
                 code="unknown_dataset",
@@ -84,17 +81,16 @@ class DatasetTargetsOperation(RequestForSelectionSessionOperation):
 class IdleTargetsOperation(DatasetTargetsOperation):
     """Targets must have no initialization, compilation or execution running."""
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        busy = [s for s in request.scope_ids if session.has_active_work(s)]
+        busy = [s for s in request.scope_ids if self.session.has_active_work(s)]
         if busy:
             return AgentError(
                 code="dataset_busy",
                 message=(
-                    f"{cls.label} is unavailable while these datasets have active "
+                    f"{self.label} is unavailable while these datasets have active "
                     f"work: {', '.join(busy)}."
                 ),
             )
@@ -104,17 +100,18 @@ class IdleTargetsOperation(DatasetTargetsOperation):
 class InitializedTargetsOperation(DatasetTargetsOperation):
     """Every target must have finished initialization."""
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        uninitialized = [s for s in request.scope_ids if not session.is_initialized(s)]
+        uninitialized = [
+            s for s in request.scope_ids if not self.session.is_initialized(s)
+        ]
         if uninitialized:
             return AgentError(
                 code="dataset_not_initialized",
                 message=(
-                    f"{cls.label} needs initialized datasets; initialize "
+                    f"{self.label} needs initialized datasets; initialize "
                     f"{', '.join(uninitialized)} first."
                 ),
                 hint=f"Next: {InitializeDatasets.operation_id}.",
@@ -164,8 +161,7 @@ class AddDatasets(PromptedOperation, HeadlessOperation):
     request = DatasetRootsRequest
     side_effects = ("mutates_dataset_list",)
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
+    def available(self, request) -> AgentError | None:
         roots = request.declared_roots()
         missing = [root for root in roots if not Path(root).exists()]
         if missing:
@@ -180,11 +176,9 @@ class AddDatasets(PromptedOperation, HeadlessOperation):
             )
         return None
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        return cls.completed(
-            session,
-            session.add_dataset_roots(request.roots, request.execution_root),
+    def run(self, request) -> SessionOperationResult:
+        return self.completed(
+            self.session.add_dataset_roots(request.roots, request.execution_root),
         )
 
 
@@ -195,10 +189,9 @@ class DeleteDatasets(IdleTargetsOperation, HeadlessOperation):
     description = "Removes datasets and their configuration and pipeline from the session."
     side_effects = ("mutates_dataset_list",)
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.delete_datasets(request.scope_ids)
-        return cls.completed(session, request.scope_ids)
+    def run(self, request) -> SessionOperationResult:
+        self.session.delete_datasets(request.scope_ids)
+        return self.completed(request.scope_ids)
 
 
 class EditDatasetConfig(InitializedTargetsOperation, EditRendererOperation):
@@ -207,12 +200,13 @@ class EditDatasetConfig(InitializedTargetsOperation, EditRendererOperation):
     description = "Opens the configuration window of the selected datasets."
     side_effects = ("opens_config_window", "may_mutate_dataset_config")
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        pending = [s for s in request.scope_ids if session.has_pending_definition_work(s)]
+        pending = [
+            s for s in request.scope_ids if self.session.has_pending_definition_work(s)
+        ]
         if pending:
             return AgentError(
                 code="dataset_definition_pending",
@@ -238,10 +232,9 @@ class InitializeDatasets(IdleTargetsOperation, DatasetWorkflowOperation, Headles
     def terminal_for_row(cls, row: DatasetRowState) -> bool:
         return row.init_pending is False and row.initialized is True
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.start(session.initialize_datasets, tuple(request.scope_ids))
-        return cls.accepted(session, request.scope_ids)
+    def run(self, request) -> SessionOperationResult:
+        self.session.start(self.session.initialize_datasets, tuple(request.scope_ids))
+        return self.accepted(request.scope_ids)
 
 
 class _CompileSlot(EndpointStartupPresentationTarget):
@@ -282,19 +275,17 @@ class CompileDatasets(
     def terminal_for_row(cls, row: DatasetRowState) -> bool:
         return row.compile_pending is False and row.compiled is True
 
-    @classmethod
-    def resolved(cls, session) -> type[SessionOperation]:
+    def resolved(self) -> SessionOperation:
         slot = _CompileSlot()
-        status = session.endpoint_status()
+        status = self.session.endpoint_status()
         status.phase.present(slot, status.message)
-        return slot.operation
+        return slot.operation(self.session)
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        empty = [s for s in request.scope_ids if not session.pipeline_steps(s)]
+        empty = [s for s in request.scope_ids if not self.session.pipeline_steps(s)]
         if empty:
             return AgentError(
                 code="empty_pipeline_definition",
@@ -303,10 +294,9 @@ class CompileDatasets(
             )
         return None
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.start(session.compile_datasets, tuple(request.scope_ids))
-        return cls.accepted(session, request.scope_ids)
+    def run(self, request) -> SessionOperationResult:
+        self.session.start(self.session.compile_datasets, tuple(request.scope_ids))
+        return self.accepted(request.scope_ids)
 
 
 class ConnectServer(HeadlessOperation):
@@ -321,11 +311,10 @@ class ConnectServer(HeadlessOperation):
     request = ExecutionConnectionSpec
     side_effects = ("connects_or_starts_execution_server",)
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        request.apply_to_session(session)
-        session.start(session.ensure_server)
-        return cls.accepted(session)
+    def run(self, request) -> SessionOperationResult:
+        request.apply_to_session(self.session)
+        self.session.start(self.session.ensure_server)
+        return self.accepted()
 
 
 class WaitForServer(SessionOperation):
@@ -335,15 +324,15 @@ class WaitForServer(SessionOperation):
     description = "Shown while the execution server starts; it does nothing."
     confirmation_required = False
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
+    def available(self, request) -> AgentError | None:
+        del request
         return AgentError(
             code="execution_server_starting",
             message="The execution server is starting.",
         )
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
+    def run(self, request) -> SessionOperationResult:
+        del request
         raise AssertionError("WaitForServer is never available.")
 
 
@@ -364,60 +353,59 @@ class RunDatasets(DatasetTargetsOperation, DatasetWorkflowOperation, HeadlessOpe
     def terminal_for_row(cls, row: DatasetRowState) -> bool:
         return row.execution_active is False and row.queued is False and row.has_terminal_status
 
-    @classmethod
-    def resolved(cls, session) -> type[SessionOperation]:
-        return StopExecution if session.execution_state.busy else cls
+    def resolved(self) -> SessionOperation:
+        return StopExecution(self.session) if self.session.execution_state.busy else self
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        if session.execution_state.busy:
+        if self.session.execution_state.busy:
             return AgentError(
                 code="execution_batch_active",
                 message="An execution batch is already running.",
             )
-        pending = [s for s in request.scope_ids if session.has_pending_definition_work(s)]
+        pending = [
+            s for s in request.scope_ids if self.session.has_pending_definition_work(s)
+        ]
         if pending:
             return AgentError(
                 code="dataset_definition_pending",
                 message=f"Run is unavailable while {', '.join(pending)} prepares.",
             )
-        not_compiled = [s for s in request.scope_ids if s not in session.compiled]
+        not_compiled = [s for s in request.scope_ids if s not in self.session.compiled]
         if not_compiled:
             return AgentError(
                 code="dataset_not_compiled",
                 message=f"Compile first: {', '.join(not_compiled)}.",
                 hint=f"Next: {CompileDatasets.operation_id}.",
             )
-        if not session.endpoint_status().phase.accepts_requests:
+        if not self.session.endpoint_status().phase.accepts_requests:
             return AgentError(
                 code="execution_server_unavailable",
                 message="The execution server is not accepting requests.",
             )
         return None
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
+    def run(self, request) -> SessionOperationResult:
         export_path = request.runtime_observation_export_path
         export_scope = request.runtime_observation_export_scope.scope
         if export_path is None:
             export_scope.check_export_path(None)
             auxiliary_params = None
         else:
-            auxiliary_params = session.observation_export_params(
+            auxiliary_params = self.session.observation_export_params(
                 export_path,
                 export_scope,
             )
-        session.start(
-            session.run_datasets,
+        self.session.start(
+            self.session.run_datasets,
             tuple(request.scope_ids),
             auxiliary_params=auxiliary_params,
             submit_prepared=request.submit_prepared_pipeline,
             wait_timeout_ms=request.wait_timeout_ms,
         )
-        return cls.accepted(session, request.scope_ids)
+        return self.accepted(request.scope_ids)
 
 
 class StopExecution(HeadlessOperation):
@@ -431,13 +419,12 @@ class StopExecution(HeadlessOperation):
     request = StopExecutionRequest
     side_effects = ("stops_execution_server",)
 
-    @classmethod
-    def button_label(cls, session) -> str:
-        return session.execution_state.run_button_text
+    def button_label(self) -> str:
+        return self.session.execution_state.run_button_text
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        state = session.execution_state
+    def available(self, request) -> AgentError | None:
+        del request
+        state = self.session.execution_state
         if not state.busy:
             return AgentError(code="no_execution_running", message="Nothing is running.")
         if not state.run_button_enabled(True):
@@ -447,10 +434,9 @@ class StopExecution(HeadlessOperation):
             )
         return None
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.stop_execution(True if request.force else None)
-        return cls.accepted(session)
+    def run(self, request) -> SessionOperationResult:
+        self.session.stop_execution(True if request.force else None)
+        return self.accepted()
 
 
 class SetDatasetPipeline(HeadlessOperation):
@@ -464,24 +450,22 @@ class SetDatasetPipeline(HeadlessOperation):
     request = DatasetPipelineSourceRequest
     side_effects = ("mutates_dataset_pipeline",)
 
-    @classmethod
-    def available(cls, session, request) -> AgentError | None:
-        if request.scope_id not in session.dataset_scope_ids():
+    def available(self, request) -> AgentError | None:
+        if request.scope_id not in self.session.dataset_scope_ids():
             return AgentError(
                 code="unknown_dataset",
                 message=f"Unknown dataset scope id: {request.scope_id}.",
             )
-        if session.has_pending_definition_work(request.scope_id):
+        if self.session.has_pending_definition_work(request.scope_id):
             return AgentError(
                 code="dataset_definition_pending",
                 message="The dataset is initializing or compiling.",
             )
         return None
 
-    @classmethod
-    def run(cls, session, request) -> SessionOperationResult:
-        session.set_pipeline_source(request.scope_id, request.pipeline_source)
-        return cls.completed(session, (request.scope_id,))
+    def run(self, request) -> SessionOperationResult:
+        self.session.set_pipeline_source(request.scope_id, request.pipeline_source)
+        return self.completed((request.scope_id,))
 
 
 class ShowDatasetCode(RequestForSelectionSessionOperation, ShowCodeOperation):

@@ -55,6 +55,9 @@ class SessionOperation(
     selection_mode: ClassVar[str] = "selected"
     """How a renderer fills ``scope_ids``: from the "selected" or "current" rows."""
 
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
     @classmethod
     def all(cls) -> tuple[type[SessionOperation], ...]:
         return tuple(cls.__registry__.values())
@@ -66,114 +69,94 @@ class SessionOperation(
         except KeyError:
             raise ValueError(f"Unknown session operation: {operation_id!r}") from None
 
-    @classmethod
-    def resolved(cls, session: Session) -> type[SessionOperation]:
+    def resolved(self) -> SessionOperation:
         """The operation a button bound to this one runs now (default: itself)."""
 
-        del session
-        return cls
+        return self
 
-    @classmethod
-    def button_label(cls, session: Session) -> str:
-        del session
-        return cls.label
+    def button_label(self) -> str:
+        return self.label
 
-    @classmethod
-    def available(cls, session: Session, request: object) -> AgentError | None:
+    def available(self, request: object) -> AgentError | None:
         """Why the operation cannot run now, or ``None`` when it can."""
 
-        del session, request
+        del request
         return None
 
-    @classmethod
     def selection_request_args(
-        cls,
-        session: Session,
+        self,
         scope_ids: tuple[str, ...],
     ) -> tuple[object, ...]:
-        """Positional arguments supplied to ``cls.request`` for the given row selection."""
-        del session, scope_ids
+        """Positional arguments supplied to ``self.request`` for the given row selection."""
+        del scope_ids
         return ()
 
-    @classmethod
     def request_for_selection(
-        cls,
-        session: Session,
+        self,
         scope_ids: tuple[str, ...],
     ) -> object:
         """The request a renderer sends for the given row selection."""
 
-        return cls.request(*cls.selection_request_args(session, scope_ids))
+        return self.request(*self.selection_request_args(scope_ids))
 
-    @classmethod
     @abstractmethod
-    def run(cls, session: Session, request: object) -> SessionOperationResult: ...
+    def run(self, request: object) -> SessionOperationResult: ...
 
-    @classmethod
-    def invoke(cls, session: Session, request: object) -> SessionOperationResult:
+    def invoke(self, request: object) -> SessionOperationResult:
         """Check availability, then run."""
 
-        error = cls.available(session, request)
+        error = self.available(request)
         if error is not None:
-            return cls.rejected(session, error)
+            return self.rejected(error)
         try:
-            return cls.run(session, request)
+            return self.run(request)
         except (OSError, TimeoutError, LookupError, RuntimeError, TypeError, ValueError) as exc:
-            return cls.rejected(
-                session, AgentError.from_exception(f"{cls.operation_id}_failed", exc)
+            return self.rejected(
+                AgentError.from_exception(f"{self.operation_id}_failed", exc)
             )
 
-    @classmethod
     def _build_result(
-        cls,
-        session: Session,
+        self,
         status: str,
         *,
         scope_ids: tuple[str, ...] = (),
     ) -> SessionOperationResult:
         return SessionOperationResult(
-            operation_id=cls.operation_id,
+            operation_id=self.operation_id,
             status=status,
             target_scope_ids=scope_ids,
-            event_sequence=session.event_log.last_sequence,
-            warnings=cls.warnings,
+            event_sequence=self.session.event_log.last_sequence,
+            warnings=self.warnings,
         )
 
-    @classmethod
     def completed(
-        cls,
-        session: Session,
+        self,
         scope_ids: tuple[str, ...] = (),
     ) -> SessionOperationResult:
-        return cls._build_result(session, "completed", scope_ids=scope_ids)
+        return self._build_result("completed", scope_ids=scope_ids)
 
-    @classmethod
     def accepted(
-        cls,
-        session: Session,
+        self,
         scope_ids: tuple[str, ...] = (),
     ) -> SessionOperationResult:
         """Work continues in the background; follow the session's events."""
 
-        return cls._build_result(session, "accepted", scope_ids=scope_ids)
+        return self._build_result("accepted", scope_ids=scope_ids)
 
-    @classmethod
-    def rejected(cls, session: Session, error: AgentError) -> SessionOperationResult:
+    def rejected(self, error: AgentError) -> SessionOperationResult:
         return replace(
-            cls._build_result(session, "rejected"),
+            self._build_result("rejected"),
             warnings=(),
             errors=(error,),
         )
 
-    @classmethod
-    def handle_dispatch(cls, owner):
+    def handle_dispatch(self, owner):
         """Dispatch behavior for dispatch."""
-        return cls.request_for_selection(owner._session, owner._selection())
+        return self.request_for_selection(owner._selection())
 
-    @classmethod
-    def handle_request_for(cls, owner) -> object | None:
+    def handle_request_for(self, owner) -> object | None:
         """Dispatch behavior for request_for."""
-        return cls.request_for_selection(owner.session, owner.selection_scope_ids())
+        return self.request_for_selection(owner.selection_scope_ids())
 
 
 class HeadlessOperation(SessionOperation):
@@ -185,22 +168,20 @@ class RendererOperation(SessionOperation):
 
     confirmation_required = False
 
-    @classmethod
-    def available(cls, session: Session, request: object) -> AgentError | None:
-        error = super().available(session, request)
+    def available(self, request: object) -> AgentError | None:
+        error = super().available(request)
         if error is not None:
             return error
-        if not session.renderer.presents(cls):
+        if not self.session.renderer.presents(type(self)):
             return AgentError(
                 code="renderer_required",
-                message=f"{cls.label} needs a renderer; this session has none.",
+                message=f"{self.label} needs a renderer; this session has none.",
             )
-        return session.renderer.unavailable_reason(cls, request)
+        return self.session.renderer.unavailable_reason(type(self), request)
 
-    @classmethod
-    def run(cls, session: Session, request: object) -> SessionOperationResult:
-        session.renderer.present(cls, request)
-        return cls.completed(session)
+    def run(self, request: object) -> SessionOperationResult:
+        self.session.renderer.present(type(self), request)
+        return self.completed()
 
 
 class EditRendererOperation(RendererOperation):

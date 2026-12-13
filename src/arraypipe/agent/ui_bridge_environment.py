@@ -13,7 +13,7 @@ class UIConfigCacheEnvironment:
     """Own the optional process-local UI configuration persistence boundary."""
 
     cache_file_path_key = FromActiveApplication(
-        lambda app: app.environment_variable("UI_CONFIG_CACHE_FILE")
+        lambda app: app.ui_config_cache_file_variable()
     )
 
     @classmethod

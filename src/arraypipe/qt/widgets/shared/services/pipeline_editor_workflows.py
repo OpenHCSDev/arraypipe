@@ -110,8 +110,8 @@ class PipelineEditorFunctionPresentation:
             return ()
         normalized = normalize_function_pattern(func)
         displayed = (
-            self.editor.session.displayed_debug_session(self.editor.current_plate)
-            if self.editor.current_plate
+            self.editor.session.displayed_debug_session(self.editor.current_dataset)
+            if self.editor.current_dataset
             else None
         )
         cursor = None if displayed is None else displayed.cursor
@@ -213,7 +213,7 @@ class PipelineEditorDebugWorkflow(DebugActionWorkflow):
         self,
         command_type: type[DebugCommandType] = RunDebugCommand,
     ) -> None:
-        scope_id = self.editor.current_plate
+        scope_id = self.editor.current_dataset
         if not scope_id:
             self.editor.status_message.emit("Select a dataset before running debug mode.")
             return
@@ -239,7 +239,7 @@ class PipelineEditorDebugWorkflow(DebugActionWorkflow):
         )
 
     def _replay_cursor(self, command_type: type[DebugCommandType]) -> DebugCursor | None:
-        scope_id = self.editor.current_plate
+        scope_id = self.editor.current_dataset
         displayed = self.editor.session.displayed_debug_session(scope_id)
         return command_type.handle_replay_cursor(displayed, scope_id, self)
 
@@ -312,7 +312,7 @@ class PipelineEditorDebugWorkflow(DebugActionWorkflow):
         )
 
     def handle_artifact_export_request(self, request) -> None:
-        scope_id = self.editor.current_plate
+        scope_id = self.editor.current_dataset
         session = self.editor.session
         displayed = session.displayed_debug_session(scope_id) if scope_id else None
         if displayed is None:
@@ -349,7 +349,7 @@ class PipelineEditorCodeWorkflow(ManagerCodeExecutionWorkflow):
         return None
 
     def apply_namespace(self, namespace: dict) -> bool:
-        scope_id = self.editor.current_plate
+        scope_id = self.editor.current_dataset
         if not scope_id:
             raise RuntimeError("Select a dataset before applying a pipeline document.")
         self.editor.session.set_pipeline_document(

@@ -162,11 +162,11 @@ class DesktopRestartEnvironment:
 class DesktopRestartUiState:
     """Typed non-declaration UI state preserved by a desktop restart."""
 
-    selected_plate_scope_id: str | None
+    selected_dataset_scope_id: str | None
 
     @classmethod
     def capture(cls, session) -> DesktopRestartUiState:
-        return cls(selected_plate_scope_id=session.current_scope_id or None)
+        return cls(selected_dataset_scope_id=session.current_scope_id or None)
 
     @classmethod
     def read(cls, path: Path) -> DesktopRestartUiState:
@@ -189,7 +189,7 @@ class DesktopRestartUiState:
 
     def restore(self, session, *, plate_paths: tuple[str, ...]) -> None:
         """Reselect the saved dataset; the widgets render the session's selection."""
-        selected_scope_id = self.selected_plate_scope_id
+        selected_scope_id = self.selected_dataset_scope_id
         if selected_scope_id is None:
             return
         requested_paths = tuple(str(path) for path in plate_paths)

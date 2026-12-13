@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, ClassVar
+from typing import ClassVar
 
 from arraypipe.execution.execution_state import ExecutionFailed
 from arraypipe.execution.orchestrator_states import (

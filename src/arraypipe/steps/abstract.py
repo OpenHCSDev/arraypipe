@@ -2,7 +2,7 @@
 Abstract Step Interface
 
 This module defines the AbstractStep interface, which is the base class for all steps
-in the OpenHCS pipeline. It provides the core functionality for step execution,
+in the pipeline. It provides the core functionality for step execution,
 validation, and state management.
 """
 from __future__ import annotations
@@ -29,32 +29,9 @@ from arraypipe.config.streaming_config_base import (
 from objectstate import get_base_type_for_lazy, semantic_values_equal
 
 
-
-
-# def get_step_id(step: 'AbstractStep') -> str:
-#    """
-#    Generate a stable step ID from a step object reference.
-#
-#    This function provides a deterministic way to derive a step's ID
-#    from its object reference, enabling stateless execution where
-#    step objects don't need to store their own IDs as attributes.
-#
-#    Args:
-#        step: The step object to generate an ID for
-#
-#    Returns:
-#        A stable string ID based on the step object's identity
-#
-#    Note:
-#        This uses the same algorithm as step.__init__() to ensure
-#        consistency between compilation and execution phases.
-#    """
-#    return str(id(step))
-
-
 class AbstractStep(abc.ABC):
     """
-    Abstract base class for all steps in the OpenHCS pipeline.
+    Abstract base class for all steps in the pipeline.
 
     This class defines the interface that all steps must implement.
     Steps are stateful during pipeline definition and compilation (holding attributes
@@ -193,13 +170,13 @@ class AbstractStep(abc.ABC):
                 separately by SequentialProcessingConfig.
             source_bindings: Named semantic inputs selected for this step from
                 pipeline sources or prior step artifacts.
-            step_partition_filter_config: Wells eligible to execute this step. The
-                step policy can narrow but cannot restore wells removed by the
+            step_partition_filter_config: Partitions eligible to execute this step. The
+                step policy can narrow but cannot restore partitions removed by the
                 pipeline execution-domain filter.
             step_materialization_config: Optional persistent checkpoint of this
                 step's ordinary main-flow result. Named artifacts have an
                 independent persistence plan.
-            streaming_defaults: Shared viewer enablement, well selection,
+            streaming_defaults: Shared viewer enablement, partition selection,
                 lifetime, host, and transport defaults inherited by this step's
                 registered viewer configurations.
         """
@@ -322,7 +299,7 @@ class AbstractStep(abc.ABC):
         dataset_scope_started: bool,
         validator,
     ) -> bool:
-        """Validate this step's function contract and return updated plate-scope state."""
+        """Validate this step's function contract and return updated dataset-scope state."""
         del step_index, pipeline_context, validator
         return dataset_scope_started
 

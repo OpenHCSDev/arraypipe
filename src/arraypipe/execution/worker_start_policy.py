@@ -1,4 +1,4 @@
-"""Worker process start policy for OpenHCS execution."""
+"""Worker process start policy for pipeline execution."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def resolve_worker_start_context(
         if not requested.uses_spawn:
             raise ValueError(
                 f"Windows only supports {MultiprocessingStartMethod.SPAWN.value!r} "
-                f"worker start in OpenHCS, got {requested.value!r}."
+                f"worker start, got {requested.value!r}."
             )
         return _decision(requested, requested, "windows requires spawn")
 

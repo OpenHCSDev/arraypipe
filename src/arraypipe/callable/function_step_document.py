@@ -1,4 +1,4 @@
-"""Python document for one OpenHCS FunctionStep."""
+"""Python document for one FunctionStep."""
 
 from __future__ import annotations
 

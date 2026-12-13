@@ -145,7 +145,6 @@ from zmqruntime.messages import ExecutionRecord
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 
 from arraypipe.config.zmq_config import CheckoutZMQConfig
-from arraypipe.application import Application
 
 logger = logging.getLogger(__name__)
 

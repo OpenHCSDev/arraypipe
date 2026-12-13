@@ -7,9 +7,8 @@ from __future__ import annotations
 
 
 import logging
-from abc import ABC, abstractmethod
 from collections import defaultdict
-from collections.abc import Callable, Hashable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
@@ -1755,17 +1754,17 @@ class PathPlannerPathAuthority:
         path_config,
         is_per_step_materialization: bool = False,
     ) -> Path:
-        """Build output plate root directory directly from configuration components.
+        """Build output dataset root directory directly from configuration components.
 
-        Results always use the output plate path so metadata remains colocated with
-        processed images instead of the original input images.
+        Results always use the output dataset path so metadata remains colocated with
+        processed outputs instead of the original input directory.
         """
         del is_per_step_materialization
 
         if not path_config.output_dir_suffix:
             raise ValueError(
                 f"output_dir_suffix cannot be None or empty. "
-                f"Results must always use output plate path, not input plate path. "
+                f"Results must always use output dataset path, not input dataset path. "
                 f"Config: {path_config}"
             )
 
@@ -1801,7 +1800,7 @@ class PathPlannerPathAuthority:
         if not config.output_dir_suffix:
             raise ValueError(
                 f"output_dir_suffix cannot be None or empty. "
-                f"Results must always use output plate path, not input plate path. "
+                f"Results must always use output dataset path, not input dataset path. "
                 f"Config: {config}"
             )
         return Path(
@@ -1824,7 +1823,7 @@ class PathPlannerPathAuthority:
         if not self.planner.cfg.output_dir_suffix:
             raise ValueError(
                 f"output_dir_suffix cannot be None or empty. "
-                f"Results must always use output plate path, not input plate path. "
+                f"Results must always use output dataset path, not input dataset path. "
                 f"Config: {self.planner.cfg}"
             )
         return Path(
@@ -2135,7 +2134,7 @@ class PipelinePathPlanner:
         path_config,
         is_per_step_materialization: bool = False,
     ) -> Path:
-        """Build output plate root from configuration components."""
+        """Build output dataset root from configuration components."""
         return PathPlannerPathAuthority.build_output_dataset_root(
             dataset_root,
             path_config,
@@ -2156,7 +2155,7 @@ def _cached_output_dataset_root(
     global_output_folder: str | None,
     output_dir_suffix: str,
 ) -> str:
-    """Return the output plate root for one normalized path config."""
+    """Return the output dataset root for one normalized path config."""
 
     path = Path(dataset_root)
     base = DatasetRootRule.for_dataset(dataset_root).output_base(

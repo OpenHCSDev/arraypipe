@@ -140,40 +140,6 @@ class ViewerPayloadField(str, Enum):
     SHAPE_PAYLOADS = "shape_payloads"
 
 
-@dataclass(frozen=True, slots=True)
-class ChannelColormapPolicy:
-    """Resolve channel-slice colors from component metadata."""
-
-    colors_by_channel: Mapping[int, str] = field(
-        default_factory=lambda: {1: "green", 2: "red"}
-    )
-
-    def colormap(self, channel_value: ViewerComponentValue) -> str | None:
-        channel_number = self._channel_number(channel_value)
-        if channel_number is None:
-            return None
-        return self.colors_by_channel.get(channel_number)
-
-    @staticmethod
-    def _channel_number(channel_value: ViewerComponentValue) -> int | None:
-        if (
-            channel_value is None
-            or isinstance(channel_value, bool)
-            or isinstance(channel_value, tuple)
-        ):
-            return None
-        if isinstance(channel_value, int):
-            return channel_value
-        if isinstance(channel_value, float):
-            if channel_value.is_integer():
-                return int(channel_value)
-            return None
-        stripped = channel_value.strip()
-        if stripped and stripped.lstrip("+-").isdigit():
-            return int(stripped)
-        return None
-
-
 def semantic_roi_identity_from_metadata(metadata: Mapping) -> object:
     """Return a hashable semantic ROI identity from ROI metadata."""
     return _hashable_json_value(to_jsonable(metadata))

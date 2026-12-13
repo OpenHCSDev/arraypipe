@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import re
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import ClassVar, Mapping, Sequence, TypeAlias
+from typing import Mapping, Sequence, TypeAlias
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.source.source_metadata import (
@@ -24,7 +24,6 @@ from arraypipe.source.source_metadata import (
 )
 from arraypipe.source.source_metadata_records import source_metadata_dict
 from arraypipe.source.source_path_identity import source_path_identity_key
-from metaclass_registry import AutoRegisterMeta
 
 
 
@@ -461,7 +460,9 @@ def with_source_component_metadata(
     every semantic spelling so later normalized lookups cannot observe both the
     old and new component values.
     """
-    return SourceMetadataFields.with_component(metadata, component, value)
+    return SourceMetadataFields.with_fields(
+        metadata, {}, components=((component, value),)
+    )
 
 
 def source_metadata_values_equal(

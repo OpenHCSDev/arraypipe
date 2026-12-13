@@ -225,7 +225,8 @@ class MeasurementObjectFeatureVectorBatchQuery(MeasurementDialectFeatureQueryFie
     ) -> tuple[str, ...]:
         """Return requested object domains represented by this table epoch."""
         semantics = ColumnarMeasurementTableSchema.from_table(table)
-        if not semantics.object_names(table):
+        table_objects = semantics.object_names(table)
+        if not table_objects:
             return requested_object_names
         feature_lookup = resolve_measurement_dialect(
             self.dialect
@@ -233,7 +234,7 @@ class MeasurementObjectFeatureVectorBatchQuery(MeasurementDialectFeatureQueryFie
         return tuple(
             object_name
             for object_name in requested_object_names
-            if object_name in semantics.object_names(table)
+            if object_name in table_objects
             or feature_lookup.query_object_name(object_name) is None
         )
 

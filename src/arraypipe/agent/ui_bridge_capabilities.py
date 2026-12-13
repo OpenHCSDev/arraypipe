@@ -74,10 +74,8 @@ from arraypipe.agent.capability_exposition import (
     CapabilityWorkflowGroup,
     CapabilityWorkflowStage,
 )
-from arraypipe.agent.capability_transport import (
-    AgentCompactActionsProjectionMixin,
-    ToolName,
-)
+from arraypipe.agent.capability_invocations import AgentCompactActionsProjectionMixin
+from arraypipe.agent.capability_transport import ToolName
 from arraypipe.agent.ui_connection import (
     AgentConnectionRequestServiceInvocation,
     AgentUiConnectionMixin,

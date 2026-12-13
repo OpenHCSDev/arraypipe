@@ -388,15 +388,6 @@ class SourceMetadataFields(Mapping[str, SourceMetadataValue]):
         return cls.derived_mapping(metadata, fields)
 
     @classmethod
-    def with_component(
-        cls,
-        metadata: SourceMetadataMapping,
-        component: type[Axis],
-        value: SourceMetadataScalar,
-    ) -> SourceMetadataMapping:
-        return cls.with_fields(metadata, {}, components=((component, value),))
-
-    @classmethod
     def with_missing_from(
         cls, metadata: SourceMetadataMapping, fallback: SourceMetadataMapping
     ) -> SourceMetadataMapping:

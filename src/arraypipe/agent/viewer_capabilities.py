@@ -11,6 +11,7 @@ from typing import get_type_hints
 
 from arraypipe.agent.capability_declarations import (
     AgentCapabilityDeclaration,
+    AgentCapabilityInvocation,
     AgentOutputFileWritingCapability,
     AgentServiceInvocation,
     CapabilityMcpBinder,
@@ -107,7 +108,7 @@ class ViewerCapabilityCliProjection(CapabilityCliProjection):
     def viewer_connection_arguments(args: Namespace) -> dict[str, JsonValue]:
         ...
 
-class AgentViewerWindowConnectionMixin:
+class AgentViewerWindowConnectionMixin(AgentCapabilityInvocation):
     """Viewer endpoint connection fields building the declared request."""
 
     __slots__ = ()

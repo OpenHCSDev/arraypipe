@@ -30,7 +30,7 @@ from arraypipe.axes.axis_declarations import AxisFamily, Ungrouped
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.callable.function_pattern_normalization import normalize_function_pattern
 from arraypipe.callable.variable_component_stack_requirement import VariableComponentStackRequirementRequest
-from arraypipe.components.validation import GenericValidator
+from arraypipe.components.validation import ValidationResult
 from arraypipe.pipeline.import_statement_extractor import extract_import_statements
 from arraypipe.steps.function_step import FunctionStep
 from arraypipe.util.step_dependencies import NoMainFlowInput
@@ -389,7 +389,6 @@ class FuncStepContractValidator:
                         "bindings."
                     )
             return
-        validator = GenericValidator(AxisFamily.active())
         group_by = step_plan.group_by
         if step_plan.variable_components is None:
             variable_components = ()
@@ -403,7 +402,8 @@ class FuncStepContractValidator:
             compiled_pattern,
         )
 
-        validation_result = validator.validate_step(
+        validation_result = ValidationResult.validate_step(
+            AxisFamily.active(),
             variable_components,
             Ungrouped if group_by is None else group_by,
             compiled_pattern.is_grouped,
@@ -487,9 +487,6 @@ class FuncStepContractValidator:
             )
             return
 
-        # Validate using generic validation system
-        validator = GenericValidator(AxisFamily.active())
-
         # Check for constraint violation: group_by ∈ variable_components
         group_by = FuncStepContractValidator.normalized_group_by(
             group_by,
@@ -501,7 +498,8 @@ class FuncStepContractValidator:
         # Sequential processing validation removed - it's now pipeline-level, not per-step
 
         # Validate step configuration after auto-resolution
-        validation_result = validator.validate_step(
+        validation_result = ValidationResult.validate_step(
+            AxisFamily.active(),
             variable_components,
             Ungrouped if group_by is None else group_by,
             normalized.is_grouped,

@@ -78,19 +78,6 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
         """Return the object-id domain attached to each dense measurement plane."""
 
     @classmethod
-    def identity_domains(
-        cls,
-        labels: Any,
-        *,
-        domain: ObjectLabelDomain,
-    ) -> tuple[tuple[int, ...], ...]:
-        """Return object-id domains for identity rows represented by the payload."""
-        return cls.plane_domains(
-            labels,
-            domain=domain,
-        )
-
-    @classmethod
     @abstractmethod
     def measurement_object_row_identity(
         cls,
@@ -1219,7 +1206,7 @@ def dense_object_label_identity_domains(
     payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
         labels
     ).object_label_domain(labels)
-    return payload_domain.scope.identity_domains(
+    return payload_domain.scope.plane_domains(
         labels,
         domain=payload_domain,
     )

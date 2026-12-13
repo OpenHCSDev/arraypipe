@@ -34,23 +34,19 @@ class ValidationResult:
     def failed(cls, error_message: str) -> Self:
         return cls(is_valid=False, error_message=error_message)
 
-
-class GenericValidator:
-    """Step validation over an axis family's declared constraints."""
-
-    def __init__(self, family: type[AxisFamily]):
-        self.family = family
-
+    @classmethod
     def validate_step(
-        self,
+        cls,
+        family: type[AxisFamily],
         variable_components: Sequence[type[Axis]],
         group_by: type[GroupingDeclaration],
         is_grouped: bool,
         step_name: str,
-    ) -> ValidationResult:
+    ) -> Self:
         """Validate one step's variable axes and grouping against the family.
 
         Args:
+            family: Active axis family declaring valid variable and partition axes
             variable_components: Axes the step assembles along
             group_by: The step's grouping declaration
             is_grouped: Whether the admitted function pattern dispatches by group
@@ -59,46 +55,47 @@ class GenericValidator:
         grouping_axes = group_by.grouping_axes()
         overlap = [axis for axis in grouping_axes if axis in variable_components]
         if overlap:
-            return ValidationResult.failed(
+            return cls.failed(
                 f"group_by {overlap[0].name} cannot be in variable_components "
                 f"{[axis.name for axis in variable_components]}"
             )
 
         if is_grouped and not grouping_axes:
-            return ValidationResult.failed(
+            return cls.failed(
                 f"Dict pattern requires a concrete group_by axis in "
                 f"step '{step_name}'. variable_components declares the "
                 "3D stack axis; dict keys declare dispatch groups and "
                 "cannot use Ungrouped."
             )
 
-        variable_axes = self.family.variable_axes()
-        partition_name = self.family.partition_axis().name
+        variable_axes = family.variable_axes()
+        partition_name = family.partition_axis().name
         for axis in variable_components:
             if axis not in variable_axes:
-                return ValidationResult.failed(
+                return cls.failed(
                     f"Variable component {axis.name} not available "
                     f"(multiprocessing axis: {partition_name})"
                 )
 
         for axis in grouping_axes:
             if axis not in variable_axes:
-                return ValidationResult.failed(
+                return cls.failed(
                     f"Group_by component {axis.name} not available "
                     f"(multiprocessing axis: {partition_name})"
                 )
 
-        return ValidationResult.ok()
+        return cls.ok()
 
+    @classmethod
     def validate_dict_pattern_keys(
-        self,
+        cls,
         func_pattern: Dict[str, Any],
         group_by: type[Axis],
         step_name: str,
         orchestrator,
         *,
         resolved_config=None,
-    ) -> ValidationResult:
+    ) -> Self:
         """
         Validate that dict function pattern keys match available component keys.
 
@@ -146,20 +143,20 @@ class GenericValidator:
                     missing_numeric = pattern_numeric - available_numeric
 
                     if missing_numeric:
-                        return ValidationResult.failed(
+                        return cls.failed(
                             f"Function pattern keys {sorted(missing_numeric)} not found in available "
                             f"{group_by.name} components {sorted(available_numeric)} for step '{step_name}'"
                         )
                 except (ValueError, TypeError):
                     # Fall back to string comparison
-                    return ValidationResult.failed(
+                    return cls.failed(
                         f"Function pattern keys {sorted(missing_keys)} not found in available "
                         f"{group_by.name} components {sorted(available_keys_set)} for step '{step_name}'"
                     )
 
-            return ValidationResult.ok()
+            return cls.ok()
 
         except Exception as e:
-            return ValidationResult.failed(
+            return cls.failed(
                 f"Failed to validate dict pattern keys for {group_by.name}: {e}"
             )

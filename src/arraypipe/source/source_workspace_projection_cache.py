@@ -7,16 +7,12 @@ from pathlib import Path
 from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.io.virtual_workspace_metadata_schema import (
-    VirtualWorkspaceMapping,
     WorkspaceMetadataPayload,
 )
-from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
-from arraypipe.io.virtual_workspace_source_metadata_entries import VirtualWorkspaceSourceMetadataEntries
 from arraypipe.source.source_path_identity import source_path_identity_key
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
-    VirtualWorkspaceSourceProjectionBuilder,
 )
 from arraypipe.source.workspace_source_projection_entries import (
     DEFAULT_SOURCE_PROJECTION_CACHE,
@@ -200,28 +196,19 @@ class RuntimeWorkspaceSourceProjections(
                 if axis_id is None
                 else self._projection_for_axis(projection, axis_id=axis_id)
             )
-        builder = VirtualWorkspaceSourceProjectionBuilder(self.dataset_root)
-        if projection is not None:
-            builder.ingest_workspace_mapping(
-                VirtualWorkspaceMapping(projection.source_refs_by_virtual_path)
-            )
-            builder.ingest_source_projections(
-                VirtualWorkspaceSourceProjectionEntries(
-                    projection.source_projections_by_virtual_path
+        built = VirtualWorkspaceSourceProjection.from_accepted_subdirectories(
+            self.dataset_root,
+            tuple(
+                (
+                    SourceProjectionMetadataSerializer.workspace_fields(
+                        entries.projection_paths
+                    ),
+                    entries,
                 )
-            )
-            builder.ingest_source_metadata(
-                VirtualWorkspaceSourceMetadataEntries(projection.source_metadata_by_path)
-            )
-        for entries in produced_entries:
-            fields = SourceProjectionMetadataSerializer.workspace_fields(
-                entries.projection_paths
-            )
-            builder.ingest_workspace_mapping(
-                VirtualWorkspaceMapping.from_subdirectory(fields)
-            )
-            builder.ingest_accepted_subdirectory(fields, entries)
-        built = builder.projection()
+                for entries in produced_entries
+            ),
+            base_projection=projection,
+        )
         return (
             built
             if axis_id is None

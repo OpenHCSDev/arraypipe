@@ -157,7 +157,7 @@ class McpDevOutputRenderer(
 
     @classmethod
     def presented_warnings(
-        cls, payload, options: McpDevOutputRenderOptions
+        cls, payload, options: RenderOptionsT
     ) -> tuple[AgentWarning, ...]:
         """The payload warnings this presentation shows (all, by default)."""
         del options

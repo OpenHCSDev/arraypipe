@@ -93,15 +93,15 @@ class SourceSetPairing(KeyedAutoRegistry, registry_key="name"):
 
         return cls()
 
-    @staticmethod
-    def named(name: str) -> type[SourceSetPairing]:
+    @classmethod
+    def named(cls, name: str) -> type[SourceSetPairing]:
         """Return the pairing class spelled ``name`` (case-insensitive)."""
 
-        pairing = SourceSetPairing.__registry__.get(name.strip().casefold())
+        pairing = cls.__registry__.get(name.strip().casefold())
         if pairing is None:
             raise ValueError(
                 f"Unknown source-set pairing {name!r}; expected one of "
-                f"{tuple(SourceSetPairing.__registry__)!r}."
+                f"{tuple(cls.__registry__)!r}."
             )
         return pairing
 

@@ -22,11 +22,6 @@ class OrchestratorState(KeyedAutoRegistry, registry_key="name"):
     counts_as_initialized_ready: ClassVar[bool] = False
     counts_as_init_failed: ClassVar[bool] = False
 
-    @staticmethod
-    def named(name: str) -> type[OrchestratorState] | None:
-        """The state spelled ``name``, or ``None`` for an unknown spelling."""
-        return OrchestratorState.__registry__.get(name)
-
     @classmethod
     def initialized_orchestrator(cls, orchestrator):
         """Dispatch behavior for _get_current_orchestrator."""

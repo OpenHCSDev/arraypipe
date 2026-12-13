@@ -98,6 +98,9 @@ class Application(ProcessDeclaration["Application"]):
     extra_log_prefixes: ClassVar[tuple[str, ...]] = ()
     """Additional filename prefixes recognized as logs belonging to this application."""
 
+    mcp_renderer_packages: ClassVar[tuple[str, ...]] = ()
+    """Additional package names declaring application-specific MCP dev-client renderers."""
+
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:
         """XDG data, cache, config and log locations under :attr:`name`."""
@@ -167,6 +170,18 @@ class Application(ProcessDeclaration["Application"]):
         """MCP server key registered inside local agent client configurations."""
 
         return cls.name
+
+    @classmethod
+    def mcp_module(cls) -> str:
+        """Python module launched by the MCP dev client for this application."""
+
+        return f"{cls.name}.mcp"
+
+    @classmethod
+    def mcp_child_environment_keys(cls) -> tuple[str, ...]:
+        """Application-specific environment keys propagated into MCP child subprocesses."""
+
+        return ()
 
     @classmethod
     def mcp_client_registration_schema_version(cls) -> str:

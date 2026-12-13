@@ -17,6 +17,8 @@ from arraypipe.agent.services.authoring_context_service import (
     AgentAuthoringContextService,
 )
 from arraypipe.agent.services.config_service import ConfigService
+from arraypipe.agent.services.dataset_inspection_service import DatasetInspectionService
+from arraypipe.agent.services.dataset_streaming_service import DatasetStreamingService
 from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
 )
@@ -34,6 +36,7 @@ from arraypipe.agent.services.pipeline_authoring_service import (
     PipelineAuthoringService,
 )
 from arraypipe.agent.services.runtime_server_service import RuntimeServerService
+from arraypipe.agent.services.selected_dataset_service import SelectedDatasetService
 from arraypipe.agent.services.ui_bridge_service import ApplicationUiBridgeService
 from arraypipe.agent.services.viewer_endpoint_discovery import (
     ViewerEndpointDiscoveryService,
@@ -169,3 +172,22 @@ class AgentContext:
     @cached_property
     def viewer_window_service(self) -> ViewerWindowService:
         return ViewerWindowService(path_policy=self.path_policy)
+
+    @cached_property
+    def dataset_inspection_service(self) -> DatasetInspectionService:
+        return DatasetInspectionService(self.path_policy)
+
+    @cached_property
+    def dataset_streaming_service(self) -> DatasetStreamingService:
+        return DatasetStreamingService(
+            self.dataset_inspection_service,
+            self.ui_bridge_service,
+        )
+
+    @cached_property
+    def selected_dataset_service(self) -> SelectedDatasetService:
+        return SelectedDatasetService(
+            self.ui_bridge_service,
+            self.dataset_inspection_service,
+            self.dataset_streaming_service,
+        )

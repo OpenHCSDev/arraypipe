@@ -5,11 +5,12 @@ from __future__ import annotations
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, is_dataclass
 from typing import ClassVar
 
 from arraypipe.config.streaming_config_declarations import ViewerFamily
 from objectstate import DataclassFieldAccess
+from python_introspect import dataclass_from_mapping
 from python_introspect.validation import overlay_non_none_dataclass
 from polystore.streaming.viewer_transport import (
     ExplicitViewerTransportConfig,
@@ -144,8 +145,28 @@ class StreamingConfigBehaviorMixin:
     viewer_family: ClassVar[type[ViewerFamily]]
     transport_mode: TransportMode
 
-    def with_display_config(self, display: ViewerDisplayConfigABC):
+    @classmethod
+    def display_config_base(cls) -> type[ViewerDisplayConfigABC]:
+        """Return the concrete ViewerDisplayConfigABC dataclass mixed into this streaming config."""
+        for base in cls.__mro__:
+            if (
+                base is not cls
+                and base is not ViewerDisplayConfigABC
+                and issubclass(base, ViewerDisplayConfigABC)
+                and is_dataclass(base)
+            ):
+                return base
+        raise TypeError(
+            f"{cls.__name__} does not inherit a concrete ViewerDisplayConfigABC dataclass."
+        )
+
+    def with_display_config(
+        self,
+        display: ViewerDisplayConfigABC | Mapping[str, object],
+    ):
         """Overlay the original display declaration on its matching viewer config."""
+        if isinstance(display, Mapping):
+            display = dataclass_from_mapping(type(self).display_config_base(), display)
         if not isinstance(self, type(display)):
             raise TypeError("Display config must belong to the selected viewer config.")
         return overlay_non_none_dataclass(self, display)

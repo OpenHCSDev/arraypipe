@@ -33,6 +33,7 @@ class ViewerFamily(ABC, metaclass=AutoRegisterMeta):
     wire_value: ClassVar[str | None] = None
     backend: ClassVar[Backend]
     display_settings: ClassVar[type[ViewerDisplaySettings]]
+    is_default_viewer: ClassVar[bool] = False
 
     display_name: ClassVar[str]
     config_key: ClassVar[str]

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from arraypipe.agent.dto.viewer import ViewerWindowProbeResult, ViewerWindowStateResult
+from arraypipe.agent.dto.viewer import ViewerWindowStateResult
 from arraypipe.agent.dto.viewer_sample_roi_dto import ViewerWindowRoiSummaryResult
 from arraypipe.agent.dto.viewer_validation_dto import ViewerWindowValidationSummaryResult
+from arraypipe.agent.dto.viewer_window_requests import ViewerWindowProbeResult
 from arraypipe.mcp.dev_client_render_options import McpDevOutputRenderOptions
 from arraypipe.mcp.dev_client_renderers.viewer import ViewerResultRenderer
 from objectstate import ScopeKey

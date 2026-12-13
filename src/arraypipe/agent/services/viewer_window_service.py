@@ -14,24 +14,19 @@ from arraypipe.agent.dto.execution import ExecutionConnectionSpec
 from arraypipe.agent.dto.viewer import (
     ViewerWindowCloseRequest,
     ViewerWindowDescriptor,
-    ViewerWindowLayerIsolationRequest,
     ViewerWindowLayerIsolationResult,
     ViewerWindowLayerPayloads,
     ViewerWindowLayerState,
     ViewerWindowLayerVisibilityRecord,
-    ViewerWindowNavigationRequest,
     ViewerWindowNavigationResult,
     ViewerWindowPayloadRecord,
-    ViewerWindowPayloadRequest,
     ViewerWindowPayloadResult,
     ViewerWindowPresentationRequest,
     ViewerWindowPresentationResult,
-    ViewerWindowProbeResult,
     ViewerWindowSnapshotRequest,
     ViewerWindowSnapshotResult,
     ViewerWindowStateRequest,
     ViewerWindowStateResult,
-    viewer_window_probe_from_state,
 )
 from arraypipe.agent.dto.viewer_measurement_dto import (
     ViewerWindowImageIntensityRequest,
@@ -58,6 +53,13 @@ from arraypipe.agent.dto.viewer_sample_roi_dto import (
 from arraypipe.agent.dto.viewer_validation_dto import (
     ViewerWindowValidationRequest,
     ViewerWindowValidationSummaryResult,
+)
+from arraypipe.agent.dto.viewer_window_requests import (
+    ViewerWindowLayerIsolationRequest,
+    ViewerWindowNavigationRequest,
+    ViewerWindowPayloadRequest,
+    ViewerWindowProbeResult,
+    viewer_window_probe_from_state,
 )
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
 from arraypipe.agent.services.viewer_window_gateway import (

@@ -7,7 +7,8 @@ import json
 import os
 import struct
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from importlib.resources import files
 from pathlib import Path, PureWindowsPath
@@ -344,6 +345,24 @@ class WindowsDesktopDeployment(DesktopDeployment):
             return tuple(str(target) for _candidate, target in pairs)
         return ()
 
+    @staticmethod
+    @contextmanager
+    def _temporary_text_file(
+        anchor_path: Path,
+        *,
+        tag: str,
+        suffix: str,
+        content: str,
+    ) -> Iterator[Path]:
+        temp_path = anchor_path.with_name(
+            f".{anchor_path.stem}.{tag}-{uuid4().hex}.{suffix}"
+        )
+        temp_path.write_text(content, encoding="utf-8")
+        try:
+            yield temp_path
+        finally:
+            temp_path.unlink(missing_ok=True)
+
     def _run_temporary_powershell_script(
         self,
         *,
@@ -353,11 +372,12 @@ class WindowsDesktopDeployment(DesktopDeployment):
         script: str,
         script_args: Sequence[str],
     ) -> None:
-        script_path = anchor_path.with_name(
-            f".{anchor_path.stem}.{tag}-{uuid4().hex}.ps1"
-        )
-        script_path.write_text(script, encoding="utf-8")
-        try:
+        with self._temporary_text_file(
+            anchor_path,
+            tag=tag,
+            suffix="ps1",
+            content=script,
+        ) as script_path:
             self._run_powershell(
                 powershell_executable,
                 [
@@ -370,8 +390,6 @@ class WindowsDesktopDeployment(DesktopDeployment):
                     *script_args,
                 ],
             )
-        finally:
-            script_path.unlink(missing_ok=True)
 
     def _compile_native_launcher(
         self,
@@ -381,16 +399,18 @@ class WindowsDesktopDeployment(DesktopDeployment):
         icon_path: Path,
         output_path: Path,
     ) -> None:
-        source_path = output_path.with_name(
-            f".{output_path.stem}.source-{uuid4().hex}.cs"
-        )
-        source_path.write_text(source, encoding="utf-8")
-        try:
-            self._run_temporary_powershell_script(
-                powershell_executable=powershell_executable,
-                anchor_path=output_path,
-                tag="compile",
-                script="""param(
+        with self._temporary_text_file(
+            output_path,
+            tag="source",
+            suffix="cs",
+            content=source,
+        ) as source_path:
+            try:
+                self._run_temporary_powershell_script(
+                    powershell_executable=powershell_executable,
+                    anchor_path=output_path,
+                    tag="compile",
+                    script="""param(
     [Parameter(Mandatory = $true)][string]$SourcePath,
     [Parameter(Mandatory = $true)][string]$IconPath,
     [Parameter(Mandatory = $true)][string]$OutputPath
@@ -409,25 +429,23 @@ foreach ($reference in $references) {
 }
 Add-Type -Path $SourcePath -CompilerParameters $compilerParameters
 """,
-                script_args=(
-                    "-SourcePath",
-                    str(source_path),
-                    "-IconPath",
-                    str(icon_path),
-                    "-OutputPath",
-                    str(output_path),
-                ),
-            )
-            if self._pe_subsystem(output_path) != _WINDOWS_GUI_PE_SUBSYSTEM:
-                raise DesktopDeploymentError(
-                    f"The compiled {Application.active().display_name} launcher "
-                    "is not a GUI-subsystem executable."
+                    script_args=(
+                        "-SourcePath",
+                        str(source_path),
+                        "-IconPath",
+                        str(icon_path),
+                        "-OutputPath",
+                        str(output_path),
+                    ),
                 )
-        except Exception:
-            output_path.unlink(missing_ok=True)
-            raise
-        finally:
-            source_path.unlink(missing_ok=True)
+                if self._pe_subsystem(output_path) != _WINDOWS_GUI_PE_SUBSYSTEM:
+                    raise DesktopDeploymentError(
+                        f"The compiled {Application.active().display_name} launcher "
+                        "is not a GUI-subsystem executable."
+                    )
+            except Exception:
+                output_path.unlink(missing_ok=True)
+                raise
 
     @staticmethod
     def _run_powershell(

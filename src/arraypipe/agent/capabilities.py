@@ -11,6 +11,7 @@ from arraypipe.agent.capability_invocations import (
     HostedTransportCapabilityMixin,
     SessionOperationInvocation,
 )
+from arraypipe.agent.dto.viewer_window_requests import ViewerEndpointDiscoveryResult
 from python_introspect import to_jsonable
 
 from arraypipe.agent import (
@@ -59,7 +60,6 @@ from arraypipe.agent.dto.session import (
     SessionEventsRequest,
     SessionEventSummary,
 )
-from arraypipe.agent.dto.viewer import ViewerEndpointDiscoveryResult
 from arraypipe.agent.profile import AgentProfile
 from arraypipe.application import Application, FromActiveApplication
 from arraypipe.authoring.session.operations import HeadlessOperation, SessionOperation

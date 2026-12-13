@@ -144,10 +144,14 @@ class ZMQVersionRestartWorkflow(QObject):
         else:
             self.replacement_completed.emit()
 
-    def _complete(self) -> None:
-        app_name = Application.active().display_name
+    def _take_pending_session(self) -> DesktopSessionRestart | None:
         session = self._pending_session
         self._pending_session = None
+        return session
+
+    def _complete(self) -> None:
+        app_name = Application.active().display_name
+        session = self._take_pending_session()
         if session is None:
             return
         restart_started = False
@@ -170,8 +174,7 @@ class ZMQVersionRestartWorkflow(QObject):
 
     def _fail(self, message: str) -> None:
         app_name = Application.active().display_name
-        session = self._pending_session
-        self._pending_session = None
+        session = self._take_pending_session()
         if session is not None:
             session.discard()
         self._publish_status("ZMQ server restart failed")

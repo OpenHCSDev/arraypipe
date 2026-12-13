@@ -123,6 +123,16 @@ class DatasetStreamingService:
         )
 
     @staticmethod
+    def _finalize_source_projection(
+        builder: VirtualWorkspaceSourceProjectionBuilder,
+        projections,
+    ) -> VirtualWorkspaceSourceProjection:
+        builder.ingest_source_projections(
+            VirtualWorkspaceSourceProjectionEntries(projections)
+        )
+        return builder.projection()
+
+    @staticmethod
     def _inventory_source_projection(
         records: tuple[DatasetFileRecord, ...],
         context: DatasetInspectionContext,
@@ -135,10 +145,10 @@ class DatasetStreamingService:
             if image_path is None:
                 continue
             record.for_record_inventory_source_projection(image_path, builder, projections)
-        builder.ingest_source_projections(
-            VirtualWorkspaceSourceProjectionEntries(projections)
+        projection = DatasetStreamingService._finalize_source_projection(
+            builder, projections
         )
-        return builder.projection() if builder.workspace_source_refs else None
+        return projection if builder.workspace_source_refs else None
 
     def _receipt_source_projection(
         self,
@@ -223,10 +233,10 @@ class DatasetStreamingService:
             builder.record_workspace_source_path(image_path, projection.ref)
             builder.record_source_metadata(image_path, projection.source_metadata)
             projections[image_path] = projection
-        builder.ingest_source_projections(
-            VirtualWorkspaceSourceProjectionEntries(projections)
+        return (
+            self._finalize_source_projection(builder, projections),
+            ViewerStreamProducer.from_identities(producers),
         )
-        return builder.projection(), ViewerStreamProducer.from_identities(producers)
 
     @staticmethod
     def interactive_viewer_unavailable_error(

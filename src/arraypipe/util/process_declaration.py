@@ -93,13 +93,20 @@ class ProcessDeclaration(Generic[DeclaredType]):
         base.from_declaration_name(declaration_name).activate()
 
     @classmethod
-    def active(cls) -> type[DeclaredType]:
-        """The active member of the declaring family, which may be a sibling of ``cls``."""
+    def active_or_none(cls) -> type[DeclaredType] | None:
+        """The active member of the declaring family, or ``None`` if none is active."""
 
         base = cls.declaring_base()
         base.inherit()
-        member = base.__dict__.get("_active")
+        return base.__dict__.get("_active")
+
+    @classmethod
+    def active(cls) -> type[DeclaredType]:
+        """The active member of the declaring family, which may be a sibling of ``cls``."""
+
+        member = cls.active_or_none()
         if member is None:
+            base = cls.declaring_base()
             raise base.not_active_error(
                 f"No {base.__qualname__} is active; the entry point must call "
                 f"<{base.__qualname__}>.activate_entry_point() before the kernel is used."

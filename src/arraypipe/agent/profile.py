@@ -65,7 +65,7 @@ class AgentProfile(KeyedAutoRegistry, registry_key="application"):
         """The profile of the active application."""
 
         application = Application.active()
-        if application.agent_profile_module is None:
-            return AgentProfile
-        import_module(application.agent_profile_module)
-        return AgentProfile.__registry__[application.name]
+        for module_name in application.agent_profile_modules:
+            import_module(module_name)
+            return AgentProfile.__registry__[application.name]
+        return AgentProfile

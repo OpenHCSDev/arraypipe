@@ -55,10 +55,8 @@ class ViewerWindowImageSampleRequest(
         return self.max_array_elements if self.include_array_values else 0
 
     def payload_request(self) -> ViewerWindowPayloadRequest:
-        return ViewerWindowPayloadRequest(
-            connection=self.connection,
-            timeout_ms=self.timeout_ms,
-            include_response=False,
+        return ViewerWindowPayloadRequest.for_control_request(
+            self,
             payload_projection=ViewerPayloadProjectionOptions(
                 controls=ViewerImageSpatialSampleControls.from_overrides(
                     route_key=self.route_key,
@@ -103,10 +101,8 @@ class ViewerWindowRoiSummaryRequest(ViewerWindowControlRequest):
             raise ValueError("max_examples must be nonnegative.")
 
     def payload_request(self) -> ViewerWindowPayloadRequest:
-        return ViewerWindowPayloadRequest(
-            connection=self.connection,
-            timeout_ms=self.timeout_ms,
-            include_response=False,
+        return ViewerWindowPayloadRequest.for_control_request(
+            self,
             payload_projection=ViewerPayloadProjectionOptions(
                 controls=ViewerPayloadControlOptions.from_overrides(
                     route_key=self.route_key,

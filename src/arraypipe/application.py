@@ -114,6 +114,14 @@ class Application(ProcessDeclaration["Application"]):
 
     agent_profile_module: ClassVar[str | None] = None
     """Module declaring the application's ``AgentProfile``; ``None`` presents the kernel's own."""
+    agent_profile_modules: ClassVar[tuple[str, ...]] = ()
+    """Derived 0-or-1 tuple of ``agent_profile_module`` for branch-free loading."""
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        super().__init_subclass__(**kwargs)
+        profile_module = cls.__dict__.get("agent_profile_module")
+        if profile_module:
+            cls.agent_profile_modules = (profile_module,)
 
     knowledge_layout: ClassVar[KnowledgeLayoutBase] = NoKnowledgeLayout()
     """Where the application keeps the documents its agents read; defaults to empty."""

@@ -6,13 +6,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Self
 
-from arraypipe.agent.dto.common import FromCliFieldsAgentCliRequest
+from arraypipe.agent.dto.common import FromCliFieldsAgentCliRequest, SCHEMA_VERSION
 
 from formbridge.contracts import (
     AGENT_CLI_ARGUMENT_METADATA_KEY,
     AGENT_REQUEST_FACTORY_FLATTENED_METADATA_KEY,
     AgentCliArgumentSpec,
     AgentDataclassCliRequest,
+    AgentError,
     AgentResultEnvelope,
     CliArgument,
 )
@@ -57,6 +58,10 @@ class KnowledgeBaseSourceSpan:
     start_line: int
     end_line: int
 
+    @classmethod
+    def single_line(cls, line_number: int) -> KnowledgeBaseSourceSpan:
+        return cls(start_line=line_number, end_line=line_number)
+
     def line_slice(self, lines: tuple[str, ...]) -> tuple[str, ...]:
         return lines[self.start_line - 1 : self.end_line]
 
@@ -73,6 +78,22 @@ class KnowledgeBaseSectionSummary:
     title: str
     level: int
     span: KnowledgeBaseSourceSpan
+
+    @classmethod
+    def at_line(
+        cls,
+        *,
+        section_id: str,
+        title: str,
+        level: int,
+        line_number: int,
+    ) -> KnowledgeBaseSectionSummary:
+        return cls(
+            section_id=section_id,
+            title=title,
+            level=level,
+            span=KnowledgeBaseSourceSpan.single_line(line_number),
+        )
 
     def with_span(self, span: KnowledgeBaseSourceSpan) -> Self:
         return replace(
@@ -225,6 +246,29 @@ class KnowledgeBaseDocument(AgentResultEnvelope):
     truncated: bool = False
     max_chars: int = 12_000
 
+    @classmethod
+    def for_parsed(
+        cls,
+        *,
+        document: KnowledgeBaseDocumentSummary,
+        sections: tuple[KnowledgeBaseSectionSummary, ...],
+        selected_section_id: str | None,
+        max_chars: int,
+        content: str = "",
+        truncated: bool = False,
+        errors: tuple[AgentError, ...] = (),
+    ) -> KnowledgeBaseDocument:
+        return cls(
+            schema_version=SCHEMA_VERSION,
+            document=document,
+            sections=sections,
+            content=content,
+            selected_section_id=selected_section_id,
+            truncated=truncated,
+            max_chars=max_chars,
+            errors=errors,
+        )
+
     def for_payload_render_payload(self, lines, owner) -> None:
         """Handle payload presence for KnowledgeDocumentRenderer.render_payload."""
         if self.selected_section_id is not None:
@@ -268,6 +312,26 @@ class KnowledgeBaseSearchHit:
     snippet: str
     score: int = 0
     matched_terms: tuple[str, ...] = ()
+
+    @classmethod
+    def for_match(
+        cls,
+        *,
+        document: KnowledgeBaseDocumentSummary,
+        snippet: str,
+        score: int,
+        matched_terms: tuple[str, ...],
+        section: KnowledgeBaseSectionSummary | None = None,
+        line_number: int | None = None,
+    ) -> KnowledgeBaseSearchHit:
+        return cls(
+            document=document,
+            section=section,
+            line_number=line_number,
+            snippet=snippet,
+            score=score,
+            matched_terms=matched_terms,
+        )
 
     def for_hit_from_search_hit(self):
         """Handle hit presence for KnowledgeDocumentSelection.from_search_hit."""

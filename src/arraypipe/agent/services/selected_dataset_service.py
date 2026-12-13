@@ -6,7 +6,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from arraypipe.agent.capability_transport import tool_name
-from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.authoring.ui_identities import DatasetListStateSurfaceIdentity
 
 from formbridge.selection import SelectedItems
@@ -31,27 +30,12 @@ from arraypipe.agent.dto.dataset_selected import (
     SelectedDatasetImageInspectionResult,
     SelectedDatasetImageSampleRequest,
     SelectedDatasetImageSampleResult,
+    SelectedDatasetStateResolution,
 )
 from arraypipe.agent.services.dataset_inspection_service import DatasetInspectionService
 from arraypipe.agent.services.dataset_streaming_service import DatasetStreamingService
 from formbridge.bridge.service import UiBridgeGetStateSurfaceOperation, UiBridgeService
 from arraypipe.dataset_sources.file_inventory import DatasetFileSelection
-
-
-@dataclass(frozen=True, slots=True)
-class SelectedDatasetStateResolution:
-    selected_dataset: Mapping[str, JsonValue] | None
-    warnings: tuple[AgentWarning, ...] = ()
-    errors: tuple[AgentError, ...] = ()
-
-    @property
-    def dataset_root(self) -> str | None:
-        if self.selected_dataset is None:
-            return None
-        dataset_root = self.selected_dataset.get("root")
-        if not isinstance(dataset_root, str):
-            return None
-        return dataset_root
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,10 +59,8 @@ class SelectedDatasetService:
     ) -> SelectedDatasetImageInspectionResult:
         selected_dataset = self.selected_dataset_state(connection)
         if selected_dataset.errors:
-            return SelectedDatasetImageInspectionResult(
-                schema_version=SCHEMA_VERSION,
-                errors=selected_dataset.errors,
-                warnings=selected_dataset.warnings,
+            return SelectedDatasetImageInspectionResult.from_selected_dataset_errors(
+                selected_dataset
             )
         target_root, target_error = self.selected_dataset_target_root(
             selected_dataset,
@@ -86,12 +68,10 @@ class SelectedDatasetService:
             source_format=request.source_format,
         )
         if target_error is not None:
-            return SelectedDatasetImageInspectionResult(
-                schema_version=SCHEMA_VERSION,
-                selected_dataset=dict(selected_dataset.selected_dataset or {}),
+            return SelectedDatasetImageInspectionResult.for_selected_dataset(
+                selected_dataset,
                 target=request.target,
                 errors=(target_error,),
-                warnings=selected_dataset.warnings,
             )
         if target_root is None:
             raise RuntimeError(
@@ -104,12 +84,10 @@ class SelectedDatasetService:
                 source_format=target_root.source_format,
             )
         )
-        return SelectedDatasetImageInspectionResult(
-            schema_version=SCHEMA_VERSION,
-            selected_dataset=dict(selected_dataset.selected_dataset or {}),
+        return SelectedDatasetImageInspectionResult.for_selected_dataset(
+            selected_dataset,
             target=request.target,
             inspection=inspection,
-            warnings=selected_dataset.warnings,
         )
 
     def query_files(
@@ -119,10 +97,8 @@ class SelectedDatasetService:
     ) -> SelectedDatasetFileQueryResult:
         selected_dataset = self.selected_dataset_state(connection)
         if selected_dataset.errors:
-            return SelectedDatasetFileQueryResult(
-                schema_version=SCHEMA_VERSION,
-                errors=selected_dataset.errors,
-                warnings=selected_dataset.warnings,
+            return SelectedDatasetFileQueryResult.from_selected_dataset_errors(
+                selected_dataset
             )
         target_root, target_error = self.selected_dataset_target_root(
             selected_dataset,
@@ -130,12 +106,10 @@ class SelectedDatasetService:
             source_format=request.source_format,
         )
         if target_error is not None:
-            return SelectedDatasetFileQueryResult(
-                schema_version=SCHEMA_VERSION,
-                selected_dataset=dict(selected_dataset.selected_dataset or {}),
+            return SelectedDatasetFileQueryResult.for_selected_dataset(
+                selected_dataset,
                 target=request.target,
                 errors=(target_error,),
-                warnings=selected_dataset.warnings,
             )
         if target_root is None:
             raise RuntimeError(
@@ -148,13 +122,12 @@ class SelectedDatasetService:
                 source_format=target_root.source_format,
             )
         )
-        return SelectedDatasetFileQueryResult(
-            schema_version=SCHEMA_VERSION,
-            selected_dataset=dict(selected_dataset.selected_dataset or {}),
+        return SelectedDatasetFileQueryResult.for_selected_dataset(
+            selected_dataset,
             target=request.target,
             query=query,
             errors=query.errors,
-            warnings=(*selected_dataset.warnings, *query.warnings),
+            extra_warnings=query.warnings,
         )
 
     def sample_image(
@@ -164,10 +137,8 @@ class SelectedDatasetService:
     ) -> SelectedDatasetImageSampleResult:
         selected_dataset = self.selected_dataset_state(connection)
         if selected_dataset.errors:
-            return SelectedDatasetImageSampleResult(
-                schema_version=SCHEMA_VERSION,
-                errors=selected_dataset.errors,
-                warnings=selected_dataset.warnings,
+            return SelectedDatasetImageSampleResult.from_selected_dataset_errors(
+                selected_dataset
             )
         target_root, target_error = self.selected_dataset_target_root(
             selected_dataset,
@@ -175,12 +146,10 @@ class SelectedDatasetService:
             source_format=request.source_format,
         )
         if target_error is not None:
-            return SelectedDatasetImageSampleResult(
-                schema_version=SCHEMA_VERSION,
-                selected_dataset=dict(selected_dataset.selected_dataset or {}),
+            return SelectedDatasetImageSampleResult.for_selected_dataset(
+                selected_dataset,
                 target=request.target,
                 errors=(target_error,),
-                warnings=selected_dataset.warnings,
             )
         if target_root is None:
             raise RuntimeError(
@@ -189,7 +158,7 @@ class SelectedDatasetService:
 
         image_path = request.image_path
         auto_selected_image_path = image_path is None
-        warnings = selected_dataset.warnings
+        extra_warnings: tuple[AgentWarning, ...] = ()
         if image_path is None:
             image_path, auto_warnings, auto_errors = (
                 self.first_selected_dataset_image_path(
@@ -198,15 +167,14 @@ class SelectedDatasetService:
                     pattern_format=request.pattern_format,
                 )
             )
-            warnings = (*warnings, *auto_warnings)
+            extra_warnings = auto_warnings
             if auto_errors:
-                return SelectedDatasetImageSampleResult(
-                    schema_version=SCHEMA_VERSION,
-                    selected_dataset=dict(selected_dataset.selected_dataset or {}),
+                return SelectedDatasetImageSampleResult.for_selected_dataset(
+                    selected_dataset,
                     target=request.target,
                     auto_selected_image_path=auto_selected_image_path,
                     errors=auto_errors,
-                    warnings=warnings,
+                    extra_warnings=extra_warnings,
                 )
         if image_path is None:
             raise RuntimeError(
@@ -220,15 +188,14 @@ class SelectedDatasetService:
                 source_format=target_root.source_format,
             )
         )
-        return SelectedDatasetImageSampleResult(
-            schema_version=SCHEMA_VERSION,
-            selected_dataset=dict(selected_dataset.selected_dataset or {}),
+        return SelectedDatasetImageSampleResult.for_selected_dataset(
+            selected_dataset,
             target=request.target,
             image_path=image_path,
             auto_selected_image_path=auto_selected_image_path,
             sample=sample,
             errors=sample.errors,
-            warnings=(*warnings, *sample.warnings),
+            extra_warnings=(*extra_warnings, *sample.warnings),
         )
 
     def stream_files(
@@ -238,10 +205,8 @@ class SelectedDatasetService:
     ) -> SelectedDatasetFileStreamResult:
         selected_dataset = self.selected_dataset_state(connection)
         if selected_dataset.errors:
-            return SelectedDatasetFileStreamResult(
-                schema_version=SCHEMA_VERSION,
-                errors=selected_dataset.errors,
-                warnings=selected_dataset.warnings,
+            return SelectedDatasetFileStreamResult.from_selected_dataset_errors(
+                selected_dataset
             )
         target_root, target_error = self.selected_dataset_target_root(
             selected_dataset,
@@ -249,12 +214,10 @@ class SelectedDatasetService:
             source_format=request.source_format,
         )
         if target_error is not None:
-            return SelectedDatasetFileStreamResult(
-                schema_version=SCHEMA_VERSION,
-                selected_dataset=dict(selected_dataset.selected_dataset or {}),
+            return SelectedDatasetFileStreamResult.for_selected_dataset(
+                selected_dataset,
                 target=request.target,
                 errors=(target_error,),
-                warnings=selected_dataset.warnings,
             )
         if target_root is None:
             raise RuntimeError(
@@ -273,13 +236,12 @@ class SelectedDatasetService:
             ),
             ui_bridge_connection=connection,
         )
-        return SelectedDatasetFileStreamResult(
-            schema_version=SCHEMA_VERSION,
-            selected_dataset=dict(selected_dataset.selected_dataset or {}),
+        return SelectedDatasetFileStreamResult.for_selected_dataset(
+            selected_dataset,
             target=request.target,
             stream=stream,
             errors=stream.errors,
-            warnings=(*selected_dataset.warnings, *stream.warnings),
+            extra_warnings=stream.warnings,
         )
 
     def selected_dataset_state(

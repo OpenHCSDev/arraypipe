@@ -10,7 +10,7 @@ from hashlib import sha256
 from importlib import import_module
 from json import dumps
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar, Self
 
 from polystore.filemanager import FileManager
 from polystore.streaming.identity import (
@@ -60,6 +60,24 @@ class ViewerStreamingContext:
     config: StreamingConfig
     status_callback: Callable[[str], None]
     error_callback: Callable[[str], None]
+
+    @classmethod
+    def for_viewer(
+        cls,
+        viewer: ManagedViewerLifecycleMixin,
+        *,
+        config: StreamingConfig,
+        status_callback: Callable[[str], None],
+        error_callback: Callable[[str], None],
+        **extra: Any,
+    ) -> Self:
+        return cls(
+            viewer=viewer,
+            config=config,
+            status_callback=status_callback,
+            error_callback=error_callback,
+            **extra,
+        )
 
 
 @dataclass(frozen=True)

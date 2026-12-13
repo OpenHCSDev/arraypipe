@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.application import Application
 from arraypipe.agent.dto.viewer import ViewerWindowStateResult
 from arraypipe.axes.axis_declarations import AxisFamily
@@ -89,11 +88,9 @@ class DatasetStreamingService:
             )
         )
         if errors:
-            return DatasetFileStreamResult(
-                schema_version=SCHEMA_VERSION,
+            return DatasetFileStreamResult.for_request(
+                request,
                 dataset_path=request.dataset_path,
-                requested_source_format=request.source_format,
-                viewer_config_key=request.viewer_config_key,
                 errors=errors,
                 warnings=warnings,
             )

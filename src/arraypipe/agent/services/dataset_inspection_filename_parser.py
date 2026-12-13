@@ -75,20 +75,7 @@ class DatasetInspectionFileQueryProjection:
         )
         if preview is None:
             return None
-        return DatasetInspectionResultFilePreview(
-            text_lines=preview.text_lines,
-            csv_columns=preview.csv_columns,
-            csv_rows=tuple(dict(row) for row in preview.csv_rows),
-            roi_count=preview.roi_count,
-            roi_member_count=preview.roi_member_count,
-            roi_duplicate_member_count=preview.roi_duplicate_member_count,
-            roi_area_min=preview.roi_area_min,
-            roi_area_max=preview.roi_area_max,
-            roi_area_mean=preview.roi_area_mean,
-            roi_examples=tuple(dict(row) for row in preview.roi_examples),
-            truncated=preview.truncated,
-            omitted_reason=preview.omitted_reason,
-        )
+        return DatasetInspectionResultFilePreview.from_preview(preview)
 
 
 @dataclass(slots=True)

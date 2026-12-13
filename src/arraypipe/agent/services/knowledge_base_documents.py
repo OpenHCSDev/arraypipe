@@ -11,7 +11,6 @@ from pathlib import Path
 from arraypipe.agent.dto.knowledge import (
     KnowledgeBaseDocumentSummary,
     KnowledgeBaseSectionSummary,
-    KnowledgeBaseSourceSpan,
 )
 from arraypipe.agent.knowledge_manifest_schema import KnowledgeBaseManifestField
 from arraypipe.agent.services.knowledge_base_search import (
@@ -286,14 +285,11 @@ def _parse_markdown_sections(
             continue
         title = match.group(2).strip()
         sections.append(
-            KnowledgeBaseSectionSummary(
+            KnowledgeBaseSectionSummary.at_line(
                 section_id=id_authority.next(title, line_number),
                 title=title,
                 level=len(match.group(1)),
-                span=KnowledgeBaseSourceSpan(
-                    start_line=line_number,
-                    end_line=line_number,
-                ),
+                line_number=line_number,
             )
         )
     return tuple(sections)
@@ -314,14 +310,11 @@ def _parse_rst_sections(
         marker = next(iter(set(underline)))
         line_number = index + 1
         sections.append(
-            KnowledgeBaseSectionSummary(
+            KnowledgeBaseSectionSummary.at_line(
                 section_id=id_authority.next(title, line_number),
                 title=title,
                 level=_RST_UNDERLINE_LEVELS[marker],
-                span=KnowledgeBaseSourceSpan(
-                    start_line=line_number,
-                    end_line=line_number,
-                ),
+                line_number=line_number,
             )
         )
     return tuple(sections)

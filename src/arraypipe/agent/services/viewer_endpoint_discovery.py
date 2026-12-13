@@ -20,10 +20,10 @@ from typing import Any
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.execution import ExecutionConnectionSpec
 from arraypipe.agent.dto.viewer import (
-    ViewerEndpointDiscoveryResult,
     ViewerWindowStateRequest,
     ViewerWindowStateResult,
 )
+from arraypipe.agent.dto.viewer_window_requests import ViewerEndpointDiscoveryResult
 from arraypipe.agent.services.viewer_window_gateway import ZMQViewerWindowGateway
 from arraypipe.application import Application
 from arraypipe.config.streaming_config_declarations import ViewerFamily

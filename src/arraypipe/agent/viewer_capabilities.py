@@ -30,24 +30,17 @@ from arraypipe.agent.capability_transport import (
 )
 from arraypipe.agent.dto.viewer import (
     ViewerWindowCloseRequest,
-    ViewerWindowImageColorRequest,
     ViewerWindowImageColorResult,
-    ViewerWindowLayerIsolationRequest,
     ViewerWindowLayerIsolationResult,
     ViewerWindowLayerRetirementRequest,
     ViewerWindowLayerRetirementResult,
-    ViewerWindowNativePresentationRequest,
     ViewerWindowNativePresentationResult,
-    ViewerWindowNavigationRequest,
     ViewerWindowNavigationResult,
-    ViewerWindowPayloadRequest,
     ViewerWindowPayloadResult,
-    ViewerWindowProbeResult,
     ViewerWindowSnapshotRequest,
     ViewerWindowSnapshotResult,
     ViewerWindowStateRequest,
     ViewerWindowStateResult,
-    ViewerWindowViewportRequest,
     ViewerWindowViewportResult,
 )
 from arraypipe.agent.dto.viewer_measurement_dto import (
@@ -71,6 +64,15 @@ from arraypipe.agent.dto.viewer_validation_dto import (
     ViewerWindowValidationSummaryResult,
 )
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
+from arraypipe.agent.dto.viewer_window_requests import (
+    ViewerWindowImageColorRequest,
+    ViewerWindowLayerIsolationRequest,
+    ViewerWindowNativePresentationRequest,
+    ViewerWindowNavigationRequest,
+    ViewerWindowPayloadRequest,
+    ViewerWindowProbeResult,
+    ViewerWindowViewportRequest,
+)
 from arraypipe.runtime.viewer.viewer_navigation_controls import ViewerNavigationControlOptions
 from python_introspect import JsonValue
 from zmqruntime.client import EndpointShutdownResult

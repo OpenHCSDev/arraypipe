@@ -67,6 +67,20 @@ class ViewerResultRenderer(McpDevOutputRenderer):
         return f"{text} (streamed/non-materialized)"
 
     @classmethod
+    def summary_shape_dtype_text(cls, summary) -> str:
+        return (
+            f"shape={cls.json_text(summary.optional(summary.shape))} "
+            f"dtype={cls.text(summary.optional(summary.dtype))}"
+        )
+
+    @classmethod
+    def array_sample_shape_text(cls, array_summary) -> str:
+        return (
+            f"included={cls.text(array_summary.optional(array_summary.included))} "
+            f"sample_shape={cls.json_text(array_summary.optional(array_summary.shape))}"
+        )
+
+    @classmethod
     def position_line(cls, payload) -> str:
         return (
             "Position: "
@@ -131,13 +145,11 @@ class ViewerPayloadRenderer(ViewerResultRenderer):
             f"axis={cls.axis_text(payload.axis_indices)} "
             f"aggregate_axis={cls.axis_text(payload.aggregate_axis_indices)} "
             f"components={cls.mapping_text(payload.components)} "
-            f"shape={cls.json_text(summary.optional(summary.shape))} "
-            f"dtype={cls.text(summary.optional(summary.dtype))} "
+            f"{cls.summary_shape_dtype_text(summary)} "
             f"nonzero={cls.text(summary.known_nonzero_count)} "
             f"shape_members={cls.text(summary.optional(summary.shape_payload_count))} "
             f"returned_shapes={len(payload.shape_payloads)} semantic_rois=use-viewer-rois "
-            f"array=included={cls.text(array_summary.optional(array_summary.included))} "
-            f"sample_shape={cls.json_text(array_summary.optional(array_summary.shape))} "
+            f"array={cls.array_sample_shape_text(array_summary)} "
             f"reason={cls.text(array_summary.optional(array_summary.omitted_reason))} "
             f"path={cls.path_text(payload.path)}"
         )
@@ -214,13 +226,11 @@ class ViewerImageSampleRenderer(ViewerResultRenderer):
                 f"{record.payload_route_key}: layer={record.layer_route_key} "
                 f"axis={cls.axis_text(record.axis_indices)} "
                 f"path={cls.path_text(record.path)} "
-                f"shape={cls.json_text(summary.optional(summary.shape))} "
-                f"dtype={cls.text(summary.optional(summary.dtype))} "
+                f"{cls.summary_shape_dtype_text(summary)} "
                 f"min={cls.text(summary.optional(summary.min))} "
                 f"max={cls.text(summary.optional(summary.max))} "
                 f"nonzero={cls.text(summary.known_nonzero_count)} "
-                f"included={cls.text(array_summary.optional(array_summary.included))} "
-                f"sample_shape={cls.json_text(array_summary.optional(array_summary.shape))}"
+                f"{cls.array_sample_shape_text(array_summary)}"
                 f"{reason_text}"
                 f"{max_elements_text}"
                 f"{rerun_hint}"

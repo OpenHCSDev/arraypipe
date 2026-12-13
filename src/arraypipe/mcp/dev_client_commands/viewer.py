@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import argparse
 
+from arraypipe.agent.dto.viewer_window_requests import (
+    ViewerWindowLayerIsolationRequest,
+    ViewerWindowNavigationRequest,
+)
 from python_introspect import JsonValue
 
 from arraypipe.agent.capability_declarations import agent_capabilities
-from arraypipe.agent.dto.viewer import (
-    ViewerWindowLayerIsolationRequest,
-    ViewerWindowLayerRetirementRequest,
-    ViewerWindowNavigationRequest,
-)
+from arraypipe.agent.dto.viewer import ViewerWindowLayerRetirementRequest
 from arraypipe.mcp.dev_client_cli_models import (
     ViewerConnectionArguments,
     add_viewer_connection_options,

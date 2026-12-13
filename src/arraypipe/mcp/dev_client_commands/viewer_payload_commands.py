@@ -3,11 +3,11 @@ from __future__ import annotations
 import argparse
 
 from arraypipe.agent.dto.viewer_measurement_dto import ViewerWindowIntensityWindowRequest
+from arraypipe.agent.dto.viewer_window_requests import ViewerWindowPayloadRequest
 from python_introspect import JsonValue
 
 from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.agent.dto.execution import ExecutionConnectionSpec
-from arraypipe.agent.dto.viewer import ViewerWindowPayloadRequest
 from arraypipe.agent.dto.viewer_sample_roi_dto import ViewerWindowRoiSummaryRequest
 from arraypipe.mcp.dev_client_call_models import McpDevToolCall
 from arraypipe.mcp.dev_client_cli_models import (

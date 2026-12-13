@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import argparse
 
+from arraypipe.agent.dto.viewer_window_requests import ViewerWindowViewportRequest
+
 from formbridge.services.window_snapshot import WindowSnapshotCaptureScope
 from python_introspect import JsonValue
 
@@ -9,7 +11,6 @@ from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.agent.dto.viewer import (
     ViewerNativeViewportPresentation,
     ViewerWindowSnapshotRequest,
-    ViewerWindowViewportRequest,
 )
 from arraypipe.agent.dto.viewer_sample_roi_dto import ViewerWindowImageSampleRequest
 from arraypipe.mcp.dev_client_cli_models import (

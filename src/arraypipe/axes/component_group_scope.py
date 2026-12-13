@@ -391,6 +391,20 @@ class GroupedScope(ComponentGroupScope):
     def _contains_keys_of(self, required: ComponentGroupScope) -> bool:
         """Whether every key of ``required`` (same component) is planned here."""
 
+    def resolve_runtime_key(self, runtime_key) -> str:
+        """Resolve one concrete key against this grouped component scope."""
+        if runtime_key is None:
+            raise ValueError(self._missing_runtime_key_message())
+        return self._resolve_normalized_key(self.normalize_key(runtime_key))
+
+    @abstractmethod
+    def _missing_runtime_key_message(self) -> str:
+        """Return the error message when no concrete runtime key was supplied."""
+
+    @abstractmethod
+    def _resolve_normalized_key(self, normalized_key: str) -> str:
+        """Validate one normalized runtime key for this grouped component scope."""
+
 
 @dataclass(frozen=True, slots=True)
 class DynamicGroupScope(GroupedScope):
@@ -421,13 +435,14 @@ class DynamicGroupScope(GroupedScope):
     def _contains_keys_of(self, required):
         return True
 
-    def resolve_runtime_key(self, runtime_key):
-        if runtime_key is None:
-            raise ValueError(
-                f"Dynamic {self.component.name} component scope requires a "
-                "concrete runtime key."
-            )
-        return self.normalize_key(runtime_key)
+    def _missing_runtime_key_message(self) -> str:
+        return (
+            f"Dynamic {self.component.name} component scope requires a "
+            "concrete runtime key."
+        )
+
+    def _resolve_normalized_key(self, normalized_key: str) -> str:
+        return normalized_key
 
     def selectable_from(self, producer_scope):
         return producer_scope.groups_by(self.component)
@@ -542,10 +557,13 @@ class StaticGroupScope(GroupedScope):
     def lies_within_keys(self, keys):
         return set(self.keys).issubset(keys)
 
-    def resolve_runtime_key(self, runtime_key):
-        normalized_key = (
-            None if runtime_key is None else self.normalize_key(runtime_key)
+    def _missing_runtime_key_message(self) -> str:
+        return (
+            f"Component scope {self.component.name!r} groups {self.keys!r} do not "
+            "contain runtime key None."
         )
+
+    def _resolve_normalized_key(self, normalized_key: str) -> str:
         if normalized_key in self.keys:
             return normalized_key
         raise ValueError(

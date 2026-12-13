@@ -8,7 +8,6 @@ import shutil
 import time
 import traceback
 import threading
-import dataclasses
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -46,7 +45,6 @@ from arraypipe.progress.types import (
     SuccessProgressStatus,
 )
 from arraypipe.payload.vfs_protocol import FileManagerLike
-from arraypipe.progress.types import ProgressExecutionContext
 
 
 class DebugCommandType(KeyedAutoRegistry, registry_key="name"):
@@ -1182,81 +1180,6 @@ class StepDebugInvocationExecutionStrategy(DebugInvocationExecutionStrategy):
         return event.event_type.handle_should_stop_after_invocation(self)
 
 
-class DebugStepStopStrategy(DebugCommandStrategy):
-    """Command-specific policy for stopping bounded debug execution after a step."""
-
-    __registry__: ClassVar[
-        dict[type[DebugCommandType], type[DebugStepStopStrategy]]
-    ] = {}
-
-    @classmethod
-    def for_config(
-        cls,
-        config: DebugExecutionConfig,
-    ) -> DebugStepStopStrategy:
-        strategy_type = cls.__registry__.get(
-            config.command_type,
-            NeverStopDebugStepStrategy,
-        )
-        return strategy_type(config)
-
-    @abstractmethod
-    def should_stop_after_step(
-        self,
-        *,
-        step_index: int,
-        step_name: str,
-    ) -> bool:
-        """Return whether execution should stop after this completed step."""
-
-
-class NeverStopDebugStepStrategy(DebugStepStopStrategy):
-    """Default command strategy for unbounded debug run commands."""
-
-    def should_stop_after_step(
-        self,
-        *,
-        step_index: int,
-        step_name: str,
-    ) -> bool:
-        del step_index, step_name
-        return False
-
-
-class StepDebugStepStopStrategy(DebugStepStopStrategy):
-    """Stop after one completed step."""
-
-    command_type = StepDebugCommand
-
-    def should_stop_after_step(
-        self,
-        *,
-        step_index: int,
-        step_name: str,
-    ) -> bool:
-        del step_name
-        if self.config is None:
-            raise RuntimeError("Step debug strategy requires a config.")
-        return step_index == self.config.start_step_index
-
-
-class RunToPauseDebugStepStopStrategy(DebugStepStopStrategy):
-    """Stop when a completed step is marked as a debug pause boundary."""
-
-    command_type = RunToPauseDebugCommand
-
-    def should_stop_after_step(
-        self,
-        *,
-        step_index: int,
-        step_name: str,
-    ) -> bool:
-        del step_name
-        if self.config is None:
-            raise RuntimeError("Run-to-pause debug strategy requires a config.")
-        return step_index in self.config.pause_step_indices
-
-
 class DebugExecutionContext(ABC):
     """Execution context owned by a running pipeline worker."""
 
@@ -1278,19 +1201,6 @@ class DebugExecutionContext(ABC):
     @abstractmethod
     def runtime_value_store(self) -> RuntimeValueStore:
         """Return the RuntimeValueStore owned by the active execution context."""
-
-
-@dataclass(frozen=True)
-class DebugSinkInstallRequest:
-    """Execution identity needed to install one worker debug sink."""
-
-    context: DebugExecutionContext
-    progress_context: ProgressExecutionContext
-
-    def __post_init__(self) -> None:
-        for field_name, value in tuple((field.name, getattr(self.progress_context, field.name)) for field in dataclasses.fields(ProgressExecutionContext)):
-            if not value:
-                raise ValueError(f"{field_name} cannot be empty.")
 
 
 class DebugEventSink(SkipIfNoKeyShouldSkipInvocationMixin, metaclass=AutoRegisterMeta):

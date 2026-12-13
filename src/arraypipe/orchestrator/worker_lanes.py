@@ -8,7 +8,7 @@ from typing import Dict, List, Mapping, Sequence, TypeAlias
 
 from arraypipe.context.processing_context import CompiledContext
 from arraypipe.debug.debug_execution_policies import DebugExecutionPolicy
-from arraypipe.debug.debug_runtime import DebugSinkInstallRequest
+from arraypipe.debug.debug_step_stop_strategies import DebugSinkInstallRequest
 from arraypipe.orchestrator.execution_result import RuntimeObservationMode
 from arraypipe.progress.types import ProgressExecutionContext
 from python_introspect import project_dataclass

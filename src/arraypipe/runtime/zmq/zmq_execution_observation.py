@@ -7,6 +7,7 @@ import pickle
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import ClassVar, Self
 
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
 from arraypipe.artifact_store.runtime_execution_validation import (
@@ -50,9 +51,12 @@ def _axis_membership_failures(
 
 @dataclass(frozen=True, kw_only=True)
 class SchemaVersionOutputRootsMixin:
-    """Shared schema_version, output_roots, server_environment declarations."""
+    """Shared schema_version, output_roots, server_environment, and gzip-pickle I/O."""
 
     __slots__ = ()
+
+    expected_schema_version: ClassVar[int]
+    export_label: ClassVar[str]
 
     schema_version: int
     output_roots: tuple[Path, ...]
@@ -65,10 +69,29 @@ class SchemaVersionOutputRootsMixin:
         with gzip.open(target, "xb", compresslevel=1) as handle:
             pickle.dump(self, handle, protocol=pickle.HIGHEST_PROTOCOL)
 
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        with gzip.open(Path(path), "rb") as handle:
+            payload = pickle.load(handle)
+        if not isinstance(payload, cls):
+            raise TypeError(
+                f"{cls.export_label} must contain "
+                f"{cls.__name__}, got {type(payload).__name__}."
+            )
+        if payload.schema_version != cls.expected_schema_version:
+            raise ValueError(
+                f"Unsupported {cls.export_label} schema version "
+                f"{payload.schema_version!r}."
+            )
+        return payload
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ZMQRuntimeExecutionOutcomeExport(SchemaVersionOutputRootsMixin):
     """Ordinary execution outcome without parent-side runtime-value retention."""
+
+    expected_schema_version: ClassVar[int] = ZMQ_RUNTIME_OUTCOME_EXPORT_SCHEMA_VERSION
+    export_label: ClassVar[str] = "ZMQ runtime outcome export"
 
     outcomes_by_axis: Mapping[str, ExecutionResult]
     compiled_axis_ids: tuple[str, ...]
@@ -97,22 +120,6 @@ class ZMQRuntimeExecutionOutcomeExport(SchemaVersionOutputRootsMixin):
             compiled_axis_ids=tuple(str(axis_id) for axis_id in compiled_axis_ids),
             exports=exports,
         )
-
-    @classmethod
-    def read(cls, path: Path) -> ZMQRuntimeExecutionOutcomeExport:
-        with gzip.open(Path(path), "rb") as handle:
-            payload = pickle.load(handle)
-        if not isinstance(payload, cls):
-            raise TypeError(
-                "ZMQ runtime outcome export must contain "
-                f"{cls.__name__}, got {type(payload).__name__}."
-            )
-        if payload.schema_version != ZMQ_RUNTIME_OUTCOME_EXPORT_SCHEMA_VERSION:
-            raise ValueError(
-                "Unsupported ZMQ runtime outcome export schema version "
-                f"{payload.schema_version!r}."
-            )
-        return payload
 
     @property
     def axis_count(self) -> int:
@@ -144,6 +151,11 @@ class ZMQRuntimeExecutionOutcomeExport(SchemaVersionOutputRootsMixin):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ZMQRuntimeExecutionObservationExport(SchemaVersionOutputRootsMixin):
     """Pickle-safe runtime observation emitted by a ZMQ server execution."""
+
+    expected_schema_version: ClassVar[int] = (
+        ZMQ_RUNTIME_OBSERVATION_EXPORT_SCHEMA_VERSION
+    )
+    export_label: ClassVar[str] = "ZMQ runtime observation export"
 
     expectation: RuntimeArtifactExecutionExpectation
     records_by_axis: Mapping[str, tuple[StoredRuntimeValue, ...]]
@@ -185,22 +197,6 @@ class ZMQRuntimeExecutionObservationExport(SchemaVersionOutputRootsMixin):
             server_environment=server_environment,
             execution_id=execution_id,
         )
-
-    @classmethod
-    def read(cls, path: Path) -> ZMQRuntimeExecutionObservationExport:
-        with gzip.open(Path(path), "rb") as handle:
-            payload = pickle.load(handle)
-        if not isinstance(payload, cls):
-            raise TypeError(
-                "ZMQ runtime observation export must contain "
-                f"{cls.__name__}, got {type(payload).__name__}."
-            )
-        if payload.schema_version != ZMQ_RUNTIME_OBSERVATION_EXPORT_SCHEMA_VERSION:
-            raise ValueError(
-                "Unsupported ZMQ runtime observation export schema version "
-                f"{payload.schema_version!r}."
-            )
-        return payload
 
     def observation(self) -> RuntimeArtifactExecutionObservation:
         return RuntimeArtifactExecutionObservation(

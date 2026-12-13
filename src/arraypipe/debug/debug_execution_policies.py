@@ -17,15 +17,17 @@ from arraypipe.debug.debug_runtime import (
     DebugExecutionConfig,
     DebugExecutionContext,
     DebugInvocationExecutionStrategy,
-    DebugSinkInstallRequest,
     DebugSnapshotStore,
-    DebugStepStopStrategy,
     DebugWarmReplayArtifactReusePlan,
-    NeverStopDebugStepStrategy,
 )
 from arraypipe.debug.debug_snapshot_stores import (
     FileManagerDebugSnapshotStore,
     LocalDebugSnapshotStore,
+)
+from arraypipe.debug.debug_step_stop_strategies import (
+    DebugSinkInstallRequest,
+    DebugStepStopStrategy,
+    NeverStopDebugStepStrategy,
 )
 from arraypipe.debug.debug_types import DebugCursor
 from arraypipe.progress.types import emit_event

@@ -43,7 +43,7 @@ class PlaneAddress:
     def value_for(self, component: type[Axis]) -> str:
         """Return one logical coordinate through its nominal declaration."""
 
-        return self._components.value_for(component)
+        return self._components[component]
 
     def with_value(
         self,
@@ -52,7 +52,7 @@ class PlaneAddress:
     ) -> PlaneAddress:
         """Return an address with one declared coordinate replaced."""
 
-        self._components.value_for(component)
+        self._components[component]
         return type(self)(
             (
                 declared_component,

@@ -419,9 +419,9 @@ class ObjectLabelValue(
         """Return an image payload in this value's exact object-label domain."""
 
         labels = object_label_dense_array(self)
-        domain_strategy = self.object_label_domain().scope
+        domain_strategy = self.object_label_domain().scope(self)
         metadata = self.metadata.with_source_provenance(
-            domain_strategy.measurement_reference_source_provenance(self)
+            domain_strategy.measurement_reference_source_provenance()
         )
         return metadata.payload_with(
             np.zeros(labels.shape, dtype=np.float32),
@@ -430,7 +430,7 @@ class ObjectLabelValue(
     def declared_plane_projection(self) -> RuntimePlaneAxisValueProjection | None:
         """Return the exact runtime plane axis declared by this label value."""
         domain = self.object_label_domain()
-        return domain.scope.value_projection(self)
+        return domain.scope(self).value_projection()
 
     def debug_value_facts(
         self,
@@ -459,13 +459,12 @@ class ObjectLabelValue(
 
     def measurement_planes(self) -> tuple[ObjectLabelValue, ...]:
         """Return values projected through the declared label-plane domain."""
-        return self.object_label_domain().scope.declared_measurement_planes(self)
+        return self.object_label_domain().scope(self).declared_measurement_planes()
 
     def measurement_plane_domains(self) -> tuple[tuple[int, ...], ...]:
         """Return object-ID domains in declared measurement-plane order."""
         domain = self.object_label_domain()
-        return domain.scope.plane_domains(
-            self,
+        return domain.scope(self).plane_domains(
             domain=domain,
         )
 

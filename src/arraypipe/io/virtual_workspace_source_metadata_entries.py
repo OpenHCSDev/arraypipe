@@ -35,9 +35,9 @@ class _ExecutionScopeMapping:
 
     def to_runtime_scope(self, axis_id: str) -> RuntimeExecutionAxisScope:
         fixed_components = tuple(self.parsed_fixed_components())
+        scope_factory = RuntimeExecutionAxisScope.for_axis(axis_id)
         if self.component is None and self.value is None:
-            return RuntimeExecutionAxisScope.unscoped(
-                axis_id,
+            return scope_factory.unscoped(
                 fixed_component_values=fixed_components,
             )
         if self.component is None or self.value is None:
@@ -45,8 +45,7 @@ class _ExecutionScopeMapping:
                 "RuntimeExecutionAxisScope component and value must be declared "
                 "together."
             )
-        return RuntimeExecutionAxisScope.from_raw(
-            axis_id,
+        return scope_factory.from_raw(
             component=AxisFamily.active().named(str(self.component)),
             value=str(self.value),
             fixed_component_values=fixed_components,

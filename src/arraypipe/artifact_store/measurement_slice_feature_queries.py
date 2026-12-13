@@ -71,17 +71,15 @@ class MeasurementLabelSliceAxisSelection:
         plane_projector: RuntimePlaneAxisProjector,
     ) -> MeasurementLabelSliceAxisSelection:
         """Bind label-domain semantics to the invocation's exact runtime axis."""
-        domain_strategy = labels.object_label_domain().scope
-        projection = domain_strategy.measurement_projection(labels, plane_projector)
+        domain_strategy = labels.object_label_domain().scope(labels)
+        projection = domain_strategy.measurement_projection(plane_projector)
         return cls(
             row_axis=row_axis,
             row_axis_values=domain_strategy.measurement_axis_values(
-                labels,
                 projection,
             ),
             required_row_axis_values=(
                 domain_strategy.required_measurement_axis_values(
-                    labels,
                     projection,
                 )
             ),
@@ -218,10 +216,9 @@ class MeasurementLabelSliceFeatureQuery(MeasurementTableFeatureQuery):
                 "Object-label measurement lookup requires ObjectLabelValue, got "
                 f"{type(labels).__name__}."
             )
-        domain_strategy = labels.object_label_domain().scope
+        domain_strategy = labels.object_label_domain().scope(labels)
         return domain_strategy.measurement_planes(
-            labels,
-            domain_strategy.measurement_projection(labels, self.plane_projector),
+            domain_strategy.measurement_projection(self.plane_projector),
         )
 
     def indexed_values_for_label_planes(

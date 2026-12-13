@@ -144,8 +144,7 @@ class ObjectLabelPure2DSliceAggregator:
     ) -> tuple[tuple[int, ...], ...]:
         """Return the object-id domain represented by one PURE_2D output slice."""
         domain = value.object_label_domain()
-        return domain.scope.plane_domains(
-            value,
+        return domain.scope(value).plane_domains(
             domain=domain,
         )
 

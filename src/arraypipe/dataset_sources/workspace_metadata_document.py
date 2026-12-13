@@ -157,7 +157,7 @@ class WorkspaceMetadata:
         def serialized_values(
             component: type[Axis],
         ) -> Optional[Dict[str, str | None]]:
-            values = component_values._component_values.value_for(component)
+            values = component_values._component_values[component]
             return None if values is None else dict(values)
 
         return cls(

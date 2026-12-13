@@ -140,13 +140,12 @@ class ProducedOutputSemantics(FunctionOutputIdentity):
             and component is not group_component
             and (value := self.component_values.get(component.name)) is not None
         )
+        scope_factory = RuntimeExecutionAxisScope.for_axis(plan.axis_id)
         if group_component is None or group_value is None:
-            return RuntimeExecutionAxisScope.unscoped(
-                plan.axis_id,
+            return scope_factory.unscoped(
                 fixed_component_values=fixed_values,
             )
-        return RuntimeExecutionAxisScope.from_raw(
-            plan.axis_id,
+        return scope_factory.from_raw(
             component=group_component,
             value=group_value,
             fixed_component_values=fixed_values,

@@ -14,7 +14,6 @@ from arraypipe.payload.aligned_image_execution_modes import (
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.registry import KeyedAutoRegistry
-from metaclass_registry import AutoRegisterMeta
 
 
 
@@ -104,8 +103,7 @@ class SliceAlignedLabels(ObjectLabelInputExecutionMode):
     @classmethod
     def image_execution_mode(cls, labels, default, *, runtime_slice_count=None):
 
-        return labels.object_label_domain().scope.slice_aligned_image_execution_mode(
-            labels,
+        return labels.object_label_domain().scope(labels).slice_aligned_image_execution_mode(
             default,
             runtime_slice_count=runtime_slice_count,
         )

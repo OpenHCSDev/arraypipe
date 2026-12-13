@@ -58,15 +58,17 @@ from arraypipe.runtime.zmq.zmq_control import (
 from arraypipe.runtime.zmq.zmq_execution_server import ZMQExecutionServer
 
 
-class FunctionCatalogMessageStrategy(ZMQControlMessageStrategy):
+class FunctionCatalogContextMessageStrategy(ZMQControlMessageStrategy):
+    """Control strategy bound to a catalog-hosting server context."""
+
+    context: FunctionCatalogControlRequestContext
+
+
+class FunctionCatalogMessageStrategy(FunctionCatalogContextMessageStrategy):
     """Template method for catalog requests gated by live preparation."""
 
-    def _handle(
-        self,
-        message: dict,
-        context: FunctionCatalogControlRequestContext,
-    ) -> dict:
-        preparation = context.function_catalog_preparation
+    def _handle(self) -> dict:
+        preparation = self.context.function_catalog_preparation
         future = preparation.ensure_started()
         if not future.done():
             snapshot = preparation.snapshot()
@@ -74,19 +76,15 @@ class FunctionCatalogMessageStrategy(ZMQControlMessageStrategy):
                 status=snapshot,
             ).to_control_response()
         future.result()
-        return self.handle_ready(
-            message,
-            context.function_catalog,
-        )
+        return self.handle_ready()
 
-    def handle_ready(
-        self,
-        message: dict,
-        function_catalog: FunctionCatalogServiceABC,
-    ) -> dict:
+    def handle_ready(self) -> dict:
         """Handle one request after the endpoint catalog is ready."""
-        request = self.request_type.from_control_payload(message)
-        return self.handle_ready_request(request, function_catalog).to_control_response()
+        request = self.request_type.from_control_payload(self.message)
+        return self.handle_ready_request(
+            request,
+            self.context.function_catalog,
+        ).to_control_response()
 
     @abstractmethod
     def handle_ready_request(
@@ -171,18 +169,18 @@ class FunctionReferenceReadMessageStrategy(FunctionCatalogMessageStrategy):
         )
 
 
-class CustomFunctionRegistrationDestinationMessageStrategy(ZMQControlMessageStrategy):
+class CustomFunctionRegistrationDestinationMessageStrategy(
+    FunctionCatalogContextMessageStrategy
+):
     """Native store admission must not initialize/evaluate the function catalog."""
 
     request_type = CustomFunctionRegistrationDestinationRequest
     registry_key = request_type.wire_type
 
-    def _handle(
-        self, message: dict, context: FunctionCatalogControlRequestContext
-    ) -> dict:
-        request = self.request_type.from_control_payload(message)
+    def _handle(self) -> dict:
+        request = self.request_type.from_control_payload(self.message)
         return CustomFunctionRegistrationDestinationControlResponse(
-            value=context.function_catalog.custom_function_registration_destination(
+            value=self.context.function_catalog.custom_function_registration_destination(
                 request
             ),
         ).to_control_response()
@@ -194,20 +192,18 @@ PreparationRequestT = TypeVar(
 
 
 class FunctionCatalogPreparationMessageStrategy(
-    ZMQControlMessageStrategy,
+    FunctionCatalogContextMessageStrategy,
     Generic[PreparationRequestT],
 ):
     """Responsive projection of the existing native preparation owner."""
 
     request_type: ClassVar[type[FunctionCatalogControlRequestABC]]
 
-    def _handle(
-        self, message: dict, context: FunctionCatalogControlRequestContext
-    ) -> dict:
-        request = self.request_type.from_control_payload(message)
+    def _handle(self) -> dict:
+        request = self.request_type.from_control_payload(self.message)
         return FunctionCatalogPreparationStateControlResponse(
             value=self.preparation_state(
-                context.function_catalog_preparation, request
+                self.context.function_catalog_preparation, request
             ),
         ).to_control_response()
 
@@ -266,24 +262,24 @@ class CancelFunctionCatalogPreparationStrategy(
         return preparation.cancel_preparation(request.handle)
 
 
-class CustomFunctionRegistrationMessageStrategy(ZMQControlMessageStrategy):
+class CustomFunctionRegistrationMessageStrategy(
+    FunctionCatalogContextMessageStrategy
+):
     """Register custom source through the execution endpoint catalog owner."""
 
     request_type = CustomFunctionRegistrationRequest
     registry_key = request_type.wire_type
 
-    def _handle(
-        self, message: dict, context: FunctionCatalogControlRequestContext
-    ) -> dict:
-        request = self.request_type.from_control_payload(message)
+    def _handle(self) -> dict:
+        request = self.request_type.from_control_payload(self.message)
         try:
-            context.function_catalog_preparation.observe(
+            self.context.function_catalog_preparation.observe(
                 FunctionCatalogPreparationHandle(
                     request.connection, request.require_server_identity()
                 )
             ).require_ready()
             return CustomFunctionRegistrationControlResponse(
-                value=context.function_catalog.register_custom_function(request),
+                value=self.context.function_catalog.register_custom_function(request),
             ).to_control_response()
         except AgentFacingErrorMixin as error:
             return CustomFunctionRegistrationControlResponse(
@@ -297,18 +293,18 @@ class CustomFunctionRegistrationMessageStrategy(ZMQControlMessageStrategy):
             ).to_control_response()
 
 
-class CustomFunctionRegistrationObservationMessageStrategy(ZMQControlMessageStrategy):
+class CustomFunctionRegistrationObservationMessageStrategy(
+    FunctionCatalogContextMessageStrategy
+):
     """Read source proofs without catalog preparation or evaluation."""
 
     request_type = CustomFunctionRegistrationObservationRequest
     registry_key = request_type.wire_type
 
-    def _handle(
-        self, message: dict, context: FunctionCatalogControlRequestContext
-    ) -> dict:
-        request = self.request_type.from_control_payload(message)
+    def _handle(self) -> dict:
+        request = self.request_type.from_control_payload(self.message)
         return CustomFunctionRegistrationObservationControlResponse(
-            value=context.function_catalog.observe_custom_function_registration(
+            value=self.context.function_catalog.observe_custom_function_registration(
                 request.handle
             ),
         ).to_control_response()

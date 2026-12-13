@@ -145,7 +145,7 @@ class DatasetInspectionMetadataComponentProjection:
         return DatasetInspectionComponentCollection(
             tuple(
                 DatasetInspectionComponentEntrySet.metadata(component, values)
-                if (values := component_values._component_values.value_for(component))
+                if (values := component_values._component_values[component])
                 is not None
                 else DatasetInspectionComponentEntrySet.empty(component)
                 for component in AxisFamily.active().axes

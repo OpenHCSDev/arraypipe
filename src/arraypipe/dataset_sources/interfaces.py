@@ -204,7 +204,9 @@ class MetadataHandler(ViewerMetadataHandlerABC):
     ) -> Optional[Dict[str, Optional[str]]]:
         """Project display values at the viewer's string-keyed boundary."""
 
-        values = self.component_value_set()._component_values.value_for(AxisFamily.active().named(component_name))
+        values = self.component_value_set()._component_values[
+            AxisFamily.active().named(component_name)
+        ]
         return None if values is None else dict(values)
 
     def analysis_result_directories(

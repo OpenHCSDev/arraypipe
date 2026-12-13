@@ -138,13 +138,9 @@ class PatternGroupExecutionScope:
 
     @property
     def axis_scope(self) -> RuntimeExecutionAxisScope:
-        if self.axis_component is None:
-            return RuntimeExecutionAxisScope.unscoped(
-                self.execution_plan.axis_id,
-                fixed_component_values=self.fixed_component_values,
-            )
-        return RuntimeExecutionAxisScope.from_raw(
-            self.execution_plan.axis_id,
+        return RuntimeExecutionAxisScope.for_axis(
+            self.execution_plan.axis_id
+        ).for_optional_component(
             component=self.axis_component,
             value=self.component_key,
             fixed_component_values=self.fixed_component_values,

@@ -373,7 +373,7 @@ class MetadataMatchedImageSetAnchorPatternPolicy(MatchedImageSetAnchorPatternPol
         deduplicated: list[SourceCandidatePath] = []
         seen: set[tuple[str, ...]] = set()
         for pattern in compatible:
-            metadata = source_context.candidate_metadata(pattern).first_required(
+            metadata = source_context.candidate(pattern).metadata().first_required(
                 pattern
             )
             binding = self._matching_binding(

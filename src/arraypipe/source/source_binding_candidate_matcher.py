@@ -72,22 +72,20 @@ class SourceBindingCandidateMatcher:
         binding: NamedSourceBinding,
         source_context: SourcePatternResolutionContext,
     ) -> bool:
-        if not source_context.candidate_matches_source_binding_projection(
-            candidate,
-            binding,
-        ):
+        candidate_view = source_context.candidate(candidate)
+        if not candidate_view.matches_source_binding_projection(binding):
             return False
         selector = binding.selector
         if not any(
             source_filters_match(path, selector.filters)
-            for path in source_context.candidate_filter_paths(candidate)
+            for path in candidate_view.filter_paths()
         ):
             return False
 
         if not selector.components and not selector.metadata:
             return True
 
-        return selector.metadata_candidates_match(source_context.candidate_metadata(candidate))
+        return selector.metadata_candidates_match(candidate_view.metadata())
 
     @classmethod
     def compatible_candidates(

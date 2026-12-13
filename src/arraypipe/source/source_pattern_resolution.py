@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping, Sequence
@@ -207,65 +207,9 @@ class SourcePatternResolutionContext:
     def has_virtual_source_workspace(self) -> bool:
         return bool(self.source_paths_by_virtual_path)
 
-    def candidate_paths(self, pattern: SourceCandidatePath) -> tuple[str, ...]:
-        return self._candidate_path_resolution(pattern).metadata_paths()
-
-    def candidate_filter_paths(self, pattern: SourceCandidatePath) -> tuple[str, ...]:
-        resolution = self._candidate_path_resolution(pattern)
-        source_filter_paths = tuple(
-            dict.fromkeys(
-                source_filter_path
-                for metadata in self.metadata_for_paths(resolution.metadata_paths())
-                for source_filter_path in SourceMetadataFields.source_filter_paths(
-                    metadata
-                )
-            )
-        )
-        if source_filter_paths:
-            return source_filter_paths
-        return resolution.filter_paths()
-
-    def _candidate_path_resolution(
-        self,
-        pattern: SourceCandidatePath,
-    ) -> SourceCandidatePathResolution:
-        if self.resolution_snapshot is not None:
-            admitted = self.resolution_snapshot.path_resolutions.get(pattern)
-            if admitted is not None:
-                return admitted
-        keys = _cached_source_candidate_pattern_keys(pattern)
-        exact_virtual_path = next(
-            (key for key in keys if key in self.source_paths_by_virtual_path),
-            None,
-        )
-        if exact_virtual_path is not None:
-            projection = self.source_projections_by_virtual_path.get(exact_virtual_path)
-            virtual_matches = (
-                tuple(
-                    path
-                    for path, declared in self.source_projections_by_virtual_path.items()
-                    if declared is projection
-                )
-                if projection is not None else (exact_virtual_path,)
-            )
-        else:
-            virtual_matches = tuple(
-                dict.fromkeys(
-                    virtual_path
-                    for key in keys
-                    for virtual_path in self._matching_virtual_paths(key)
-                )
-            )
-        mapped = tuple(
-            self.source_paths_by_virtual_path[key]
-            for key in (*keys, *virtual_matches)
-            if key in self.source_paths_by_virtual_path
-        )
-        return SourceCandidatePathResolution(
-            pattern_keys=keys,
-            virtual_paths=virtual_matches,
-            mapped_source_paths=mapped,
-        )
+    def candidate(self, pattern: SourceCandidatePath) -> SourcePatternCandidate:
+        """Bind one source candidate pattern to this resolution context."""
+        return SourcePatternCandidate(context=self, pattern=pattern)
 
     def _matching_virtual_paths(self, pattern_key: str) -> tuple[str, ...]:
         if pattern_key in self.source_paths_by_virtual_path:
@@ -280,18 +224,9 @@ class SourcePatternResolutionContext:
             and matcher.matches(source_path_identity(virtual_path).name)
         )
 
-    def candidate_metadata(
-        self,
-        pattern: SourceCandidatePath,
-    ) -> SourceMetadataCandidates:
-        return self.metadata_for_paths(self.candidate_paths(pattern))
-
     def source_path_for(self, path: str) -> str:
         """Return the physical source path represented by a runtime path."""
-        resolved_paths = self._candidate_path_resolution(path).mapped_source_paths
-        if resolved_paths:
-            return str(resolved_paths[0])
-        return str(path)
+        return self.candidate(path).source_path()
 
     def virtual_paths_for_source(self, source_path: str) -> tuple[str, ...]:
         """Return exact virtual-workspace paths declared for one source path."""
@@ -351,9 +286,9 @@ class SourcePatternResolutionContext:
     ) -> tuple[str, ...]:
         """Project one source candidate through exact workspace provenance."""
 
-        declared_virtual_paths = self._candidate_path_resolution(
+        declared_virtual_paths = self.candidate(
             candidate_path
-        ).virtual_paths
+        ).path_resolution.virtual_paths
         if declared_virtual_paths:
             return declared_virtual_paths
         virtual_paths = self.virtual_paths_for_source(candidate_path)
@@ -368,21 +303,7 @@ class SourcePatternResolutionContext:
     ) -> bool:
         """Match a virtual candidate through its nominal source projection."""
 
-        if not self.source_projections_by_virtual_path:
-            return True
-        resolution = self._candidate_path_resolution(candidate_path)
-        virtual_paths = resolution.virtual_paths
-        if not virtual_paths:
-            virtual_paths = self.virtual_paths_for_source(candidate_path)
-        if not virtual_paths:
-            return True
-        projections = tuple(
-            self.source_projections_by_virtual_path.get(path) for path in virtual_paths
-        )
-        return any(
-            projection is not None and projection.matches_binding(binding)
-            for projection in projections
-        )
+        return self.candidate(candidate_path).matches_source_binding_projection(binding)
 
     def metadata_for_paths(
         self,
@@ -437,5 +358,107 @@ class SourcePatternResolutionContext:
         return any(
             source_metadata_value(metadata, field) is not None
             for pattern in patterns
-            for metadata in self.candidate_metadata(pattern)
+            for metadata in self.candidate(pattern).metadata()
+        )
+
+
+@dataclass(frozen=True)
+class SourcePatternCandidate:
+    """One candidate pattern bound to its source pattern resolution context."""
+
+    context: SourcePatternResolutionContext
+    pattern: SourceCandidatePath
+
+    @cached_property
+    def path_resolution(self) -> SourceCandidatePathResolution:
+        if self.context.resolution_snapshot is not None:
+            admitted = self.context.resolution_snapshot.path_resolutions.get(
+                self.pattern
+            )
+            if admitted is not None:
+                return admitted
+        keys = _cached_source_candidate_pattern_keys(self.pattern)
+        exact_virtual_path = next(
+            (key for key in keys if key in self.context.source_paths_by_virtual_path),
+            None,
+        )
+        if exact_virtual_path is not None:
+            projection = self.context.source_projections_by_virtual_path.get(
+                exact_virtual_path
+            )
+            virtual_matches = (
+                tuple(
+                    path
+                    for path, declared in self.context.source_projections_by_virtual_path.items()
+                    if declared is projection
+                )
+                if projection is not None
+                else (exact_virtual_path,)
+            )
+        else:
+            virtual_matches = tuple(
+                dict.fromkeys(
+                    virtual_path
+                    for key in keys
+                    for virtual_path in self.context._matching_virtual_paths(key)
+                )
+            )
+        mapped = tuple(
+            self.context.source_paths_by_virtual_path[key]
+            for key in (*keys, *virtual_matches)
+            if key in self.context.source_paths_by_virtual_path
+        )
+        return SourceCandidatePathResolution(
+            pattern_keys=keys,
+            virtual_paths=virtual_matches,
+            mapped_source_paths=mapped,
+        )
+
+    def paths(self) -> tuple[str, ...]:
+        return self.path_resolution.metadata_paths()
+
+    def filter_paths(self) -> tuple[str, ...]:
+        resolution = self.path_resolution
+        source_filter_paths = tuple(
+            dict.fromkeys(
+                source_filter_path
+                for metadata in self.context.metadata_for_paths(
+                    resolution.metadata_paths()
+                )
+                for source_filter_path in SourceMetadataFields.source_filter_paths(
+                    metadata
+                )
+            )
+        )
+        if source_filter_paths:
+            return source_filter_paths
+        return resolution.filter_paths()
+
+    def metadata(self) -> SourceMetadataCandidates:
+        return self.context.metadata_for_paths(self.paths())
+
+    def source_path(self) -> str:
+        resolved_paths = self.path_resolution.mapped_source_paths
+        if resolved_paths:
+            return str(resolved_paths[0])
+        return str(self.pattern)
+
+    def matches_source_binding_projection(
+        self,
+        binding: NamedSourceBinding,
+    ) -> bool:
+        if not self.context.source_projections_by_virtual_path:
+            return True
+        virtual_paths = self.path_resolution.virtual_paths
+        if not virtual_paths:
+            virtual_paths = self.context.virtual_paths_for_source(self.pattern)
+        if not virtual_paths:
+            return True
+        projections = tuple(
+            self.context.source_projections_by_virtual_path.get(path)
+            for path in virtual_paths
+        )
+        return any(
+            projection is not None and projection.matches_binding(binding)
+            for projection in projections
         )

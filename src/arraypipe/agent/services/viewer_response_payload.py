@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import isfinite
 from typing import TypeVar, cast
 
@@ -65,18 +65,6 @@ class ViewerResponsePayload:
         if not isinstance(payload, Mapping):
             raise TypeError(f"{entry_label} must be mappings.")
         return cls(payload)
-
-    def status(self) -> str:
-        """Return the required response status string."""
-        return self.required_scalar(
-            ViewerControlResponseField.STATUS, str, "a string"
-        )
-
-    def error_message(self) -> str:
-        """Return the required error message string."""
-        return self.required_scalar(
-            ViewerControlResponseField.MESSAGE, str, "a string"
-        )
 
     def required_child(self, field_name: str) -> ViewerResponsePayload:
         """Return a nested required mapping wrapped as a payload reader."""
@@ -454,4 +442,26 @@ class ViewerResponsePayload:
                 ViewerLayerField.SELECTED_DATA_INDICES, int
             ),
             pending_update=header.pending_update,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ViewerControlResponsePayload(ViewerResponsePayload):
+    """Top-level viewer control wire response with eagerly decoded status."""
+
+    status: str = field(init=False)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "status",
+            self.required_scalar(
+                ViewerControlResponseField.STATUS, str, "a string"
+            ),
+        )
+
+    def error_message(self) -> str:
+        """Return the required error message string."""
+        return self.required_scalar(
+            ViewerControlResponseField.MESSAGE, str, "a string"
         )

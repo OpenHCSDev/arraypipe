@@ -58,7 +58,10 @@ from arraypipe.agent.dto.viewer_window_requests import (
     viewer_window_probe_from_state,
 )
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
-from arraypipe.agent.services.viewer_response_payload import ViewerResponsePayload
+from arraypipe.agent.services.viewer_response_payload import (
+    ViewerControlResponsePayload,
+    ViewerResponsePayload,
+)
 from arraypipe.agent.services.viewer_window_gateway import (
     ViewerWindowGatewayABC,
     ZMQViewerWindowGateway,
@@ -207,9 +210,9 @@ class ViewerWindowService:
         request: ViewerWindowSnapshotRequest,
         response: JsonObject,
     ) -> ViewerWindowSnapshotResult:
-        reader = ViewerResponsePayload(response)
+        reader = ViewerControlResponsePayload(response)
         observation = reader.optional_typed("observation", WindowVisualObservation)
-        if reader.status() != self.SUCCESS_STATUS:
+        if reader.status != self.SUCCESS_STATUS:
             return ViewerWindowSnapshotResult.from_request_error(
                 request=request,
                 error=AgentError(
@@ -423,7 +426,7 @@ class ViewerWindowService:
                     connection=request.connection,
                     state=state,
                 )
-            reader = ViewerResponsePayload(response)
+            reader = ViewerControlResponsePayload(response)
             mounted_layers = tuple(layer for layer in state.layers if layer.mounted)
             missing_routes = reader.required_typed_tuple(
                 ViewerLayerIsolationField.MISSING_ROUTE_KEYS,
@@ -549,8 +552,8 @@ class ViewerWindowService:
             )
 
         try:
-            reader = ViewerResponsePayload(response)
-            if reader.status() != self.SUCCESS_STATUS:
+            reader = ViewerControlResponsePayload(response)
+            if reader.status != self.SUCCESS_STATUS:
                 return ViewerWindowIntensityWindowResult.from_request_error(
                     request=request,
                     error=AgentError(
@@ -919,9 +922,9 @@ class ViewerWindowService:
         response: JsonObject,
         include_response: bool = True,
     ) -> ViewerWindowStateResult:
-        reader = ViewerResponsePayload(response)
+        reader = ViewerControlResponsePayload(response)
         errors: tuple[AgentError, ...] = ()
-        if reader.status() != self.SUCCESS_STATUS:
+        if reader.status != self.SUCCESS_STATUS:
             error = AgentError(
                 code="viewer_window_state_failed",
                 message=reader.error_message(),
@@ -993,8 +996,8 @@ class ViewerWindowService:
         request: ViewerWindowNavigationRequest,
         response: JsonObject,
     ) -> ViewerWindowNavigationResult:
-        reader = ViewerResponsePayload(response)
-        if reader.status() != self.SUCCESS_STATUS:
+        reader = ViewerControlResponsePayload(response)
+        if reader.status != self.SUCCESS_STATUS:
             return ViewerWindowNavigationResult.from_error(
                 connection=connection,
                 error=AgentError(
@@ -1063,8 +1066,8 @@ class ViewerWindowService:
         response: JsonObject,
         include_response: bool = True,
     ) -> ViewerWindowPayloadResult:
-        reader = ViewerResponsePayload(response)
-        if reader.status() != self.SUCCESS_STATUS:
+        reader = ViewerControlResponsePayload(response)
+        if reader.status != self.SUCCESS_STATUS:
             return ViewerWindowPayloadResult.from_error(
                 connection=connection,
                 error=AgentError(

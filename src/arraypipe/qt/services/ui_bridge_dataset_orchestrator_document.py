@@ -136,18 +136,8 @@ class DatasetManagerOrchestratorCodeDocumentProvider(
                 (AgentError.from_exception("ui_code_document_read_failed", exc),),
             )
 
-        source_bytes = context.source.encode("utf-8")
-        return UiCodeDocument(
-            schema_version=SCHEMA_VERSION,
-            summary=self.summary(),
+        return self._build_document(
             source=context.source,
-            mime_type=PYTHON_MIME_TYPE,
-            size_bytes=len(source_bytes),
-            sha256=hashlib.sha256(source_bytes).hexdigest(),
-            current_revision_token=self._snapshot_provider.revision_token(
-                self.identity.revision_key
-            ),
-            current_snapshot=self._snapshot_provider.current_snapshot(),
             selection_mode=selection_mode,
             selected_scope_ids=context.selected_scope_ids,
         )
@@ -256,25 +246,39 @@ class DatasetManagerOrchestratorCodeDocumentProvider(
                 AgentError.from_exception("ui_code_document_apply_failed", exc),
             )
 
-    def _document_error(
+    def _build_document(
         self,
-        request: UiCodeDocumentRequest,
-        errors: tuple[AgentError, ...],
+        *,
+        source: str,
+        selection_mode: str,
+        selected_scope_ids: tuple[str, ...] = (),
+        errors: tuple[AgentError, ...] = (),
     ) -> UiCodeDocument:
-        selection_mode = request.resolved_selection_mode(SelectedItems)
+        source_bytes = source.encode("utf-8")
         return UiCodeDocument(
             schema_version=SCHEMA_VERSION,
             summary=self.summary(),
-            source="",
+            source=source,
             mime_type=PYTHON_MIME_TYPE,
-            size_bytes=0,
-            sha256=hashlib.sha256(b"").hexdigest(),
+            size_bytes=len(source_bytes),
+            sha256=hashlib.sha256(source_bytes).hexdigest(),
             current_revision_token=self._snapshot_provider.revision_token(
                 self.identity.revision_key
             ),
             current_snapshot=self._snapshot_provider.current_snapshot(),
             selection_mode=selection_mode,
-            selected_scope_ids=(),
+            selected_scope_ids=selected_scope_ids,
+            errors=errors,
+        )
+
+    def _document_error(
+        self,
+        request: UiCodeDocumentRequest,
+        errors: tuple[AgentError, ...],
+    ) -> UiCodeDocument:
+        return self._build_document(
+            source="",
+            selection_mode=request.resolved_selection_mode(SelectedItems),
             errors=errors,
         )
 

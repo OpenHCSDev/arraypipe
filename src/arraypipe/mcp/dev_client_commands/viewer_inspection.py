@@ -2,17 +2,10 @@ from __future__ import annotations
 
 import argparse
 
-from python_introspect import JsonValue
-
 from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.agent.dto.viewer import ViewerWindowStateRequest
 from arraypipe.agent.dto.viewer_validation_dto import ViewerWindowValidationRequest
-from arraypipe.mcp.dev_client_cli_models import (
-    ViewerConnectionArguments,
-    add_viewer_connection_options,
-    add_viewer_port_argument,
-)
-from arraypipe.mcp.dev_client_cli_options import McpToolArguments
+from arraypipe.mcp.dev_client_cli_models import ViewerConnectionArguments
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_request_field_option,
     extend_required_component_labels,
@@ -21,15 +14,14 @@ from arraypipe.mcp.dev_client_cli_parsers import (
     request_field_bool_default,
     request_field_parameter,
 )
-from arraypipe.mcp.dev_client_commanding import SingleToolCommandSpec
+from arraypipe.mcp.dev_client_commanding import ViewerRequestCommandSpec
 
 
-class ViewerStateCommandSpec(SingleToolCommandSpec):
+class ViewerStateCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.get_viewer_window_state
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         cli_factory = ViewerWindowStateRequest.from_cli_fields
-        add_viewer_port_argument(parser)
         parser.add_argument(
             "--route-key",
             default=request_factory_parameter(cli_factory, "route_key").default,
@@ -73,30 +65,28 @@ class ViewerStateCommandSpec(SingleToolCommandSpec):
             action="store_true",
             default=request_factory_parameter(cli_factory, "include_response").default,
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        connection_args = ViewerConnectionArguments.from_args(args)
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowStateRequest:
         return ViewerWindowStateRequest.from_cli_fields(
-            connection=connection_args.execution_connection,
-            timeout_ms=connection_args.window_control_timeout_ms,
+            connection=connection.execution_connection,
+            timeout_ms=connection.window_control_timeout_ms,
             route_key=args.route_key,
             include_component_values=args.include_component_values,
             max_component_values_per_layer=args.max_component_values_per_layer,
             include_payload_summaries=args.include_payload_summaries,
             max_payload_summaries_per_layer=args.max_payload_summaries_per_layer,
             include_response=args.include_response,
-        ).as_tool_arguments()
+        )
 
 
-class ValidateViewerCommandSpec(SingleToolCommandSpec):
+class ValidateViewerCommandSpec(ViewerRequestCommandSpec):
     capability = agent_capabilities.validate_viewer_window_state
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_viewer_port_argument(parser)
+    def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         add_request_field_option(
             parser,
             ViewerWindowValidationRequest,
@@ -172,14 +162,13 @@ class ValidateViewerCommandSpec(SingleToolCommandSpec):
             "--include-state",
             action="store_true",
         )
-        add_viewer_connection_options(parser)
 
-    def tool_arguments(
+    def build_viewer_request(
         self,
         args: argparse.Namespace,
-    ) -> dict[str, JsonValue]:
-        connection = ViewerConnectionArguments.from_args(args)
-        request = ViewerWindowValidationRequest.from_fields(
+        connection: ViewerConnectionArguments,
+    ) -> ViewerWindowValidationRequest:
+        return ViewerWindowValidationRequest.from_fields(
             connection=connection.execution_connection,
             timeout_ms=connection.window_control_timeout_ms,
             route_key=args.route_key,
@@ -192,4 +181,3 @@ class ValidateViewerCommandSpec(SingleToolCommandSpec):
             require_nonzero_payloads=not args.allow_zero_payloads,
             include_state=args.include_state,
         )
-        return McpToolArguments.from_payload(request.as_tool_arguments())

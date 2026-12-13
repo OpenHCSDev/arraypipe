@@ -1,25 +1,26 @@
-"""Public viewer streaming service for plate images and ROI artifacts.
+"""Public viewer streaming service for dataset images and ROI artifacts.
 
-Eliminates duplication between Napari and Fiji streaming code by parametrizing
-on viewer_type. Callers provide UI or agent callbacks; all heavy operations run
-in background threads.
+Parametrizes viewer streaming over registered viewer families. Callers provide
+UI or agent callbacks; background streaming runs on worker threads.
 """
 from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from objectstate import spawn_thread_with_context
 from polystore.filemanager import FileManager
+from polystore.roi import load_rois_from_zip
 from polystore.streaming.identity import (
     FixedStreamProducerIdentityKind,
     StreamProducerIdentity,
 )
 from polystore.streaming.viewer_transport import ViewerStreamProducer
 from zmqruntime.config import ZMQConfig
+from zmqruntime.viewer_protocol import ViewerWireValue
 from zmqruntime.viewer_state import ViewerStateManager
 
 from arraypipe.application import Application
@@ -48,6 +49,7 @@ from arraypipe.steps.stream_image_metadata_projector import (
     StreamImagePayloadMetadataProjector,
 )
 from arraypipe.steps.stream_payload_metadata_projector import (
+    StreamComponentMetadata,
     StreamSourceComponentMetadataItems,
 )
 
@@ -328,19 +330,14 @@ class StreamingService:
                 producer_subset = producer.for_indices(
                     tuple(start_idx + index for index in indices), total_images
                 )
-                self.source.filemanager.save_batch(
-                    [image_data_list[index].data for index in indices],
-                    [file_paths[index] for index in indices],
-                    backend_enum.value,
-                    **message_authority.viewer_backend_kwargs(
-                        producer=producer_subset,
-                        source_metadata=message_authority.path_mapped_source_metadata(
-                            partition_metadata_by_path,
-                            item_fields=item_fields,
-                        ),
-                    )
-                    .with_item_fields(item_fields)
-                    .to_kwargs(),
+                self._save_viewer_stream_batch(
+                    payloads=[image_data_list[index].data for index in indices],
+                    paths=[file_paths[index] for index in indices],
+                    backend_name=backend_enum.value,
+                    message_authority=message_authority,
+                    producer=producer_subset,
+                    partition_metadata_by_path=partition_metadata_by_path,
+                    item_fields=item_fields,
                 )
             logger.info(
                 f"Streamed chunk {chunk_idx + 1}/{num_chunks} to {display_name}"
@@ -362,6 +359,31 @@ class StreamingService:
             messages=tuple(messages),
         )
 
+    def _save_viewer_stream_batch(
+        self,
+        *,
+        payloads: list[object],
+        paths: list[str],
+        backend_name: str,
+        message_authority: StreamComponentMessageExtraAuthority,
+        producer: ViewerStreamProducer,
+        partition_metadata_by_path: Mapping[str, StreamComponentMetadata],
+        item_fields: Mapping[str, ViewerWireValue],
+    ) -> None:
+        stream_backend_kwargs = message_authority.viewer_backend_kwargs(
+            producer=producer,
+            source_metadata=message_authority.path_mapped_source_metadata(
+                partition_metadata_by_path,
+                item_fields=item_fields,
+            ),
+        ).with_item_fields(item_fields)
+        self.source.filemanager.save_batch(
+            payloads,
+            paths,
+            backend_name,
+            **stream_backend_kwargs.to_kwargs(),
+        )
+
     def stream_rois_async(
         self,
         request: RoiStreamingRequest,
@@ -379,8 +401,6 @@ class StreamingService:
         request: RoiStreamingRequest,
     ) -> ViewerStreamingResult:
         """Load and stream ROI files to a viewer before returning."""
-        from polystore.roi import load_rois_from_zip
-
         backend_enum = request.config.viewer_family.backend
         display_name = request.config.viewer_family.display_name
         messages: list[str] = []
@@ -515,7 +535,7 @@ class StreamingService:
         request.status_callback(message)
 
         payload_metadata = [
-            self.source.plate_image_metadata()
+            self.source.dataset_image_metadata()
             if metadata is None
             else self.source.calibrated_metadata(metadata)
             for metadata in archive_metadata
@@ -530,20 +550,18 @@ class StreamingService:
         )
         for indices in StreamImagePayloadMetadataProjector.partition_item_fields(item_fields_by_archive):
             item_fields = item_fields_by_archive[indices[0]]
-            stream_backend_kwargs = message_authority.viewer_backend_kwargs(
+            self._save_viewer_stream_batch(
+                payloads=[data_list[index] for index in indices],
+                paths=[paths[index] for index in indices],
+                backend_name=backend_enum.value,
+                message_authority=message_authority,
                 producer=producer.for_indices(
                     tuple(loaded_indices[index] for index in indices), total
                 ),
-                source_metadata=message_authority.path_mapped_source_metadata(
-                    {paths[index]: metadata_by_path[paths[index]] for index in indices},
-                    item_fields=item_fields,
-                ),
-            ).with_item_fields(item_fields)
-            self.source.filemanager.save_batch(
-                [data_list[index] for index in indices],
-                [paths[index] for index in indices],
-                backend_enum.value,
-                **stream_backend_kwargs.to_kwargs(),
+                partition_metadata_by_path={
+                    paths[index]: metadata_by_path[paths[index]] for index in indices
+                },
+                item_fields=item_fields,
             )
 
         self._require_viewer_settled(request)

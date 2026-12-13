@@ -554,6 +554,14 @@ class ImagePayloadMetadata(
         )
 
     @classmethod
+    def for_voxel_spacing(
+        cls,
+        source_voxel_spacing: SourceVoxelSpacing,
+    ) -> ImagePayloadMetadata:
+        """Build metadata carrying acquisition-owned voxel spacing."""
+        return cls(source_voxel_spacing=source_voxel_spacing)
+
+    @classmethod
     def for_array(
         cls,
         array: Any,
@@ -561,8 +569,6 @@ class ImagePayloadMetadata(
         source_path: str | None = None,
     ) -> ImagePayloadMetadata:
         """Build metadata from an image array's source dtype."""
-        import numpy as np
-
         dtype = np.asarray(array).dtype
         return cls(
             intensity_scale=image_intensity_scale_for_dtype(dtype),

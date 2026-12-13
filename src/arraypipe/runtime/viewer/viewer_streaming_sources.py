@@ -43,14 +43,13 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
             filemanager=self.filemanager,
         ).projection_or_empty()
 
-    def plate_image_metadata(self) -> ImagePayloadMetadata:
+    def dataset_image_metadata(self) -> ImagePayloadMetadata:
         """Return acquisition-owned calibration for source-pixel coordinates."""
         metadata_handler = self.source_handler.metadata_handler
         if not isinstance(metadata_handler, ImageMetadataHandler):
             raise TypeError(f'Expected ImageMetadataHandler, got {type(metadata_handler).__name__}')
-        return ImagePayloadMetadata(
-            source_voxel_spacing=metadata_handler.at(self.dataset_root).source_voxel_spacing(
-                )
+        return ImagePayloadMetadata.for_voxel_spacing(
+            metadata_handler.at(self.dataset_root).source_voxel_spacing()
         )
 
     def calibrated_metadata(
@@ -60,7 +59,7 @@ class ViewerStreamingSource(ViewerStreamSourceIdentity):
         if metadata.source_voxel_spacing.has_values:
             return metadata
         return metadata.with_source_spatial_context_from(
-            self.plate_image_metadata()
+            self.dataset_image_metadata()
         )
 
     def load_image(

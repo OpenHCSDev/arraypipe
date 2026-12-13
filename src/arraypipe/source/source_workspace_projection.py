@@ -87,17 +87,6 @@ class VirtualWorkspaceSourceProjection:
         )
 
     @classmethod
-    def from_workspace_metadata(
-        cls,
-        dataset_root: Path,
-        metadata: WorkspaceMetadataPayload,
-    ) -> VirtualWorkspaceSourceProjection:
-        builder = VirtualWorkspaceSourceProjectionBuilder(dataset_root)
-        for subdirectory in WorkspaceMetadataSubdirectories(metadata).values():
-            builder.ingest_subdirectory(subdirectory)
-        return builder.projection()
-
-    @classmethod
     def from_workspace_metadata_if_available(
         cls,
         dataset_root: Path,

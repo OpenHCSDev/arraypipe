@@ -2,26 +2,26 @@ from __future__ import annotations
 
 import argparse
 
-from formbridge.bridge.dto import UiWidgetTreeRequest, UiWindowSnapshotRequest
+from formbridge.bridge.dto import (
+    UiStateSurfaceRequest,
+    UiWidgetTreeRequest,
+    UiWindowSnapshotRequest,
+)
 from formbridge.selection import AllItems, SelectionScope
 from formbridge.services.window_snapshot import (
     WindowSnapshotCaptureScope,
     WindowSnapshotFrameCondition,
 )
+from python_introspect import JsonValue
 
 from arraypipe.agent.capability_declarations import agent_capabilities
 from arraypipe.authoring.ui_identities import DatasetListStateSurfaceIdentity
 from arraypipe.mcp.dev_client_call_models import McpDevToolCall
-from arraypipe.mcp.dev_client_cli_models import add_ui_connection_options
-from arraypipe.mcp.dev_client_cli_options import (
-    state_surface_tool_arguments,
-    ui_request_tool_arguments,
-    ui_tool_arguments,
-)
+from arraypipe.mcp.dev_client_cli_options import ui_tool_arguments
 from arraypipe.mcp.dev_client_cli_parsers import add_request_field_option
 from arraypipe.mcp.dev_client_commanding import (
-    CapabilityBackedCommandSpec,
     UiBridgeCommandSpec,
+    UiRequestCommandSpec,
 )
 from arraypipe.mcp.dev_client_render_options import (
     JsonWidgetTree,
@@ -31,10 +31,10 @@ from arraypipe.mcp.dev_client_render_options import (
 from arraypipe.mcp.dev_client_renderers.ui_bridge import UiSmokeRenderer
 
 
-class StateSurfaceCommandSpec(CapabilityBackedCommandSpec):
+class StateSurfaceCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_get_state_surface
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "surface_id",
             nargs="?",
@@ -46,26 +46,19 @@ class StateSurfaceCommandSpec(CapabilityBackedCommandSpec):
             default=AllItems.name,
         )
         parser.add_argument("--base-revision-token")
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                state_surface_tool_arguments(
-                    args,
-                    surface_id=args.surface_id,
-                    selection_mode=args.selection_mode,
-                    base_revision_token=args.base_revision_token,
-                ),
-            ),
+    ) -> UiStateSurfaceRequest:
+        return UiStateSurfaceRequest.from_fields(
+            surface_id=args.surface_id,
+            selection_mode=args.selection_mode,
+            base_revision_token=args.base_revision_token,
         )
 
 
-class WidgetTreeCommandSpec(CapabilityBackedCommandSpec):
+class WidgetTreeCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_get_widget_tree
 
     def configure_json_option(self, parser: argparse.ArgumentParser) -> None:
@@ -92,7 +85,7 @@ class WidgetTreeCommandSpec(CapabilityBackedCommandSpec):
             return args.max_nodes
         return WidgetTreeOutputFormat.named(args.output).default_max_nodes
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("window_id")
         parser.add_argument("--maximum-text-length", type=int, default=120)
         parser.add_argument("--maximum-item-model-nodes", type=int, default=512)
@@ -125,13 +118,12 @@ class WidgetTreeCommandSpec(CapabilityBackedCommandSpec):
             action="store_true",
             help="Return full UiWidgetActionSummary rows instead of compact action rows.",
         )
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
-        request = UiWidgetTreeRequest.from_fields(
+    ) -> UiWidgetTreeRequest:
+        return UiWidgetTreeRequest.from_fields(
             window_id=args.window_id,
             create_if_missing=args.create_if_missing,
             maximum_text_length=args.maximum_text_length,
@@ -150,24 +142,20 @@ class WidgetTreeCommandSpec(CapabilityBackedCommandSpec):
             max_depth=self._effective_max_depth(args),
             max_nodes=self._effective_max_nodes(args),
         )
-        arguments = ui_request_tool_arguments(
-            args,
-            request,
-            timeout_ms=args.timeout_ms,
-        )
+
+    def tool_arguments(
+        self,
+        args: argparse.Namespace,
+    ) -> dict[str, JsonValue]:
+        arguments = super().tool_arguments(args)
         arguments["compact_actions"] = not args.full_actions
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                arguments,
-            ),
-        )
+        return arguments
 
 
-class WindowSnapshotCommandSpec(CapabilityBackedCommandSpec):
+class WindowSnapshotCommandSpec(UiRequestCommandSpec):
     capability = agent_capabilities.ui_snapshot_window
 
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("window_id")
         add_request_field_option(
             parser,
@@ -194,29 +182,18 @@ class WindowSnapshotCommandSpec(CapabilityBackedCommandSpec):
             "observation_timeout_s",
             "--observation-timeout-s",
         )
-        add_ui_connection_options(parser)
 
-    def calls_from_args(
+    def build_request(
         self,
         args: argparse.Namespace,
-    ) -> tuple[McpDevToolCall, ...]:
-        request = UiWindowSnapshotRequest.from_fields(
+    ) -> UiWindowSnapshotRequest:
+        return UiWindowSnapshotRequest.from_fields(
             window_id=args.window_id,
             output_dir_path=args.output_dir_path,
             capture_scope=args.capture_scope,
             create_if_missing=args.create_if_missing,
             frame_condition=args.frame_condition,
             observation_timeout_s=args.observation_timeout_s,
-        )
-        return (
-            McpDevToolCall(
-                self.capability.name,
-                ui_request_tool_arguments(
-                    args,
-                    request,
-                    timeout_ms=args.timeout_ms,
-                ),
-            ),
         )
 
 

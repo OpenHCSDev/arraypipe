@@ -86,15 +86,26 @@ class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
             state = self._endpoint_state
         return None if state is None else state.projection_or_none
 
+    def _active_session_for_projection(
+        self,
+        endpoint: CheckoutZMQConfig,
+    ) -> FunctionCatalogClientSession | None:
+        if self._closed:
+            return None
+        projection = self.projection
+        session = self._client_session
+        if projection is None or session is None:
+            return None
+        if projection.endpoint != endpoint or session.endpoint != endpoint:
+            return None
+        return session
+
     def projections_current(self) -> bool:
         """Ask the bound native owner, not a historical local page, for readiness."""
         endpoint = self._config_provider()
         with self._state_lock:
-            projection = self.projection
-            session = self._client_session
-            if self._closed or projection is None or session is None:
-                return False
-            if projection.endpoint != endpoint or session.endpoint != endpoint:
+            session = self._active_session_for_projection(endpoint)
+            if session is None:
                 return False
             connected = session.client.connected_endpoint
         if connected is None or connected.process_identity is None:
@@ -191,17 +202,14 @@ class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
                 compact_signatures=compact_signatures,
             )
         )
+        expected_revision = FunctionCatalogEndpointRevision(
+            endpoint,
+            page.revision,
+        )
         with self._state_lock:
             state = self._endpoint_state
-            if (
-                state is None
-                or state.endpoint != endpoint
-                or self._state_revision(state) != page.revision
-            ):
-                self._endpoint_state = FunctionCatalogEndpointRevision(
-                    endpoint,
-                    page.revision,
-                )
+            if state is None or state.namespace != expected_revision:
+                self._endpoint_state = expected_revision
         return page
 
     def get(
@@ -381,27 +389,35 @@ class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
         self._config_provider = lambda: endpoint
         return state
 
-    def catalog_preparation_status(
-        self, handle: FunctionCatalogPreparationHandle
+    def _dispatch_catalog_preparation_request(
+        self,
+        handle: FunctionCatalogPreparationHandle,
+        request: (
+            FunctionCatalogPreparationStatusRequest
+            | FunctionCatalogPreparationCancelRequest
+        ),
     ) -> FunctionCatalogPreparationState:
         state = self._client_for(
             self._endpoint_for_connection(handle.connection)
-        ).function_catalog_preparation(
-            FunctionCatalogPreparationStatusRequest(handle),
-        )
+        ).function_catalog_preparation(request)
         state.require_handle(handle)
         return state
+
+    def catalog_preparation_status(
+        self, handle: FunctionCatalogPreparationHandle
+    ) -> FunctionCatalogPreparationState:
+        return self._dispatch_catalog_preparation_request(
+            handle,
+            FunctionCatalogPreparationStatusRequest(handle),
+        )
 
     def cancel_catalog_preparation(
         self, handle: FunctionCatalogPreparationHandle
     ) -> FunctionCatalogPreparationState:
-        state = self._client_for(
-            self._endpoint_for_connection(handle.connection)
-        ).function_catalog_preparation(
+        return self._dispatch_catalog_preparation_request(
+            handle,
             FunctionCatalogPreparationCancelRequest(handle),
         )
-        state.require_handle(handle)
-        return state
 
     def invalidate(self) -> None:
         """Discard the derived page; the next read requests the endpoint again."""

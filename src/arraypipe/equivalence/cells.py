@@ -40,15 +40,6 @@ class RuntimeCellSignature:
     kind: RuntimeCellValueKind
     value: str
 
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "kind",
-            (
-                self.kind
-            ),
-        )
-
     @property
     def sort_key(self) -> tuple[str, str]:
         """Return a stable ordering key for mixed scalar families."""
@@ -257,51 +248,6 @@ def runtime_measurement_cell_signature(
             f"{type(value).__name__}:{value_digest.hexdigest()}",
         )
     return runtime_cell_signature(str(value), policy)
-
-
-def runtime_measurement_cell_signature_if_present(
-    value: object,
-    policy: RuntimeEquivalencePolicy,
-) -> RuntimeCellSignature | None:
-    """Return a direct cell signature, or None for runtime-missing values."""
-    value = canonical_scalar(value)
-    if value is None:
-        return None
-    if isinstance(value, (str, bool, int, float)):
-        text = str(value).strip()
-        if not text:
-            return None
-        numeric = runtime_numeric_text_value(text)
-        if numeric is None:
-            return RuntimeCellSignature(RuntimeCellValueKind.TEXT, text)
-        if math.isnan(numeric):
-            return None
-        return _runtime_numeric_cell_signature(
-            numeric,
-            policy.numeric_decimal_places,
-        )
-    array_payload = semantic_array_payload(value)
-    if array_payload is not None:
-        dtype, shape, digest = array_payload[1:]
-        if not any(axis > 0 for axis in shape):
-            return None
-        return RuntimeCellSignature(
-            RuntimeCellValueKind.TEXT,
-            f"array:{dtype}:{'x'.join(str(axis) for axis in shape)}:{digest}",
-        )
-    if runtime_value_is_mapping(value) or isinstance(value, (tuple, list)):
-        if not value:
-            return None
-        return runtime_measurement_cell_signature(value, policy)
-    text = str(value).strip()
-    if not text:
-        return None
-    numeric = runtime_numeric_text_value(text)
-    if numeric is None:
-        return RuntimeCellSignature(RuntimeCellValueKind.TEXT, text)
-    if math.isnan(numeric):
-        return None
-    return _runtime_numeric_cell_signature(numeric, policy.numeric_decimal_places)
 
 
 @dataclass(frozen=True, slots=True)

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TypeVar
 
 from arraypipe.debug.debug_runtime import (
     DebugArtifactRef,
@@ -16,6 +17,7 @@ from arraypipe.debug.debug_runtime import (
 )
 from arraypipe.debug.debug_types import DebugArtifactExportResponse
 from arraypipe.execution.session_events import StatusReported
+from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
 from arraypipe.session.compilation import DatasetPipelineRequest, run_blocking
 from arraypipe.session.session_state import SessionState
@@ -23,6 +25,7 @@ from python_introspect import project_dataclass
 
 
 logger = logging.getLogger(__name__)
+DebugClientResultT = TypeVar("DebugClientResultT")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -76,37 +79,42 @@ class DebugRuns(SessionState):
             self._debug_compile_artifacts[signature] = artifact_id
         return artifact_id
 
+    async def _run_debug_client_call(
+        self,
+        operation: Callable[[ZMQExecutionClient], DebugClientResultT],
+        *,
+        status_message: Callable[[DebugClientResultT], str],
+    ) -> DebugClientResultT:
+        client = self.client.require_client()
+        result = await run_blocking(lambda: operation(client))
+        self.publish(StatusReported(status_message(result)))
+        return result
+
     async def send_debug_worker_command(
         self,
         *,
         debug_session_id: str,
         command_type: type[DebugCommandType],
     ) -> DebugPausedWorkerStatus:
-        client = self.client.require_client()
-        status = await run_blocking(
-            lambda: client.send_debug_worker_command(
+        return await self._run_debug_client_call(
+            lambda client: client.send_debug_worker_command(
                 debug_session_id=debug_session_id,
                 command_type=command_type,
-            ).worker
-        )
-        self.publish(
-            StatusReported(
+            ).worker,
+            status_message=lambda status: (
                 f"Debug worker {status.state.name} for session {debug_session_id[:8]}"
-            )
+            ),
         )
-        return status
 
     async def inspect_debug_runtime(self, *, debug_session_id: str):
-        client = self.client.require_client()
-        view_model = await run_blocking(
-            lambda: client.get_debug_runtime_inspection(
+        return await self._run_debug_client_call(
+            lambda client: client.get_debug_runtime_inspection(
                 debug_session_id=debug_session_id,
-            )
+            ),
+            status_message=lambda _view_model: (
+                f"Loaded runtime inspection for session {debug_session_id[:8]}"
+            ),
         )
-        self.publish(
-            StatusReported(f"Loaded runtime inspection for session {debug_session_id[:8]}")
-        )
-        return view_model
 
     async def export_debug_artifact(
         self,
@@ -117,17 +125,15 @@ class DebugRuns(SessionState):
         snapshot_store_ref: str | None,
         snapshot_store_backend: str | None,
     ) -> DebugArtifactExportResponse:
-        client = self.client.require_client()
-        response = await run_blocking(
-            lambda: client.export_debug_artifact(
+        return await self._run_debug_client_call(
+            lambda client: client.export_debug_artifact(
                 debug_session_id=debug_session_id,
                 artifact_ref=artifact_ref,
                 export_root=export_root,
                 snapshot_store_ref=snapshot_store_ref,
                 snapshot_store_backend=snapshot_store_backend,
-            )
+            ),
+            status_message=lambda response: (
+                f"Exported debug artifact to {response.exported_ref}"
+            ),
         )
-        self.publish(
-            StatusReported(f"Exported debug artifact to {response.exported_ref}")
-        )
-        return response

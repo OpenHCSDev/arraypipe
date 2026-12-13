@@ -139,27 +139,6 @@ class StreamingService:
             else transport_config
         )
 
-    @staticmethod
-    def _streaming_result(
-        request: ViewerStreamingContext,
-        *,
-        payload_kind: str,
-        requested_count: int,
-        streamed_count: int,
-        streamed_paths: tuple[str, ...],
-        messages: tuple[str, ...] = (),
-    ) -> ViewerStreamingResult:
-        return ViewerStreamingResult(
-            viewer_type=request.config.viewer_family.viewer_type(),
-            port=request.viewer.port,
-            display_name=request.config.viewer_family.display_name,
-            payload_kind=payload_kind,
-            requested_count=requested_count,
-            streamed_count=streamed_count,
-            streamed_paths=streamed_paths,
-            messages=messages,
-        )
-
     def _wait_for_viewer_ready(
         self,
         viewer: ManagedViewerLifecycleMixin,
@@ -375,11 +354,7 @@ class StreamingService:
         logger.info("Successfully %s", message.lower())
         messages.append(message)
         request.status_callback(message)
-<<<<<<< HEAD
         return ViewerStreamingResult.for_request(
-=======
-        return self._streaming_result(
->>>>>>> f18b287 (fix(viewer,agent,mcp,components,orchestrator): fix stale StreamingService/ViewerWindowDescriptor crashes, drain 14 NRA findings, evict microscopy acquisition filename methods)
             request,
             payload_kind="image",
             requested_count=total_images,
@@ -412,11 +387,7 @@ class StreamingService:
 
         total = len(request.roi_filenames)
         if total == 0:
-<<<<<<< HEAD
             return ViewerStreamingResult.for_request(
-=======
-            return self._streaming_result(
->>>>>>> f18b287 (fix(viewer,agent,mcp,components,orchestrator): fix stale StreamingService/ViewerWindowDescriptor crashes, drain 14 NRA findings, evict microscopy acquisition filename methods)
                 request,
                 payload_kind="rois",
                 requested_count=0,
@@ -468,11 +439,7 @@ class StreamingService:
             logger.warning(message)
             messages.append(message)
             request.status_callback(message)
-<<<<<<< HEAD
             return ViewerStreamingResult.for_request(
-=======
-            return self._streaming_result(
->>>>>>> f18b287 (fix(viewer,agent,mcp,components,orchestrator): fix stale StreamingService/ViewerWindowDescriptor crashes, drain 14 NRA findings, evict microscopy acquisition filename methods)
                 request,
                 payload_kind="rois",
                 requested_count=total,
@@ -587,11 +554,7 @@ class StreamingService:
         logger.info(message)
         messages.append(message)
         request.status_callback(message)
-<<<<<<< HEAD
         return ViewerStreamingResult.for_request(
-=======
-        return self._streaming_result(
->>>>>>> f18b287 (fix(viewer,agent,mcp,components,orchestrator): fix stale StreamingService/ViewerWindowDescriptor crashes, drain 14 NRA findings, evict microscopy acquisition filename methods)
             request,
             payload_kind="rois",
             requested_count=total,

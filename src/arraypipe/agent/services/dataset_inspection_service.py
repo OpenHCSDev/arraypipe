@@ -1022,9 +1022,7 @@ class DatasetInspectionService:
         warnings: list[AgentWarning],
     ) -> tuple[int, int] | None:
         try:
-            mh = handler.metadata_handler
-            dims = mh.handle_grid_dimensions(dataset_path)
-            return (int(dims[0]), int(dims[1]))
+            return handler.metadata_handler.handle_grid_dimensions(dataset_path)
         except _DATASET_METADATA_ERRORS as exc:
             warnings.append(
                 AgentWarning(

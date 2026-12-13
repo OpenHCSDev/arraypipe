@@ -5,13 +5,13 @@ from __future__ import annotations
 import importlib.metadata
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, ClassVar, Generic, TypeVar
+from typing import ClassVar, Generic, TypeVar
 
 from formbridge.core.log_utils import LogFileInfo
 from packaging.requirements import Requirement
-
 from zmqruntime.messages import EndpointApplication
 
 from arraypipe.agent.knowledge_layout import KnowledgeLayout
@@ -19,7 +19,6 @@ from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.util.process_declaration import ProcessDeclaration
 from arraypipe.util.xdg_paths import XdgAppPaths
-
 
 T = TypeVar("T")
 
@@ -100,6 +99,9 @@ class Application(ProcessDeclaration["Application"]):
 
     mcp_renderer_packages: ClassVar[tuple[str, ...]] = ()
     """Additional package names declaring application-specific MCP dev-client renderers."""
+
+    mcp_command_packages: ClassVar[tuple[str, ...]] = ()
+    """Additional package names declaring application-specific MCP dev-client commands."""
 
     @classmethod
     def xdg_paths(cls) -> XdgAppPaths:

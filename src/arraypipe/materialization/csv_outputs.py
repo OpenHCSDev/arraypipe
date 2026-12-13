@@ -248,6 +248,37 @@ class ColumnarCsvOutput(Output):
         )
 
 
+@dataclass(frozen=True, slots=True)
+class RenderedCsvColumn:
+    """Column-bound projection of one rendered columnar CSV output."""
+
+    output: RenderedColumnarCsvOutput
+    name: str
+
+    def nonfinite_codes(self) -> np.ndarray:
+        bits = self.output.nonfinite_codes.get(self.name)
+        if bits is None:
+            return np.zeros(self.output.data_row_count, dtype=np.uint8)
+        pairs = np.unpackbits(
+            np.frombuffer(bits, dtype=np.uint8),
+            count=2 * self.output.data_row_count,
+        ).reshape(-1, 2)
+        return pairs[:, 0] | (pairs[:, 1] << 1)
+
+    def present_mask(self) -> np.ndarray:
+        bits = self.output.structural_presence.get(self.name)
+        if bits is None:
+            return np.full(
+                self.output.data_row_count,
+                self.name in self.output,
+                dtype=bool,
+            )
+        return np.unpackbits(
+            np.frombuffer(bits, dtype=np.uint8),
+            count=self.output.data_row_count,
+        ).astype(bool)
+
+
 @dataclass(frozen=True, kw_only=True)
 class RenderedColumnarCsvOutput(
     Utf8TextOutput,
@@ -337,14 +368,9 @@ class RenderedColumnarCsvOutput(
             np.column_stack((codes & 1, codes >> 1)).reshape(-1)
         ).tobytes()
 
-    def column_nonfinite_codes(self, name: str) -> np.ndarray:
-        bits = self.nonfinite_codes.get(name)
-        if bits is None:
-            return np.zeros(self.data_row_count, dtype=np.uint8)
-        pairs = np.unpackbits(
-            np.frombuffer(bits, dtype=np.uint8), count=2 * self.data_row_count
-        ).reshape(-1, 2)
-        return pairs[:, 0] | (pairs[:, 1] << 1)
+    def column(self, name: str) -> RenderedCsvColumn:
+        """Bind one column name for mask and nonfinite-code projection."""
+        return RenderedCsvColumn(self, name)
 
     @property
     def key_columns(self) -> Mapping[str, np.ndarray]:
@@ -381,14 +407,6 @@ class RenderedColumnarCsvOutput(
     def __contains__(self, name: object) -> bool:
         return any(field.name == name for field in self.fields)
 
-    def present_mask(self, name: str) -> np.ndarray:
-        bits = self.structural_presence.get(name)
-        if bits is None:
-            return np.full(self.data_row_count, name in self, dtype=bool)
-        return np.unpackbits(
-            np.frombuffer(bits, dtype=np.uint8), count=self.data_row_count
-        ).astype(bool)
-
     def __getitem__(self, name: str) -> Sequence[object]:
 
         if name not in self:
@@ -419,9 +437,10 @@ class RenderedColumnarCsvOutput(
                 raise ValueError("Realized CSV has an inconsistent physical row count.")
             if column in self.raw_columns:
                 continue
+            col = self.column(column)
             segments = []
             codes = (
-                self.column_nonfinite_codes(column)
+                col.nonfinite_codes()
                 if column in self.nonfinite_codes
                 else None
             )
@@ -452,7 +471,7 @@ class RenderedColumnarCsvOutput(
                 segments.append(values)
                 offset += count
             values = np.concatenate(segments) if segments else np.empty(0, dtype=object)
-            mask = self.present_mask(column)
+            mask = col.present_mask()
             if not bool(np.all(mask)):
                 values = values.astype(object)
                 values[~mask] = MEASUREMENT_SPARSE_CELL
@@ -550,7 +569,7 @@ class RenderedColumnarCsvOutput(
             if any(name in output.structural_presence for output in values):
                 presence[name] = np.packbits(
                     np.concatenate(
-                        tuple(output.present_mask(name) for output in values)
+                        tuple(output.column(name).present_mask() for output in values)
                     )
                 ).tobytes()
         physical_dtypes = {}
@@ -566,7 +585,7 @@ class RenderedColumnarCsvOutput(
             )
             if any(name in output.nonfinite_codes for output in values):
                 codes = np.concatenate(
-                    tuple(output.column_nonfinite_codes(name) for output in values)
+                    tuple(output.column(name).nonfinite_codes() for output in values)
                 )
                 nonfinite_codes[name] = cls.pack_nonfinite_codes(codes)
             if name not in partition_fields and any(

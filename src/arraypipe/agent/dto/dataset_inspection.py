@@ -420,20 +420,22 @@ class DatasetFileStreamRequest(
                 owner._report_progress('Resolving dataset file inventory')
                 inventory, inventory_warnings = owner._dataset_inspection_service.file_inventory(stream_context, kind=AllFileSelection if self.file_paths else self.kind)
             resolved_records = owner._resolve_records(self, inventory)
-            image_paths, roi_paths, roi_component_metadata_by_path, skipped_records = owner._streamable_paths(resolved_records)
+            streamable = owner.streamable_records(resolved_records)
+            image_paths, roi_paths, roi_component_metadata_by_path, skipped_records = streamable.paths()
+            skipped_streamable = owner.streamable_records(skipped_records)
             if self.result_directory is not None and image_paths and (self.source_receipt is None):
                 raise ValueError('Explicit result images require an exact source receipt; artifact filenames do not establish source identity.')
             all_warnings = inventory_warnings
             if skipped_records:
                 all_warnings = (*all_warnings, AgentWarning(code='dataset_file_stream_skipped_records', message='Only image records and ROI result artifacts can be streamed to viewers.'))
             if not image_paths and (not roi_paths):
-                return replace(result, resolved_records=owner._record_summaries(resolved_records), skipped_records=owner._record_summaries(skipped_records), errors=(AgentError(code='dataset_file_stream_no_streamable_records', message='The resolved dataset file records did not include any streamable images or ROI artifacts.'),), warnings=all_warnings)
+                return replace(result, resolved_records=streamable.summaries(), skipped_records=skipped_streamable.summaries(), errors=(AgentError(code='dataset_file_stream_no_streamable_records', message='The resolved dataset file records did not include any streamable images or ROI artifacts.'),), warnings=all_warnings)
             read_backend = stream_context.handler.get_primary_backend(stream_context.dataset_path, stream_context.filemanager)
             if self.result_directory is not None:
                 read_backend = Backend.DISK.value
             if self.source_receipt is None:
                 image_request_type = ImageStreamingRequest
-                source_projection = owner._inventory_source_projection(resolved_records, stream_context)
+                source_projection = streamable.inventory_source_projection(stream_context)
                 producer = None
             else:
                 image_request_type = FullWindowImageStreamingRequest
@@ -494,7 +496,7 @@ class DatasetFileStreamRequest(
                 connection=connection,
                 errors=(owner.stream_failed_error(exc, dataset_path=self.dataset_path),),
             )
-        return replace(result, resolved_records=owner._record_summaries(resolved_records), streamed_image_paths=image_paths, streamed_roi_paths=roi_paths, skipped_records=owner._record_summaries(skipped_records), status_messages=tuple(status_messages), warnings=all_warnings)
+        return replace(result, resolved_records=streamable.summaries(), streamed_image_paths=image_paths, streamed_roi_paths=roi_paths, skipped_records=skipped_streamable.summaries(), status_messages=tuple(status_messages), warnings=all_warnings)
 
 
 @dataclass(frozen=True)

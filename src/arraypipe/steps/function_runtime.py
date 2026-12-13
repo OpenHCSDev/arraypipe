@@ -799,7 +799,7 @@ class PatternGroupExecutionRequest(PatternGroupExecutionScope):
             )
         except ValueError as exc:
             output_shape = np.shape(processed_data)
-            logger.error("Function output is not an OpenHCS image stack.")
+            logger.error("Function output is not a valid image stack.")
             logger.error("Output shape: %s", output_shape)
             logger.error("Output ndim: %s", np.ndim(processed_data))
             raise ValueError(

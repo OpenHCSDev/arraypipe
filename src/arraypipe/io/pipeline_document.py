@@ -1,10 +1,11 @@
-"""Python document for one OpenHCS pipeline: its config and steps."""
+"""Python document for one pipeline: its config and steps."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from arraypipe.application import Application
 from arraypipe.callable.function_step_transport import (
     FunctionStepTransportAuthority,
     PipelineStepsDocument,
@@ -41,7 +42,11 @@ class PipelineDocument(PipelineStepsDocument):
 class PipelineDocumentCodec:
     """Validate, parse, and render the pipeline Python document."""
 
-    HEADER = "# OpenHCS pipeline"
+    @classmethod
+    def header(cls) -> str:
+        """Return the active application's pipeline document header."""
+
+        return f"# {Application.active().display_name} pipeline"
 
     @classmethod
     def from_values(
@@ -110,4 +115,4 @@ class PipelineDocumentCodec:
         return cls.from_values(
             pipeline_config=document.pipeline_config,
             pipeline_steps=document.pipeline_steps,
-        ).to_source(header=cls.HEADER, clean_mode=clean_mode)
+        ).to_source(header=cls.header(), clean_mode=clean_mode)

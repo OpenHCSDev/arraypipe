@@ -891,7 +891,7 @@ class FunctionStepExecutor:
         )
         if plan.axis_id not in patterns_by_axis:
             raise ValueError(
-                f"No patterns detected for well '{plan.axis_id}' in step "
+                f"No patterns detected for axis '{plan.axis_id}' in step "
                 f"'{plan.step_name}' (index: {plan.step_index}). "
                 f"Check input directory: {plan.input_dir}"
             )
@@ -951,7 +951,7 @@ class FunctionStepExecutor:
         if sum(map(len, grouped_patterns.values())) == 0:
             raise ValueError(
                 f"No pattern groups found for step {plan.step_index} "
-                f"({plan.step_name}) in well {plan.axis_id}"
+                f"({plan.step_name}) in axis {plan.axis_id}"
             )
         return grouped_patterns
 

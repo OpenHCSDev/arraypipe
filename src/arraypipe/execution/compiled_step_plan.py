@@ -400,13 +400,13 @@ class CompiledStepPlan:
 
     @property
     def artifact_output_dataset_root(self) -> str:
-        """Resolve artifact plate identity alongside its compiled directories."""
+        """Resolve artifact dataset identity alongside its compiled directories."""
         dataset_root = self.output_dataset_root
         if self.materialized_output is not None:
             dataset_root = self.materialized_output.dataset_root
         if dataset_root is None:
             raise ValueError(
-                f"Step {self.step_index} ({self.step_name}) has no artifact output plate root."
+                f"Step {self.step_index} ({self.step_name}) has no artifact output dataset root."
             )
         return dataset_root
 
@@ -522,6 +522,6 @@ class CompiledStepPlan:
         if self.output_dataset_root is None or self.sub_dir is None:
             raise ValueError(
                 f"Step {self.step_index} ({self.step_name}) has incomplete "
-                "OpenHCS metadata output identity."
+                "metadata output identity."
             )
         return (self.output_dir, self.output_dataset_root, self.sub_dir)

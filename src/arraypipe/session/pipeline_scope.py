@@ -23,7 +23,7 @@ class PipelineScopeIdentity:
     @classmethod
     def from_dataset_scope(cls, dataset_scope: str) -> PipelineScopeIdentity:
         if not dataset_scope:
-            raise ValueError("Pipeline scope requires a non-empty plate scope.")
+            raise ValueError("Pipeline scope requires a non-empty dataset scope.")
         return cls(
             scope_id=ScopeKey(dataset_scope).child(PIPELINE_SCOPE_SEGMENT),
             dataset_scope=dataset_scope,

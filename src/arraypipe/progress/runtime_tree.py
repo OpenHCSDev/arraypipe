@@ -19,7 +19,6 @@ from arraypipe.progress.runtime_tree_nodes import (
     RuntimeTreeNodeFactory,
     RuntimeTreeNodeIdentity,
     RuntimeTreeProjection,
-    RuntimeTreeStatusProjector,
     SubjectProgressTreeNode,
     WorkerProgressTreeNode,
 )
@@ -52,10 +51,8 @@ class RuntimeTreeProjectionBuilder:
 
     def __init__(
         self,
-        status_projector: RuntimeTreeStatusProjector | None = None,
         node_factory: RuntimeTreeNodeFactory | None = None,
     ) -> None:
-        self.status_projector = status_projector or RuntimeTreeStatusProjector()
         self.node_factory = node_factory or RuntimeTreeNodeFactory()
 
     def build(
@@ -160,10 +157,9 @@ class RuntimeTreeProjectionBuilder:
                 children=children,
             )
             if subject_projection is None:
-                self.status_projector.finalize_subject_node(subject_node)
+                subject_node.finalize_subject_node()
             else:
-                self.status_projector.finalize_projected_subject_node(
-                    subject_node,
+                subject_node.finalize_projected_subject_node(
                     subject_projection=subject_projection,
                 )
             nodes_by_identity[SubjectRuntimeIdentity(exec_id, subject_id)] = subject_node
@@ -187,8 +183,7 @@ class RuntimeTreeProjectionBuilder:
                     runtime_state=subject_projection.state,
                     percent=subject_projection.percent,
                 )
-                self.status_projector.finalize_projected_subject_node(
-                    node,
+                node.finalize_projected_subject_node(
                     subject_projection=subject_projection,
                 )
             visible_nodes.append(node)

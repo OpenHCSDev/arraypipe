@@ -216,6 +216,44 @@ class RuntimeTreeNode:
             raise ValueError(f"Runtime node {self.node_id!r} has no declaration.")
         return self.declaration
 
+    def finalize_subject_node(self) -> None:
+        self.aggregate_percent_recursive()
+        if self.all_leaves_queued():
+            self.status = "⏳ Queued"
+        self.apply_node_info_text()
+
+    def finalize_projected_subject_node(
+        self,
+        *,
+        subject_projection: SubjectRuntimeProjection,
+    ) -> None:
+        self.aggregate_percent_recursive()
+        if subject_projection.status_label:
+            self.status = subject_projection.status_label
+            self.percent = subject_projection.percent
+        elif self.all_leaves_queued():
+            self.status = "⏳ Queued"
+        self.apply_node_info_text()
+        self.info = subject_projection.queued_percent_info(self.percent, self.info)
+
+    def aggregate_percent_recursive(self) -> float:
+        if not self.children:
+            return self.percent
+        child_values = [child.aggregate_percent_recursive() for child in self.children]
+        self.percent = self.require_declaration.aggregate_percent(
+            node_percent=self.percent,
+            child_percents=child_values,
+        )
+        return self.percent
+
+    def apply_node_info_text(self) -> None:
+        self.info = self.require_declaration.info_for(self)
+        for child in self.children:
+            child.apply_node_info_text()
+
+    def all_leaves_queued(self) -> bool:
+        return self.runtime_state.all_leaves_queued(self.children)
+
 
 @dataclass(frozen=True)
 class RuntimeTreeProjection:
@@ -223,52 +261,6 @@ class RuntimeTreeProjection:
 
     roots: tuple[RuntimeTreeNode, ...]
     runtime: ExecutionRuntimeProjection
-
-
-class RuntimeTreeStatusProjector:
-    """Own percent aggregation and parent status projection."""
-
-    def finalize_subject_node(self, node: RuntimeTreeNode) -> None:
-        self.aggregate_percent_recursive(node)
-        if self.all_leaves_queued(node):
-            node.status = "⏳ Queued"
-        self.apply_node_info_text(node)
-
-    def finalize_projected_subject_node(
-        self,
-        node: RuntimeTreeNode,
-        *,
-        subject_projection: SubjectRuntimeProjection,
-    ) -> None:
-        self.aggregate_percent_recursive(node)
-        if subject_projection.status_label:
-            node.status = subject_projection.status_label
-            node.percent = subject_projection.percent
-        elif self.all_leaves_queued(node):
-            node.status = "⏳ Queued"
-        self.apply_node_info_text(node)
-        node.info = subject_projection.queued_percent_info(node.percent, node.info)
-
-    def aggregate_percent_recursive(self, node: RuntimeTreeNode) -> float:
-        if not node.children:
-            return node.percent
-        child_values = [
-            self.aggregate_percent_recursive(child) for child in node.children
-        ]
-        node.percent = node.require_declaration.aggregate_percent(
-            node_percent=node.percent,
-            child_percents=child_values,
-        )
-        return node.percent
-
-    def apply_node_info_text(self, node: RuntimeTreeNode) -> None:
-        node.info = node.require_declaration.info_for(node)
-        for child in node.children:
-            self.apply_node_info_text(child)
-
-    @staticmethod
-    def all_leaves_queued(node: RuntimeTreeNode) -> bool:
-        return node.runtime_state.all_leaves_queued(node.children)
 
 
 class RuntimeTreeNodeFactory:

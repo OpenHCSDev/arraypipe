@@ -102,6 +102,68 @@ class NativeMeasurementWindow:
 
 
 @dataclass(frozen=True, slots=True)
+class _MeasuredVertices:
+    """Geometry and world-coordinate projection bound to one vertex sequence."""
+
+    vertices: tuple[tuple[float, ...], ...]
+
+    def world_vertices(
+        self, data_to_world: Callable[[tuple[float, float]], tuple[float, ...]]
+    ) -> _MeasuredVertices:
+        result = tuple(
+            tuple(float(v) for v in data_to_world(point)) for point in self.vertices
+        )
+        if any(not all(isfinite(v) for v in point) for point in result):
+            raise ValueError("Measurement native world transform is nonfinite.")
+        return _MeasuredVertices(result)
+
+    def lengths(self) -> tuple[float, ...]:
+        return tuple(
+            hypot(*(b - a for a, b in zip(start, end, strict=True)))
+            for start, end in zip(self.vertices, self.vertices[1:])
+        )
+
+    def polygon_geometry(self) -> ViewerPolygonGeometry:
+        vertices = self.vertices
+        if len(set(vertices)) != len(vertices):
+            raise ValueError("Polygon vertices must be distinct (closure is implicit).")
+        # Simple polygons only: reject intersecting/touching non-adjacent edges.
+        edges = tuple(zip(vertices, (*vertices[1:], vertices[0])))
+
+        def cross(a, b, c):
+            return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+        def on(a, b, c):
+            return cross(a, b, c) == 0 and all(
+                min(x, y) <= z <= max(x, y) for x, y, z in zip(a, b, c)
+            )
+
+        for i, (a, b) in enumerate(edges):
+            for j, (c, d) in enumerate(edges):
+                if j <= i + 1 or (i == 0 and j == len(edges) - 1):
+                    continue
+                if (
+                    cross(a, b, c) * cross(a, b, d) < 0
+                    and cross(c, d, a) * cross(c, d, b) < 0
+                ) or any((on(a, b, c), on(a, b, d), on(c, d, a), on(c, d, b))):
+                    raise ValueError(
+                        "Region polygon must be simple and non-self-intersecting."
+                    )
+        area = abs(sum(a[1] * b[0] - b[1] * a[0] for a, b in edges)) / 2
+        perimeter = sum(hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges)
+        bbox_area = (max(v[0] for v in vertices) - min(v[0] for v in vertices)) * (
+            max(v[1] for v in vertices) - min(v[1] for v in vertices)
+        )
+        if not (_is_finite_positive(area) and _is_finite_positive(perimeter)):
+            raise ValueError(
+                "Region polygon must have finite positive area and perimeter."
+            )
+        return ViewerPolygonGeometry(
+            area, perimeter, area / bbox_area, 4 * pi * area / perimeter**2
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class NativeImageMeasurement:
     """One accepted original 2D payload plus native transform; never display padding."""
 
@@ -126,26 +188,12 @@ class NativeImageMeasurement:
         if min(self.data.shape) <= 0:
             raise ValueError("Measurement requires nonempty source pixels.")
 
-    def world_vertices(self, vertices: VerticesYX) -> tuple[tuple[float, ...], ...]:
-        result = tuple(
-            tuple(float(v) for v in self.data_to_world(point)) for point in vertices
-        )
-        if any(not all(isfinite(v) for v in point) for point in result):
-            raise ValueError("Measurement native world transform is nonfinite.")
-        return result
-
-    @staticmethod
-    def lengths(vertices: tuple[tuple[float, ...], ...]) -> tuple[float, ...]:
-        return tuple(
-            hypot(*(b - a for a, b in zip(start, end, strict=True)))
-            for start, end in zip(vertices, vertices[1:])
-        )
-
     def polyline(
         self, request: ViewerPolylineControlOptions
     ) -> ViewerPolylineMeasurement:
         vertices = request.vertices_yx
-        lengths = self.lengths(vertices)
+        measured_vertices = _MeasuredVertices(vertices)
+        lengths = measured_vertices.lengths()
         if any(length == 0 or not isfinite(length) for length in lengths):
             raise ValueError("Polyline segments must have finite nonzero length.")
         counts = tuple(ceil(length + 1) for length in lengths)
@@ -179,8 +227,9 @@ class NativeImageMeasurement:
             raise ValueError(
                 "Polyline total source-window budget exceeded before reading pixels."
             )
-        world = self.world_vertices(vertices)
-        world_lengths = self.lengths(world)
+        world_measured = measured_vertices.world_vertices(self.data_to_world)
+        world = world_measured.vertices
+        world_lengths = world_measured.lengths()
         if any(
             length <= 0 or not isfinite(length) for length in world_lengths
         ) or not isfinite(sum(world_lengths)):
@@ -245,50 +294,11 @@ class NativeImageMeasurement:
             interpolation_order=request.interpolation_order,
         )
 
-    @staticmethod
-    def polygon_geometry(vertices: VerticesYX) -> ViewerPolygonGeometry:
-        if len(set(vertices)) != len(vertices):
-            raise ValueError("Polygon vertices must be distinct (closure is implicit).")
-        # Simple polygons only: reject intersecting/touching non-adjacent edges.
-        edges = tuple(zip(vertices, (*vertices[1:], vertices[0])))
-
-        def cross(a, b, c):
-            return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
-
-        def on(a, b, c):
-            return cross(a, b, c) == 0 and all(
-                min(x, y) <= z <= max(x, y) for x, y, z in zip(a, b, c)
-            )
-
-        for i, (a, b) in enumerate(edges):
-            for j, (c, d) in enumerate(edges):
-                if j <= i + 1 or (i == 0 and j == len(edges) - 1):
-                    continue
-                if (
-                    cross(a, b, c) * cross(a, b, d) < 0
-                    and cross(c, d, a) * cross(c, d, b) < 0
-                ) or any((on(a, b, c), on(a, b, d), on(c, d, a), on(c, d, b))):
-                    raise ValueError(
-                        "Region polygon must be simple and non-self-intersecting."
-                    )
-        area = abs(sum(a[1] * b[0] - b[1] * a[0] for a, b in edges)) / 2
-        perimeter = sum(hypot(b[0] - a[0], b[1] - a[1]) for a, b in edges)
-        bbox_area = (max(v[0] for v in vertices) - min(v[0] for v in vertices)) * (
-            max(v[1] for v in vertices) - min(v[1] for v in vertices)
-        )
-        if not (_is_finite_positive(area) and _is_finite_positive(perimeter)):
-            raise ValueError(
-                "Region polygon must have finite positive area and perimeter."
-            )
-        return ViewerPolygonGeometry(
-            area, perimeter, area / bbox_area, 4 * pi * area / perimeter**2
-        )
-
     def region(self, request: ViewerRegionControlOptions) -> ViewerRegionMeasurement:
         polygons = (
             request.for_request_region()
         )
-        geometries = tuple(self.polygon_geometry(v) for v in polygons)
+        geometries = tuple(_MeasuredVertices(v).polygon_geometry() for v in polygons)
         windows = tuple(
             NativeMeasurementWindow.for_vertices(
                 v, self.origin_yx, self.data.shape, request.max_pixels
@@ -302,15 +312,19 @@ class NativeImageMeasurement:
             raise ValueError(
                 "Region total pixel/work budget exceeded before rasterization."
             )
-        world = self.world_vertices(request.vertices_yx)
-        basis = self.world_vertices(((0.0, 0.0), (1.0, 0.0), (0.0, 1.0)))
+        world = _MeasuredVertices(request.vertices_yx).world_vertices(
+            self.data_to_world
+        ).vertices
+        basis = _MeasuredVertices(
+            ((0.0, 0.0), (1.0, 0.0), (0.0, 1.0))
+        ).world_vertices(self.data_to_world).vertices
         y = np.subtract(basis[1], basis[0])
         x = np.subtract(basis[2], basis[0])
         determinant = float(np.dot(y, y) * np.dot(x, x) - np.dot(y, x) ** 2)
         if not _is_finite_positive(determinant):
             raise ValueError("Native transform collapses the region plane.")
         world_area = geometries[0].area * sqrt(determinant)
-        world_perimeter = sum(self.lengths((*world, world[0])))
+        world_perimeter = sum(_MeasuredVertices((*world, world[0])).lengths())
         if not (_is_finite_positive(world_area) and _is_finite_positive(world_perimeter)):
             raise ValueError("Native transform overflows the region geometry.")
         samples = []

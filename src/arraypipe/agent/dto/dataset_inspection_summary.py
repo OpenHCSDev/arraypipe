@@ -245,8 +245,8 @@ class DatasetInspectionResultFilePreview(DatasetResultFilePreview):
         if self.omitted_reason is not None:
             return [f'  preview omitted: {self.omitted_reason}']
         if self.roi_count is not None:
-            return owner._roi_lines(self)
-        csv_lines = owner._csv_lines(self)
+            return owner.roi_lines()
+        csv_lines = owner.csv_lines()
         if csv_lines:
             return csv_lines
         if not self.text_lines:

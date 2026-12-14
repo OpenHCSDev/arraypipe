@@ -51,6 +51,11 @@ class _ParsedDocument:
             section_count=len(self.sections),
         )
 
+    def summary(self, repo_root: Path) -> KnowledgeBaseDocumentSummary:
+        return self.spec.document.with_source_projection(
+            self.source_projection(repo_root)
+        )
+
     def search_lines_for_section(self, section_index: int) -> tuple[str, ...]:
         section = self.sections[section_index]
         next_heading_line = (
@@ -104,7 +109,7 @@ class KnowledgeBaseService:
         return KnowledgeBaseCatalog(
             schema_version=SCHEMA_VERSION,
             documents=tuple(
-                self._document_summary(parsed) for parsed in parsed_documents
+                parsed.summary(self._repo_root) for parsed in parsed_documents
             ),
             warnings=self._missing_document_warnings(),
         )
@@ -147,13 +152,13 @@ class KnowledgeBaseService:
             )
 
         parsed = self._parse_document(spec)
-        selected_lines = self._document_content_lines(parsed)
+        selected_lines = parsed.lines
         section_id = target.section_id
         if section_id is not None:
             section = target.find_section(parsed.sections)
             if section is None:
                 return KnowledgeBaseDocument.for_parsed(
-                    document=self._document_summary(parsed),
+                    document=parsed.summary(self._repo_root),
                     sections=parsed.sections,
                     selected_section_id=section_id,
                     max_chars=bounds.effective_max_chars(MAX_DOCUMENT_CHARS),
@@ -171,13 +176,12 @@ class KnowledgeBaseService:
                         ),
                     ),
                 )
-            selected_lines, selection_error = self._selected_section_content_lines(
-                parsed,
+            selected_lines, selection_error = parsed.projected.section_content_lines(
                 section,
             )
             if selection_error is not None:
                 return KnowledgeBaseDocument.for_parsed(
-                    document=self._document_summary(parsed),
+                    document=parsed.summary(self._repo_root),
                     sections=parsed.sections,
                     selected_section_id=section_id,
                     max_chars=bounds.effective_max_chars(MAX_DOCUMENT_CHARS),
@@ -189,23 +193,13 @@ class KnowledgeBaseService:
             MAX_DOCUMENT_CHARS,
         )
         return KnowledgeBaseDocument.for_parsed(
-            document=self._document_summary(parsed),
+            document=parsed.summary(self._repo_root),
             sections=parsed.sections,
             content=content,
             selected_section_id=section_id,
             truncated=truncated,
             max_chars=effective_max_chars,
         )
-
-    def _document_content_lines(self, parsed: _ParsedDocument) -> tuple[str, ...]:
-        return parsed.lines
-
-    def _selected_section_content_lines(
-        self,
-        parsed: _ParsedDocument,
-        section: KnowledgeBaseSectionSummary,
-    ) -> tuple[tuple[str, ...], AgentError | None]:
-        return parsed.projected.section_content_lines(section)
 
     def search(self, request: KnowledgeBaseSearchRequest) -> KnowledgeBaseSearchResult:
         query = KnowledgeBaseSearchQuery.from_text(request.query)
@@ -227,7 +221,7 @@ class KnowledgeBaseService:
         parsed_documents = self._existing_parsed_documents()
         for document_index, parsed in enumerate(parsed_documents):
             spec = parsed.spec
-            summary = self._document_summary(parsed)
+            summary = parsed.summary(self._repo_root)
 
             document_text = " ".join(
                 (
@@ -254,7 +248,7 @@ class KnowledgeBaseService:
 
         for document_index, parsed in enumerate(parsed_documents):
             spec = parsed.spec
-            summary = self._document_summary(parsed)
+            summary = parsed.summary(self._repo_root)
             for section_index, section in enumerate(parsed.sections):
                 if section.level == 1:
                     continue
@@ -364,14 +358,6 @@ class KnowledgeBaseService:
                 )
             )
         return tuple(warnings)
-
-    def _document_summary(
-        self,
-        parsed: _ParsedDocument,
-    ) -> KnowledgeBaseDocumentSummary:
-        return parsed.spec.document.with_source_projection(
-            parsed.source_projection(self._repo_root)
-        )
 
     def _document_error(
         self,

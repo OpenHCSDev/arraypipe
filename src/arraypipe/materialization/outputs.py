@@ -21,7 +21,7 @@ from arraypipe.axes.component_set import ComponentSet
 from arraypipe.materialization.options import TabularExtractionOptions
 from arraypipe.measurements.runtime_spatial_graph import SpatialGraph
 from arraypipe.object_labels.runtime_object_labels import ObjectLabelValue
-from arraypipe.payload.image_file_serialization import ImageStorageWriteRequest
+from arraypipe.payload.image_file_serialization import ImageFileFormat, ImageStorageWriteRequest
 from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,

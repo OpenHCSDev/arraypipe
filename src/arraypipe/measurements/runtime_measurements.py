@@ -19,16 +19,19 @@ from arraypipe.measurements.measurement_declarations import (
     MeasurementScopeFields,
     RuntimeMeasurementFeatureSemanticMarker,
 )
-from arraypipe.measurements.measurement_dialect import MeasurementDialect
 from arraypipe.measurements.measurement_feature_relations import (
     RuntimeMeasurementFeatureRelation,
     RuntimeMeasurementFeatureRelationDeclaration,
 )
+from arraypipe.measurements.runtime_measurement_ops import (
+    MeasurementSubjectQueryMixin,
+    MeasurementTableRuntimeOpsMixin,
+)
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
-from arraypipe.payload.runtime_plane_projection import RuntimeSliceProjectionDeclarationError
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     FilteredColumnarRows,
+    MeasurementObjectRowIdentity,
 )
 from arraypipe.source.source_image_provenance import (
     SourceImageProvenance,
@@ -42,7 +45,6 @@ from arraypipe.source.source_spatial_domain import (
 
 from abc import ABC
 from abc import abstractmethod
-from collections.abc import Mapping
 from collections.abc import Sequence
 from enum import Enum
 from metaclass_registry import AutoRegisterMeta
@@ -70,6 +72,7 @@ class MeasurementTable(
     SourceImageProvenanceFields,
     NamedArtifactPayload,
     DelegatedObjectMeasurementDomainMixin,
+    MeasurementTableRuntimeOpsMixin,
     ColumnarRows,
 ):
     """Native OpenHCS measurement table value."""
@@ -77,21 +80,6 @@ class MeasurementTable(
     rows: ColumnarRows
     subject: MeasurementSubject
     measurement_feature_owner: type[RuntimeMeasurementFeatureOwner] | None = None
-
-    @property
-    def columns(self) -> Any:
-        return self.rows.columns
-
-    @property
-    def fields(self) -> tuple[FieldSpec, ...]:
-        return self.rows.fields
-
-    @property
-    def object_row_identity(self) -> MeasurementObjectRowIdentity | None:
-        return self.rows.object_row_identity
-
-    def iter_row_mappings(self) -> Iterable[Mapping[str, object]]:
-        return self.rows.iter_row_mappings()
 
     def __post_init__(self, *source_provenance_values: object) -> None:
         self.absorb_explicit_source_provenance(source_provenance_values)
@@ -137,19 +125,6 @@ class MeasurementTable(
             domain = tuple(sorted(measurement_axis_integer_domain(values, slice_axis)))
         return domain or None
 
-    def runtime_slice_count(self) -> int | None:
-        if self.runtime_slice_row_domain() is None:
-            return None
-        if self.source_provenance.source_plane_count > 0:
-            return self.source_provenance.source_plane_count
-        if self.source_provenance.source_identity.addressable:
-            return None
-
-        raise RuntimeSliceProjectionDeclarationError(
-            "Runtime-slice measurement table requires declared source-plane "
-            "provenance; row fields and row ordering cannot declare its axis."
-        )
-
     def project_axis_value(
         self,
         axis: MeasurementRowAxisField,
@@ -188,18 +163,14 @@ class MeasurementTable(
             ),
         )
 
-    def value_for_slice(self, context: Any) -> MeasurementTable:
-        """Select the rows of one runtime slice."""
+    @property
+    def object_row_identity(self) -> MeasurementObjectRowIdentity | None:
+        return self.rows.object_row_identity
 
-        selects_slice_rows = (
-            context.axis.one_plane_per_runtime_slice
-            and self.runtime_slice_row_domain() is not None
-        )
-        if not selects_slice_rows:
-            return self
+    def _project_slice_index(self, plane_index: int) -> MeasurementTable:
         return self.project_axis_value(
             MeasurementRowAxisField.SLICE_INDEX,
-            context.require_plane_index(),
+            plane_index,
         )
 
     def validate_runtime_slice_axis(self) -> None:
@@ -217,24 +188,6 @@ class MeasurementTable(
                     f"MeasurementTable {self.name!r} has negative slice_index "
                     f"{slice_index}."
                 )
-
-    @property
-    def runtime_semantic_id(self) -> str:
-        """Return the exact semantic partition represented by this table."""
-
-        feature_owner = self.measurement_feature_owner
-        feature_owner_name = (
-            None
-            if feature_owner is None
-            else f"{feature_owner.__module__}.{feature_owner.__qualname__}"
-        )
-        return repr(
-            (
-                self.subject.identity_token,
-                feature_owner_name,
-                self.source_image_name,
-            )
-        )
 
 
 @dataclass(frozen=True)
@@ -940,7 +893,7 @@ def measurement_axis_integer_domain(
 
 
 @dataclass(frozen=True)
-class MeasurementSubject(MeasurementScopeFields):
+class MeasurementSubject(MeasurementScopeFields, MeasurementSubjectQueryMixin):
     """Entity measured by a measurement table."""
 
     id_field: str | None = None
@@ -960,16 +913,6 @@ class MeasurementSubject(MeasurementScopeFields):
             )
 
     @property
-    def source_image_name(self) -> str | None:
-        """Return the concrete source image represented by this subject, if any."""
-        if self.name is None:
-            return None
-        return self.scope.source_image_name(
-            self.name,
-            MeasurementDialect.unqualified_sample_names(),
-        )
-
-    @property
     def row_identity_domain(self) -> tuple[MeasurementScope, str | None, str | None]:
         """Return the row domain independently of an image's source qualifier.
 
@@ -979,38 +922,6 @@ class MeasurementSubject(MeasurementScopeFields):
 
         name = None if self.scope.is_sample else self.name
         return self.scope, name, self.id_field
-
-    @property
-    def object_name(self) -> str | None:
-        """Return the concrete object set represented by this subject, if any."""
-        return self.name if self.scope.is_object else None
-
-    def resolve_query_object_mask(
-        self,
-        object_name: str,
-        *,
-        has_row_object_names: bool,
-        mask_for_object: Callable[[str], Any],
-    ) -> tuple[bool, Any]:
-        """Return ``(matched, optional_row_mask)`` for a query targeting ``object_name``."""
-        declared = self.object_name
-        if declared is not None:
-            return (declared == object_name, None)
-        if not has_row_object_names:
-            return (False, None)
-        return (True, mask_for_object(object_name))
-
-    @property
-    def object_id_field(self) -> str | None:
-        """Return the object identifier field represented by this subject."""
-        return self.id_field if self.scope.is_object else None
-
-    def object_id_field_in(self, columns: Sequence[str]) -> str | None:
-        """Return the declared object-ID field when it is present in ``columns``."""
-        declared = self.object_id_field
-        if declared is not None and declared in columns:
-            return declared
-        return None
 
     @property
     def identity_token(self) -> str:
@@ -1038,11 +949,6 @@ class MeasurementSubject(MeasurementScopeFields):
         if self.object_name is None:
             raise ValueError('CPA object table requires an object subject.')
 
-    def for_subject_feature_names(self, excluded) -> None:
-        """Handle table.subject presence for ColumnarMeasurementTableSchema.feature_names."""
-        if self.object_id_field is not None:
-            excluded.add(self.object_id_field)
-
     def for_subject_measurement_subject_name(self, table: MeasurementTable) -> str:
         """Handle subject presence for _measurement_subject_name."""
         if self.name is None:
@@ -1055,27 +961,11 @@ class MeasurementSubject(MeasurementScopeFields):
             return True
         return any((field.name == MeasurementRowAxisField.OBJECT_NAME.value for field in table.rows.fields))
 
-    def for_subject_object_names(self, owner) -> tuple[str, ...]:
-        """Handle table.subject presence for ColumnarMeasurementTableSchema.object_names."""
-        if self.object_name is not None:
-            return (self.object_name,)
-        return owner.distinct_object_names()
-
     def for_subject_required_table_subject_name(self, table) -> str:
         """Handle subject presence for _required_table_subject_name."""
         if self.name is None:
             raise ValueError(f'Projected table {table.table_name!r} requires a named subject.')
         return self.name
-
-    def for_subject_tables_for_object_feature(self, schema) -> bool:
-        """Handle table.subject presence for ColumnarMeasurementTableSchema.tables_for_object_feature."""
-        return self.object_id_field is not None and (not schema.object_names())
-
-    def for_subject_table_summaries(self, query_object_name, schema, object_mask):
-        """Handle table.subject presence for MeasurementFeatureQuery.table_summaries."""
-        if self.object_name is None:
-            return schema.object_mask(query_object_name)
-        return object_mask
 
 
 @dataclass(frozen=True)

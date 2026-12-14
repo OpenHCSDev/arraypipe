@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import ClassVar
 
 from metaclass_registry import AutoRegisterMeta
@@ -34,18 +35,30 @@ class EmbeddedCodeDocumentRegistrationABC(ABC, metaclass=AutoRegisterMeta):
         """Return the code-document driver owned by the embedded widget."""
         raise NotImplementedError
 
-    @classmethod
-    def register_for_main_window(cls, main_window) -> None:
-        if cls.scope_id is None:
-            raise ValueError(f"{cls.__name__} does not declare a scope id.")
-        window = cls.window_for_main_window(main_window)
+
+@dataclass(frozen=True, slots=True)
+class MainWindowEmbeddedCodeDocuments:
+    """Bind one desktop main window to register all embedded code documents."""
+
+    main_window: object
+
+    def register(
+        self,
+        declaration_type: type[EmbeddedCodeDocumentRegistrationABC],
+    ) -> None:
+        if declaration_type.scope_id is None:
+            raise ValueError(
+                f"{declaration_type.__name__} does not declare a scope id."
+            )
+        window = declaration_type.window_for_main_window(self.main_window)
         WindowManager.register(
-            cls.scope_id,
+            declaration_type.scope_id,
             window,
-            code_document_driver=cls.code_document_driver_for_window(window),
+            code_document_driver=declaration_type.code_document_driver_for_window(
+                window
+            ),
         )
 
-    @classmethod
-    def register_all_for_main_window(cls, main_window) -> None:
-        for declaration_type in cls.__registry__.values():
-            declaration_type.register_for_main_window(main_window)
+    def register_all(self) -> None:
+        for declaration_type in EmbeddedCodeDocumentRegistrationABC.__registry__.values():
+            self.register(declaration_type)

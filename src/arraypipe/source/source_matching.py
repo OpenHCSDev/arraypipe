@@ -480,6 +480,26 @@ SourceAxisMetadataValue: TypeAlias = SourceMetadataScalar
 SourceAxisMetadataRecord: TypeAlias = SourceMetadataMapping
 
 
+@dataclass(frozen=True, slots=True)
+class SourceAxisMetadataMatcher:
+    """Evaluate component or wildcard constraints against one metadata record."""
+
+    metadata: SourceAxisMetadataRecord
+
+    def matches_component(self, component: str, value: str) -> bool:
+        metadata_value = semantic_source_metadata_value(self.metadata, component)
+        return metadata_value is not None and source_metadata_values_equal(
+            metadata_value, value
+        )
+
+    def matches_any_field(self, value: str) -> bool:
+        return any(
+            metadata_value is not None
+            and source_metadata_values_equal(str(metadata_value), value)
+            for metadata_value in SourceMetadataFields.scalar_values(self.metadata)
+        )
+
+
 @dataclass(frozen=True)
 class SourceAxisMetadataScope:
     """Runtime source-axis metadata constraints used for candidate alignment."""
@@ -516,10 +536,11 @@ class SourceAxisMetadataScope:
         return cls(tuple(normalized.items()))
 
     def matches_metadata(self, metadata: SourceAxisMetadataRecord) -> bool:
+        matcher = SourceAxisMetadataMatcher(metadata)
         return all(
-            self.any_field_constraint_matches_metadata(metadata, value)
+            matcher.matches_any_field(value)
             if component is None
-            else self.component_constraint_matches_metadata(metadata, component, value)
+            else matcher.matches_component(component, value)
             for component, value in self.component_values
         )
 
@@ -546,26 +567,4 @@ class SourceAxisMetadataScope:
                 if component is not None
                 and source_metadata_component(str(component)) is multiprocessing_axis
             )
-        )
-
-    @staticmethod
-    def component_constraint_matches_metadata(
-        metadata: SourceAxisMetadataRecord,
-        component: str,
-        value: str,
-    ) -> bool:
-        metadata_value = semantic_source_metadata_value(metadata, component)
-        return metadata_value is not None and source_metadata_values_equal(
-            metadata_value, value
-        )
-
-    @staticmethod
-    def any_field_constraint_matches_metadata(
-        metadata: SourceAxisMetadataRecord,
-        value: str,
-    ) -> bool:
-        return any(
-            metadata_value is not None
-            and source_metadata_values_equal(str(metadata_value), value)
-            for metadata_value in SourceMetadataFields.scalar_values(metadata)
         )

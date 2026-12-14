@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QMessageBox, QWidget
 from zmqruntime import EndpointApplicationCompatibility
 
 from arraypipe.application import Application
-from arraypipe.desktop.restart import DesktopSessionRestart
+from arraypipe.desktop.restart import DesktopSessionRestart, DesktopWindowRestart
 from arraypipe.desktop.restart_session import DesktopRestartError
 from arraypipe.execution.manager_execution_state import ManagerExecutionState
 from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
@@ -109,7 +109,7 @@ class ZMQVersionRestartWorkflow(QObject):
         if not self._presenter.confirm_restart(compatibility):
             return
         try:
-            self._pending_session = DesktopSessionRestart.capture(self._main_window)
+            self._pending_session = DesktopWindowRestart(self._main_window).capture()
         except (DesktopRestartError, OSError, RuntimeError) as error:
             app_name = Application.active().display_name
             self._presenter.show_failure(

@@ -47,7 +47,7 @@ from arraypipe.config.pipeline_config import (
     GlobalPipelineConfig,
     get_all_streaming_ports,
 )
-from arraypipe.desktop.restart import DesktopSessionRestart
+from arraypipe.desktop.restart import DesktopWindowRestart
 from arraypipe.desktop.update import (
     DesktopUpdate,
     DesktopUpdateCheckFailure,
@@ -560,11 +560,11 @@ class ArrayPipeMainWindowLifecycle(QMainWindow, UiBridgeHostWindow, SessionEvent
         )
 
     def session_restart_available(self) -> bool:
-        return DesktopSessionRestart.available(self)
+        return DesktopWindowRestart(self).available()
 
     def restart_session(self) -> None:
         """Restart through the session/history-preserving desktop lifecycle."""
-        DesktopSessionRestart.request(self)
+        DesktopWindowRestart(self).request()
 
     def check_for_updates(self) -> None:
         """Start an explicit, asynchronous stable-release check."""

@@ -160,30 +160,6 @@ class DatasetFileInventory:
             truncated_count=max(0, len(matched) - start - len(records)),
         )
 
-    def require_file_record(
-        self,
-        file_path: str,
-        *,
-        kinds: tuple[DatasetFileKind, ...] = (),
-    ) -> DatasetFileRecord:
-        """Return a uniquely matching image or result record from this inventory."""
-        records = self.file_records(kinds=kinds)
-        try:
-            return self._require_file_record_from(file_path, records)
-        except DatasetFileRecordNotFoundError as exc:
-            if not kinds:
-                raise
-            unfiltered_record = self._require_file_record_from(
-                file_path,
-                self.file_records(),
-            )
-            requested = ", ".join(kind.value for kind in kinds)
-            raise ValueError(
-                f"File path {file_path!r} exists as kind "
-                f"{unfiltered_record.kind.value!r}, but is excluded by the "
-                f"requested kind filter ({requested})."
-            ) from exc
-
     def require_stream_record(
         self,
         file_path: str,
@@ -197,26 +173,64 @@ class DatasetFileInventory:
         inventory queries, while an explicit streaming address selects the one
         that declares that exact address for streaming.
         """
+        return _DatasetFilePathLookup(self, file_path).require_stream_record(
+            kinds=kinds
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class _DatasetFilePathLookup:
+    """Resolve one file path against a DatasetFileInventory."""
+
+    inventory: DatasetFileInventory
+    file_path: str
+
+    def require_record(
+        self,
+        *,
+        kinds: tuple[DatasetFileKind, ...] = (),
+    ) -> DatasetFileRecord:
+        """Return a uniquely matching image or result record from this inventory."""
+        records = self.inventory.file_records(kinds=kinds)
         try:
-            return self.require_file_record(file_path, kinds=kinds)
+            return self.require_from(records)
+        except DatasetFileRecordNotFoundError as exc:
+            if not kinds:
+                raise
+            unfiltered_record = self.require_from(self.inventory.file_records())
+            requested = ", ".join(kind.value for kind in kinds)
+            raise ValueError(
+                f"File path {self.file_path!r} exists as kind "
+                f"{unfiltered_record.kind.value!r}, but is excluded by the "
+                f"requested kind filter ({requested})."
+            ) from exc
+
+    def require_stream_record(
+        self,
+        *,
+        kinds: tuple[DatasetFileKind, ...] = (),
+    ) -> DatasetFileRecord:
+        try:
+            return self.require_record(kinds=kinds)
         except DatasetFileRecordAmbiguityError as exc:
             direct_stream_matches = tuple(
-                record for record in exc.records if record.streamable_path == file_path
+                record
+                for record in exc.records
+                if record.streamable_path == self.file_path
             )
             if len(direct_stream_matches) == 1:
                 return direct_stream_matches[0]
             raise
 
-    @staticmethod
-    def _require_file_record_from(
-        file_path: str,
+    def require_from(
+        self,
         records: tuple[DatasetFileRecord, ...],
     ) -> DatasetFileRecord:
-        """Resolve one path from an already selected record collection."""
+        """Resolve this path from an already selected record collection."""
         exact_matches = tuple(
             record
             for record in records
-            if file_path
+            if self.file_path
             in {
                 value
                 for value in (
@@ -234,7 +248,7 @@ class DatasetFileInventory:
             return exact_matches[0]
         if len(exact_matches) > 1:
             raise DatasetFileRecordAmbiguityError(
-                file_path,
+                self.file_path,
                 exact_matches,
                 matched_basename=False,
             )
@@ -243,7 +257,7 @@ class DatasetFileInventory:
             record
             for record in records
             if any(
-                Path(value).name == file_path
+                Path(value).name == self.file_path
                 for value in (
                     record.key,
                     record.virtual_path,
@@ -259,10 +273,10 @@ class DatasetFileInventory:
             return basename_matches[0]
         if len(basename_matches) > 1:
             raise DatasetFileRecordAmbiguityError(
-                file_path,
+                self.file_path,
                 basename_matches,
                 matched_basename=True,
             )
         raise DatasetFileRecordNotFoundError(
-            f"File path {file_path!r} was not found in the dataset."
+            f"File path {self.file_path!r} was not found in the dataset."
         )

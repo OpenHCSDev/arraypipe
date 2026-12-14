@@ -65,7 +65,7 @@ class ColumnarCsvOutput(Output):
         )
 
     def table_shape(self) -> tuple[tuple[str, ...], int]:
-        headers = self.options.header_rows(self.content)
+        headers = self.options.csv_schema(self.content)[1]
         return (
             (headers[0], self.content.row_count() + len(headers) - 1)
             if headers

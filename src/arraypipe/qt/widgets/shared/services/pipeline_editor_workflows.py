@@ -51,6 +51,72 @@ class FunctionPatternInvocationBadge(FunctionNameGroupKeyMixin):
 
 
 @dataclass(frozen=True, slots=True)
+class _FunctionPatternBadges:
+    """Resolve debug invocation badges for one function pattern in an editor."""
+
+    presentation: PipelineEditorFunctionPresentation
+    func: Any
+
+    def badges(
+        self,
+        *,
+        step_index: int | None = None,
+    ) -> tuple[FunctionPatternInvocationBadge, ...]:
+        if not self.func:
+            return ()
+        normalized = normalize_function_pattern(self.func)
+        editor = self.presentation.editor
+        displayed = (
+            editor.session.displayed_debug_session(editor.current_dataset)
+            if editor.current_dataset
+            else None
+        )
+        cursor = None if displayed is None else displayed.cursor
+        dirty_cursor = None if displayed is None else displayed.dirty_from_cursor
+        return tuple(
+            FunctionPatternInvocationBadge(
+                group_key=item.key.group_key,
+                position=item.key.position,
+                function_name=item.key.function_name,
+                is_current_cursor=(
+                    self.presentation._cursor_matches_step_index(cursor, step_index)
+                    and cursor.matches_invocation_key_parts(
+                        group_key=item.key.group_key,
+                        position=item.key.position,
+                        function_name=item.key.function_name,
+                    )
+                    if cursor is not None
+                    else False
+                ),
+                is_dirty_replay_start=(
+                    self.presentation._cursor_matches_step_index(
+                        dirty_cursor, step_index
+                    )
+                    and dirty_cursor.matches_invocation_key_parts(
+                        group_key=item.key.group_key,
+                        position=item.key.position,
+                        function_name=item.key.function_name,
+                    )
+                    if dirty_cursor is not None
+                    else False
+                ),
+            )
+            for item in normalized.iter_items()
+        )
+
+    def visible(
+        self,
+        *,
+        step_index: int | None = None,
+    ) -> tuple[FunctionPatternInvocationBadge, ...]:
+        return tuple(
+            badge
+            for badge in self.badges(step_index=step_index)
+            if badge.is_visible
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class PipelineEditorFunctionPresentation:
     """Owns function-pattern names, preview text, and invocation badges."""
 
@@ -63,7 +129,7 @@ class PipelineEditorFunctionPresentation:
         *,
         step_index: int | None = None,
     ) -> str | None:
-        badges = self.visible_invocation_badges(func, step_index=step_index)
+        badges = _FunctionPatternBadges(self, func).visible(step_index=step_index)
         if badges:
             return "func=" + " | ".join(badge.text for badge in badges)
         if isinstance(func, tuple) and len(func) >= 1:
@@ -100,63 +166,6 @@ class PipelineEditorFunctionPresentation:
             return f"func={{{', '.join(entries)}}}"
         return None
 
-    def invocation_badges(
-        self,
-        func,
-        *,
-        step_index: int | None = None,
-    ) -> tuple[FunctionPatternInvocationBadge, ...]:
-        if not func:
-            return ()
-        normalized = normalize_function_pattern(func)
-        displayed = (
-            self.editor.session.displayed_debug_session(self.editor.current_dataset)
-            if self.editor.current_dataset
-            else None
-        )
-        cursor = None if displayed is None else displayed.cursor
-        dirty_cursor = None if displayed is None else displayed.dirty_from_cursor
-        return tuple(
-            FunctionPatternInvocationBadge(
-                group_key=item.key.group_key,
-                position=item.key.position,
-                function_name=item.key.function_name,
-                is_current_cursor=(
-                    self._cursor_matches_step_index(cursor, step_index)
-                    and cursor.matches_invocation_key_parts(
-                        group_key=item.key.group_key,
-                        position=item.key.position,
-                        function_name=item.key.function_name,
-                    )
-                    if cursor is not None
-                    else False
-                ),
-                is_dirty_replay_start=(
-                    self._cursor_matches_step_index(dirty_cursor, step_index)
-                    and dirty_cursor.matches_invocation_key_parts(
-                        group_key=item.key.group_key,
-                        position=item.key.position,
-                        function_name=item.key.function_name,
-                    )
-                    if dirty_cursor is not None
-                    else False
-                ),
-            )
-            for item in normalized.iter_items()
-        )
-
-    def visible_invocation_badges(
-        self,
-        func,
-        *,
-        step_index: int | None = None,
-    ) -> tuple[FunctionPatternInvocationBadge, ...]:
-        return tuple(
-            badge
-            for badge in self.invocation_badges(func, step_index=step_index)
-            if badge.is_visible
-        )
-
     def badge_provider(
         self,
         step: AbstractStep,
@@ -165,7 +174,9 @@ class PipelineEditorFunctionPresentation:
     ) -> Callable[[str, int, Callable], str | None]:
         badges = {
             (badge.group_key, badge.position, badge.function_name): badge
-            for badge in self.invocation_badges(step.func, step_index=step_index)
+            for badge in _FunctionPatternBadges(self, step.func).badges(
+                step_index=step_index
+            )
         }
 
         def badge_text(group_key: str, position: int, func: Callable) -> str | None:

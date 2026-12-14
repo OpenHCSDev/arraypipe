@@ -20,6 +20,7 @@ from arraypipe.payload.runtime_plane_projection import (
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.source.source_matching import (
+    SourceAxisMetadataMatcher,
     SourceAxisMetadataScope,
     SourceImageSetIdentityCompatibility,
     SourceImageSetIdentityPolicy,
@@ -152,19 +153,22 @@ class RuntimeArtifactInput:
                 if metadata is None and projected_components:
                     continue
                 coordinates = dict(record_coordinates)
+                metadata_matcher = (
+                    None if metadata is None else SourceAxisMetadataMatcher(metadata)
+                )
                 for component in projected_components:
                     component_value = projection.component_scope(
                         component
                     ).value_for_plane(metadata, component)
                     if component_value is None:
                         break
-                    if not SourceAxisMetadataScope.component_constraint_matches_metadata(
-                        metadata, component.name, component_value,
+                    if metadata_matcher is None or not metadata_matcher.matches_component(
+                        component.name, component_value
                     ):
                         break
                     existing_value = coordinates.get(component)
-                    if existing_value is not None and not SourceAxisMetadataScope.component_constraint_matches_metadata(
-                        metadata, component.name, existing_value,
+                    if existing_value is not None and not metadata_matcher.matches_component(
+                        component.name, existing_value
                     ):
                         break
                     coordinates.setdefault(component, component_value)

@@ -17,7 +17,6 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import lru_cache, partial
-from types import MappingProxyType
 from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import AxisFamily
@@ -31,16 +30,22 @@ from metaclass_registry.caches import ProcessLocalBoundedCache
 from python_introspect import declared_public_names
 
 from arraypipe.measurements.measurement_feature_relations import (
+    RuntimeMeasurementFeatureRelationDeclaration,
     RuntimeMeasurementFeatureRelationDeclarationCollection,
     RuntimeMeasurementRowIdentityContract,
 )
-from arraypipe.measurements.measurement_row_qualifiers import DEFAULT_MEASUREMENT_ROW_QUALIFIER_SEQUENCES, DEFAULT_MEASUREMENT_ROW_QUALIFIERS
+from arraypipe.measurements.measurement_dialect_declarations import (
+    FeatureParts,
+    MeasurementDialectDeclarationsMixin,
+    _unique_parts,
+)
+from arraypipe.measurements.measurement_row_qualifiers import (
+    DEFAULT_MEASUREMENT_ROW_QUALIFIER_SEQUENCES,
+)
 from arraypipe.measurements.measurement_declarations import (
     MeasurementScope,
     RuntimeMeasurementFeatureSemanticMarker,
 )
-
-FeatureParts = tuple[str, ...]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -155,31 +160,10 @@ class FeatureSuffixSourceName(SourceNameEncoding):
         return None
 
 
-def _parts(prefix: Iterable[str]) -> FeatureParts:
-    return tuple(part for part in prefix if part)
-
-
-def _unique_parts(prefixes: Iterable[Iterable[str]]) -> tuple[FeatureParts, ...]:
-    return tuple(dict.fromkeys(_parts(prefix) for prefix in prefixes))
-
-
-def _normalized_feature_families(
-    families: Iterable[Iterable[str]],
-) -> tuple[FeatureParts, ...]:
-    return tuple(
-        dict.fromkeys(
-            tuple(
-                part
-                for part in normalize_runtime_identifier("_".join(family)).split("_")
-                if part
-            )
-            for family in families
-            if tuple(family)
-        )
-    )
-
-
-class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
+class MeasurementDialect(
+    MeasurementDialectDeclarationsMixin,
+    metaclass=AutoRegisterMeta,
+):
     """How measurement rows are named and shaped for one vocabulary.
 
     Subclasses override the ``*_declarations`` methods and class attributes;
@@ -196,9 +180,6 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
     axis_family: ClassVar[type[AxisFamily] | None] = None
     row_identity_contract: ClassVar[RuntimeMeasurementRowIdentityContract] = (
         RuntimeMeasurementRowIdentityContract()
-    )
-    row_qualifiers: ClassVar[tuple[RuntimeMeasurementRowQualifier, ...]] = (
-        DEFAULT_MEASUREMENT_ROW_QUALIFIERS
     )
     source_suffix_qualifier_sequences: ClassVar[
         tuple[RuntimeMeasurementRowQualifierSequence, ...]
@@ -333,43 +314,12 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
         """Prefixes of structural row fields that are not measurements."""
         return ()
 
-    def feature_relation_declarations(
-        self,
-    ) -> Iterable[RuntimeMeasurementFeatureRelationDeclaration]:
-        return ()
-
     def measurement_feature_marker_declarations(
         self,
         key: object,
     ) -> Iterable[type[RuntimeMeasurementFeatureSemanticMarker]]:
         del key
         return ()
-
-    def indexed_descriptor_suffix_width(self, feature_parts: FeatureParts) -> int | None:
-        """Trailing descriptor-index token width of one feature, if indexed."""
-        del feature_parts
-        return None
-
-    def source_name_encoding(
-        self,
-        scope: MeasurementScope,
-    ) -> type[SourceNameEncoding]:
-        """How this dialect encodes source-image identity for a scope."""
-        del scope
-        return SeparateKeySourceName
-
-    def query_object_name(
-        self,
-        lookup: RuntimeMeasurementFeatureLookup,
-        object_name: str | None,
-    ) -> str | None:
-        """Row object constraint for one feature lookup."""
-        del lookup
-        return object_name
-
-    def scope_name(self, scope: MeasurementScope) -> str:
-        """Spelling of a measurement scope in this dialect."""
-        return scope.value
 
     def row_field_name(self, field_name: str) -> str:
         """Spelling of one written row field in this dialect."""
@@ -398,124 +348,15 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
         """Feature counting a parent's children of one object set."""
         return f"children_{child_object_name}_count"
 
-    # -- normalized views ------------------------------------------------------
-
-    def row_field_names(self, field_names: Iterable[str]) -> tuple[str, ...]:
-        return tuple(self.row_field_name(field_name) for field_name in field_names)
-
-    def category_prefixes(self) -> tuple[FeatureParts, ...]:
-        return self._cached(
-            "category_prefixes",
-            lambda: _unique_parts(self.category_prefix_declarations()),
-        )
-
     def primary_category_prefixes(self) -> tuple[FeatureParts, ...]:
         return self._cached(
             "primary_category_prefixes",
             lambda: _unique_parts(self.primary_category_prefix_declarations()),
         )
 
-    def feature_part_aliases(self) -> Mapping[FeatureParts, FeatureParts]:
-        return self._cached(
-            "feature_part_aliases",
-            lambda: MappingProxyType(
-                {
-                    _parts(parts): _parts(alias)
-                    for parts, alias in self.feature_part_alias_declarations().items()
-                }
-            ),
-        )
-
-    def alternative_feature_part_aliases(
-        self,
-    ) -> Mapping[FeatureParts, tuple[FeatureParts, ...]]:
-        return self._cached(
-            "alternative_feature_part_aliases",
-            lambda: MappingProxyType(
-                {
-                    _parts(parts): tuple(
-                        _parts(alias) for alias in aliases if tuple(alias)
-                    )
-                    for parts, aliases in (
-                        self.alternative_feature_part_alias_declarations().items()
-                    )
-                }
-            ),
-        )
-
-    def source_qualified_feature_families(self) -> tuple[FeatureParts, ...]:
-        return self._cached(
-            "source_qualified_feature_families",
-            lambda: _normalized_feature_families(
-                self.source_qualified_feature_family_declarations()
-            ),
-        )
-
-    def source_feature_prefixes(self) -> tuple[FeatureParts, ...]:
-        return self._cached(
-            "source_feature_prefixes",
-            lambda: _unique_parts(self.source_feature_prefix_declarations()),
-        )
-
-    def calculated_feature_prefixes(self) -> tuple[FeatureParts, ...]:
-        return self._cached(
-            "calculated_feature_prefixes",
-            lambda: _unique_parts(self.calculated_feature_prefix_declarations()),
-        )
-
-    def scale_qualified_feature_prefixes(self) -> tuple[FeatureParts, ...]:
-        return self._cached(
-            "scale_qualified_feature_prefixes",
-            lambda: _unique_parts(self.scale_qualified_feature_prefix_declarations()),
-        )
-
-    def directional_pair_feature_aliases(self) -> Mapping[str, tuple[str, int]]:
-        return self._cached(
-            "directional_pair_feature_aliases",
-            lambda: MappingProxyType(
-                {
-                    str(name): (str(alias[0]), int(alias[1]))
-                    for name, alias in (
-                        self.directional_pair_feature_alias_declarations().items()
-                    )
-                }
-            ),
-        )
-
-    def numbered_feature_prefix_aliases(self) -> Mapping[str, tuple[str, ...]]:
-        return self._cached(
-            "numbered_feature_prefix_aliases",
-            lambda: MappingProxyType(
-                {
-                    normalize_runtime_identifier(prefix): tuple(
-                        normalize_runtime_identifier(part)
-                        for part in alias
-                        if str(part).strip()
-                    )
-                    for prefix, alias in (
-                        self.numbered_feature_prefix_alias_declarations().items()
-                    )
-                    if str(prefix).strip()
-                }
-            ),
-        )
-
-    def pair_correlation_feature_name(self) -> str | None:
-        value = self.pair_correlation_feature_name_declaration()
-        return None if value is None else normalize_runtime_identifier(value)
-
     def pair_regression_slope_feature_name(self) -> str | None:
         value = self.pair_regression_slope_feature_name_declaration()
         return None if value is None else normalize_runtime_identifier(value)
-
-    def undirected_pair_feature_names(self) -> frozenset[str]:
-        return self._cached(
-            "undirected_pair_feature_names",
-            lambda: frozenset(
-                normalize_runtime_identifier(name)
-                for name in self.undirected_pair_feature_name_declarations()
-            ),
-        )
 
     def threshold_sensitive_pair_feature_names(self) -> frozenset[str]:
         return self._cached(
@@ -525,43 +366,6 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
                 for name in self.threshold_sensitive_pair_feature_name_declarations()
             ),
         )
-
-    @property
-    def non_measurement_field_prefixes(self) -> tuple[str, ...]:
-        """Normalized structural-field prefixes declared by the dialect."""
-        return self._cached(
-            "non_measurement_field_prefixes",
-            lambda: tuple(
-                normalize_runtime_identifier(prefix).rstrip("_") + "_"
-                for prefix in self.non_measurement_field_prefix_declarations()
-                if str(prefix).strip()
-            ),
-        )
-
-    def measurement_feature_relation_declarations(
-        self,
-    ) -> RuntimeMeasurementFeatureRelationDeclarationCollection:
-        """Producer-declared measurement-feature relations."""
-        return RuntimeMeasurementFeatureRelationDeclarationCollection(
-            tuple(self.feature_relation_declarations())
-        )
-
-    def measurement_feature_marker_types(
-        self,
-        key: object,
-    ) -> tuple[type[RuntimeMeasurementFeatureSemanticMarker], ...]:
-        """Producer-declared semantic marker types for one feature key."""
-        marker_types = tuple(self.measurement_feature_marker_declarations(key))
-        for marker_type in marker_types:
-            if not isinstance(marker_type, type) or not issubclass(
-                marker_type,
-                RuntimeMeasurementFeatureSemanticMarker,
-            ):
-                raise TypeError(
-                    f"{type(self).__name__}.measurement_feature_marker_declarations "
-                    "must return RuntimeMeasurementFeatureSemanticMarker types."
-                )
-        return marker_types
 
     def feature_name_has_primary_category(self, feature_name: str) -> bool:
         """Return whether a raw feature uses an owner-declared primary category."""
@@ -575,25 +379,6 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
             for prefix in self.primary_category_prefixes()
         )
 
-    def spatial_grid_measurement_feature_name(
-        self,
-        grid_name: str,
-        field_name: str,
-    ) -> str:
-        """Render one canonical spatial-grid field in this dialect."""
-        return self.render_spatial_grid_feature(
-            grid_name,
-            normalize_runtime_identifier(grid_name),
-            normalize_runtime_identifier(field_name),
-        )
-
-    @property
-    def projected_feature_name(
-        self,
-    ) -> Callable[[str, tuple[tuple[str, object], ...]], str]:
-        """Bind this dialect's grammar for one producer admission."""
-        return partial(_projected_feature_name, self)
-
     def row_qualifier_field_names(self) -> frozenset[str]:
         """Row fields that qualify feature names in this dialect."""
         return self._cached(
@@ -605,22 +390,44 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
             ),
         )
 
-    def row_qualifier_suffixes(
+    def feature_relation_declarations(
         self,
-        row: Mapping[str, object],
-        field_name: str,
-    ) -> tuple[str, ...]:
-        """Rendered qualifier suffixes a row contributes to one feature name."""
-        field_parts = tuple(
-            part for part in normalize_runtime_identifier(field_name).split("_") if part
+    ) -> Iterable[RuntimeMeasurementFeatureRelationDeclaration]:
+        return ()
+
+    def source_name_encoding(
+        self,
+        scope: MeasurementScope,
+    ) -> type[SourceNameEncoding]:
+        """How this dialect encodes source-image identity for a scope."""
+        del scope
+        return SeparateKeySourceName
+
+    def query_object_name(
+        self,
+        lookup: RuntimeMeasurementFeatureLookup,
+        object_name: str | None,
+    ) -> str | None:
+        """Row object constraint for one feature lookup."""
+        del lookup
+        return object_name
+
+    # -- normalized views ------------------------------------------------------
+
+    def measurement_feature_relation_declarations(
+        self,
+    ) -> RuntimeMeasurementFeatureRelationDeclarationCollection:
+        """Producer-declared measurement-feature relations."""
+        return RuntimeMeasurementFeatureRelationDeclarationCollection(
+            tuple(self.feature_relation_declarations())
         )
-        return tuple(
-            rendered
-            for qualifier in self.row_qualifiers
-            if qualifier.applies_to(field_parts)
-            for rendered in (qualifier.render_row(row),)
-            if rendered is not None
-        )
+
+    @property
+    def projected_feature_name(
+        self,
+    ) -> Callable[[str, tuple[tuple[str, object], ...]], str]:
+        """Bind this dialect's grammar for one producer admission."""
+        return partial(_projected_feature_name, self)
 
     # -- feature lookup --------------------------------------------------------
 

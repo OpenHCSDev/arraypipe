@@ -44,7 +44,7 @@ def object_measurement_feature_requires_sparse_boundary_object_count_stability(
     ):
         return True
     profile = RuntimeMeasurementFeatureSemanticProfile.for_feature_key(key, policy)
-    return profile.requires_sparse_boundary_object_count_stability(key, policy)
+    return profile.requires_sparse_boundary_object_count_stability(policy)
 
 
 class SparseObjectBoundaryCountEquivalence(SparseObjectBoundaryStatisticEquivalence):

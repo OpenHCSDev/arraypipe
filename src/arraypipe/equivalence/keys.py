@@ -254,10 +254,10 @@ class RuntimeMeasurementFeatureKey(
                 lambda name: RuntimeMeasurementSubjectKey(MeasurementScope.SAMPLE, name),
             )
         return cls(
-            resolved_subject,
-            source_qualified_feature.feature_name,
-            statistic,
-            resolved_source,
+            subject=resolved_subject,
+            feature_name=source_qualified_feature.feature_name,
+            statistic=statistic,
+            source_name=resolved_source,
         )
 
     @classmethod
@@ -277,7 +277,12 @@ class RuntimeMeasurementFeatureKey(
                 resolved_source,
                 lambda name: RuntimeMeasurementSubjectKey(MeasurementScope.SAMPLE, name),
             )
-        return cls(resolved_subject, feature_name, statistic, resolved_source)
+        return cls(
+            subject=resolved_subject,
+            feature_name=feature_name,
+            statistic=statistic,
+            source_name=resolved_source,
+        )
 
     @property
     def sort_key(self) -> tuple[tuple[str, str], str, str, str]:
@@ -418,10 +423,10 @@ class RuntimeMeasurementFeatureKey(
         """Rebuild a measurement feature key from a semantic cache payload."""
         subject, feature_name, statistic, source_name = payload  # type: ignore[misc]
         return cls(
-            RuntimeMeasurementSubjectKey.from_cache_payload(subject),
-            str(feature_name),
-            str(statistic),
-            None if source_name is None else str(source_name),
+            subject=RuntimeMeasurementSubjectKey.from_cache_payload(subject),
+            feature_name=str(feature_name),
+            statistic=str(statistic),
+            source_name=None if source_name is None else str(source_name),
         )
 
     def for_key_matches(self):

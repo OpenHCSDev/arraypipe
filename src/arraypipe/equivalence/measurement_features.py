@@ -130,7 +130,7 @@ def _object_measurement_feature_matches_marker_cached(
     ):
         return True
     profile = RuntimeMeasurementFeatureSemanticProfile.for_feature_key(key, policy)
-    return profile.matches_marker(key, marker_type, policy)
+    return profile.matches_marker(marker_type, policy)
 
 
 @dataclass(frozen=True)

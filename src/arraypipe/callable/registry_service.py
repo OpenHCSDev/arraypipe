@@ -60,6 +60,78 @@ class ResolvedRegistryFunction:
     func: Callable
 
 
+@dataclass(frozen=True, slots=True)
+class RegisteredCallableLookup:
+    """Registry identity and metadata lookup bound to one callable."""
+
+    func: Callable
+
+    def resolved_reference(self) -> RegistryFunctionReferenceContract | None:
+        """Recover the exact owner of a locally reconstructed registry wrapper."""
+        with RegistryService._registry_inventory_lock:
+            return next(
+                (
+                    projection.reference
+                    for projection in RegistryService._resolved_reference_callables.values()
+                    if projection.func is self.func
+                ),
+                None,
+            )
+
+    def _metadata_from_declared_owner(self) -> FunctionMetadata | None:
+        """Project one callable from a registry's declaration-local authority."""
+        declared = inspect.unwrap(self.func)
+        for registry_type in LibraryRegistryBase.declared_registry_types():
+            metadata = registry_type.metadata_for_declared_callable(self.func)
+            if metadata is not None and inspect.unwrap(metadata.func) is declared:
+                return metadata
+        return None
+
+    def declared_metadata(self) -> tuple[str, FunctionMetadata] | None:
+        """Return cached or declaration-local metadata without catalog preparation.
+
+        Registry wrappers preserve their declaration through ``__wrapped__``.
+        Comparing that nominal callable identity keeps transport code blind to
+        library names, generated registry keys, and module naming conventions.
+        """
+        declared = inspect.unwrap(self.func)
+        cached_metadata = RegistryService._metadata_cache
+        if cached_metadata is not None:
+            for composite_key, metadata in cached_metadata.items():
+                if inspect.unwrap(metadata.func) is declared:
+                    return composite_key, metadata
+
+        local_metadata = self._metadata_from_declared_owner()
+        if local_metadata is None:
+            return None
+        return local_metadata.composite_key, local_metadata
+
+    def metadata(self) -> tuple[str, FunctionMetadata] | None:
+        """Return a registry projection, preparing the catalog only as fallback."""
+        local = self.declared_metadata()
+        if local is not None:
+            return local
+        declared = inspect.unwrap(self.func)
+        for composite_key, metadata in RegistryService.get_all_functions_with_metadata().items():
+            if inspect.unwrap(metadata.func) is declared:
+                return composite_key, metadata
+        return None
+
+    def registered_callable(self) -> Callable:
+        """Project a declaration onto its registered runtime owner when present."""
+        if self.resolved_reference() is not None:
+            return self.func
+        declared = inspect.unwrap(self.func)
+        cached_metadata = RegistryService._metadata_cache
+        if cached_metadata is not None:
+            for metadata in cached_metadata.values():
+                if inspect.unwrap(metadata.func) is declared:
+                    return metadata.func
+
+        local_metadata = self._metadata_from_declared_owner()
+        return self.func if local_metadata is None else local_metadata.func
+
+
 class RegistryService:
     """
     Clean service for registry discovery and function metadata access.
@@ -386,87 +458,9 @@ class RegistryService:
             )
 
     @classmethod
-    def metadata_for_callable(
-        cls,
-        func: Callable,
-    ) -> tuple[str, FunctionMetadata] | None:
-        """Return a registry projection, preparing the catalog only as fallback."""
-
-        local = cls.declared_metadata_for_callable(func)
-        if local is not None:
-            return local
-        declared = inspect.unwrap(func)
-        for composite_key, metadata in cls.get_all_functions_with_metadata().items():
-            if inspect.unwrap(metadata.func) is declared:
-                return composite_key, metadata
-        return None
-
-    @classmethod
-    def declared_metadata_for_callable(
-        cls,
-        func: Callable,
-    ) -> tuple[str, FunctionMetadata] | None:
-        """Return cached or declaration-local metadata without catalog preparation.
-
-        Registry wrappers preserve their declaration through ``__wrapped__``.
-        Comparing that nominal callable identity keeps transport code blind to
-        library names, generated registry keys, and module naming conventions.
-        """
-
-        declared = inspect.unwrap(func)
-        cached_metadata = cls._metadata_cache
-        if cached_metadata is not None:
-            for composite_key, metadata in cached_metadata.items():
-                if inspect.unwrap(metadata.func) is declared:
-                    return composite_key, metadata
-
-        local_metadata = cls._metadata_from_declared_owner(func)
-        if local_metadata is None:
-            return None
-        return local_metadata.composite_key, local_metadata
-
-    @staticmethod
-    def _metadata_from_declared_owner(func: Callable) -> FunctionMetadata | None:
-        """Project one callable from a registry's declaration-local authority."""
-
-        declared = inspect.unwrap(func)
-        for registry_type in LibraryRegistryBase.declared_registry_types():
-            metadata = registry_type.metadata_for_declared_callable(func)
-            if metadata is not None and inspect.unwrap(metadata.func) is declared:
-                return metadata
-        return None
-
-    @classmethod
-    def registered_callable(cls, func: Callable) -> Callable:
-        """Project a declaration onto its registered runtime owner when present."""
-
-        if cls.resolved_reference_for_callable(func) is not None:
-            return func
-        declared = inspect.unwrap(func)
-        cached_metadata = cls._metadata_cache
-        if cached_metadata is not None:
-            for metadata in cached_metadata.values():
-                if inspect.unwrap(metadata.func) is declared:
-                    return metadata.func
-
-        local_metadata = cls._metadata_from_declared_owner(func)
-        return func if local_metadata is None else local_metadata.func
-
-    @classmethod
-    def resolved_reference_for_callable(
-        cls, func: Callable
-    ) -> RegistryFunctionReferenceContract | None:
-        """Recover the exact owner of a locally reconstructed registry wrapper."""
-
-        with cls._registry_inventory_lock:
-            return next(
-                (
-                    projection.reference
-                    for projection in cls._resolved_reference_callables.values()
-                    if projection.func is func
-                ),
-                None,
-            )
+    def for_callable(cls, func: Callable) -> RegisteredCallableLookup:
+        """Bind callable identity lookup operations to one function."""
+        return RegisteredCallableLookup(func)
 
     @classmethod
     def resolve_function_reference(

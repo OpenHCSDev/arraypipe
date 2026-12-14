@@ -42,13 +42,33 @@ class RuntimeMeasurementFeatureSemanticProfile(MostDerivedContextStrategyMixin[R
     __registry_family__ = RegistryFamily(RegistryKeyAttribute.STRATEGY_KEY)
     strategy_key: ClassVar[str | None] = None
 
+    def __init__(self, key: RuntimeMeasurementFeatureKey | None = None) -> None:
+        self._key = key
+
+    @property
+    def key(self) -> RuntimeMeasurementFeatureKey:
+        """Return the measurement feature key bound to this semantic profile."""
+        if self._key is None:
+            raise RuntimeError(
+                f"{type(self).__name__} was not bound to a RuntimeMeasurementFeatureKey."
+            )
+        return self._key
+
+    @classmethod
+    def build_for_context(
+        cls,
+        context: RuntimeMeasurementFeatureSemanticContext,
+    ) -> RuntimeMeasurementFeatureSemanticProfile:
+        """Instantiate this semantic profile bound to ``context.key``."""
+        return cls(context.key)
+
     @classmethod
     def for_feature_key(
         cls,
         key: RuntimeMeasurementFeatureKey,
         policy: RuntimeEquivalencePolicy,
     ) -> RuntimeMeasurementFeatureSemanticProfile:
-        """Return the most-derived semantic profile for ``key``."""
+        """Return the most-derived semantic profile bound to ``key``."""
         return cls._for_feature_key_payload(
             key.to_cache_payload(),
             policy.measurement_dialect,
@@ -77,13 +97,12 @@ class RuntimeMeasurementFeatureSemanticProfile(MostDerivedContextStrategyMixin[R
             ),
         )
         if strategy is None:
-            return DefaultRuntimeMeasurementFeatureSemanticProfile()
+            return DefaultRuntimeMeasurementFeatureSemanticProfile(key)
         return strategy
 
     @abstractmethod
     def values_equivalent(
         self,
-        key: RuntimeMeasurementFeatureKey,
         left: object,
         right: object,
         policy: RuntimeEquivalencePolicy,
@@ -92,32 +111,28 @@ class RuntimeMeasurementFeatureSemanticProfile(MostDerivedContextStrategyMixin[R
 
     def row_identity_stable(
         self,
-        key: RuntimeMeasurementFeatureKey,
         row_identity: RuntimeMeasurementRowIdentity,
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
         """Return whether this feature's row identity is stable under policy."""
-        del key, row_identity, policy
+        del row_identity, policy
         return True
-
 
     def matches_marker(
         self,
-        key: RuntimeMeasurementFeatureKey,
         marker_type: type[RuntimeMeasurementFeatureSemanticMarker],
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
-        """Return whether ``key`` carries ``marker_type`` semantics."""
-        del key, marker_type, policy
+        """Return whether this feature carries ``marker_type`` semantics."""
+        del marker_type, policy
         return False
 
     def requires_sparse_boundary_object_count_stability(
         self,
-        key: RuntimeMeasurementFeatureKey,
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
         """Return whether sparse-boundary comparison is gated by object count."""
-        del key, policy
+        del policy
         return True
 
 
@@ -126,12 +141,11 @@ class ValuesEquivalentRuntimeMeasurementFeatureSemanticProfile(RuntimeMeasuremen
 
     def values_equivalent(
         self,
-        key: RuntimeMeasurementFeatureKey,
         left: object,
         right: object,
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
-        del key, policy
+        del policy
         return left == right
 
 
@@ -162,12 +176,11 @@ class MarkerRuntimeMeasurementFeatureSemanticProfile(ValuesEquivalentRuntimeMeas
 
     def matches_marker(
         self,
-        key: RuntimeMeasurementFeatureKey,
         marker_type: type[RuntimeMeasurementFeatureSemanticMarker],
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
         """Return whether this profile's marker is compatible with ``marker_type``."""
-        del key, policy
+        del policy
         if not issubclass(marker_type, RuntimeMeasurementFeatureSemanticMarker):
             raise TypeError(
                 "marker_type must inherit RuntimeMeasurementFeatureSemanticMarker."
@@ -179,11 +192,10 @@ class MarkerRuntimeMeasurementFeatureSemanticProfile(ValuesEquivalentRuntimeMeas
 
     def requires_sparse_boundary_object_count_stability(
         self,
-        key: RuntimeMeasurementFeatureKey,
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
         """Delegate sparse-boundary gating to the owned marker declaration."""
-        del key, policy
+        del policy
         marker_types = type(self).declared_marker_types()
         if not marker_types:
             raise TypeError(
@@ -218,20 +230,18 @@ class RuntimeMeasurementDescriptorSemantics(RuntimeMeasurementFeatureSemanticPro
     @abstractmethod
     def descriptor_identity(
         self,
-        key: RuntimeMeasurementFeatureKey,
         dialect: MeasurementDialect,
     ) -> object:
         """Return an opaque descriptor identity owned by this profile."""
 
     def descriptor_snapshots_comparable(
         self,
-        key: RuntimeMeasurementFeatureKey,
         reference: object,
         candidate: object,
         policy: RuntimeEquivalencePolicy,
     ) -> bool:
         """Return whether two measurement snapshots can compare this descriptor."""
-        del key, reference, candidate, policy
+        del reference, candidate, policy
         return True
 
 

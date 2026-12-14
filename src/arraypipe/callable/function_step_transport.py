@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 
-from abc import ABC
 from dataclasses import dataclass, replace
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -167,7 +166,9 @@ class FunctionStepTransportAuthority:
         return FunctionReference.normalize_callable_or_reference(
             func,
             normalize_reference=cls.normalize_function_reference,
-            normalize_plain=RegistryService.registered_callable,
+            normalize_plain=lambda target: RegistryService.for_callable(
+                target
+            ).registered_callable(),
         )
 
     @classmethod

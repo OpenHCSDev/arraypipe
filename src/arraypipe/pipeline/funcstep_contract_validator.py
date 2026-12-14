@@ -479,8 +479,8 @@ class FuncStepContractValidator:
             and group_by is not None
             and group_by.grouping_axes()
         ):
-            dict_validation_result = validator.validate_dict_pattern_keys(
-                func_pattern, group_by, step_name, orchestrator
+            dict_validation_result = ValidationResult.validate_dict_pattern_keys(
+                normalized, group_by, step_name, orchestrator
             )
             if not dict_validation_result.is_valid:
                 raise ValueError(dict_validation_result.error_message)

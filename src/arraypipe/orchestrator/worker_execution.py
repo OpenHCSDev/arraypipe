@@ -134,6 +134,7 @@ def _configure_worker_process_runtime(
     if not ProcessEnvironment.cpu_only_mode():
         os.environ.pop(Application.active().environment_variable("SUBPROCESS_NO_GPU"), None)
         os.environ.pop("POLYSTORE_SUBPROCESS_NO_GPU", None)
+    ProcessEnvironment.project_dependency_import_policy()
 
     configure_native_thread_count(1)
 

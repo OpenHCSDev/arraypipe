@@ -89,7 +89,7 @@ class ValidationResult:
     @classmethod
     def validate_dict_pattern_keys(
         cls,
-        func_pattern: Dict[str, Any],
+        func_pattern: Dict[str, Any] | NormalizedFunctionPattern,
         group_by: type[Axis],
         step_name: str,
         orchestrator,

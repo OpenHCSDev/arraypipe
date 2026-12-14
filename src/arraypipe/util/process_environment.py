@@ -11,6 +11,7 @@ from formbridge.runtime_platform import AgentRuntimePlatform
 
 BOOL_TRUE_STRINGS = frozenset({"1", "true", "yes", "on"})
 BOOL_FALSE_STRINGS = frozenset({"0", "false", "no", "off"})
+CUDA_DISABLED_VALUES = frozenset({"", "-1", "none", "nodevfiles"})
 
 
 def parse_bool_string(value: str) -> bool | None:
@@ -37,6 +38,7 @@ class ProcessEnvironment:
     numpy_hugepage_advice_key: ClassVar[str] = "NUMPY_MADVISE_HUGEPAGE"
     subprocess_no_gpu_key: ClassVar[str] = "ARRAYPIPE_SUBPROCESS_NO_GPU"
     polystore_subprocess_no_gpu_key: ClassVar[str] = "POLYSTORE_SUBPROCESS_NO_GPU"
+    cuda_visible_devices_key: ClassVar[str] = "CUDA_VISIBLE_DEVICES"
     jax_platforms_key: ClassVar[str] = "JAX_PLATFORMS"
     use_threading_key: ClassVar[str] = "ARRAYPIPE_USE_THREADING"
 
@@ -96,6 +98,7 @@ class ProcessEnvironment:
             active.worker_profile_directory_key,
             active.numba_sys_monitoring_key,
             active.numpy_hugepage_advice_key,
+            active.jax_platforms_key,
             *active.extra_child_process_environment_keys(),
         )
 
@@ -130,6 +133,18 @@ class ProcessEnvironment:
         )
 
     @classmethod
+    def cuda_devices_masked(
+        cls,
+        environment: Mapping[str, str] | None = None,
+    ) -> bool:
+        """Return whether CUDA_VISIBLE_DEVICES explicitly hides all GPUs."""
+        active = cls.active()
+        values = os.environ if environment is None else environment
+        if active.cuda_visible_devices_key not in values:
+            return False
+        return values[active.cuda_visible_devices_key].strip().lower() in CUDA_DISABLED_VALUES
+
+    @classmethod
     def enable_cpu_only_mode(
         cls,
         environment: MutableMapping[str, str] | None = None,
@@ -153,6 +168,8 @@ class ProcessEnvironment:
             values[active.polystore_subprocess_no_gpu_key] = "1"
         if active.cpu_only_mode(values):
             values[active.jax_platforms_key] = "cpu"
+        elif active.gpu_imports_disabled(values) or active.cuda_devices_masked(values):
+            values.setdefault(active.jax_platforms_key, "cpu")
         if active.worker_profile_directory(values) is not None:
             values[active.numba_sys_monitoring_key] = "1"
         # Transient array buffers otherwise repeatedly pay for huge-page setup

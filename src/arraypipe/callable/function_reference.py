@@ -191,7 +191,8 @@ class FunctionReferenceTransportAuthority:
     @classmethod
     def function_reference(cls, func: Callable) -> FunctionReference:
         """Convert a callable to a picklable FunctionReference."""
-        resolved_reference = RegistryService.resolved_reference_for_callable(func)
+        lookup = RegistryService.for_callable(func)
+        resolved_reference = lookup.resolved_reference()
         if resolved_reference is not None:
             # Resolution retains nominal identity, including for raw references.
             # Compiler metadata belongs to the decorated callable, not whichever
@@ -200,7 +201,7 @@ class FunctionReferenceTransportAuthority:
                 resolved_reference, declaration=cls.callable_declaration(func)
             )
 
-        registry_match = RegistryService.declared_metadata_for_callable(func)
+        registry_match = lookup.declared_metadata()
         if registry_match is not None:
             return cls._registry_reference(
                 registry_match,
@@ -218,7 +219,7 @@ class FunctionReferenceTransportAuthority:
                 declaration=cls.callable_declaration(func),
             )
 
-        registry_match = RegistryService.metadata_for_callable(func)
+        registry_match = lookup.metadata()
         if registry_match is not None:
             return cls._registry_reference(
                 registry_match,
@@ -269,7 +270,7 @@ class FunctionReferenceTransportAuthority:
         if imported is func:
             return cls._python_reference(func, declaration=empty_declaration)
 
-        registry_match = RegistryService.metadata_for_callable(func)
+        registry_match = RegistryService.for_callable(func).metadata()
         if registry_match is not None:
             return cls._registry_reference(
                 registry_match,

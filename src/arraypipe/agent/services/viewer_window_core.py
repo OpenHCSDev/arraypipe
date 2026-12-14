@@ -234,9 +234,10 @@ class ViewerWindowCoreService(ViewerWindowResponseDecodingMixin):
                 )
             reader = ViewerControlResponsePayload(response)
             mounted_layers = tuple(layer for layer in state.layers if layer.mounted)
-            missing_routes = reader.required_typed_tuple(
-                ViewerLayerIsolationField.MISSING_ROUTE_KEYS,
-                str,
+            missing_routes = (
+                reader[ViewerLayerIsolationField.MISSING_ROUTE_KEYS]
+                .typed(str)
+                .required_tuple()
             )
             errors = (
                 (
@@ -254,11 +255,9 @@ class ViewerWindowCoreService(ViewerWindowResponseDecodingMixin):
             return ViewerWindowLayerIsolationResult.from_state(
                 connection=request.connection,
                 state=state,
-                applied=reader.required_scalar(
-                    ViewerLayerIsolationField.APPLIED,
-                    bool,
-                    "a boolean",
-                ),
+                applied=reader[ViewerLayerIsolationField.APPLIED]
+                .typed(bool)
+                .required_scalar("a boolean"),
                 selected_route_key=request.isolation.selected_route,
                 visible_route_keys=tuple(
                     layer.route_key for layer in mounted_layers if layer.visible
@@ -267,11 +266,11 @@ class ViewerWindowCoreService(ViewerWindowResponseDecodingMixin):
                     layer.route_key for layer in mounted_layers if not layer.visible
                 ),
                 missing_route_keys=missing_routes,
-                changed_route_count=reader.required_scalar(
-                    ViewerLayerIsolationField.CHANGED_ROUTE_COUNT,
-                    int,
-                    "an integer",
-                ),
+                changed_route_count=reader[
+                    ViewerLayerIsolationField.CHANGED_ROUTE_COUNT
+                ]
+                .typed(int)
+                .required_scalar("an integer"),
                 layer_count=len(mounted_layers),
                 active_dimension_label_route=state.active_dimension_label_route,
                 current_step=state.current_step,

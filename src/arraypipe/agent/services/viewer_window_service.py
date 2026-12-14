@@ -210,30 +210,32 @@ class ViewerWindowService(ViewerWindowCoreService):
                         message=reader.error_message(),
                     ),
                 )
-            identity_payloads = reader.required_sequence(
+            identity_payloads = reader[
                 ViewerIntensityWindowField.MATCHED_PAYLOAD_IDENTITIES
+            ].required_sequence()
+            route_key = (
+                reader[ViewerIntensityWindowField.ROUTE_KEY]
+                .typed(str)
+                .required_scalar("a string")
             )
-            route_key = reader.required_scalar(
-                ViewerIntensityWindowField.ROUTE_KEY, str, "a string"
-            )
-            axis_indices = reader.required_axis_indices(
+            axis_indices = reader[
                 ViewerIntensityWindowField.AXIS_INDICES
-            )
-            requested_percentiles = reader.required_numeric_pair(
+            ].required_axis_indices()
+            requested_percentiles = reader[
                 ViewerIntensityWindowField.REQUESTED_PERCENTILES
-            )
-            resolved_limits = reader.required_numeric_pair(
+            ].required_numeric_pair()
+            resolved_limits = reader[
                 ViewerIntensityWindowField.RESOLVED_LIMITS
-            )
-            matched_payload_count = reader.required_nonnegative_count(
+            ].required_numeric_pair()
+            matched_payload_count = reader[
                 ViewerIntensityWindowField.MATCHED_PAYLOAD_COUNT
-            )
-            contributing_payload_count = reader.required_nonnegative_count(
+            ].required_nonnegative_count()
+            contributing_payload_count = reader[
                 ViewerIntensityWindowField.CONTRIBUTING_PAYLOAD_COUNT
-            )
-            contributing_pixel_count = reader.required_nonnegative_count(
+            ].required_nonnegative_count()
+            contributing_pixel_count = reader[
                 ViewerIntensityWindowField.CONTRIBUTING_PIXEL_COUNT
-            )
+            ].required_nonnegative_count()
             controls = request.intensity_window
             if route_key != controls.route_key:
                 raise ValueError("Viewer intensity-window response route mismatch.")

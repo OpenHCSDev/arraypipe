@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import ClassVar, Self, TypeAlias
+from typing import Any, ClassVar, Self, TypeAlias
 
 from arraypipe.components.parser_metaprogramming import (
     FilenameParseResult,
@@ -222,15 +222,6 @@ class FunctionOutputIdentityFormattingBase:
                 return extension
         return None
 
-    @classmethod
-    def _extension_from_metadata(
-        cls,
-        metadata: SourceComponentMetadata | None,
-    ) -> str | None:
-        return cls._extension_from_raw(
-            SourceImageIdentity(component_metadata=metadata).filename_extension
-        )
-
     @staticmethod
     def _extension_from_raw(raw_extension: ParsedFilenameValue) -> str | None:
         if raw_extension is None:
@@ -239,18 +230,6 @@ class FunctionOutputIdentityFormattingBase:
         if not extension:
             return None
         return extension
-
-    @classmethod
-    def _component_values_from_source_metadata(
-        cls,
-        metadata: SourceComponentMetadata,
-    ) -> dict[str, FunctionOutputComponentValue]:
-        return {
-            component.name: SourceMetadataFields.canonical_component_value(
-                component, value
-            )
-            for component, value in source_component_metadata_items(metadata)
-        }
 
     @classmethod
     def component_values_from_parsed(
@@ -264,3 +243,64 @@ class FunctionOutputIdentityFormattingBase:
             for component, value in parsed.declared_values()
             if value is not None
         }
+
+
+@dataclass(frozen=True, slots=True)
+class FunctionOutputSourceMetadata:
+    """Source component metadata bound to output-identity resolution."""
+
+    metadata: SourceComponentMetadata
+
+    def extension(self) -> str | None:
+        return FunctionOutputIdentityFormattingBase._extension_from_raw(
+            SourceImageIdentity(component_metadata=self.metadata).filename_extension
+        )
+
+    def component_values(self) -> dict[str, FunctionOutputComponentValue]:
+        return {
+            component.name: SourceMetadataFields.canonical_component_value(
+                component, value
+            )
+            for component, value in source_component_metadata_items(self.metadata)
+        }
+
+    def extension_from_source(
+        self,
+        owner: Any,
+        path: str | None,
+        *,
+        parser: FilenameParser,
+        identity_cache: Any,
+    ) -> str | None:
+        """Honor retained extension declarations before external path decoding."""
+        extension = self.extension()
+        if extension is not None:
+            return extension
+        if path is None:
+            return None
+        return owner._extension_from_path(
+            path, parser=parser, identity_cache=identity_cache
+        )
+
+    def to_identity(
+        self,
+        owner: Any,
+        path: str | None,
+        *,
+        parser: FilenameParser,
+        identity_cache: Any,
+        source: str,
+    ) -> Any:
+        component_values = self.component_values()
+        if not component_values:
+            return None
+        return owner(
+            component_values=component_values,
+            extension=self.extension_from_source(
+                owner,
+                path,
+                parser=parser,
+                identity_cache=identity_cache,
+            ),
+            source=source,
+        )

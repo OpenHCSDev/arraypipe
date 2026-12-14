@@ -12,7 +12,6 @@ from arraypipe.payload.image_file_serialization import ImageFileFormat
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_image_identity import (
-    SourceComponentMetadata,
     SourceImageIdentity,
 )
 from arraypipe.source.source_path_identity import source_path_identity
@@ -22,6 +21,7 @@ from arraypipe.steps.function_output_identity_formatting import (
     FunctionOutputIdentityFormattingBase,
     FunctionOutputMetadataIdentityCacheKey,
     FunctionOutputParsedPathIdentityCacheKey,
+    FunctionOutputSourceMetadata,
 )
 
 
@@ -164,25 +164,6 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
         return cls._extension_from_raw(Path(path).suffix)
 
     @classmethod
-    def _extension_from_source(
-        cls,
-        metadata: SourceComponentMetadata | None,
-        path: str | None = None,
-        *,
-        parser: FilenameParser,
-        identity_cache: FunctionOutputIdentityCache,
-    ) -> str | None:
-        """Honor retained extension declarations before external path decoding."""
-        extension = cls._extension_from_metadata(metadata)
-        if extension is not None:
-            return extension
-        if path is None:
-            return None
-        return cls._extension_from_path(
-            path, parser=parser, identity_cache=identity_cache
-        )
-
-    @classmethod
     def from_request(cls, request: FunctionOutputPathRequest) -> FunctionOutputIdentity:
         metadata = request.output_payload.metadata
         payload_identity = cls._identity_from_metadata_with_cache(
@@ -294,14 +275,11 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
         identity = (
             None
             if source_metadata is None
-            else cls._identity_from_metadata(
-                source_metadata,
-                extension=cls._extension_from_source(
-                    source_metadata,
-                    metadata.source_path,
-                    parser=parser,
-                    identity_cache=identity_cache,
-                ),
+            else FunctionOutputSourceMetadata(source_metadata).to_identity(
+                cls,
+                metadata.source_path,
+                parser=parser,
+                identity_cache=identity_cache,
                 source="payload component metadata",
             )
         )
@@ -356,14 +334,11 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
             identity = (
                 None
                 if source_metadata is None
-                else cls._identity_from_metadata(
-                    source_metadata,
-                    extension=cls._extension_from_source(
-                        source_metadata,
-                        source_identity.path,
-                        parser=parser,
-                        identity_cache=identity_cache,
-                    ),
+                else FunctionOutputSourceMetadata(source_metadata).to_identity(
+                    cls,
+                    source_identity.path,
+                    parser=parser,
+                    identity_cache=identity_cache,
                     source="single represented payload source metadata",
                 )
             )
@@ -421,14 +396,11 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
         identity = (
             None
             if source_metadata is None
-            else cls._identity_from_metadata(
-                source_metadata,
-                extension=cls._extension_from_source(
-                    source_metadata,
-                    metadata.source_path,
-                    parser=parser,
-                    identity_cache=identity_cache,
-                ),
+            else FunctionOutputSourceMetadata(source_metadata).to_identity(
+                cls,
+                metadata.source_path,
+                parser=parser,
+                identity_cache=identity_cache,
                 source="payload component metadata",
             )
         )
@@ -603,14 +575,11 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
         identity = (
             None
             if source_metadata is None
-            else cls._identity_from_metadata(
-                source_metadata,
-                extension=cls._extension_from_source(
-                    source_metadata,
-                    source_identity.path,
-                    parser=parser,
-                    identity_cache=identity_cache,
-                ),
+            else FunctionOutputSourceMetadata(source_metadata).to_identity(
+                cls,
+                source_identity.path,
+                parser=parser,
+                identity_cache=identity_cache,
                 source=f"represented source identity {identity_index} metadata",
             )
         )
@@ -739,23 +708,6 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
     ) -> FunctionOutputIdentity:
         """Complete unresolved payload identity from the aligned input filename."""
         return request.for_request_input_aligned_payload_identity(identity, cls)
-
-    @classmethod
-    def _identity_from_metadata(
-        cls,
-        metadata: SourceComponentMetadata,
-        *,
-        extension: str | None,
-        source: str,
-    ) -> FunctionOutputIdentity | None:
-        component_values = cls._component_values_from_source_metadata(metadata)
-        if not component_values:
-            return None
-        return FunctionOutputIdentity(
-            component_values=component_values,
-            extension=extension,
-            source=source,
-        )
 
     def for_identity_complete_identity_from_paths(
         self,

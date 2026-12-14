@@ -69,7 +69,7 @@ class ViewerWindowResponseDecodingMixin:
         response: JsonObject,
     ) -> ViewerWindowSnapshotResult:
         reader = ViewerControlResponsePayload(response)
-        observation = reader.optional_typed("observation", WindowVisualObservation)
+        observation = reader["observation"].typed(WindowVisualObservation).optional()
         if reader.status != self.SUCCESS_STATUS:
             return ViewerWindowSnapshotResult.from_request_error(
                 request=request,
@@ -98,8 +98,8 @@ class ViewerWindowResponseDecodingMixin:
             )
 
         request.frame_condition.validate_observation(observation)
-        viewer = reader.required_child(ViewerControlField.VIEWER).viewer_descriptor()
-        resource_payload = reader.required_mapping(ViewerControlField.RESOURCE)
+        viewer = reader[ViewerControlField.VIEWER].required_child().viewer_descriptor()
+        resource_payload = reader[ViewerControlField.RESOURCE].required_mapping()
         return ViewerWindowSnapshotResult(
             schema_version=SCHEMA_VERSION,
             connection=connection,
@@ -108,8 +108,8 @@ class ViewerWindowResponseDecodingMixin:
             observation=observation,
             resource=dataclass_from_mapping(AgentResourceRef, resource_payload),
             viewer=viewer,
-            width=reader.optional_typed(ViewerControlField.WIDTH, int),
-            height=reader.optional_typed(ViewerControlField.HEIGHT, int),
+            width=reader[ViewerControlField.WIDTH].typed(int).optional(),
+            height=reader[ViewerControlField.HEIGHT].typed(int).optional(),
             response=response,
         )
 
@@ -152,38 +152,33 @@ class ViewerWindowResponseDecodingMixin:
                 None
                 if response.get(ViewerControlField.NATIVE_VIEWPORT.value) is None
                 else ViewerNativeViewportPresentation.from_wire_mapping(
-                    reader.required_mapping(ViewerControlField.NATIVE_VIEWPORT)
+                    reader[ViewerControlField.NATIVE_VIEWPORT].required_mapping()
                 )
             ),
             native_dimensions=dataclass_from_mapping(
                 ViewerNativeDimensions,
-                reader.required_mapping(ViewerControlField.NATIVE_DIMENSIONS),
+                reader[ViewerControlField.NATIVE_DIMENSIONS].required_mapping(),
             ),
-            active_dimension_label_route=reader.optional_typed(
-                ViewerControlField.ACTIVE_DIMENSION_LABEL_ROUTE,
-                str,
-            ),
-            viewer_ndim=reader.required_scalar(
-                ViewerControlField.VIEWER_NDIM, int, "an integer"
-            ),
-            current_step=reader.required_typed_tuple(
-                ViewerControlField.CURRENT_STEP,
-                int,
-            ),
-            axis_labels=reader.required_typed_tuple(
-                ViewerControlField.AXIS_LABELS,
-                str,
-            ),
-            component_group_count=reader.required_scalar(
-                ViewerControlField.COMPONENT_GROUP_COUNT,
-                int,
-                "an integer",
-            ),
-            component_item_count=reader.required_scalar(
-                ViewerControlField.COMPONENT_ITEM_COUNT,
-                int,
-                "an integer",
-            ),
+            active_dimension_label_route=reader[
+                ViewerControlField.ACTIVE_DIMENSION_LABEL_ROUTE
+            ]
+            .typed(str)
+            .optional(),
+            viewer_ndim=reader[ViewerControlField.VIEWER_NDIM]
+            .typed(int)
+            .required_scalar("an integer"),
+            current_step=reader[ViewerControlField.CURRENT_STEP]
+            .typed(int)
+            .required_tuple(),
+            axis_labels=reader[ViewerControlField.AXIS_LABELS]
+            .typed(str)
+            .required_tuple(),
+            component_group_count=reader[ViewerControlField.COMPONENT_GROUP_COUNT]
+            .typed(int)
+            .required_scalar("an integer"),
+            component_item_count=reader[ViewerControlField.COMPONENT_ITEM_COUNT]
+            .typed(int)
+            .required_scalar("an integer"),
             response=response if include_response else {},
         )
 

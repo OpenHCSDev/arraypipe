@@ -458,7 +458,6 @@ class SourceProjectionMetadataSerializer:
                     f"with canonical {component.name}={value!r}."
                 )
             metadata = with_source_component_metadata(metadata, component, value)
-        projection.for_projection_source_metadata(metadata)
         projection.extend_source_metadata(metadata)
         return metadata
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from math import prod
 from pathlib import Path
 from typing import ClassVar
@@ -199,10 +200,7 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
                 for candidate in payload.format_specific_handler_candidates
             )
         if payload.components:
-            lines.append(cls._axis_summary_line(payload.components))
-            lines.append(cls._metadata_sources_line(payload.components))
-            lines.append("Components:")
-            lines.extend(cls._component_lines(payload.components))
+            lines.extend(_DatasetInspectionComponentsRenderer(payload.components).lines())
         if payload.source_diagnostics:
             lines.append(f"Source diagnostics: {len(payload.source_diagnostics)}")
             lines.extend(
@@ -279,18 +277,11 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
             return records[0]
         return max(modified_records, key=lambda item: item[:2])[2]
 
-    @classmethod
-    def _component_lines(
-        cls, components: Sequence[DatasetInspectionComponentSummary]
-    ) -> list[str]:
-        return [
-            f"- {component.component}: count={component.count} "
-            f"source={component.source.value} "
-            "values="
-            f"{', '.join(cls._component_value_text(value) for value in component.values) or '<none>'} "
-            f"truncated={component.truncated_value_count}"
-            for component in components
-        ]
+@dataclass(frozen=True, slots=True)
+class _DatasetInspectionComponentsRenderer:
+    """Compact component and axis-summary rendering bound to one component list."""
+
+    components: Sequence[DatasetInspectionComponentSummary]
 
     @staticmethod
     def _component_value_text(value: DatasetInspectionComponentValue) -> str:
@@ -305,14 +296,21 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
             *(axis.name for axis in family.variable_axes()),
         )
 
-    @classmethod
-    def _axis_summary_line(
-        cls, components: Sequence[DatasetInspectionComponentSummary]
-    ) -> str:
-        counts = {component.component: component.count for component in components}
+    def component_lines(self) -> list[str]:
+        return [
+            f"- {component.component}: count={component.count} "
+            f"source={component.source.value} "
+            "values="
+            f"{', '.join(self._component_value_text(value) for value in component.values) or '<none>'} "
+            f"truncated={component.truncated_value_count}"
+            for component in self.components
+        ]
+
+    def axis_summary_line(self) -> str:
+        counts = {component.component: component.count for component in self.components}
         sizes = " ".join(
             f"{name}={counts[name] if name in counts else '<unknown>'}"
-            for name in cls._summary_axis_names()
+            for name in self._summary_axis_names()
         )
         profile = ",".join(
             (
@@ -326,19 +324,24 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
         )
         return f"Axis sizes: {sizes} profile={profile}"
 
-    @classmethod
-    def _metadata_sources_line(
-        cls, components: Sequence[DatasetInspectionComponentSummary]
-    ) -> str:
+    def metadata_sources_line(self) -> str:
         sources = {
-            component.component: component.source.value for component in components
+            component.component: component.source.value for component in self.components
         }
         ordered_parts = [
             f"{name}={sources[name]}"
-            for name in cls._summary_axis_names()
+            for name in self._summary_axis_names()
             if name in sources
         ]
         return f"Metadata sources: {', '.join(ordered_parts) or '<none>'}"
+
+    def lines(self) -> list[str]:
+        return [
+            self.axis_summary_line(),
+            self.metadata_sources_line(),
+            "Components:",
+            *self.component_lines(),
+        ]
 
 
 class DatasetFileQueryRenderer(McpDevOutputRenderer):

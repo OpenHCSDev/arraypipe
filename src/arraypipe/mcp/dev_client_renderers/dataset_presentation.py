@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import ClassVar
 
 from arraypipe.agent.dto.dataset_inspection import DatasetFileQueryRecordSummary
@@ -84,8 +85,11 @@ class DatasetFileRecordPresentation:
         return lines
 
 
+@dataclass(frozen=True, slots=True)
 class ResultPreviewPresentation:
     """Bounded text, CSV and ROI previews of one analysis artifact."""
+
+    preview: DatasetInspectionResultFilePreview
 
     MAX_TEXT_PREVIEW_LINES: ClassVar[int] = 3
     MAX_CSV_PREVIEW_ROWS: ClassVar[int] = 3
@@ -97,16 +101,14 @@ class ResultPreviewPresentation:
 
     @classmethod
     def lines(cls, preview: DatasetInspectionResultFilePreview | None) -> list[str]:
-        return [] if preview is None else preview.render_preview_lines(cls)
+        return [] if preview is None else preview.render_preview_lines(cls(preview))
 
-    @classmethod
-    def _roi_lines(cls, preview: DatasetInspectionResultFilePreview) -> list[str]:
-        member_text = (
-            preview.for_preview_roi_lines()
-        )
+    def roi_lines(self) -> list[str]:
+        preview = self.preview
+        member_text = preview.for_preview_roi_lines()
         lines = [
             f"  roi preview: count={preview.roi_count} {member_text}"
-            f"area={cls._roi_area_text(preview)}"
+            f"area={preview.roi_area_summary_text()}"
         ]
         for example in preview.roi_examples[:3]:
             lines.append(
@@ -121,20 +123,18 @@ class ResultPreviewPresentation:
             lines.append("  roi preview: ...")
         return lines
 
-    @staticmethod
-    def _roi_area_text(preview: DatasetInspectionResultFilePreview) -> str:
-        return preview.roi_area_summary_text()
-
-    @classmethod
-    def _csv_lines(cls, preview: DatasetInspectionResultFilePreview) -> list[str]:
+    def csv_lines(self) -> list[str]:
+        preview = self.preview
         columns, rows = preview.csv_columns, preview.csv_rows
         if not columns or not rows:
             return []
         if not all(columns) or len(set(columns)) != len(columns):
             return []
-        lines = [f"  csv columns: {cls._csv_columns_text(columns)}"]
-        visible_rows = rows[: cls.MAX_CSV_PREVIEW_ROWS]
-        lines.extend(f"  csv row: {cls._csv_row_text(columns, row)}" for row in visible_rows)
+        lines = [f"  csv columns: {self._csv_columns_text(columns)}"]
+        visible_rows = rows[: self.MAX_CSV_PREVIEW_ROWS]
+        lines.extend(
+            f"  csv row: {self._csv_row_text(columns, row)}" for row in visible_rows
+        )
         omitted_row_count = len(rows) - len(visible_rows)
         if omitted_row_count > 0:
             lines.append(

@@ -159,6 +159,10 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
         metadata: dict[str, SourceMetadataValue],
     ) -> None:
         """Add projection-specific fields to serialized source metadata."""
+        if self.source_alias is not None:
+            metadata.setdefault(
+                SOURCE_BINDING_ALIAS_METADATA_FIELD, str(self.source_alias)
+            )
 
     def extend_serialized_payload(self, payload: dict[str, Any]) -> None:
         """Add projection-specific fields to the nominal wire payload."""
@@ -202,11 +206,6 @@ class SourceProjection(KeyedAutoRegistry, registry_key="projection_role"):
         metadata = self.image_metadata
         shape = tuple(image.data.shape)
         metadata.plane_axis.require_projected_image_window(metadata, shape)
-
-    def for_projection_source_metadata(self, metadata) -> None:
-        """Handle projection presence for SourceProjectionMetadataSerializer._source_metadata."""
-        if self.source_alias is not None:
-            metadata.setdefault(SOURCE_BINDING_ALIAS_METADATA_FIELD, str(self.source_alias))
 
     def for_projection_source_projection_payload(self, payload: dict[str, Any]) -> None:
         """Handle projection presence for SourceProjectionMetadataSerializer._source_projection_payload."""
@@ -480,7 +479,7 @@ class SourceArtifactProjection(SourceMediaProjectionFields, SourceProjection):
         metadata: dict[str, SourceMetadataValue],
     ) -> None:
         """Declare this source artifact's nominal kind in metadata."""
-
+        super().extend_source_metadata(metadata)
         metadata.setdefault("source_artifact_type", self.artifact_kind.value)
 
     def extend_serialized_payload(self, payload: dict[str, Any]) -> None:

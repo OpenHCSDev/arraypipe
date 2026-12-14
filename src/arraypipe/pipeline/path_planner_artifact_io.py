@@ -335,9 +335,10 @@ class PathPlannerArtifactIoStage(PathPlannerRelationScopesStage):
         step_name: Optional[str],
     ) -> ArtifactInputPlan:
         producer = self.planner.declared[producer_ref]
+        bound_producer = _ProducerArtifactInputPlan(producer)
         key = input_spec.name
         if producer.artifact_type != input_spec.artifact_type:
-            producer_name = self._producer_artifact_display_name(producer)
+            producer_name = bound_producer.display_name
             consumer_name = self._consumer_step_display_name(step_name, sid)
             raise ValueError(
                 f"Artifact input '{key}' in step '{consumer_name}' expects "
@@ -345,7 +346,7 @@ class PathPlannerArtifactIoStage(PathPlannerRelationScopesStage):
                 f"provides {producer.artifact_type.value}."
             )
         if producer.sidecar_role is not input_spec.sidecar_role:
-            producer_name = self._producer_artifact_display_name(producer)
+            producer_name = bound_producer.display_name
             consumer_name = self._consumer_step_display_name(step_name, sid)
             raise ValueError(
                 f"Artifact input '{key}' in step '{consumer_name}' expects "
@@ -353,12 +354,11 @@ class PathPlannerArtifactIoStage(PathPlannerRelationScopesStage):
                 f"'{producer_name}' provides {producer.sidecar_role!r}."
             )
         producer_scope = producer.group_scope
-        producer_paths_by_group = self._producer_artifact_paths_by_group(producer)
+        producer_paths_by_group = bound_producer.paths_by_group()
 
         return self._build_artifact_input_plan(
             input_spec=input_spec,
-            path=self._producer_artifact_input_path(
-                producer,
+            path=bound_producer.input_path(
                 producer_scope,
                 producer_paths_by_group,
             ),
@@ -401,37 +401,38 @@ class PathPlannerArtifactIoStage(PathPlannerRelationScopesStage):
         )
 
     @staticmethod
-    def _producer_artifact_display_name(
-        producer: ArtifactOutputPlan,
-    ) -> PathPlannerStepDisplayName:
-        if producer.producer_step_name is not None:
-            return producer.producer_step_name
-        if producer.producer_step_index is not None:
-            return producer.producer_step_index
-        return "unknown"
-
-    @staticmethod
     def _consumer_step_display_name(
         step_name: str | None,
         sid: int,
     ) -> PathPlannerStepDisplayName:
         return sid if step_name is None else step_name
 
-    @staticmethod
-    def _producer_artifact_paths_by_group(
-        producer: ArtifactOutputPlan,
-    ) -> dict[Optional[str], str]:
-        if producer.paths_by_group is None:
-            return {}
-        return dict(producer.paths_by_group)
 
-    @staticmethod
-    def _producer_artifact_input_path(
-        producer: ArtifactOutputPlan,
+@dataclass(frozen=True, slots=True)
+class _ProducerArtifactInputPlan:
+    """Path-planner projection bound to one producer ArtifactOutputPlan."""
+
+    producer: ArtifactOutputPlan
+
+    @property
+    def display_name(self) -> PathPlannerStepDisplayName:
+        if self.producer.producer_step_name is not None:
+            return self.producer.producer_step_name
+        if self.producer.producer_step_index is not None:
+            return self.producer.producer_step_index
+        return "unknown"
+
+    def paths_by_group(self) -> dict[Optional[str], str]:
+        if self.producer.paths_by_group is None:
+            return {}
+        return dict(self.producer.paths_by_group)
+
+    def input_path(
+        self,
         producer_scope: ComponentGroupScope,
         paths_by_group: Mapping[str | None, str],
     ) -> str:
         producer_group = producer_scope.single_key()
         if producer_group is not None:
-            return paths_by_group.get(producer_group, producer.path)
-        return producer.path
+            return paths_by_group.get(producer_group, self.producer.path)
+        return self.producer.path

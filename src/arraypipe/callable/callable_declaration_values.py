@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import dataclasses
 import inspect
-from abc import ABC
+from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, MutableMapping, Set as AbstractSet
 from dataclasses import dataclass
-from typing import Any, Mapping, Self, TypeVar
+from typing import Any, ClassVar, Mapping, Self, TypeVar
 
 from arraybridge import MemoryContractAttribute, MemoryType
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
@@ -74,9 +74,40 @@ class RuntimeAdapterSpecContract(ABC):
         del adapter_value
         return default
 
+    @abstractmethod
+    def invocation_domain_inputs(
+        self,
+        contract: Any,
+    ) -> ArtifactSpecCollection:
+        """Return the carrier inputs for an adapted callable invocation."""
+
+    @abstractmethod
+    def require_parameter_name(self) -> str:
+        """Return the callable ABI name for this adapter injection."""
+
+    @abstractmethod
+    def executable_callable(
+        self,
+        resolved_callable: Callable[..., object],
+        contract: Any,
+    ) -> Callable[..., object]:
+        """Build the executable callable from one ordinarily resolved callable."""
+
 
 class ProcessingContractBase(ABC):
     """Nominal contract base implemented by ProcessingContract."""
+
+    key: ClassVar[str | None] = None
+    collapses_input_plane_axis: ClassVar[bool] = False
+
+    @classmethod
+    @abstractmethod
+    def main_flow_call_argument(
+        cls,
+        callable_contract: Any,
+        source_payload: Any,
+    ) -> Any:
+        """Project the main-flow payload according to this processing contract."""
 
 
 @dataclass(frozen=True, kw_only=True)

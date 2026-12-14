@@ -563,6 +563,23 @@ class ImagePayloadMetadata(
         return cls(source_voxel_spacing=source_voxel_spacing)
 
     @classmethod
+    def for_object_label_domain(
+        cls,
+        *,
+        source_provenance: Any,
+        source_spatial_domain: Any,
+        source_voxel_spacing: SourceVoxelSpacing,
+        plane_axis: Any,
+    ) -> ImagePayloadMetadata:
+        """Build image-domain metadata from an object-label payload's declared domain."""
+        return cls(
+            source_provenance=source_provenance,
+            source_spatial_domain=source_spatial_domain,
+            source_voxel_spacing=source_voxel_spacing,
+            plane_axis=plane_axis,
+        )
+
+    @classmethod
     def for_array(
         cls,
         array: Any,

@@ -11,6 +11,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
+import inspect
 from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
@@ -157,6 +158,13 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
             annotation_accepts_runtime_type(annotation, runtime_type)
             for runtime_type in cls.runtime_parameter_types()
         )
+
+    @classmethod
+    def accepts_declared_parameter_annotation(cls, annotation: object) -> bool:
+        """Return whether a declared parameter annotation permits this artifact."""
+        if annotation is inspect.Signature.empty or not cls.runtime_parameter_types():
+            return True
+        return cls.accepts_parameter_annotation(annotation)
 
     @classmethod
     def resolve_for_binding(cls) -> type[ArtifactType]:

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields as dataclass_fields, is_dataclass
 from enum import Enum
 from types import UnionType
@@ -56,6 +56,21 @@ class FieldSpec:
             name=name,
             dtype=cls.annotation_dtype(annotation),
             required=cls.annotation_required(annotation),
+        )
+
+    @classmethod
+    def from_literal_types(
+        cls,
+        field_types: Mapping[str, type[object] | None],
+        *,
+        excluded_names: Iterable[str] = (),
+    ) -> tuple[FieldSpec, ...]:
+        """Build optional field specs from observed literal metadata types."""
+        excluded = frozenset(excluded_names)
+        return tuple(
+            cls(name, dtype, required=False)
+            for name, dtype in field_types.items()
+            if name not in excluded
         )
 
     @classmethod

@@ -51,7 +51,8 @@ import inspect
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from types import MappingProxyType
+from typing import Any
 
 import numpy as np
 from arraybridge import (
@@ -171,7 +172,7 @@ class ContractCall(ABC):
     @property
     def batch_executors(self) -> Mapping[Any, Callable[..., Any]]:
         """Batch executors the callable declares."""
-        return self.callable_contract.runtime_batch_executors
+        return self.callable_contract.runtime_batch_executors or MappingProxyType({})
 
     @abstractmethod
     def invoke(
@@ -399,7 +400,6 @@ class ProcessingContract(ProcessingContractBase, KeyedAutoRegistry, registry_key
                 for values in result_batch.auxiliary_groups
             ),
         )
-    collapses_input_plane_axis: ClassVar[bool] = False
 
     @classmethod
     def for_key(cls, key: str) -> type[ProcessingContract]:

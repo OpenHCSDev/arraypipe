@@ -100,9 +100,10 @@ class ExecutionSubmission(SessionState):
             send=send,
             compile_artifact_id=compile_artifact_id,
         )
+        dataset_batch = session.batch[scope_id]
         if response.accepted:
             execution_id = response.require_execution_id(f"{label} submission")
-            session.batch.record_execution(scope_id, execution_id)
+            dataset_batch.record_execution(execution_id)
             session.publish(StatusReported(f"Submitted {label} for {scope_id}"))
             self.follow(execution_id, scope_id)
             return execution_id
@@ -110,7 +111,7 @@ class ExecutionSubmission(SessionState):
         error_text = response.require_failure_text(f"{label} submission")
         logger.error("%s submission failed for %s: %s", label, scope_id, error_text)
         session.publish(ErrorReported(f"Submission failed for {scope_id}: {error_text}"))
-        session.batch.mark_terminal(scope_id, ExecutionFailed)
+        dataset_batch.mark_terminal(ExecutionFailed)
         session.set_dataset_state(scope_id, OrchestratorExecFailed)
         return None
 
@@ -129,7 +130,7 @@ class ExecutionSubmission(SessionState):
             return client.get_status(polled_execution_id)
 
         def current(execution: str) -> bool:
-            current_id = session.batch.execution_id(scope_id)
+            current_id = session.batch[scope_id].execution_id
             if current_id != execution:
                 logger.info(
                     "Ignoring stale status for %s: execution_id=%s current=%s",

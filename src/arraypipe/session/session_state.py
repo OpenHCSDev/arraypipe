@@ -94,7 +94,7 @@ class SessionState:
         return bool(pending) if scope_id is None else scope_id in pending
 
     def has_active_work(self, scope_id: str) -> bool:
-        return self.batch.is_active(scope_id) or self.has_pending_definition_work(
+        return self.batch[scope_id].is_active or self.has_pending_definition_work(
             scope_id
         )
 

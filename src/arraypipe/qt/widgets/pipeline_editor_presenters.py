@@ -118,7 +118,9 @@ class AddPipelineStepPresenter(OperationPresenter):
         # The step editor needs a registered step scope while it is open; the
         # pipeline gains the step only when the editor saves.
         ObjectStateRegistry.ensure_baseline_snapshot()
-        staged_scope_id = PipelineObjectStateBinding.stage_step(scope_id, new_step)
+        staged_scope_id = PipelineObjectStateBinding.for_dataset(scope_id).stage_step(
+            new_step
+        )
         committed = False
 
         def save(edited_step: FunctionStep) -> None:
@@ -134,7 +136,9 @@ class AddPipelineStepPresenter(OperationPresenter):
                 return
             history = ObjectStateRegistry.get_branch_history()
             snapshotted = bool(history and staged_scope_id in history[-1].all_states)
-            PipelineObjectStateBinding.discard_staged_step(scope_id, staged_scope_id)
+            PipelineObjectStateBinding.for_dataset(scope_id).discard_staged_step(
+                staged_scope_id
+            )
             if snapshotted:
                 ObjectStateRegistry.record_snapshot(
                     f"discard staged step {new_step.name}",

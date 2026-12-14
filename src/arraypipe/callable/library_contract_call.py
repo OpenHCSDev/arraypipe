@@ -117,7 +117,7 @@ class LibraryContractCall(CallableContractContractCall):
         slicer = Pure2DInputSlicer.strategy_for_value(image)
         if self._consumes_full_label_stack(kwargs):
             return None
-        if slicer.is_single_plane_value(image):
+        if slicer.is_single_plane_value():
             return None
         input_metadata = image.metadata
         plane_axis = input_metadata.plane_axis
@@ -138,7 +138,7 @@ class LibraryContractCall(CallableContractContractCall):
                 kwargs.setdefault(parameter.name, value)
             self.args = self.args[len(positional_parameters):]
         return PlaneSplit(
-            slices=tuple(slicer.slice_value(image, input_memory_type)),
+            slices=tuple(slicer.slice_value(input_memory_type)),
             plane_axis=plane_axis,
             memory_type=output_memory_type,
             kwargs=kwargs,

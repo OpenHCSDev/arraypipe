@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, ClassVar, Self
+from typing import ClassVar, Self
 
 from arraypipe.artifacts.payload_kinds import (
     ObjectLabelsArtifactType,
@@ -223,7 +223,6 @@ class DirectedRelationshipPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
@@ -231,17 +230,17 @@ class DirectedRelationshipPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator
         del memory_type, plane_axis
         return DirectedObjectRelationshipPayload(
             source_ids=tuple(
-                source_id for value in values for source_id in value.source_ids
+                source_id for value in self.values for source_id in value.source_ids
             ),
             target_ids=tuple(
-                target_id for value in values for target_id in value.target_ids
+                target_id for value in self.values for target_id in value.target_ids
             ),
             slice_indices=tuple(
                 slice_index
-                for slice_index, value in enumerate(values)
+                for slice_index, value in enumerate(self.values)
                 for _target_id in value.target_ids
             ),
-            slice_count=len(values),
+            slice_count=len(self.values),
         )
 
 

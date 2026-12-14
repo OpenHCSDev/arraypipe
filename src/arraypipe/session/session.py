@@ -228,10 +228,10 @@ class Session(SessionDebug):
 
         self.require_definition_mutation_allowed(scope_id)
         self.apply_dataset_configs({scope_id: document.pipeline_config})
-        PipelineObjectStateBinding.update_dataset_steps(
-            scope_id, list(document.pipeline_steps)
-        )
-        PipelineObjectStateBinding.commit_dataset_state(scope_id)
+        PipelineObjectStateBinding.for_dataset(
+            scope_id, register=False
+        ).update_steps(list(document.pipeline_steps))
+        PipelineObjectStateBinding.for_dataset(scope_id).commit()
         self.pipeline_changed(scope_id)
         self.publish(
             StatusReported(f"Pipeline updated with {len(document.pipeline_steps)} steps")

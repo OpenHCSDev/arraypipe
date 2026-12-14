@@ -69,7 +69,7 @@ class DatasetActivity:
 
     @property
     def terminal_status(self):
-        return self.session.batch.terminal_status(self.scope_id)
+        return self.session.batch[self.scope_id].terminal_status
 
     @property
     def orchestrator_state(self):
@@ -81,7 +81,7 @@ class DatasetActivity:
 
     @property
     def execution_id(self) -> str | None:
-        return self.session.batch.execution_id(self.scope_id)
+        return self.session.batch[self.scope_id].execution_id
 
     @property
     def runtime(self):
@@ -96,7 +96,7 @@ class DatasetActivity:
     def execution_active(self) -> bool:
         runtime = self.runtime
         return self.terminal_status is None and (
-            self.session.batch.is_active(self.scope_id)
+            self.session.batch[self.scope_id].is_active
             or (runtime is not None and not runtime.is_terminal)
         )
 

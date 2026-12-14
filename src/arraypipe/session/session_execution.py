@@ -338,7 +338,7 @@ class SessionExecution(
     ) -> None:
         status = completion.status
         logger.info("Dataset %s finished with status %s", scope_id, status.name)
-        self.batch.mark_terminal(scope_id, status)
+        self.batch[scope_id].mark_terminal(status)
         try:
             self.set_dataset_state(scope_id, status.orchestrator_state)
             self.publish(StatusReported(f"{status.status_prefix} {scope_id}"))

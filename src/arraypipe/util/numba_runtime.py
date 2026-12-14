@@ -133,7 +133,7 @@ def _probe_numba_runtime() -> NumbaRuntime:
         from llvmlite import ir
         from numba import njit as real_njit, types
         from numba.extending import intrinsic
-    except (ModuleNotFoundError, OSError) as exc:
+    except (ImportError, OSError) as exc:
         reason = f"{type(exc).__name__}: {exc}"
         logger.warning(
             "Numba/llvmlite runtime unavailable (%s); running numerical kernels "

@@ -47,7 +47,7 @@ class ExecutionControl(SessionState):
             self.cancel_active_datasets()
         else:
             for scope_id in tuple(session.batch.active_datasets):
-                session.batch.mark_terminal(scope_id, ExecutionFailed)
+                session.batch[scope_id].mark_terminal(ExecutionFailed)
                 session.set_dataset_state(scope_id, OrchestratorExecFailed)
         session.execution_state = ManagerExecutionState.IDLE
         try:
@@ -93,7 +93,7 @@ class ExecutionControl(SessionState):
         for scope_id in session.batch.active_datasets:
             session.finish_dataset_execution(
                 ExecutionCancelled.completion_payload(
-                    execution_id=session.batch.execution_id(scope_id),
+                    execution_id=session.batch[scope_id].execution_id,
                     execution_payload={},
                 ),
                 scope_id,

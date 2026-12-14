@@ -42,7 +42,7 @@ class CompileBatch(SessionState):
         for scope_id in scope_ids:
             session.require_work_allowed(scope_id)
         for scope_id in scope_ids:
-            previous_execution_id = session.batch.supersede_terminal(scope_id)
+            previous_execution_id = session.batch[scope_id].supersede_terminal()
             if previous_execution_id is not None:
                 session.progress_tracker.clear_execution(previous_execution_id)
         session.mark_compile_pending(scope_ids)
@@ -152,7 +152,7 @@ class CompileBatch(SessionState):
                 error,
                 exc_info=True,
             )
-            session.batch.mark_terminal(request.scope_id, ExecutionFailed)
+            session.batch[request.scope_id].mark_terminal(ExecutionFailed)
             session.publish(ErrorReported(f"Compile failed for {request.scope_id}: {error}"))
             session.publish(DatasetsChanged())
 
@@ -162,7 +162,7 @@ class CompileBatch(SessionState):
                 client,
                 fail_fast=True,
                 on_submit_success=lambda request, execution_id, _i, _t: (
-                    session.batch.record_execution(request.scope_id, execution_id)
+                    session.batch[request.scope_id].record_execution(execution_id)
                 ),
                 on_submit_error=on_failure,
                 on_wait_start=on_wait_start,

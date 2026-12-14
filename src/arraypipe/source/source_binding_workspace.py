@@ -184,51 +184,25 @@ class SourceBindingWorkspaceMaterialization:
         )
 
 
-@dataclass(frozen=True)
-class SourceBindingWorkspaceProjector:
-    """Project one resolved source-binding config into a virtual workspace."""
+@dataclass(frozen=True, slots=True)
+class RootedSourceBindingWorkspaceProjector:
+    """Source-binding workspace projection bound to one dataset source root."""
 
-    source_bindings: SourceBindingsConfig
-    parser: object | None = None
+    projector: SourceBindingWorkspaceProjector
+    source_root: Path
 
-    def accept_prepared_projection(
-        self, projection: VirtualWorkspaceSourceProjection
-    ) -> VirtualWorkspaceSourceProjection:
-        """Admit retained sources without rebuilding their paths or provenance."""
-        return projection.filter_by_source_bindings(self.source_bindings)
-
-    def projection_set(
-        self,
-        dataset_root: Path,
-        image_files: Sequence[str | Path],
-        *,
-        filemanager: FileManagerLike,
-        source_backend: Backend | str = Backend.DISK,
-    ) -> SourceProjectionSet:
-        """Return source projections for the exact submitted source universe."""
-        dataset_root = Path(dataset_root)
-        candidates = self.source_candidates(
-            dataset_root,
-            image_files,
-            source_backend=source_backend,
-        )
-        return self.projection_set_for_candidates(
-            dataset_root,
-            candidates,
-            filemanager=filemanager,
-        )
+    @property
+    def source_bindings(self) -> SourceBindingsConfig:
+        return self.projector.source_bindings
 
     def projection_set_for_candidates(
         self,
-        dataset_root: Path,
         candidates: tuple[SourceCandidate, ...],
         *,
         filemanager: FileManagerLike,
         diagnostics: tuple[SourceDatasetDiagnostic, ...] = (),
     ) -> SourceProjectionSet:
         """Return projections for one already-resolved candidate universe."""
-
-
         candidates = tuple(
             SourceMetadataEnricher.enrich_source_candidate(
                 candidate,
@@ -238,7 +212,7 @@ class SourceBindingWorkspaceProjector:
                 physical_path := filemanager.physical_source_path(
                     candidate.source_ref.backend_address,
                     candidate.source_ref.backend,
-                    base_path=dataset_root,
+                    base_path=self.source_root,
                 )
             )
             is not None
@@ -250,19 +224,18 @@ class SourceBindingWorkspaceProjector:
         )
 
         candidates = tuple(
-            self._candidate_with_declared_metadata(dataset_root, candidate)
+            self._candidate_with_declared_metadata(candidate)
             for candidate in candidates
         )
 
         if not self.source_bindings.binding_declarations:
             projection_set = SourceProjectionSet(
-                self._ungrouped_projections(candidates),
+                self.projector._ungrouped_projections(candidates),
                 diagnostics=diagnostics,
             )
             SourceTileLayout.from_projection_set(projection_set)
             return projection_set
         candidates_by_alias = self._candidates_by_alias(
-            dataset_root,
             candidates,
             filemanager=filemanager,
         )
@@ -280,14 +253,14 @@ class SourceBindingWorkspaceProjector:
         source_sets = SourceSetAssembler.assemble(
             self.source_bindings.match_plan,
             matched_candidates,
-            self._imported_metadata_indexes(dataset_root, filemanager),
+            self._imported_metadata_indexes(filemanager),
         )
-        source_sets = self._append_broadcast_members(
+        source_sets = self.projector._append_broadcast_members(
             source_sets,
             candidates_by_alias,
         )
         projection_set = SourceProjectionSet(
-            self._source_set_projections(
+            self.projector._source_set_projections(
                 self.source_bindings.binding_declarations,
                 source_sets,
             ),
@@ -298,14 +271,13 @@ class SourceBindingWorkspaceProjector:
 
     def _candidate_with_declared_metadata(
         self,
-        source_root: Path,
         candidate: SourceCandidate,
     ) -> SourceCandidate:
         """Overlay path-derived declarations onto one store-owned candidate."""
 
         extracted = self.source_bindings.coerce_metadata(
             metadata_from_rules(
-                str(Path(source_root) / candidate.relative_path),
+                str(self.source_root / candidate.relative_path),
                 self.source_bindings.metadata_rule_declarations,
                 filter_path=candidate.relative_path,
             )
@@ -323,11 +295,10 @@ class SourceBindingWorkspaceProjector:
 
     def _imported_metadata_indexes(
         self,
-        source_root: Path,
         filemanager: FileManagerLike,
     ) -> tuple[_ImportedMetadataIndex, ...]:
         resolved_tables = tuple(
-            table.resolved(source_root)
+            table.resolved(self.source_root)
             for table in self.source_bindings.imported_metadata_tables
         )
         indexes: list[_ImportedMetadataIndex] = []
@@ -341,6 +312,176 @@ class SourceBindingWorkspaceProjector:
                 )
             )
         return tuple(indexes)
+
+    def materialized_source_candidates(
+        self,
+        image_files: Sequence[str | Path],
+        *,
+        filemanager: FileManagerLike,
+        source_backend: Backend | str,
+    ) -> tuple[SourceCandidate, ...]:
+        """Resolve backend-owned addresses before persisting workspace refs."""
+
+        return tuple(
+            replace(
+                candidate,
+                source_ref=replace(
+                    candidate.source_ref,
+                    backend_address=str(
+                        filemanager.resolve_address(
+                            candidate.source_ref.backend_address,
+                            candidate.source_ref.backend,
+                            base_path=self.source_root,
+                        )
+                    ),
+                ),
+            )
+            for candidate in self.source_candidates(
+                image_files,
+                source_backend=source_backend,
+            )
+        )
+
+    def source_candidates(
+        self,
+        image_files: Sequence[str | Path],
+        *,
+        source_backend: Backend | str,
+    ) -> tuple[SourceCandidate, ...]:
+        """Return validated candidates for the exact declared source universe."""
+        backend_name = _backend_name(source_backend)
+        declared_paths = tuple(image_files) + tuple(
+            Path(source.resolved(self.source_root).uri)
+            for source in self.source_bindings.image_plane_sources
+        )
+        candidates: list[SourceCandidate] = []
+        seen: set[tuple[object, ...]] = set()
+        for path_value in declared_paths:
+            path = Path(path_value)
+            relative_path = _relative_source_path(self.source_root, path)
+            filter_paths = tuple(
+                dict.fromkeys((relative_path, source_path_posix(path)))
+            )
+            if not self.source_bindings.source_path_filters_match(filter_paths):
+                continue
+            metadata = self.source_bindings.coerce_metadata(
+                metadata_from_rules(
+                    str(path),
+                    self.source_bindings.metadata_rule_declarations,
+                    filter_path=relative_path,
+                )
+            )
+            self.source_bindings.source_voxel_spacing.merge_into(
+                metadata,
+                path=relative_path,
+            )
+            candidate = SourceCandidate(
+                source_ref=SourcePixelRef(
+                    backend=backend_name,
+                    backend_address=relative_path,
+                ),
+                relative_path=relative_path,
+                metadata=metadata,
+                source_filter_paths=filter_paths,
+            )
+            identity = candidate.identity_key()
+            if identity not in seen:
+                candidates.append(candidate)
+                seen.add(identity)
+        return tuple(candidates)
+
+    def _candidates_by_alias(
+        self,
+        candidates: tuple[SourceCandidate, ...],
+        *,
+        filemanager: FileManagerLike,
+    ) -> Mapping[str, tuple[SourceCandidate, ...]]:
+        candidates_by_alias: dict[str, tuple[SourceCandidate, ...]] = {}
+        for binding in self.source_bindings.binding_declarations:
+            selected = tuple(
+                projected
+                for candidate in candidates
+                if self.projector.candidate_matches_binding(
+                    candidate, binding, self.source_root
+                )
+                for projected in self._expanded_binding_candidates(
+                    self.projector._candidate_with_binding_components(
+                        candidate,
+                        binding,
+                    ),
+                    binding,
+                    filemanager=filemanager,
+                )
+            )
+            if binding.required and not selected:
+                raise ValueError(
+                    f"Required source alias {binding.alias!r} matched no source files."
+                )
+            candidates_by_alias[binding.alias] = selected
+        return MappingProxyType(candidates_by_alias)
+
+    def _expanded_binding_candidates(
+        self,
+        candidate: SourceCandidate,
+        binding: NamedSourceBinding,
+        *,
+        filemanager: FileManagerLike,
+    ) -> tuple[SourceCandidate, ...]:
+        return candidate.for_candidate_expanded_binding_candidates(
+            binding, self.projector, filemanager, self.source_root
+        )
+
+
+@dataclass(frozen=True)
+class SourceBindingWorkspaceProjector:
+    """Project one resolved source-binding config into a virtual workspace."""
+
+    source_bindings: SourceBindingsConfig
+    parser: object | None = None
+
+    def for_root(self, source_root: Path) -> RootedSourceBindingWorkspaceProjector:
+        """Bind candidate and workspace projection operations to one source root."""
+        return RootedSourceBindingWorkspaceProjector(self, Path(source_root))
+
+    def accept_prepared_projection(
+        self, projection: VirtualWorkspaceSourceProjection
+    ) -> VirtualWorkspaceSourceProjection:
+        """Admit retained sources without rebuilding their paths or provenance."""
+        return projection.filter_by_source_bindings(self.source_bindings)
+
+    def projection_set(
+        self,
+        dataset_root: Path,
+        image_files: Sequence[str | Path],
+        *,
+        filemanager: FileManagerLike,
+        source_backend: Backend | str = Backend.DISK,
+    ) -> SourceProjectionSet:
+        """Return source projections for the exact submitted source universe."""
+        rooted = self.for_root(dataset_root)
+        candidates = rooted.source_candidates(
+            image_files,
+            source_backend=source_backend,
+        )
+        return rooted.projection_set_for_candidates(
+            candidates,
+            filemanager=filemanager,
+        )
+
+    def projection_set_for_candidates(
+        self,
+        dataset_root: Path,
+        candidates: tuple[SourceCandidate, ...],
+        *,
+        filemanager: FileManagerLike,
+        diagnostics: tuple[SourceDatasetDiagnostic, ...] = (),
+    ) -> SourceProjectionSet:
+        """Return projections for one already-resolved candidate universe."""
+        return self.for_root(dataset_root).projection_set_for_candidates(
+            candidates,
+            filemanager=filemanager,
+            diagnostics=diagnostics,
+        )
 
     def materialize(
         self,
@@ -357,21 +498,20 @@ class SourceBindingWorkspaceProjector:
             raise TypeError(
                 "Source workspace materialization requires a filename parser."
             )
-        source_root = Path(source_root)
+        rooted = self.for_root(source_root)
+        source_root = rooted.source_root
         workspace_root = Path(workspace_root)
         source_backend_name = _backend_name(source_backend)
         workspace_backend_name = _backend_name(workspace_backend)
         if not filemanager.is_dir(source_root, source_backend_name):
             raise FileNotFoundError(f"Source root does not exist: {source_root}")
         filemanager.ensure_directory(workspace_root, workspace_backend_name)
-        candidates = self._materialized_source_candidates(
-            source_root,
+        candidates = rooted.materialized_source_candidates(
             source_files,
             filemanager=filemanager,
             source_backend=source_backend_name,
         )
-        projection_set = self.projection_set_for_candidates(
-            source_root,
+        projection_set = rooted.projection_set_for_candidates(
             candidates,
             filemanager=filemanager,
         )
@@ -417,116 +557,6 @@ class SourceBindingWorkspaceProjector:
             artifact_mappings=artifact_mappings,
             source_metadata=primary_metadata[FIELDS.SOURCE_METADATA],
         )
-
-    def _materialized_source_candidates(
-        self,
-        source_root: Path,
-        image_files: Sequence[str | Path],
-        *,
-        filemanager: FileManagerLike,
-        source_backend: Backend | str,
-    ) -> tuple[SourceCandidate, ...]:
-        """Resolve backend-owned addresses before persisting workspace refs."""
-
-        return tuple(
-            replace(
-                candidate,
-                source_ref=replace(
-                    candidate.source_ref,
-                    backend_address=str(
-                        filemanager.resolve_address(
-                            candidate.source_ref.backend_address,
-                            candidate.source_ref.backend,
-                            base_path=source_root,
-                        )
-                    ),
-                ),
-            )
-            for candidate in self.source_candidates(
-                source_root,
-                image_files,
-                source_backend=source_backend,
-            )
-        )
-
-    def source_candidates(
-        self,
-        source_root: Path,
-        image_files: Sequence[str | Path],
-        *,
-        source_backend: Backend | str,
-    ) -> tuple[SourceCandidate, ...]:
-        """Return validated candidates for the exact declared source universe."""
-        backend_name = _backend_name(source_backend)
-        declared_paths = tuple(image_files) + tuple(
-            Path(source.resolved(source_root).uri)
-            for source in self.source_bindings.image_plane_sources
-        )
-        candidates: list[SourceCandidate] = []
-        seen: set[tuple[object, ...]] = set()
-        for path_value in declared_paths:
-            path = Path(path_value)
-            relative_path = _relative_source_path(source_root, path)
-            filter_paths = tuple(
-                dict.fromkeys((relative_path, source_path_posix(path)))
-            )
-            if not self.source_bindings.source_path_filters_match(filter_paths):
-                continue
-            metadata = self.source_bindings.coerce_metadata(
-                metadata_from_rules(
-                    str(path),
-                    self.source_bindings.metadata_rule_declarations,
-                    filter_path=relative_path,
-                )
-            )
-            self.source_bindings.source_voxel_spacing.merge_into(
-                metadata,
-                path=relative_path,
-            )
-            candidate = SourceCandidate(
-                source_ref=SourcePixelRef(
-                    backend=backend_name,
-                    backend_address=relative_path,
-                ),
-                relative_path=relative_path,
-                metadata=metadata,
-                source_filter_paths=filter_paths,
-            )
-            identity = candidate.identity_key()
-            if identity not in seen:
-                candidates.append(candidate)
-                seen.add(identity)
-        return tuple(candidates)
-
-    def _candidates_by_alias(
-        self,
-        source_root: Path,
-        candidates: tuple[SourceCandidate, ...],
-        *,
-        filemanager: FileManagerLike,
-    ) -> Mapping[str, tuple[SourceCandidate, ...]]:
-        candidates_by_alias: dict[str, tuple[SourceCandidate, ...]] = {}
-        for binding in self.source_bindings.binding_declarations:
-            selected = tuple(
-                projected
-                for candidate in candidates
-                if self.candidate_matches_binding(candidate, binding, source_root)
-                for projected in self._expanded_binding_candidates(
-                    source_root,
-                    self._candidate_with_binding_components(
-                        candidate,
-                        binding,
-                    ),
-                    binding,
-                    filemanager=filemanager,
-                )
-            )
-            if binding.required and not selected:
-                raise ValueError(
-                    f"Required source alias {binding.alias!r} matched no source files."
-                )
-            candidates_by_alias[binding.alias] = selected
-        return MappingProxyType(candidates_by_alias)
 
     def candidate_matches_binding(
         self,
@@ -611,16 +641,6 @@ class SourceBindingWorkspaceProjector:
             metadata=metadata,
             component_labels=component_labels,
         )
-
-    def _expanded_binding_candidates(
-        self,
-        source_root: Path,
-        candidate: SourceCandidate,
-        binding: NamedSourceBinding,
-        *,
-        filemanager: FileManagerLike,
-    ) -> tuple[SourceCandidate, ...]:
-        return candidate.for_candidate_expanded_binding_candidates(binding, self, filemanager, source_root)
 
     def _append_broadcast_members(
         self,

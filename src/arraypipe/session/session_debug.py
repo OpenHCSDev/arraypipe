@@ -166,7 +166,7 @@ class SessionDebug(SessionExecution):
                 compiled=scope_id in self.compiled,
                 terminal_status=(
                     None
-                    if (status := self.batch.terminal_status(scope_id)) is None
+                    if (status := self.batch[scope_id].terminal_status) is None
                     else status.name
                 ),
             ),

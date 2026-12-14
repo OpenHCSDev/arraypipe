@@ -144,7 +144,7 @@ class DebugRuns(SessionState):
         active = self.debug_sessions.pop(scope_id, None)
         if active is None or active.subject_id != scope_id:
             return
-        terminal_status = self.batch.terminal_status(scope_id)
+        terminal_status = self.batch[scope_id].terminal_status
         if terminal_status is None:
             self.debug_terminal_summaries.pop(scope_id, None)
         else:

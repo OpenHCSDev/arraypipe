@@ -61,7 +61,7 @@ class PipelineObjectStateBinding:
         return PipelineScopeIdentity.from_scope_id(self.state.scope_id).dataset_scope
 
     @classmethod
-    def _for_dataset(
+    def for_dataset(
         cls,
         dataset_scope: str,
         *,
@@ -89,26 +89,18 @@ class PipelineObjectStateBinding:
                 ObjectStateRegistry.register(state, _skip_snapshot=True)
         return cls(state)
 
-    @classmethod
-    def steps_for_dataset(cls, dataset_scope: str) -> list[FunctionStep]:
-        """Return FunctionSteps reconstructed from one editor's child states."""
+    def steps(self) -> list[FunctionStep]:
+        """Return FunctionSteps reconstructed from this editor's child states."""
 
-        return cls._for_dataset(dataset_scope)._steps()
+        return self._steps()
 
-    @classmethod
-    def update_dataset_steps(
-        cls,
-        dataset_scope: str,
-        steps: list[FunctionStep],
-    ) -> None:
-        """Synchronize one dataset's authoritative complete step declaration."""
+    def update_steps(self, steps: list[FunctionStep]) -> None:
+        """Synchronize this dataset's authoritative complete step declaration."""
 
-        cls._for_dataset(dataset_scope, register=False)._synchronize_steps(steps)
+        self._synchronize_steps(steps)
 
-    @classmethod
-    def replace_dataset_step(
-        cls,
-        dataset_scope: str,
+    def replace_step(
+        self,
         current_step: FunctionStep,
         edited_step: FunctionStep,
     ) -> list[FunctionStep]:
@@ -119,8 +111,8 @@ class PipelineObjectStateBinding:
             FunctionStep,
         ):
             raise TypeError("Pipeline step replacement requires FunctionStep values.")
-        binding = cls._for_dataset(dataset_scope, register=False)
-        steps = binding._steps()
+        steps = self._steps()
+        dataset_scope = self._dataset_scope
         for index, step in enumerate(steps):
             if step is not current_step and not ScopeTokenService.same_object_token(
                 step,
@@ -133,25 +125,24 @@ class PipelineObjectStateBinding:
                 edited_step,
             )
             steps[index] = edited_step
-            binding._synchronize_steps(steps)
-            return binding._steps()
+            self._synchronize_steps(steps)
+            return self._steps()
         raise ValueError(
             "Edited pipeline step is not present in the authoritative state."
         )
 
-    @classmethod
-    def stage_step(cls, dataset_scope: str, step: FunctionStep) -> str:
+    def stage_step(self, step: FunctionStep) -> str:
         """Register an editable step without adding it to the pipeline declaration."""
 
         if not isinstance(step, FunctionStep):
             raise TypeError("A staged pipeline step must be a FunctionStep.")
-        binding = cls._for_dataset(dataset_scope)
+        dataset_scope = self._dataset_scope
         ScopeTokenService.ensure_token(dataset_scope, step)
         scope_id = ScopeTokenService.build_scope_id(dataset_scope, step)
-        if scope_id in binding._editor_state().step_scope_ids:
+        if scope_id in self._editor_state().step_scope_ids:
             raise ValueError(f"Pipeline step {scope_id!r} is already committed.")
 
-        _step_state, states = binding._collect_step_registration_states(
+        _step_state, states = self._collect_step_registration_states(
             step=step,
             scope_id=scope_id,
             parent_state=ObjectStateRegistry.get_by_scope(dataset_scope),
@@ -160,32 +151,28 @@ class PipelineObjectStateBinding:
             ObjectStateRegistry.register(state)
         return scope_id
 
-    @classmethod
-    def discard_staged_step(cls, dataset_scope: str, scope_id: str) -> None:
+    def discard_staged_step(self, scope_id: str) -> None:
         """Unregister a staged step while preserving the committed declaration."""
 
-        binding = cls._for_dataset(dataset_scope)
-        if scope_id in binding._editor_state().step_scope_ids:
+        if scope_id in self._editor_state().step_scope_ids:
             raise ValueError(f"Pipeline step {scope_id!r} is already committed.")
         ObjectStateRegistry.unregister_scope_and_descendants(
             scope_id,
             _skip_snapshot=True,
         )
 
-    @classmethod
-    def commit_dataset_state(cls, dataset_scope: str) -> None:
-        """Advance the saved baseline for one editor's exact active state tree."""
+    def commit(self) -> None:
+        """Advance the saved baseline for this editor's exact active state tree."""
 
-        binding = cls._for_dataset(dataset_scope)
-        active_states: list[ObjectState] = [binding.state]
-        for step_scope_id in binding._editor_state().step_scope_ids:
+        active_states: list[ObjectState] = [self.state]
+        for step_scope_id in self._editor_state().step_scope_ids:
             step_state = ObjectStateRegistry.get_by_scope(step_scope_id)
             if step_state is None:
                 raise RuntimeError(
                     f"Pipeline step state {step_scope_id!r} is not registered."
                 )
             active_states.append(step_state)
-            for token in binding._flatten_function_tokens(
+            for token in self._flatten_function_tokens(
                 step_state.metadata.get(FUNC_EDITOR_PATTERN_TOKENS_META_KEY)
             ):
                 function_scope_id = ScopeKey(step_scope_id).child(token)
@@ -201,35 +188,6 @@ class PipelineObjectStateBinding:
             state.mark_saved()
 
     @classmethod
-    def editor_state_for_dataset(
-        cls,
-        dataset_scope: str,
-    ) -> PipelineEditorStateRoot:
-        """Return GUI-only text and child-scope state for one dataset."""
-
-        return cls._for_dataset(dataset_scope)._editor_state()
-
-    @classmethod
-    def update_editor_text(
-        cls,
-        dataset_scope: str,
-        *,
-        name: str,
-        description: str | None,
-    ) -> None:
-        """Replace editor display text without touching executable step state."""
-
-        binding = cls._for_dataset(dataset_scope)
-        editor_state = binding._editor_state()
-        binding.state.update_object_instance(
-            PipelineEditorStateRoot(
-                name=name,
-                description=description,
-                step_scope_ids=editor_state.step_scope_ids,
-            )
-        )
-
-    @classmethod
     def registered_dataset_steps(cls) -> dict[str, list[FunctionStep]]:
         """Return visible dataset step lists from the shared ObjectState registry."""
 
@@ -239,7 +197,7 @@ class PipelineObjectStateBinding:
 
         result: dict[str, list[FunctionStep]] = {}
         for dataset_scope in dataset_scope_ids(root_state):
-            result[dataset_scope] = cls.steps_for_dataset(dataset_scope)
+            result[dataset_scope] = cls.for_dataset(dataset_scope).steps()
         return result
 
     def _synchronize_steps(self, steps: list[FunctionStep]) -> None:

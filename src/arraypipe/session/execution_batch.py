@@ -102,39 +102,88 @@ class TerminatedExecutionBatchMember(ExecutionBatchMember):
         yield (dataset_scope, self.terminal_status)
 
 
+@dataclass(frozen=True, slots=True)
+class ExecutionBatchDataset:
+    """Bound per-dataset handle on one ExecutionBatchRuntime."""
+
+    runtime: ExecutionBatchRuntime
+    dataset_scope: str
+
+    def record_execution(self, execution_id: str) -> None:
+        """Associate the runtime identity returned for this batch member."""
+
+        member = self.runtime._require_batch_member(self.dataset_scope)
+        self.runtime._members_by_dataset[self.dataset_scope] = member.with_execution(
+            execution_id
+        )
+
+    @property
+    def execution_id(self) -> str | None:
+        member = self.runtime._members_by_dataset.get(self.dataset_scope)
+        return None if member is None else member.execution_id
+
+    def mark_terminal(
+        self,
+        status: str | type[TerminalExecutionStatus],
+    ) -> None:
+        member = self.runtime._require_batch_member(self.dataset_scope)
+        self.runtime._members_by_dataset[self.dataset_scope] = (
+            member.with_terminal_status(status)
+        )
+
+    @property
+    def is_active(self) -> bool:
+        member = self.runtime._members_by_dataset.get(self.dataset_scope)
+        return member is not None and bool(
+            member.active_dataset_paths(self.dataset_scope)
+        )
+
+    @property
+    def terminal_status(self) -> type[TerminalExecutionStatus] | None:
+        member = self.runtime._members_by_dataset.get(self.dataset_scope)
+        return None if member is None else member.current_terminal_status
+
+    def supersede_terminal(self) -> str | None:
+        """End terminal row activity while retaining the completed batch outcome."""
+        member = self.runtime._members_by_dataset.get(self.dataset_scope)
+        if member is None:
+            return None
+        self.runtime._members_by_dataset[self.dataset_scope] = member.supersede()
+        return member.execution_id
+
+    def retire_execution(self) -> str | None:
+        """Retire this runtime identity while preserving its batch outcome."""
+
+        member = self.runtime._members_by_dataset.get(self.dataset_scope)
+        if member is None:
+            return None
+        self.runtime._members_by_dataset[self.dataset_scope] = (
+            member.without_execution()
+        )
+        return member.execution_id
+
+    def remove(self) -> str | None:
+        """Remove this dataset and every execution fact owned for it."""
+
+        member = self.runtime._members_by_dataset.pop(self.dataset_scope, None)
+        return None if member is None else member.execution_id
+
+
 class ExecutionBatchRuntime:
     """Sole mutable authority for one manager execution batch."""
 
     def __init__(self) -> None:
         self._members_by_dataset: dict[str, ExecutionBatchMember] = {}
 
+    def __getitem__(self, dataset_scope: str) -> ExecutionBatchDataset:
+        """Bind batch-member queries and updates to one dataset scope."""
+        return ExecutionBatchDataset(self, dataset_scope)
+
     def begin_batch(self, dataset_scopes: Iterable[str]) -> None:
         self._members_by_dataset = {
             dataset_scope: ActiveExecutionBatchMember()
             for dataset_scope in dict.fromkeys(str(path) for path in dataset_scopes)
         }
-
-    def record_execution(self, dataset_scope: str, execution_id: str) -> None:
-        """Associate the runtime identity returned for one batch member."""
-
-        member = self._require_batch_member(dataset_scope)
-        self._members_by_dataset[dataset_scope] = member.with_execution(execution_id)
-
-    def execution_id(self, dataset_scope: str) -> str | None:
-        member = self._members_by_dataset.get(dataset_scope)
-        return None if member is None else member.execution_id
-
-    def mark_terminal(
-        self,
-        dataset_scope: str,
-        status: str | type[TerminalExecutionStatus],
-    ) -> None:
-        member = self._require_batch_member(dataset_scope)
-        self._members_by_dataset[dataset_scope] = member.with_terminal_status(status)
-
-    def is_active(self, dataset_scope: str) -> bool:
-        member = self._members_by_dataset.get(dataset_scope)
-        return member is not None and bool(member.active_dataset_paths(dataset_scope))
 
     @property
     def active_datasets(self) -> tuple[str, ...]:
@@ -146,18 +195,6 @@ class ExecutionBatchRuntime:
             for active_path in member.active_dataset_paths(dataset_scope)
         )
 
-    def terminal_status(self, dataset_scope: str) -> type[TerminalExecutionStatus] | None:
-        member = self._members_by_dataset.get(dataset_scope)
-        return None if member is None else member.current_terminal_status
-
-    def supersede_terminal(self, dataset_scope: str) -> str | None:
-        """End terminal row activity while retaining the completed batch outcome."""
-        member = self._members_by_dataset.get(dataset_scope)
-        if member is None:
-            return None
-        self._members_by_dataset[dataset_scope] = member.supersede()
-        return member.execution_id
-
     def terminal_items(self) -> tuple[tuple[str, TerminalExecutionStatus], ...]:
         """Project terminal outcomes in stable batch order."""
 
@@ -166,21 +203,6 @@ class ExecutionBatchRuntime:
             for dataset_scope, member in self._members_by_dataset.items()
             for _item in member.for_member_terminal_items(dataset_scope)
         )
-
-    def retire_execution(self, dataset_scope: str) -> str | None:
-        """Retire one runtime identity while preserving its batch outcome."""
-
-        member = self._members_by_dataset.get(dataset_scope)
-        if member is None:
-            return None
-        self._members_by_dataset[dataset_scope] = member.without_execution()
-        return member.execution_id
-
-    def remove_dataset(self, dataset_scope: str) -> str | None:
-        """Remove one dataset and every execution fact owned for it."""
-
-        member = self._members_by_dataset.pop(dataset_scope, None)
-        return None if member is None else member.execution_id
 
     def clear_batch(self) -> None:
         self._members_by_dataset.clear()

@@ -48,8 +48,9 @@ class SourceInventory:
     ) -> SourceInventory:
         config = _active_source_bindings(source_bindings, step_bindings)
         return cls(
-            candidates=SourceBindingWorkspaceProjector(config).source_candidates(
-                Path(source_root),
+            candidates=SourceBindingWorkspaceProjector(config)
+            .for_root(Path(source_root))
+            .source_candidates(
                 paths,
                 source_backend=source_backend,
             ),

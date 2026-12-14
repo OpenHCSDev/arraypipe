@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import inspect
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any, ClassVar
 
@@ -32,7 +32,6 @@ from arraypipe.payload.runtime_plane_projection import (
 )
 from arraypipe.payload.runtime_slice_alignment import RuntimeSliceAlignedValues
 from arraypipe.payload.runtime_slice_memory import (
-    stack_runtime_slices,
     unplanned_device,
     unstack_runtime_slices,
 )
@@ -72,28 +71,22 @@ class Pure2DRegisteredStrategyFamily(ABC):
         return tuple(family_types)
 
     @classmethod
-    @lru_cache(maxsize=None)
-    def registered_strategies(cls) -> tuple[Pure2DRegisteredStrategyFamily, ...]:
-        """Return cached nominal strategy instances."""
-        return tuple(strategy_type() for strategy_type in cls.registered_families())
-
-    @classmethod
     def nearest_registered_strategy(
         cls,
         strategy_type: type[Any],
         *,
-        supports: Callable[[Any], bool],
-        distance: Callable[[Any], int],
+        target: Any,
     ) -> Any | None:
-        """Return the nearest registered strategy satisfying ``supports``."""
+        """Return the nearest registered bound strategy supporting ``target``."""
         candidates = [
             strategy
-            for strategy in cls.registered_strategies()
-            if isinstance(strategy, strategy_type) and supports(strategy)
+            for candidate_type in cls.registered_families()
+            if issubclass(candidate_type, strategy_type)
+            and (strategy := candidate_type(target)).supports()
         ]
         if not candidates:
             return None
-        return min(candidates, key=distance)
+        return min(candidates, key=lambda strategy: strategy.type_distance())
 
     @classmethod
     @lru_cache(maxsize=None)
@@ -102,16 +95,13 @@ class Pure2DRegisteredStrategyFamily(ABC):
         root_type = cls.family_root()
         return tuple(_item for strategy_type in root_type.__registry__.values() for _item in strategy_type.for_strategy_type_accepted_value_types(cls))
 
-    def type_distance(self, value: Any) -> int:
-        """Return nearest nominal MRO distance for this strategy family."""
-        declared_types = self.accepted_value_types()
-        if not declared_types:
-            return len(object.__mro__)
-        return min(
-            type(value).mro().index(declared_type)
-            for declared_type in declared_types
-            if isinstance(value, declared_type)
-        )
+    @abstractmethod
+    def supports(self) -> bool:
+        """Return whether this bound strategy handles its target."""
+
+    @abstractmethod
+    def type_distance(self) -> int:
+        """Return nearest nominal MRO distance for this bound strategy."""
 
     @classmethod
     def for_strategy_type_accepted_value_types(cls, owner: type[Pure2DRegisteredStrategyFamily]):
@@ -126,17 +116,19 @@ class Pure2DInputSlicer(Pure2DRegisteredStrategyFamily, metaclass=AutoRegisterMe
     __registry_key__ = PURE2D_VALUE_TYPE_REGISTRY_KEY
     __registry__: ClassVar[dict[Any, type[Pure2DInputSlicer]]] = {}
 
+    def __init__(self, value: Any) -> None:
+        self.value = value
+
     @classmethod
     def family_root(cls) -> type[Pure2DInputSlicer]:
         return Pure2DInputSlicer
 
     @classmethod
     def strategy_for_value(cls, value: Any) -> Pure2DInputSlicer:
-        """Select the nearest registered slicer for a PURE_2D input value."""
+        """Select the nearest registered slicer bound to a PURE_2D input value."""
         slicer = cls.nearest_registered_strategy(
             Pure2DInputSlicer,
-            supports=lambda strategy: strategy.supports(value),
-            distance=lambda strategy: strategy.type_distance(value),
+            target=value,
         )
         if slicer is None:
             raise TypeError(
@@ -145,17 +137,27 @@ class Pure2DInputSlicer(Pure2DRegisteredStrategyFamily, metaclass=AutoRegisterMe
             )
         return slicer
 
-    def supports(self, value: Any) -> bool:
+    def supports(self) -> bool:
         accepted_types = self.accepted_value_types()
-        return bool(accepted_types) and isinstance(value, accepted_types)
+        return bool(accepted_types) and isinstance(self.value, accepted_types)
+
+    def type_distance(self) -> int:
+        declared_types = self.accepted_value_types()
+        if not declared_types:
+            return len(object.__mro__)
+        return min(
+            type(self.value).mro().index(declared_type)
+            for declared_type in declared_types
+            if isinstance(self.value, declared_type)
+        )
 
     @abstractmethod
-    def slice_value(self, value: Any, memory_type: str) -> tuple[Any, ...]:
-        """Return nominal per-slice values for one PURE_2D input."""
+    def slice_value(self, memory_type: str) -> tuple[Any, ...]:
+        """Return nominal per-slice values for this bound PURE_2D input."""
 
     @abstractmethod
-    def is_single_plane_value(self, value: Any) -> bool:
-        """Return whether this value should bypass slice/restack execution."""
+    def is_single_plane_value(self) -> bool:
+        """Return whether this bound value should bypass slice/restack execution."""
 
 
 class NumPyPure2DInputSlicer(Pure2DInputSlicer):
@@ -163,13 +165,12 @@ class NumPyPure2DInputSlicer(Pure2DInputSlicer):
 
     value_type = np.ndarray
 
-    def is_single_plane_value(self, value: np.ndarray) -> bool:
-        del value
+    def is_single_plane_value(self) -> bool:
         return True
 
-    def slice_value(self, value: np.ndarray, memory_type: str) -> tuple[Any, ...]:
+    def slice_value(self, memory_type: str) -> tuple[Any, ...]:
         del memory_type
-        return (value,)
+        return (self.value,)
 
 
 class ImagePayloadPure2DInputSlicer(Pure2DInputSlicer):
@@ -177,12 +178,13 @@ class ImagePayloadPure2DInputSlicer(Pure2DInputSlicer):
 
     value_type = None
 
-    def is_single_plane_value(self, value: Any) -> bool:
-        return value.metadata.plane_axis.leading_plane_dimensions == 0
+    def is_single_plane_value(self) -> bool:
+        return self.value.metadata.plane_axis.leading_plane_dimensions == 0
 
-    def slice_value(self, value: Any, memory_type: str) -> tuple[Any, ...]:
+    def slice_value(self, memory_type: str) -> tuple[Any, ...]:
+        value = self.value
         data = value.data
-        if self.is_single_plane_value(value):
+        if self.is_single_plane_value():
             return (value,)
         metadata = value.metadata
         slices = unstack_runtime_slices(
@@ -202,8 +204,9 @@ class ProducedImageStackPure2DInputSlicer(ImagePayloadPure2DInputSlicer):
 
     value_type = ProducedImageStack
 
-    def slice_value(self, value: ProducedImageStack, memory_type: str) -> tuple[Any, ...]:
+    def slice_value(self, memory_type: str) -> tuple[Any, ...]:
         del memory_type
+        value: ProducedImageStack = self.value
         return tuple(
             RuntimeSliceProjection.value_for_slice(
                 value,
@@ -245,6 +248,9 @@ class Pure2DAuxiliaryOutputAggregator(
     __registry_key__ = PURE2D_VALUE_TYPE_REGISTRY_KEY
     __registry__: ClassVar[dict[Any, type[Pure2DAuxiliaryOutputAggregator]]] = {}
 
+    def __init__(self, values: list[Any]) -> None:
+        self.values = values
+
     @classmethod
     def family_root(cls) -> type[Pure2DAuxiliaryOutputAggregator]:
         return Pure2DAuxiliaryOutputAggregator
@@ -261,12 +267,10 @@ class Pure2DAuxiliaryOutputAggregator(
             raise ValueError("PURE_2D auxiliary aggregation requires output values.")
         aggregator = cls.nearest_registered_strategy(
             Pure2DAuxiliaryOutputAggregator,
-            supports=lambda strategy: strategy.supports(values),
-            distance=lambda strategy: strategy.type_distance(values),
+            target=values,
         )
         if aggregator is not None:
             return aggregator.aggregate_values(
-                values,
                 memory_type,
                 plane_axis=plane_axis,
             )
@@ -278,16 +282,16 @@ class Pure2DAuxiliaryOutputAggregator(
             f"{type(values[0]).__name__}."
         )
 
-    def supports(self, values: list[Any]) -> bool:
+    def supports(self) -> bool:
         accepted_types = self.accepted_value_types()
         return bool(accepted_types) and all(
-            isinstance(value, accepted_types) for value in values
+            isinstance(value, accepted_types) for value in self.values
         )
 
-    def owns_mixed_values(self, values: list[Any]) -> bool:
+    def owns_mixed_values(self) -> bool:
         return False
 
-    def type_distance(self, values: list[Any]) -> int:
+    def type_distance(self) -> int:
         declared_types = self.accepted_value_types()
         if not declared_types:
             return len(object.__mro__)
@@ -297,13 +301,12 @@ class Pure2DAuxiliaryOutputAggregator(
                 for declared_type in declared_types
                 if isinstance(value, declared_type)
             )
-            for value in values
+            for value in self.values
         )
 
     @abstractmethod
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
@@ -318,13 +321,12 @@ class SpatialGridPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator):
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
     ) -> RuntimeSliceAlignedValues[SpatialGrid]:
         del memory_type, plane_axis
-        return RuntimeSliceAlignedValues(tuple(values))
+        return RuntimeSliceAlignedValues(tuple(self.values))
 
 
 class AlignedImageStackPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator):
@@ -334,12 +336,11 @@ class AlignedImageStackPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator):
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
     ) -> AlignedImageStack:
-        aligned_values = tuple(values)
+        aligned_values = tuple(self.values)
         first = aligned_values[0]
         output_count = len(first.slices)
         if any(len(value.slices) != output_count for value in aligned_values):
@@ -364,31 +365,26 @@ class RuntimeArrayPure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregato
 
     value_type = None
 
-    def supports(self, values: list[Any]) -> bool:
-        return super().supports(values) or self.owns_mixed_values(values)
+    def supports(self) -> bool:
+        return super().supports() or self.owns_mixed_values()
 
-    def owns_mixed_values(self, values: list[Any]) -> bool:
+    def owns_mixed_values(self) -> bool:
         accepted_types = self.accepted_value_types()
         return (
             bool(accepted_types)
-            and any(isinstance(value, accepted_types) for value in values)
-            and all(self._accepts_mixed_value(value) for value in values)
+            and any(isinstance(value, accepted_types) for value in self.values)
+            and all(self._accepts_mixed_value(value) for value in self.values)
         )
 
-    def type_distance(self, values: list[Any]) -> int:
-        if super().supports(values):
-            return super().type_distance(values)
-        if self.owns_mixed_values(values):
+    def type_distance(self) -> int:
+        if super().supports():
+            return super().type_distance()
+        if self.owns_mixed_values():
             return 0
-        return super().type_distance(values)
+        return super().type_distance()
 
     def _accepts_mixed_value(self, value: Any) -> bool:
         return isinstance(value, np.ndarray)
-
-    def stack_array_slices(self, values: list[Any], memory_type: str) -> Any:
-        """Stack an explicitly collected dense runtime-slice sequence."""
-
-        return stack_runtime_slices(values, memory_type, unplanned_device(memory_type))
 
 
 class ImagePayloadSliceStackAggregatorMixin:
@@ -396,13 +392,12 @@ class ImagePayloadSliceStackAggregatorMixin:
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
     ) -> Any:
         return ImagePayloadSliceStack.from_output_slices(
-            values, memory_type=memory_type, plane_axis=plane_axis,
+            self.values, memory_type=memory_type, plane_axis=plane_axis,
         )
 
 
@@ -449,13 +444,12 @@ class ObjectLabelPayloadPure2DAuxiliaryOutputAggregator(
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
     ) -> Any:
         return ObjectLabelPure2DSliceAggregator.aggregate(
-            values,
+            self.values,
             memory_type,
             plane_axis=plane_axis,
         )
@@ -485,18 +479,17 @@ class ColumnarRowsPure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregato
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
     ) -> ColumnarRows:
         del memory_type, plane_axis
-        if len(values) == 1:
-            return self.slice_projected_rows(values[0], 0)
+        if len(self.values) == 1:
+            return self.slice_projected_rows(self.values[0], 0)
         return ConcatenatedColumnarRows(
             tuple(
                 self.slice_projected_rows(value, slice_index)
-                for slice_index, value in enumerate(values)
+                for slice_index, value in enumerate(self.values)
             )
         )
 
@@ -523,23 +516,22 @@ class FlatSequencePure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregato
 
     value_type = None
 
-    def supports(self, values: list[Any]) -> bool:
-        return super().supports(values) and not any(
+    def supports(self) -> bool:
+        return super().supports() and not any(
             is_array_payload(item) or ColumnarRows.matches_value(item)
-            for value in values
+            for value in self.values
             for item in value
         )
 
     def aggregate_values(
         self,
-        values: list[Any],
         memory_type: str,
         *,
         plane_axis: type[RuntimePlaneAxis],
     ) -> Any:
         del memory_type, plane_axis
         flattened: list[Any] = []
-        for value in values:
+        for value in self.values:
             flattened.extend(value)
         return flattened
 

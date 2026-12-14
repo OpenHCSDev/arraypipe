@@ -22,57 +22,56 @@ def is_loaded_module(value: object) -> bool:
     return isinstance(value, ModuleType)
 
 
+@dataclass(frozen=True, slots=True)
 class AutoRegisterRegistryPreparation:
     """Prepare AutoRegisterMeta registries at compiler/runtime boundaries."""
 
+    modules: tuple[ModuleType | None, ...]
+
     @classmethod
-    def prepare_module_registered_families(
+    def for_modules(
         cls,
         modules: Iterable[ModuleType | None],
-    ) -> tuple[type, ...]:
+    ) -> AutoRegisterRegistryPreparation:
+        return cls(tuple(modules))
+
+    def prepare_registered_families(self) -> tuple[type, ...]:
         """Run the preparation hook of each compiler-prepared family a module uses.
 
         Preparing one callable must not complete a lazy registry: reading a
         registry's members imports its whole discovery package. A family whose
         hook needs every member asks its own registry.
         """
-        families = cls.module_registry_owners(
-            modules,
+        families = self.registry_owners(
             required_base=CompilerPreparedAutoRegisterFamily,
         )
         for family in families:
             family.prepare_registered_family()
         return families
 
-    @classmethod
-    def discover_module_registries(
-        cls,
-        modules: Iterable[ModuleType | None],
-    ) -> tuple[type, ...]:
+    def discover_registries(self) -> tuple[type, ...]:
         """Complete every lazy registry the modules use, without family warmups.
 
         Serving readiness calls this once for the whole catalog so that no
         registry is first discovered during compilation or execution.
         """
-        families = cls.module_registry_owners(modules)
+        families = self.registry_owners()
         for family in families:
             tuple(family.__registry__.values())
         return families
 
-    @classmethod
-    def module_registry_owners(
-        cls,
-        modules: Iterable[ModuleType | None],
+    def registry_owners(
+        self,
         *,
         required_base: type = object,
     ) -> tuple[type, ...]:
         """Derive registry owners once for both discovery and preparation."""
         registry_ids: set[int] = set()
         families: list[type] = []
-        for module in modules:
+        for module in self.modules:
             if not is_loaded_module(module):
                 continue
-            for candidate in cls.module_registry_families(module):
+            for candidate in self.module_registry_families(module):
                 if not issubclass(candidate, required_base):
                     continue
                 registry = candidate.__registry__

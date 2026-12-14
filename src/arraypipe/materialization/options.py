@@ -195,9 +195,6 @@ class CsvOptions(TabularFileOutputOptions):
                 fieldnames.append(fieldname)
         return tuple(fieldnames)
 
-    def header_rows(self, rows: ColumnarRows) -> tuple[tuple[str, ...], ...]:
-        return self.csv_schema(rows)[1]
-
     def read_csv(self, text: str):
         """Read formatting-ready lexemes with this writer's dialect."""
         return csv.reader(io.StringIO(text, newline=""))

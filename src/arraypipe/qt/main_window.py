@@ -54,7 +54,7 @@ from arraypipe.qt.dialogs.custom_function_manager_dialog import (
 )
 from arraypipe.qt.main_window_lifecycle import ArrayPipeMainWindowLifecycle
 from arraypipe.qt.services.embedded_code_documents import (
-    EmbeddedCodeDocumentRegistrationABC,
+    MainWindowEmbeddedCodeDocuments,
 )
 from arraypipe.qt.services.main_window_workflows import (
     MainWindowEmbeddedWidgets,
@@ -333,7 +333,7 @@ class ArrayPipeMainWindow(ArrayPipeMainWindowLifecycle):
 
     def _register_embedded_code_document_windows(self) -> None:
         """Register embedded widgets that expose shared code-mode documents."""
-        EmbeddedCodeDocumentRegistrationABC.register_all_for_main_window(self)
+        MainWindowEmbeddedCodeDocuments(self).register_all()
 
     def apply_initial_theme(self) -> None:
         """Register for theme change notifications."""

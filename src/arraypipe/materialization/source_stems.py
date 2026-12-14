@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
@@ -24,6 +23,28 @@ from metaclass_registry.strategies import (
 
 
 
+@dataclass(frozen=True, slots=True)
+class _SourceComponentMetadataValues:
+    """Bind one SourceComponentMetadata mapping for extension and field extraction."""
+
+    metadata: SourceComponentMetadata
+
+    def required_extension(self) -> str:
+        if "extension" not in self.metadata:
+            raise ValueError(
+                "Component-addressed output paths require source component metadata "
+                "to include an extension."
+            )
+        return str(self.metadata["extension"])
+
+    def component_values(self) -> dict[str, MaterializationValue]:
+        return {
+            str(key): value
+            for key, value in self.metadata.items()
+            if str(key) != "extension"
+        }
+
+
 @dataclass(frozen=True)
 class SourceComponentMetadataStemAuthority:
     """Construct source stems from component metadata through the filename parser."""
@@ -31,33 +52,15 @@ class SourceComponentMetadataStemAuthority:
     parser: FilenameParser
 
     def stem(self, metadata: SourceComponentMetadata) -> str:
+        entry = _SourceComponentMetadataValues(metadata)
         return Path(
             self.parser.construct_filename(
                 self.parser.bind_component_values(
-                    self.component_values(metadata),
-                    extension=self.required_extension(metadata),
+                    entry.component_values(),
+                    extension=entry.required_extension(),
                 )
             )
         ).stem
-
-    @staticmethod
-    def required_extension(metadata: SourceComponentMetadata) -> str:
-        if "extension" not in metadata:
-            raise ValueError(
-                "Component-addressed output paths require source component metadata "
-                "to include an extension."
-            )
-        return str(metadata["extension"])
-
-    @staticmethod
-    def component_values(
-        metadata: Mapping[str, MaterializationValue],
-    ) -> dict[str, MaterializationValue]:
-        return {
-            str(key): value
-            for key, value in metadata.items()
-            if str(key) != "extension"
-        }
 
 
 class SourceStemAuthority(MostDerivedContextStrategyMixin[SourceStemAuthoritySelection]):
@@ -269,36 +272,29 @@ class ParserBackedSourceStemAuthority(PathOnlySourceStemAuthority):
         reference_source_stem: str,
         reference_metadata: ImagePayloadMetadata,
     ) -> tuple[str, ...]:
-        return (
-            *super(ParserBackedSourceStemAuthority, self).source_replacement_stems(
-                path_name,
-                metadata,
-                reference_source_stem,
-                reference_metadata,
-            ),
-            *self.path_component_prefix_stems(path_name, reference_metadata),
+        base_stems = super(
+            ParserBackedSourceStemAuthority, self
+        ).source_replacement_stems(
+            path_name,
+            metadata,
+            reference_source_stem,
+            reference_metadata,
         )
-
-    def path_component_prefix_stems(
-        self,
-        path_name: str,
-        metadata: ImagePayloadMetadata,
-    ) -> tuple[str, ...]:
         component_metadata = (
-            metadata.source_provenance.scalar_source_identity.component_metadata
+            reference_metadata.source_provenance.scalar_source_identity.component_metadata
         )
         if component_metadata is None:
-            return ()
-
-        return tuple(
+            return base_stems
+        prefix_stems = tuple(
             SourceComponentMetadataStemAuthority(self.parser).stem(
                 parsed.wire_mapping()
             )
-            for extension in self.path_parse_extensions(metadata)
+            for extension in self.path_parse_extensions(reference_metadata)
             for parsed in (self.parser.parse_filename(f"{path_name}{extension}"),)
             if parsed is not None
             and self.parsed_components_match_metadata(parsed, component_metadata)
         )
+        return (*base_stems, *prefix_stems)
 
     def path_parse_extensions(self, metadata: ImagePayloadMetadata) -> tuple[str, ...]:
         source_identity = metadata.source_provenance.scalar_source_identity

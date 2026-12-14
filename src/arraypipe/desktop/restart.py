@@ -22,41 +22,36 @@ from arraypipe.desktop.restart_session import (
 
 
 @dataclass(frozen=True, slots=True)
-class DesktopSessionRestart:
-    """Captured UI session plus its validated relaunch environment."""
+class DesktopWindowRestart:
+    """Bind one desktop main window for restart availability, capture, and relaunch."""
 
-    runtime: DesktopRestartEnvironment
-    session: DesktopRestartSession
+    main_window: object
 
-    @classmethod
     def capture(
-        cls,
-        main_window,
+        self,
         *,
         purpose: DesktopRestartPurpose = DesktopRestartPurpose.ZMQ_VERSION,
     ) -> DesktopSessionRestart:
         runtime = DesktopRestartEnvironment.current()
-        return cls(
+        return DesktopSessionRestart(
             runtime=runtime,
             session=DesktopRestartSession.capture(
-                main_window,
+                self.main_window,
                 purpose=purpose,
             ),
         )
 
-    @classmethod
-    def available(cls, main_window) -> bool:
+    def available(self) -> bool:
         try:
-            DesktopRestartSession.require_capture_allowed(main_window)
+            DesktopRestartSession.require_capture_allowed(self.main_window)
         except DesktopRestartError:
             return False
         return True
 
-    @classmethod
-    def request(cls, main_window) -> None:
+    def request(self) -> None:
         """Capture and arm relaunch before deferring the old UI's normal close."""
         app_name = Application.active().display_name
-        restart = cls.capture(main_window, purpose=DesktopRestartPurpose.SESSION)
+        restart = self.capture(purpose=DesktopRestartPurpose.SESSION)
         try:
             if not restart.start():
                 raise DesktopRestartError(
@@ -66,7 +61,15 @@ class DesktopSessionRestart:
             restart.discard()
             raise
         # Let the action callback publish its outcome before retiring the bridge.
-        QTimer.singleShot(0, main_window.close)
+        QTimer.singleShot(0, self.main_window.close)
+
+
+@dataclass(frozen=True, slots=True)
+class DesktopSessionRestart:
+    """Captured UI session plus its validated relaunch environment."""
+
+    runtime: DesktopRestartEnvironment
+    session: DesktopRestartSession
 
     def discard(self) -> None:
         self.session.discard()

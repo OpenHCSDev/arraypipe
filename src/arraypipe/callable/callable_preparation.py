@@ -88,15 +88,16 @@ class ModuleRegistryPreparation(PreparationOperation):
         return ("module-registry", self.module_name)
 
     def execute(self) -> None:
-        AutoRegisterRegistryPreparation.prepare_module_registered_families(
+        AutoRegisterRegistryPreparation.for_modules(
             (importlib.import_module(self.module_name),)
-        )
+        ).prepare_registered_families()
 
     def cache_operations(self) -> tuple[PreparationOperation, ...]:
         return tuple(
             operation
-            for family in AutoRegisterRegistryPreparation.module_registry_owners(
-                (importlib.import_module(self.module_name),),
+            for family in AutoRegisterRegistryPreparation.for_modules(
+                (importlib.import_module(self.module_name),)
+            ).registry_owners(
                 required_base=CompilerPreparedAutoRegisterFamily,
             )
             for operation in family.cache_preparation_operations()
@@ -210,13 +211,13 @@ class CallablePreparation:
                 f"Prepared callable {preparation.projection.module_name}.{preparation.projection.name}"
             )
         status_callback("Completing the registries prepared callables use")
-        AutoRegisterRegistryPreparation.discover_module_registries(
+        AutoRegisterRegistryPreparation.for_modules(
             importlib.import_module(module_name)
             for module_name in dict.fromkeys(
                 preparation.projection.module_name for preparation in preparations
             )
             if module_name is not None
-        )
+        ).discover_registries()
 
     def cache_sources(self) -> Iterator[PreparationOperation]:
         module_name = self.projection.module_name

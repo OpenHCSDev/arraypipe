@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
-from arraypipe.artifact_store.runtime_export_models import (
+from arraypipe.materialization.runtime_export_models import (
     RuntimeExportExpectation,
     RuntimeExportObservation,
 )

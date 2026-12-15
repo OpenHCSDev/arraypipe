@@ -85,8 +85,8 @@ def my_custom_function(image, scale: float = 1.0, offset: float = 0.0):
 # 1. Import the typed artifact declaration and row container:
 #
 #    from dataclasses import dataclass
-#    from arraypipe.artifacts.payload_kinds import MeasurementsArtifactType
-#    from arraypipe.artifacts.payload_relations import ArtifactMeasurementSubjectRelation
+#    from arraypipe.array_artifacts.payload_kinds import MeasurementsArtifactType
+#    from arraypipe.array_artifacts.payload_relations import ArtifactMeasurementSubjectRelation
 #    from arraypipe.artifacts.specs import ArtifactSpec
 #    from arraypipe.measurements.measurement_row_materialization import DataclassMeasurementColumnarRows
 #    from arraypipe.pipeline.function_contracts import artifact_outputs

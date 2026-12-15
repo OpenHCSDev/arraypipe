@@ -19,7 +19,7 @@ from arraypipe.payload.runtime_plane_projection import RuntimeSliceProjectableVa
 from arraypipe.util.jsonable import Jsonable
 from python_introspect import JsonValue, to_jsonable
 
-import arraypipe.util.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
+import arraypipe.payload.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
 
 
 

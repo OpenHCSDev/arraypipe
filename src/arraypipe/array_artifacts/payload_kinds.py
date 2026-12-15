@@ -104,7 +104,14 @@ class ImageArtifactType(ImageArtifactRuntimeMixin):
         declared.append(sidecar)
 
     handle_bind_parameters = False
-    handle_validate_artifact_input_parameter_bindings = False
+    @classmethod
+    def validate_scalar_parameter_bindings(
+        cls,
+        function_name: str,
+        parameter_name: str,
+        bound_refs: tuple[object, ...],
+    ) -> None:
+        del function_name, parameter_name, bound_refs
 
     @classmethod
     def handle_runtime_value(cls, spec, edge, owner, for_parameter: bool, RuntimeCallableArgument):

@@ -140,13 +140,14 @@ class CompiledFunctionPattern:
 
     def collapses_input_plane_axis(self) -> bool:
         """Whether every invocation chain declares a reduction of its stack axis."""
-        return bool(self.groups) and all(
-            any(
-                invocation.contract.collapses_input_plane_axis
-                for invocation in group.invocations
-            )
-            for group in self.groups
-        )
+        collapsed_groups: set[int] = set()
+        for group_index, group in enumerate(self.groups):
+            for invocation in group.invocations:
+                invocation.contract.record_collapsed_group(
+                    collapsed_groups,
+                    group_index,
+                )
+        return bool(self.groups) and len(collapsed_groups) == len(self.groups)
 
     def group_for_component(
         self,

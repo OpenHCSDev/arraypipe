@@ -12,14 +12,14 @@ from arraypipe.callable.function_pattern_syntax import (
 )
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import CompilingContext
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.util.vfs_protocol import (
     DatasetPathDeclaration,
     FileManagerBackendFields,
     FileManagerLike,
 )
-from arraypipe.pipeline.compile_validators import PipelineCompileValidator
-from arraypipe.pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
+from arraypipe.array_pipeline.compile_validators import PipelineCompileValidator
+from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.dataset_sources.source_metadata import SourceMetadataFields
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from objectstate import DataclassFieldAccess

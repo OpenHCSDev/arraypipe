@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.context.runtime_values import ExecutionScopedValue
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 
 

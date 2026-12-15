@@ -123,11 +123,13 @@ def compose_aligned_image_payload(
             execution_mode=AlignedStackExecution,
         )
     aligned_payloads = tuple(
-        payload for payload in image_payloads if payload.is_aligned_image_stack
+        stack
+        for payload in image_payloads
+        for stack in payload.aligned_stack_tuple()
     )
     if aligned_payloads:
         aligned_inputs = tuple(
-            payload.is_aligned_image_stack for payload in image_payloads
+            bool(payload.aligned_stack_tuple()) for payload in image_payloads
         )
         slice_counts = tuple(len(payload.slices) for payload in aligned_payloads)
         if len(set(slice_counts)) != 1:
@@ -141,8 +143,8 @@ def compose_aligned_image_payload(
             for input_index, aligned in enumerate(aligned_inputs)
             if not aligned
             and (
-                broadcast_sources[input_index] is None
-                or not aligned_inputs[broadcast_sources[input_index]]
+                (source_index := broadcast_sources[input_index]) is None
+                or not aligned_inputs[source_index]
             )
         )
         if unowned_inputs and slice_count != 1:

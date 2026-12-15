@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from arraypipe.debug.debug_runtime import DebugExecutionConfig
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.orchestrator.execution_result import RuntimeObservationMode
 
 from arraypipe.runtime import observation_export_scope

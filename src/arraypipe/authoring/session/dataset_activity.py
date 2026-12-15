@@ -5,7 +5,7 @@ from pathlib import Path
 
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
-from arraypipe.pipeline.path_planner import PipelinePathPlanner
+from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
 from arraypipe.session.dataset_status import DatasetStatusPresenter
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.session import Session

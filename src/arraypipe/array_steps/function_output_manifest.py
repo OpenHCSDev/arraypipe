@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Iterator, Sequence
 from weakref import WeakKeyDictionary
 
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 
 from polystore.streaming.identity import StreamProducerIdentity
 

@@ -7,9 +7,9 @@ from pathlib import Path
 
 from arraypipe.callable.callable_request_binding import PayloadAxisRequirement
 from arraypipe.callable.compiled_function_group import CompiledFunctionGroup
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.image_file_serialization import require_image_file_source_metadata
-from arraypipe.pipeline.compilation_session import CompilationSession
+from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.dataset_sources.source_binding_roles import PrimaryPlaneRole
 

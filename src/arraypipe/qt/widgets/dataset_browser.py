@@ -41,7 +41,7 @@ from arraypipe.axes.axis_declarations import Axis, AxisFamily, GridAddressed
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.source.file_records import DatasetFileRecord
 from arraypipe.io.result_file_formats import ResultFileFormat, RoiStreamOpener
-from arraypipe.pipeline.path_planner import ANALYSIS_RESULTS_DIR_SUFFIX
+from arraypipe.array_pipeline.path_planner import ANALYSIS_RESULTS_DIR_SUFFIX
 from arraypipe.qt.config import ProgressUIConfig
 from arraypipe.qt.widgets.dataset_browser_model import (
     AxisGrid,

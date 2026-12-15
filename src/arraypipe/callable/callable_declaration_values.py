@@ -98,7 +98,27 @@ class ProcessingContractBase(ABC):
     """Nominal contract base implemented by ProcessingContract."""
 
     key: ClassVar[str | None] = None
-    collapses_input_plane_axis: ClassVar[bool] = False
+    @classmethod
+    def record_collapsed_group(
+        cls,
+        collapsed_groups: set[int],
+        group_index: int,
+    ) -> None:
+        """Mark ``group_index`` collapsed when this contract reduces its stack axis."""
+        del collapsed_groups, group_index
+
+    @classmethod
+    def advance_stack_availability(
+        cls,
+        stack_available: bool,
+        collapsed_by: Any,
+        invocation: Any,
+        *,
+        preserves_main_flow: bool,
+    ) -> tuple[bool, Any]:
+        """Advance stack availability state across one invocation."""
+        del invocation, preserves_main_flow
+        return stack_available, collapsed_by
 
     @classmethod
     @abstractmethod

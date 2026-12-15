@@ -15,7 +15,7 @@ from arraypipe.callable.invocation_contract_providers import (
 )
 from arraypipe.components.validation import ValidationResult
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
-from arraypipe.pipeline.artifact_planning import (
+from arraypipe.array_pipeline.artifact_planning import (
     ArtifactGraph,
     extract_artifact_declarations,
 )

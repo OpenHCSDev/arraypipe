@@ -17,7 +17,7 @@ from arraypipe.artifact_store.runtime_artifact_records import (
 from arraypipe.artifacts.plans import ArtifactInputPlan
 from arraypipe.context.processing_context import CompiledContext, ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
-from arraypipe.execution.step_plan_components import FrameworkDeviceAssignment
+from arraypipe.array_pipeline.step_plan_components import FrameworkDeviceAssignment
 from arraypipe.orchestrator.cancellation import (
     ExecutionCancellationSignal,
     ExecutionCancelledError,

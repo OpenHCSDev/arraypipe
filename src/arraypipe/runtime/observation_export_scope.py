@@ -6,7 +6,7 @@ from abc import abstractmethod
 from typing import ClassVar
 
 from arraypipe.materialization.runtime_export_models import RuntimeExportObservation
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.runtime.zmq.zmq_execution_observation import (
     ZMQRuntimeExecutionObservationExport,
     ZMQRuntimeExecutionOutcomeExport,

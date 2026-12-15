@@ -8,7 +8,7 @@ from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.artifacts.plans import ArtifactOutputPlan
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.materialization.contracts import MaterializationSpec
 from arraypipe.array_steps.function_artifact_materialization import RuntimeArtifactMaterialization
 

@@ -12,7 +12,7 @@ from arraypipe.artifact_store.runtime_artifact_records import (
     RuntimeArtifactQuery,
 )
 from arraypipe.context.processing_context import ExecutingContext
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.orchestrator_states import (
     OrchestratorCompleted,
     OrchestratorExecFailed,

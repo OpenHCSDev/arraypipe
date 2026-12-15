@@ -878,12 +878,13 @@ class StepVariableComponentContractValidator:
                         "require at least one variable component so each invocation "
                         "receives a real stack axis."
                     )
-                if (
-                    invocation.contract.collapses_input_plane_axis
-                    and not invocation.contract.preserves_input_main_flow()
-                ):
-                    stack_available = False
-                    collapsed_by = invocation
+                stack_available, collapsed_by = (
+                    invocation.contract.advance_stack_availability(
+                        stack_available,
+                        collapsed_by,
+                        invocation,
+                    )
+                )
 
     def validate_step_axes(
         self,

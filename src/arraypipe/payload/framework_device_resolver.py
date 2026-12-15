@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from arraybridge import MemoryType
-from arraypipe.execution.step_plan_components import FrameworkDeviceAssignment
+from arraypipe.array_pipeline.step_plan_components import FrameworkDeviceAssignment
 from arraypipe.util.process_environment import ProcessEnvironment
 
 

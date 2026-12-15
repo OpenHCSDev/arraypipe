@@ -33,17 +33,17 @@ from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepConte
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.dataset_sources.source_bindings_config import EMPTY_SOURCE_BINDINGS
 from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
-from arraypipe.execution.step_plan_components import (
+from arraypipe.array_pipeline.step_plan_components import (
     InputConversionPlan,
     MaterializedOutputPlan,
 )
-from arraypipe.pipeline.artifact_planning import ArtifactGraph
-from arraypipe.pipeline.compilation_session import (
+from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
+from arraypipe.array_pipeline.compilation_session import (
     CompilationSession,
 )
-from arraypipe.pipeline.path_planner_artifact_stage import PathPlannerArtifactStage
+from arraypipe.array_pipeline.path_planner_artifact_stage import PathPlannerArtifactStage
 from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
-from arraypipe.pipeline.path_planner_execution_groups import (
+from arraypipe.array_pipeline.path_planner_execution_groups import (
     ArtifactPlanMaps,
     PathPlannerComponentScopes,
     PathPlannerExecutionGroups,
@@ -485,8 +485,9 @@ class PathPlannerStepAssemblyStage:
     ) -> StepInputDependency:
         """Resolve the explicit main-input edge for one step."""
         existing_plan = self.planner.plans.get(step_index)
-        if existing_plan is not None and existing_plan.main_input_dependency.is_resolved:
-            return existing_plan.main_input_dependency
+        if existing_plan is not None:
+            for existing_dependency in existing_plan.main_input_dependency.resolved_tuple():
+                return existing_dependency
 
         previous = self.planner.plans.get(step_index - 1)
         return declarations.resolve_main_input_dependency(

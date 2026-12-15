@@ -24,8 +24,9 @@ from polystore.constants import Backend
 class StepInputDependency(ABC):
     """Where one compiled step's main input comes from; each case is a subclass."""
 
-    is_resolved: ClassVar[bool] = True
-    """Whether compiled planning can use this dependency."""
+    def resolved_tuple(self) -> tuple[StepInputDependency, ...]:
+        """Return ``(self,)`` when resolved, or ``()`` when unresolved."""
+        return (self,)
 
     def predecessor_step_index(self) -> int | None:
         """The exact upstream compiled step, if one exists."""
@@ -130,7 +131,8 @@ class StepInputDependency(ABC):
 class UnresolvedStepInput(StepInputDependency):
     """Not yet resolved by compilation."""
 
-    is_resolved = False
+    def resolved_tuple(self) -> tuple[StepInputDependency, ...]:
+        return ()
 
     def answer_is_resolved(self, producer_index) -> StepInputDependency:
         raise RuntimeError(f'Main-flow-preserving step {producer_index} has no resolved main-input dependency.')

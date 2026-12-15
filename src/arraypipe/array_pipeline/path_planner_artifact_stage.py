@@ -15,13 +15,13 @@ from arraypipe.dataset_sources.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )
-from arraypipe.pipeline.artifact_planning import ArtifactGraph
-from arraypipe.pipeline.path_planner_artifact_io import PathPlannerArtifactIoStage
-from arraypipe.pipeline.path_planner_execution_groups import (
+from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
+from arraypipe.array_pipeline.path_planner_artifact_io import PathPlannerArtifactIoStage
+from arraypipe.array_pipeline.path_planner_execution_groups import (
     ArtifactPlanMaps,
     PathPlannerExecutionGroups,
 )
-from arraypipe.pipeline.path_planner_invocation_edges import (
+from arraypipe.array_pipeline.path_planner_invocation_edges import (
     PathPlannerInvocationEdgesStage,
 )
 from arraypipe.dataset_sources.source_binding_plans import (

@@ -642,7 +642,19 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         del spec, for_parameter, runtime_callable_argument
         return owner.artifact_value(edge)
 
-    handle_validate_artifact_input_parameter_bindings: ClassVar[bool] = True
+    @classmethod
+    def validate_scalar_parameter_bindings(
+        cls,
+        function_name: str,
+        parameter_name: str,
+        bound_refs: tuple[object, ...],
+    ) -> None:
+        """Reject multiple exact artifact occurrences for scalar artifact-fed parameters."""
+        raise ValueError(
+            f"Callable {function_name!r} scalar artifact-fed parameter "
+            f"{parameter_name!r} has multiple exact artifact occurrences "
+            f"{bound_refs!r}."
+        )
 
     @classmethod
     def project_crop_topology_inputs(

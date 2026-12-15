@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager, ExitStack, nullcontext
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
-from typing import ClassVar
+from typing import Generic, TypeVar, cast, ClassVar
 
 
 def _never_stop() -> bool:
@@ -95,7 +95,10 @@ class TrainingLoopState:
         self.record = {}
 
 
-class TrainingCallback(ABC):
+StateT = TypeVar('StateT', bound=TrainingLoopState)
+
+
+class TrainingCallback(ABC, Generic[StateT]):
     """Ordered nominal lifecycle callback with deterministic pre-run legality checks."""
 
     order: ClassVar[int] = 0
@@ -103,25 +106,25 @@ class TrainingCallback(ABC):
     requires_callbacks: ClassVar[tuple[type[TrainingCallback], ...]] = ()
     conflicts_with: ClassVar[tuple[type[TrainingCallback], ...]] = ()
 
-    def before_fit(self, state: TrainingLoopState) -> None:
+    def before_fit(self, state: StateT) -> None:
         del state
 
-    def before_step(self, state: TrainingLoopState) -> None:
+    def before_step(self, state: StateT) -> None:
         del state
 
-    def before_attempt(self, state: TrainingLoopState) -> None:
+    def before_attempt(self, state: StateT) -> None:
         del state
 
     def attempt_context(
         self,
-        state: TrainingLoopState,
+        state: StateT,
     ) -> AbstractContextManager[None]:
         del state
         return nullcontext()
 
     def on_allocation_failure(
         self,
-        state: TrainingLoopState,
+        state: StateT,
         failure: BaseException,
     ) -> None:
         """React to a recognized :class:`DeviceAllocationFailure`.
@@ -131,19 +134,19 @@ class TrainingCallback(ABC):
         """
         del state, failure
 
-    def after_attempt(self, state: TrainingLoopState) -> None:
+    def after_attempt(self, state: StateT) -> None:
         del state
 
-    def after_step(self, state: TrainingLoopState) -> None:
+    def after_step(self, state: StateT) -> None:
         del state
 
-    def after_fit(self, state: TrainingLoopState) -> None:
+    def after_fit(self, state: StateT) -> None:
         del state
 
     @classmethod
     def validate_composition(
         cls,
-        callbacks: Sequence[TrainingCallback],
+        callbacks: Sequence[TrainingCallback[StateT]],
     ) -> tuple[TrainingCallback, ...]:
         """Validate callback legality deterministically and return canonical execution order."""
         seen_singletons: set[type[TrainingCallback]] = set()
@@ -183,21 +186,21 @@ class TrainingCallback(ABC):
 
 
 @dataclass(frozen=True)
-class TelemetryEmitCallback(TrainingCallback):
+class TelemetryEmitCallback(TrainingCallback[StateT]):
     """Emits each completed step's telemetry record after attempt finalization."""
 
     order: ClassVar[int] = 80
 
     emit: Callable[[dict[str, object]], None]
 
-    def after_step(self, state: TrainingLoopState) -> None:
+    def after_step(self, state: StateT) -> None:
         if state.record:
             state.record.setdefault("attempt", state.attempt)
             self.emit(state.record)
 
 
 @dataclass(frozen=True)
-class PostStepHookCallback(TrainingCallback):
+class PostStepHookCallback(TrainingCallback[StateT]):
     """Runs a post-step hook (optionally inside a scope) and checks stop predicates."""
 
     order: ClassVar[int] = 90
@@ -206,7 +209,7 @@ class PostStepHookCallback(TrainingCallback):
     stop_requested: Callable[[], bool] = _never_stop
     scope_factory: Callable[[], AbstractContextManager[None]] = nullcontext
 
-    def after_step(self, state: TrainingLoopState) -> None:
+    def after_step(self, state: StateT) -> None:
         with self.scope_factory():
             self.after(state.step)
         if self.stop_requested():
@@ -214,12 +217,12 @@ class PostStepHookCallback(TrainingCallback):
 
 
 @dataclass(frozen=True)
-class TrainingLoop:
+class TrainingLoop(Generic[StateT]):
     """Deterministic, nominal training loop composing ordered :class:`TrainingCallback`s."""
 
-    callbacks: tuple[TrainingCallback, ...] = ()
+    callbacks: tuple[TrainingCallback[StateT], ...] = ()
     failure_policy: AttemptFailurePolicy = field(default_factory=NoAttemptFailurePolicy)
-    state_factory: Callable[[], TrainingLoopState] = TrainingLoopState
+    state_factory: Callable[[], StateT] = cast(Callable[[], StateT], TrainingLoopState)
 
     def __post_init__(self) -> None:
         validated = TrainingCallback.validate_composition(self.callbacks)
@@ -229,9 +232,21 @@ class TrainingLoop:
         self,
         steps: Iterable[int],
         *,
-        execute_attempt: Callable[[TrainingLoopState], None],
+        execute_attempt: Callable[[StateT], None],
     ) -> list[dict[str, object]]:
-        state = self.state_factory()
+        return self._run_with_state(
+            steps,
+            state=self.state_factory(),
+            execute_attempt=execute_attempt,
+        )
+
+    def _run_with_state(
+        self,
+        steps: Iterable[int],
+        *,
+        state: StateT,
+        execute_attempt: Callable[[StateT], None],
+    ) -> list[dict[str, object]]:
         for callback in self.callbacks:
             callback.before_fit(state)
         try:

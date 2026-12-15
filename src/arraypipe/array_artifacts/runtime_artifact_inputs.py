@@ -12,7 +12,7 @@ from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.axes.axis_declarations import PartitionAxis
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.callable.function_patterns import InvocationArtifactInputEdgePlan
+from arraypipe.array_callable.function_patterns import InvocationArtifactInputEdgePlan
 from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneAxisValueProjection,
     RuntimeSlicePlaneAxis,

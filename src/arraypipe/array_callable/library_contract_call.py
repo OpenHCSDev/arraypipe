@@ -5,14 +5,14 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from arraybridge import MemoryContractAttribute
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.callable_declaration_values import (
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.callable_declaration_values import (
     POSITIONAL_PARAMETER_KINDS,
     CallableDeclaration,
 )
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.array_callable.object_label_execution_modes import ObjectLabelInputExecutionMode
-from arraypipe.callable.processing_contracts import (
+from arraypipe.array_callable.processing_contracts import (
     ContractCall,
     PlaneSplit,
     Pure2DSliceResultBatch,
@@ -22,8 +22,8 @@ from arraypipe.array_callable.pure2d_strategies import (
     Pure2DAuxiliaryOutputAggregator,
     Pure2DInputSlicer,
 )
-from arraypipe.callable.runtime_batch_executors import runtime_batch_executors_from_callable
-from arraypipe.callable.runtime_callable_policy import RuntimeCallablePolicy
+from arraypipe.array_callable.runtime_batch_executors import runtime_batch_executors_from_callable
+from arraypipe.array_callable.runtime_callable_policy import RuntimeCallablePolicy
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 

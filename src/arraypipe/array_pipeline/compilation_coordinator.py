@@ -19,7 +19,7 @@ from arraypipe.axes.axis_filter import (
     StepAxisFilterResolution,
     StepAxisFilterSet,
 )
-from arraypipe.callable.function_step_transport import PipelineFunctionReferences
+from arraypipe.array_callable.function_step_transport import PipelineFunctionReferences
 from arraypipe.config.pipeline_config import (
     CompilationDebugConfig,
     GlobalPipelineConfig,

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 from arraypipe.agent.dto.common import NamedKindFields
 from arraypipe.artifacts.plans import SourceStepReferenceMixin
-from arraypipe.callable.function_patterns import StepIndexStepNameMixin
+from arraypipe.array_callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.array_pipeline.step_plan_components import DatasetSubDirBackendMixin
 from arraypipe.dataset_sources.workspace_path_lookup import VirtualPathFieldsMixin
 from arraypipe.array_steps.function_artifact_materialization_preview import ArtifactMaterializationPathFields

@@ -43,7 +43,7 @@ from arraypipe.agent.services.function_catalog_service_base import (
 from arraypipe.agent.services.local_function_catalog_service import (
     LocalFunctionCatalogService,
 )
-from arraypipe.callable.virtual_module_registry import (
+from arraypipe.array_callable.virtual_module_registry import (
     initialize_registry,
     pipeline_source_requires_import_projection,
 )

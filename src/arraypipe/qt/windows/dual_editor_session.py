@@ -18,8 +18,8 @@ from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfi
 from arraypipe.execution.session_events import SessionEventObserver
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.source.source_binding_context import SourceBindingContext
-from arraypipe.steps.function_step import FunctionStep
-from arraypipe.util.artifact_inspection import CompiledArtifactInspection
+from arraypipe.array_steps.function_step import FunctionStep
+from arraypipe.array_pipeline.artifact_inspection import CompiledArtifactInspection
 
 logger = logging.getLogger(__name__)
 

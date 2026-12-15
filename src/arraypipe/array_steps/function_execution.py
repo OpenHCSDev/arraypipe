@@ -18,9 +18,9 @@ from arraypipe.axes.component_group_scope import (
     RuntimeExecutionAxisScope,
 )
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.callable.callable_declarations import ImagePayloadConsumption
-from arraypipe.callable.function_pattern_syntax import FunctionGroupKey
-from arraypipe.callable.function_patterns import RuntimeInvocationDomain
+from arraypipe.payload.aligned_image_payload import ImagePayloadConsumption
+from arraypipe.array_callable.function_pattern_syntax import FunctionGroupKey
+from arraypipe.array_callable.function_patterns import RuntimeInvocationDomain
 from arraypipe.dataset_sources.pattern_discovery import PatternDiscoveryEngine
 from arraypipe.source.workspace_format import update_metadata_for_zarr_conversion
 from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
@@ -996,6 +996,6 @@ class FunctionStepExecutor:
         )
 
 
-from arraypipe.steps.function_step import FunctionStep as _FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep as _FunctionStep
 
 _FunctionStep.register_executor(FunctionStepExecutor.execute)

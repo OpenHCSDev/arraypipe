@@ -6,9 +6,9 @@ import copy
 from dataclasses import dataclass, field
 from typing import cast
 
-from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.session.step_scopes import build_step_scope_id
-from arraypipe.steps.function_step import FunctionSpec, FunctionStep
+from arraypipe.array_steps.function_step import FunctionSpec, FunctionStep
 from objectstate import ObjectState, ObjectStateEditSession
 from objectstate.object_state import ObjectStateRegistry
 

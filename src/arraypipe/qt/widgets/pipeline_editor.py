@@ -48,7 +48,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QSplitter, QVBoxLayout
 from typing_extensions import override
 
-import arraypipe.config.pycodify_formatters  # noqa: F401
+import arraypipe.array_callable.pycodify_formatters  # noqa: F401
 from arraypipe.authoring.session.operations.pipelines import (
     AddPipelineStep,
     EditPipelineStep,
@@ -91,7 +91,7 @@ from arraypipe.qt.windows.dual_editor_window import DualEditorWindow
 from arraypipe.session.dataset_document import authored_pipeline_config
 from arraypipe.session.session import Session
 from arraypipe.source.source_binding_context import SourceBindingContext
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 logger = logging.getLogger(__name__)
 SHOW_PIPELINE_DEBUG_TOOLBAR = False

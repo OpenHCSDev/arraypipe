@@ -18,7 +18,7 @@ from arraypipe.session.datasets import dataset_scope_ids
 from arraypipe.session.pipelines import PipelineObjectStateBinding
 from arraypipe.session.progress import ExecutionProgress
 from arraypipe.session.session_datasets import SessionDatasets
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 from formbridge.services.scope_token_service import ScopeTokenService
 from objectstate.object_state import ObjectStateRegistry
 

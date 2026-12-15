@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from arraypipe.session.pipeline_scope import DatasetScopedIdentity
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 from objectstate import ScopeKey
 
 from formbridge.services.function_navigation import (

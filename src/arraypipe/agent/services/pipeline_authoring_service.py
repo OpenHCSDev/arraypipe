@@ -28,15 +28,15 @@ from arraypipe.agent.services.pipeline_authoring_validation import (
     _step_config_patches,
     _validate_callable_kwargs,
 )
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
-from arraypipe.callable.invocation_contract_providers import PipelineInvocationContractProviderAuthority
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.array_callable.invocation_contract_providers import PipelineInvocationContractProviderAuthority
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.io.pipeline_document import (
     PipelineDocument,
     PipelineDocumentCodec,
 )
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 
 from formbridge.contracts import AgentError

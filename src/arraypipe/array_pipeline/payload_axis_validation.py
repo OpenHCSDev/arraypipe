@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from arraypipe.callable.callable_request_binding import PayloadAxisRequirement
-from arraypipe.callable.compiled_function_group import CompiledFunctionGroup
+from arraypipe.array_callable.compiled_function_group import CompiledFunctionGroup
 from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.image_file_serialization import require_image_file_source_metadata
 from arraypipe.array_pipeline.compilation_session import CompilationSession

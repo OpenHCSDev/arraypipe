@@ -41,7 +41,7 @@ from arraypipe.authoring.ui_identities import (
     DatasetListStateSurfaceIdentity,
     DatasetListWidgetIdentity,
 )
-from arraypipe.callable.function_reference import FunctionReference
+from arraypipe.array_callable.function_reference import FunctionReference
 from arraypipe.session.code_document import (
     DatasetManagerCodeDocumentAuthority,
     DatasetManagerCodeNamespace,

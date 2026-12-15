@@ -23,7 +23,7 @@ from arraypipe.qt.widgets.artifact_plan_view import ArtifactPlanViewWidget
 from arraypipe.qt.widgets.step_parameter_editor import StepParameterEditorWidget
 from arraypipe.qt.windows.dual_editor_session import StepEditorTab
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.function_step import FunctionSpec, FunctionStep
+from arraypipe.array_steps.function_step import FunctionSpec, FunctionStep
 
 
 @cache

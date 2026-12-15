@@ -14,7 +14,7 @@ from arraypipe.artifacts.payloads import NO_MAIN_FLOW_OUTPUT
 from arraypipe.axes.axis_declarations import AxisFamily, PartitionAxis
 from arraypipe.axes.component_group_scope import RuntimeFixedComponentValues
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.callable.callable_declarations import ImagePayloadConsumption
+from arraypipe.payload.aligned_image_payload import ImagePayloadConsumption
 from arraypipe.payload.aligned_image_contexts import ImagePayloadStackComposition
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
 from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata

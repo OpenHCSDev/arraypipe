@@ -12,7 +12,7 @@ from arraypipe.agent.services.config_schema_inspection import (
 from arraypipe.agent.services.config_schema_types import _dataclass_schema_types
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 from metaclass_registry import AutoRegisterMeta
 
 

@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, fields, is_dataclass, replace
 from pathlib import Path
 from typing import Any, Mapping, MutableMapping, get_type_hints
 
-from arraypipe.callable.function_pattern_syntax import (
+from arraypipe.array_callable.function_pattern_syntax import (
     ABSOLUTE_ONLY_PATH_RESOLVER,
     DeclaredPathResolver,
 )

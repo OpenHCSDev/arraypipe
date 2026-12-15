@@ -23,19 +23,19 @@ from arraypipe.axes.component_group_scope import (
     UngroupedScope,
 )
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.callable.callable_contract import CallableContract
+from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
-from arraypipe.callable.compiled_function_pattern import CompiledFunctionPattern
-from arraypipe.callable.function_pattern_normalization import normalize_function_pattern
-from arraypipe.callable.invocation_artifacts import (
+from arraypipe.array_callable.compiled_function_pattern import CompiledFunctionPattern
+from arraypipe.array_callable.function_pattern_normalization import normalize_function_pattern
+from arraypipe.array_callable.invocation_artifacts import (
     ArtifactDeclarationStepContext,
     pipeline_input_artifacts,
 )
 from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
-from arraypipe.pipeline.artifact_declarations import ArtifactProducer
+from arraypipe.array_pipeline.artifact_declarations import ArtifactProducer
 from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
 from arraypipe.array_pipeline.compilation_session import CompilationSession
-from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.dataset_sources.source_binding_declarations import (
     SourceBindingDeclarationsMixin,
     source_binding_group_keys_for_group_by,
@@ -45,7 +45,7 @@ from arraypipe.dataset_sources.source_binding_plans import (
     CompiledSourceUniversePlan,
 )
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 logger = logging.getLogger(__name__)
 

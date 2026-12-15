@@ -21,13 +21,13 @@ from arraypipe.axes.component_group_scope import (
     SingleKeyScope,
 )
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.callable.compiled_function_group import CompiledFunctionGroup
-from arraypipe.callable.compiled_function_pattern import (
+from arraypipe.array_callable.compiled_function_group import CompiledFunctionGroup
+from arraypipe.array_callable.compiled_function_pattern import (
     CompiledFunctionPattern,
     compile_function_pattern,
 )
-from arraypipe.callable.function_pattern_syntax import InvocationArtifactInputProjectionKey
-from arraypipe.callable.function_patterns import (
+from arraypipe.array_callable.function_pattern_syntax import InvocationArtifactInputProjectionKey
+from arraypipe.array_callable.function_patterns import (
     CompiledFunctionInvocation,
     InvocationArtifactInputEdgePlan,
     MainFlowInputProjection,

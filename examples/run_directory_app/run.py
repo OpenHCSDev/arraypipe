@@ -27,7 +27,7 @@ from trainapp.stages.text_model import BuildCorpus, TrainRung
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 run_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="trainapp-run-"))
 run_dir.mkdir(parents=True, exist_ok=True)
@@ -44,7 +44,7 @@ print("files", sorted(p.name for p in run_dir.iterdir()))
 print("checkpoint", (run_dir / "checkpoint.json").read_text()[:200])
 print("image modules loaded:", sorted(m for m in sys.modules if m.startswith("arraypipe.artifacts.payload_kinds")))
 assert outcomes[run_dir.name].__class__.__name__ == "ExecutionSucceeded"
-from arraypipe.callable.application_function_registry import ApplicationFunctionRegistry
+from arraypipe.array_callable.application_function_registry import ApplicationFunctionRegistry
 
 catalog = sorted(ApplicationFunctionRegistry.active().load_or_discover_functions())
 print("catalog", catalog)

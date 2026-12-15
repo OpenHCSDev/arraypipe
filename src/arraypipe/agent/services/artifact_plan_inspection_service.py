@@ -19,7 +19,7 @@ from arraypipe.dataset_sources.exceptions import PixelSizeUnavailableError
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
-from arraypipe.pipeline.artifact_declarations import MissingArtifactInputError
+from arraypipe.array_pipeline.artifact_declarations import MissingArtifactInputError
 from arraypipe.progress.types import ProgressEvent, ProgressQueue, set_progress_queue
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 

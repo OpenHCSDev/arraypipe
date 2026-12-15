@@ -16,7 +16,7 @@ from polystore.constants import Backend
 from polystore.metadata_writer import get_subdirectory_name
 
 from arraypipe.axes.axis_declarations import Axis
-from arraypipe.callable.function_pattern_syntax import (
+from arraypipe.array_callable.function_pattern_syntax import (
     ABSOLUTE_ONLY_PATH_RESOLVER,
     DeclaredPathResolver,
 )
@@ -39,7 +39,7 @@ from arraypipe.array_pipeline.step_plan_components import (
 from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.array_pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.array_pipeline.framework_device_assignment import assign_framework_devices
-from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.array_pipeline.materialization_flag_planner import MaterializationFlagPlanner
 from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerExecutionGroups

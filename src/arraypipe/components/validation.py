@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Self, Sequence
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, GroupingDeclaration
-from arraypipe.callable.function_pattern_normalization import NormalizedFunctionPattern
+from arraypipe.array_callable.function_pattern_normalization import NormalizedFunctionPattern
 
 
 logger = logging.getLogger(__name__)

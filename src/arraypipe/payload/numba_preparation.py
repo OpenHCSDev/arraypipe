@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Hashable
 from typing import ClassVar
 
-from arraypipe.callable.callable_preparation import (
+from arraypipe.array_callable.callable_preparation import (
     DeclaredHookPreparation,
     PrepareRegisteredFamilyCompilerPreparedAutoRegisterFamily,
 )
-from arraypipe.callable.processing_preparation import (
+from arraypipe.array_callable.processing_preparation import (
     CompilerPreparedAutoRegisterFamily,
     PreparationOperation,
 )

@@ -15,7 +15,7 @@ from types import ModuleType
 
 from arraypipe.materialization.runtime_execution_validation import runtime_output_roots
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.callable.registry_service import RegistryService
+from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.discovery import discover_domain_registries
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
@@ -52,7 +52,7 @@ from arraypipe.runtime.zmq.zmq_server_hooks import (
     ZMQWorkerCleanup,
 )
 from arraypipe.runtime.zmq.zmq_worker_execution import ZMQWorkerExecutionRequest
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 from polystore import cleanup_backend_connections
 from polystore.base import ensure_storage_registry
 from zmqruntime.config import TransportMode

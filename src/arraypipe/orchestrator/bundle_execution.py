@@ -14,7 +14,7 @@ from typing import (
 )
 
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
-from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
+from arraypipe.array_callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.processing_context import CompiledContext, ExecutingContext
 from arraypipe.array_pipeline.compiled_execution import CompiledRuntimeEnvironmentPlan
 from arraypipe.execution.execution_visualizer import ExecutionVisualizerABC

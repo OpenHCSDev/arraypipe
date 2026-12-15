@@ -9,7 +9,7 @@ from typing import cast
 from formbridge.contracts import AgentWarning
 from zmqruntime import OperationCancellation
 
-import arraypipe.callable.custom_functions.manager as custom_function_manager
+import arraypipe.array_callable.custom_functions.manager as custom_function_manager
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationDestination,
@@ -56,14 +56,14 @@ from arraypipe.agent.services.parameter_documentation_policy import (
     SummaryView,
 )
 from arraypipe.application import Application
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.custom_function_runtime import CustomFunctionRuntimeRegistry
-from arraypipe.callable.function_reference import (
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.custom_function_runtime import CustomFunctionRuntimeRegistry
+from arraypipe.array_callable.function_reference import (
     FunctionReference,
     FunctionReferenceTransportAuthority,
 )
-from arraypipe.callable.registry_service import RegistryService
-from arraypipe.callable.unified_registry import FunctionMetadata
+from arraypipe.array_callable.registry_service import RegistryService
+from arraypipe.array_callable.unified_registry import FunctionMetadata
 
 
 class LocalFunctionCatalogService(FunctionCatalogServiceABC):

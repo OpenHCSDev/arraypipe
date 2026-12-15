@@ -13,7 +13,6 @@ from typing import Any, ClassVar
 
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
-from arraypipe.payload.aligned_image_payload import compose_aligned_image_payload
 from arraypipe.util.singleton_value import TypeIdentityValue
 from metaclass_registry.caches import IdentityBoundProcessCache
 from python_introspect import RuntimeParameterDeclarationABC
@@ -215,39 +214,6 @@ class DatasetExecutionScope(FunctionStepExecutionScope):
     def registry_processing_contract_for(self, fallback_contract: object) -> object | None:
         del fallback_contract
         return None
-
-
-class ImagePayloadConsumption(str, Enum):
-    """How a callable consumes its primary image payload."""
-
-    def __new__(cls, value: str, retain_single_input: bool):
-        member = str.__new__(cls, value)
-        member._value_ = value
-        member._retain_single_input = retain_single_input
-        return member
-
-    NATURAL = ("natural", True)
-    COMPOSED = ("composed", False)
-
-    def compose_image_payload(
-        self,
-        owner_name: str,
-        image_payloads: tuple[Any, ...],
-        *,
-        slice_contexts: Sequence[AlignedImageSliceContext] = (),
-        stack_broadcast_source_indices: Sequence[int | None] = (),
-    ) -> ImagePayloadComposition:
-        """Admit primary sources to the original alignment/bundle algorithm."""
-
-
-        return compose_aligned_image_payload(
-            owner_name,
-            image_payloads,
-            slice_contexts=slice_contexts,
-            stack_broadcast_source_indices=stack_broadcast_source_indices,
-            retain_single_input=self._retain_single_input,
-        )
-
 
 def prepared_callable_signature(func: Callable[..., object]) -> inspect.Signature | None:
     """Admit an owned snapshot only for its exact semantic callable boundary."""

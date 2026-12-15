@@ -28,7 +28,7 @@ from arraypipe.debug.debug_types import (
 )
 from arraypipe.debug.debug_views import runtime_inspection_view
 from arraypipe.runtime.zmq.zmq_compilation import ZMQCompileArtifactRecord
-from arraypipe.util.artifact_inspection import (
+from arraypipe.array_pipeline.artifact_inspection import (
     CompiledArtifactInspection,
     CompiledArtifactInspectionRequest,
     CompiledArtifactInspectionResponse,

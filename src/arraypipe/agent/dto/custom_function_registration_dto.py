@@ -17,7 +17,7 @@ from typing import Self
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.callable.custom_function_sources import CustomFunctionSource
-from arraypipe.callable.custom_functions.manager import CustomFunctionManager
+from arraypipe.array_callable.custom_functions.manager import CustomFunctionManager
 from zmqruntime.config import TransportMode
 from zmqruntime.messages import ProcessIdentity
 

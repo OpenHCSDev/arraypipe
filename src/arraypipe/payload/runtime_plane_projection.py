@@ -408,8 +408,52 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
     """Number of leading plane dimensions this axis adds to array rank."""
     one_plane_per_runtime_slice: ClassVar[bool] = False
     """Each plane is one runtime slice of the invocation."""
-    one_plane_per_source_binding: ClassVar[bool] = False
-    """Each plane is one bound source image."""
+    @classmethod
+    def source_binding_axis_tuple(cls) -> tuple[type[RuntimePlaneAxis], ...]:
+        """Return ``(cls,)`` for source-binding axes and ``()`` otherwise."""
+        return ()
+
+    @classmethod
+    def require_source_binding_plane_axis(
+        cls,
+        owner: str,
+        contract_key: str,
+        slice_plane_axes: tuple[type[RuntimePlaneAxis], ...],
+    ) -> None:
+        """Reject axes that do not declare one plane per bound source image."""
+        raise ValueError(
+            f"{owner} with whole-stack contract {contract_key!r} requires "
+            "every aligned image slice to declare "
+            f"SourceBindingPlaneAxis; got {slice_plane_axes!r}."
+        )
+
+    @classmethod
+    def compose_source_binding_payloads(
+        cls,
+        payloads: Sequence[Any],
+        fallback: Any,
+        bundle_context_cls: Any,
+    ) -> Any:
+        """Compose payloads when one plane corresponds to one bound source image."""
+        del payloads, bundle_context_cls
+        return fallback
+
+    @classmethod
+    def bundle_source_provenance(
+        cls,
+        provenance_cls: Any,
+        provenances: tuple[Any, ...],
+        *,
+        scalar_sources: tuple[Any, ...],
+        metadata_count: int,
+    ) -> Any:
+        """Bundle provenance across aligned slices for this plane axis."""
+        del metadata_count
+        return provenance_cls.bundle(
+            provenances,
+            scalar_sources=scalar_sources,
+            preserve_single_topology=False,
+        )
     keeps_image_whole: ClassVar[bool] = True
     """An image with this axis can still be one whole image of its spatial domain."""
 
@@ -1269,7 +1313,45 @@ class SourceBindingPlaneAxis(RuntimePlaneAxis):
     """One plane per bound source image; composing along it bundles the sources."""
 
     name = "source_binding"
-    one_plane_per_source_binding = True
+    @classmethod
+    def source_binding_axis_tuple(cls) -> tuple[type[RuntimePlaneAxis], ...]:
+        return (cls,)
+
+    @classmethod
+    def require_source_binding_plane_axis(
+        cls,
+        owner: str,
+        contract_key: str,
+        slice_plane_axes: tuple[type[RuntimePlaneAxis], ...],
+    ) -> None:
+        del owner, contract_key, slice_plane_axes
+
+    @classmethod
+    def compose_source_binding_payloads(
+        cls,
+        payloads: Sequence[Any],
+        fallback: Any,
+        bundle_context_cls: Any,
+    ) -> Any:
+        del fallback
+        return bundle_context_cls.from_payloads(
+            tuple(payloads), metadata_mode=cls,
+        ).compose()
+
+    @classmethod
+    def bundle_source_provenance(
+        cls,
+        provenance_cls: Any,
+        provenances: tuple[Any, ...],
+        *,
+        scalar_sources: tuple[Any, ...],
+        metadata_count: int,
+    ) -> Any:
+        return provenance_cls.bundle(
+            provenances,
+            scalar_sources=scalar_sources,
+            preserve_single_topology=metadata_count == 1,
+        )
     keeps_image_whole = False
 
     @classmethod

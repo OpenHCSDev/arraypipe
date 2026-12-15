@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Generic, TypeVar
+
 from abc import ABC, abstractmethod
 
 import hashlib
@@ -10,11 +12,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from arraypipe.util.diagnostics import ExceptionDiagnosticFields
-from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import StatusReported
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.steps.abstract import AbstractStep
 from polystore.constants import Backend
 
 
@@ -67,21 +68,24 @@ class InputWorkspacePreparationRequest:
     def save_generated_pipeline_source(self, filemanager, pipeline_steps) -> None:
         """Save the generated pipeline source when the request asked for it."""
         if self.generated_source_path is not None:
-            filemanager.save(FunctionStepTransportAuthority.source_from_pipeline(pipeline_steps), self.generated_source_path, Backend.DISK.value)
+            filemanager.save(pipeline_steps, self.generated_source_path, Backend.DISK.value)
 
 
 class InputWorkspaceMaterialization(ABC):
     """Nominal ABC for domain-specific input workspace materialization metadata."""
 
 
+StepT = TypeVar("StepT", bound=AbstractStep)
+
+
 @dataclass(frozen=True, slots=True)
-class InputWorkspacePreparationResult:
+class InputWorkspacePreparationResult(Generic[StepT]):
     """Prepared input workspace plus optional external pipeline import product."""
 
     original_source_root: Path
     execution_dataset_root: Path
     pipeline_path: Path | None = None
-    pipeline_steps: list[FunctionStep] | None = None
+    pipeline_steps: list[StepT] | None = None
     pipeline_config: PipelineConfig | None = None
     materialization: InputWorkspaceMaterialization | None = None
     pipeline_import_error: PipelineImportDiagnostic | None = None
@@ -103,10 +107,10 @@ class InputWorkspacePreparationResult:
         if self.pipeline_steps is not None:
             pipeline_steps = list(self.pipeline_steps)
             for step in pipeline_steps:
-                if not isinstance(step, FunctionStep):
+                if not isinstance(step, AbstractStep):
                     raise TypeError(
                         "InputWorkspacePreparationResult.pipeline_steps must "
-                        f"contain FunctionStep values, got {type(step).__name__}."
+                        f"contain AbstractStep values, got {type(step).__name__}."
                     )
             object.__setattr__(self, "pipeline_steps", pipeline_steps)
         if self.pipeline_config is not None and not isinstance(

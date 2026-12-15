@@ -9,7 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from typing import TypeVar
 
-from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.dataset_scopes import DatasetScope
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
@@ -19,7 +19,7 @@ from arraypipe.runtime.zmq.zmq_auxiliary_params import (
 )
 from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from arraypipe.runtime.zmq.zmq_execution_submission import PipelineExecutionSubmission
-from arraypipe.util.artifact_inspection import CompiledArtifactInspection
+from arraypipe.array_pipeline.artifact_inspection import CompiledArtifactInspection
 from zmqruntime.execution import ExecutionSubmissionResponse, ExecutionWaitResult
 
 

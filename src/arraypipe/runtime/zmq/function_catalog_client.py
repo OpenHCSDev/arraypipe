@@ -37,8 +37,8 @@ from arraypipe.agent.dto.functions import (
 from arraypipe.agent.exceptions import AgentFacingErrorMixin
 from arraypipe.application import Application, FromActiveApplication
 from arraypipe.config.zmq_config import CheckoutZMQConfig
-from arraypipe.callable.custom_functions.manager import CustomFunctionManager
-from arraypipe.callable.function_reference import FunctionReference
+from arraypipe.array_callable.custom_functions.manager import CustomFunctionManager
+from arraypipe.array_callable.function_reference import FunctionReference
 from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from zmqruntime import (
     OperationCancellation,

@@ -6,11 +6,11 @@ from typing import Mapping, Sequence, TypeVar
 
 from arraypipe.artifacts.payloads import NoMainFlowOutput
 from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactSpecRef
-from arraypipe.callable.function_pattern_syntax import (
+from arraypipe.array_callable.function_pattern_syntax import (
     InvocationArtifactInputProjectionKey,
     RuntimeComponentValue,
 )
-from arraypipe.callable.function_patterns import InvocationArtifactInputEdgePlan
+from arraypipe.array_callable.function_patterns import InvocationArtifactInputEdgePlan
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.measurements.runtime_measurements import MeasurementTable
 from arraypipe.measurements.runtime_spatial_graph import SpatialGraph

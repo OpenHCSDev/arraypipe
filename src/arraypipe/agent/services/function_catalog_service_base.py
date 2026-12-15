@@ -20,10 +20,10 @@ from arraypipe.agent.dto.functions import (
 )
 from arraypipe.agent.exceptions import AgentFacingErrorMixin
 from arraypipe.agent.path_policy import AgentPathPolicy
-from arraypipe.callable.function_reference import FunctionReference
+from arraypipe.array_callable.function_reference import FunctionReference
 from zmqruntime import OperationCancellation
 
-import arraypipe.callable.custom_functions.manager as custom_function_manager
+import arraypipe.array_callable.custom_functions.manager as custom_function_manager
 
 
 class FunctionCatalogError(AgentFacingErrorMixin, ValueError):

@@ -15,7 +15,7 @@ from arraypipe.io.pipeline_document import PipelineDocument
 from arraypipe.qt.session_rendering import GuiRenderer, OperationPresenter
 from arraypipe.qt.widgets.shared.services.pipeline_editor_workflows import PipelineEditorFunctionPresentation
 from arraypipe.session.pipelines import PipelineObjectStateBinding
-from arraypipe.steps.function_step import FunctionSpec, FunctionStep
+from arraypipe.array_steps.function_step import FunctionSpec, FunctionStep
 from objectstate.object_state import ObjectStateRegistry
 from pyqt_reactive.widgets.editors.simple_code_editor import SimpleCodeEditorService
 

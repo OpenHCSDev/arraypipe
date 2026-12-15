@@ -81,13 +81,11 @@ class AlignedImageStack(ImagePayloadSliceStack):
             fields.plane_axis.composed_source_provenance(fields.source_provenance)
             for fields in metadata
         )
-        provenance = SourceImageProvenance.bundle(
+        provenance = metadata[0].plane_axis.bundle_source_provenance(
+            SourceImageProvenance,
             provenances,
             scalar_sources=tuple(fields.source_provenance for fields in metadata),
-            preserve_single_topology=(
-                len(metadata) == 1
-                and metadata[0].plane_axis.one_plane_per_source_binding
-            ),
+            metadata_count=len(metadata),
         )
         return (
             provenance.with_runtime_planes_as_contributors()

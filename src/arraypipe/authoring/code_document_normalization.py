@@ -14,7 +14,7 @@ from metaclass_registry import AutoRegisterMeta
 from metaclass_registry.strategies import NominalTypeStrategyFamilyMixin
 from python_introspect import AnnotatedDataclassValidationMixin
 
-from arraypipe.callable.function_step_document import (
+from arraypipe.array_callable.function_step_document import (
     FunctionStepDocument,
     FunctionStepDocumentCodec,
 )
@@ -24,7 +24,7 @@ from arraypipe.session.code_document import (
     DatasetManagerCodeDocumentAuthority,
     DatasetManagerOrchestratorCodePayload,
 )
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 DeclarationT = TypeVar("DeclarationT")
 

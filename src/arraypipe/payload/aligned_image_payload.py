@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from enum import Enum
+
 from arraypipe.payload.aligned_image_contexts import ImagePayloadBundleContext
 from arraypipe.payload.aligned_image_execution_modes import (
     AlignedStackExecution,
@@ -260,3 +262,35 @@ def compose_aligned_image_payload(
     )
 
 
+class ImagePayloadConsumption(str, Enum):
+    """How a callable consumes its primary image payload."""
+
+    _retain_single_input: bool
+
+    def __new__(cls, value: str, retain_single_input: bool):
+        member = str.__new__(cls, value)
+        member._value_ = value
+        member._retain_single_input = retain_single_input
+        return member
+
+    NATURAL = ("natural", True)
+    COMPOSED = ("composed", False)
+
+    def compose_image_payload(
+        self,
+        owner_name: str,
+        image_payloads: tuple[Any, ...],
+        *,
+        slice_contexts: Sequence[AlignedImageSliceContext] = (),
+        stack_broadcast_source_indices: Sequence[int | None] = (),
+    ) -> ImagePayloadComposition:
+        """Admit primary sources to the original alignment/bundle algorithm."""
+
+
+        return compose_aligned_image_payload(
+            owner_name,
+            image_payloads,
+            slice_contexts=slice_contexts,
+            stack_broadcast_source_indices=stack_broadcast_source_indices,
+            retain_single_input=self._retain_single_input,
+        )

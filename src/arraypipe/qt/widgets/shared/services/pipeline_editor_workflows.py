@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, TypeAlias
 
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.function_pattern_normalization import normalize_function_pattern
-from arraypipe.callable.function_pattern_syntax import FunctionNameGroupKeyMixin
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.function_pattern_normalization import normalize_function_pattern
+from arraypipe.array_callable.function_pattern_syntax import FunctionNameGroupKeyMixin
 from arraypipe.debug.debug_runtime import DebugCommandType, RunDebugCommand
 from arraypipe.debug.debug_types import DebugCursor
 from arraypipe.debug.debug_view_models import DebugViewModel

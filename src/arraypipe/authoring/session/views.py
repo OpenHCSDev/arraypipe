@@ -10,8 +10,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
-from arraypipe.callable.function_pattern_syntax import AuthoredFunctionPattern, FunctionPatternSyntax
-from arraypipe.callable.function_reference import FunctionReferenceTransportAuthority
+from arraypipe.array_callable.function_pattern_syntax import AuthoredFunctionPattern, FunctionPatternSyntax
+from arraypipe.array_callable.function_reference import FunctionReferenceTransportAuthority
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.session import Session

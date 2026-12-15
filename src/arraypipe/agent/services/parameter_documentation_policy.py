@@ -30,8 +30,8 @@ from arraypipe.agent.dto.function_parameter_dto import (
     SuppliedFromArtifactInput,
     SuppliedFromPrimaryInput,
 )
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.invocation_contract_providers import (
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.invocation_contract_providers import (
     PipelineInvocationContractProviderAuthority,
 )
 

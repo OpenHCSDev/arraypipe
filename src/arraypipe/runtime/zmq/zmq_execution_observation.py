@@ -9,13 +9,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import ClassVar, Self
 
-from arraypipe.artifact_store.runtime_execution_validation import (
+from arraypipe.materialization.runtime_execution_validation import (
     ObservedAxisRuntimeArtifactsFields,
     RuntimeArtifactExecutionExpectation,
     RuntimeArtifactExecutionObservation,
     runtime_artifact_execution_failures,
 )
-from arraypipe.artifact_store.runtime_export_models import RuntimeExportObservation
+from arraypipe.materialization.runtime_export_models import RuntimeExportObservation
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.orchestrator.execution_result import (
     ExecutionResult,

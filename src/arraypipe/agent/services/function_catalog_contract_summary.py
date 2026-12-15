@@ -8,7 +8,7 @@ from arraypipe.agent.dto.function_parameter_dto import (
     FunctionArtifactSpec,
     FunctionRuntimeContractSummary,
 )
-from arraypipe.artifacts.payload_kinds import (
+from arraypipe.array_artifacts.payload_kinds import (
     MeasurementsArtifactType,
     RelationshipsArtifactType,
 )

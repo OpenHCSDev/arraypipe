@@ -1,2 +1,4 @@
 """ArrayPipe subpackage."""
-from arraypipe.equivalence import measurement_feature_boundary_equivalence  # noqa: F401  (registers its members)
+from arraypipe.equivalence import (  # noqa: F401  (public downstream surface)
+    runtime_artifact_queries as runtime_artifact_queries,
+)

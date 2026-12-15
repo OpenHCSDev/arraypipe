@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
 
-from arraypipe.artifact_store.runtime_execution_validation import runtime_output_roots
+from arraypipe.materialization.runtime_execution_validation import runtime_output_roots
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig

@@ -9,11 +9,11 @@ from pathlib import Path
 from types import MappingProxyType
 
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
-from arraypipe.artifact_store.runtime_export_models import (
+from arraypipe.materialization.runtime_export_models import (
     RuntimeExportExpectation,
     RuntimeExportObservation,
 )
-from arraypipe.artifact_store.runtime_exports import runtime_export_failures
+from arraypipe.materialization.runtime_exports import runtime_export_failures
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.source.source_matching import (
     SourceImageSetIdentityPolicy,

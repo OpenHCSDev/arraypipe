@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import cast
 
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
-from arraypipe.artifacts.payload_kinds import SpatialGridArtifactType
+from arraypipe.array_artifacts.payload_kinds import SpatialGridArtifactType
 from arraypipe.measurements.measurement_declarations import MeasurementScopeFields
 from arraypipe.measurements.measurement_dialect import MeasurementDialect
 from arraypipe.measurements.measurement_feature_queries import ColumnarMeasurementTableSchema

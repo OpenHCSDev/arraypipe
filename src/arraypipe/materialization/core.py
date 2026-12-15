@@ -91,7 +91,7 @@ import numpy as np
 import pandas as pd
 from python_introspect import JsonValue, to_jsonable
 
-import arraypipe.util.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
+import arraypipe.payload.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
 
 
 logger = logging.getLogger(__name__)

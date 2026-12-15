@@ -55,8 +55,8 @@ def test_step_history_and_pass_clock() -> None:
     history: StepHistory[_LossRecord] = StepHistory.empty()
     history = history.appended(_LossRecord(step=1, loss=1.5))
     history = history.appended(_LossRecord(step=2, loss=0.8))
-    assert history.at(1).latest().loss == 1.5
-    assert history.last().latest().loss == 0.8
+    assert history.at(1).record_at(0).loss == 1.5
+    assert history.last().record_at(0).loss == 0.8
 
     sw = LivePassClock().start()
     assert sw.elapsed_ms() >= 0.0

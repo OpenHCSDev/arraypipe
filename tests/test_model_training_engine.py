@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from arraypipe.model_training import (
     LivePassClock,
+    PassClock,
     PostStepHookCallback,
     RetryStepControl,
     StepHistory,
@@ -63,7 +64,25 @@ def test_step_history_and_pass_clock() -> None:
     assert callable(restore_keyboard_interrupt)
 
 
+
+def test_pass_clock_synchronize_hook() -> None:
+    sync_calls = 0
+
+    def _count_sync() -> None:
+        nonlocal sync_calls
+        sync_calls += 1
+
+    PassClock.set_synchronize(_count_sync)
+    try:
+        sw_sync = PassClock.stopwatch()
+        _ = sw_sync.elapsed_ms()
+        assert sync_calls >= 2
+    finally:
+        PassClock.set_synchronize(lambda: None)
+
+
 if __name__ == "__main__":
     test_training_loop_retry_telemetry_and_stop()
     test_step_history_and_pass_clock()
+    test_pass_clock_synchronize_hook()
     print("ALL MODEL TRAINING ENGINE TESTS PASSED")

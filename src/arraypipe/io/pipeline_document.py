@@ -12,7 +12,7 @@ from arraypipe.callable.function_step_transport import (
 )
 from arraypipe.config.pipeline_config import PipelineConfig
 
-import arraypipe.io.pycodify_formatters
+import arraypipe.config.pycodify_formatters
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

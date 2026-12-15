@@ -17,7 +17,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType, TracebackType
-from typing import Any, TypeVar, cast
+from typing import Self, ClassVar, Any, TypeVar, cast
 
 
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
@@ -39,10 +39,7 @@ from arraypipe.debug.debug_runtime import (
     DebugExecutionContext,
 )
 from arraypipe.execution.runtime_pattern_cache import RuntimePatternDiscoveryCache
-from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingContextCache
-from arraypipe.payload.runtime_stack_cache import RuntimeImageStackCache
 from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
-from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
 from arraypipe.steps.function_output_identity import FunctionOutputIdentityCache
 from polystore.filemanager import FileManager
 
@@ -93,6 +90,7 @@ class ProcessingContext:
     input_dir: Path | None
     workspace_path: Path | None
     metadata_cache: dict[type[Axis], dict[str, str | None]] | None
+    dataset_root: Path | None
     output_dataset_root: str | None
 
     @classmethod
@@ -138,6 +136,28 @@ class ProcessingContext:
         if self.step_plans is None:
             raise ValueError("CompilationSession requires context.step_plans.")
         return self.step_plans
+
+    def require_dataset_root(self) -> Path:
+        """Return the compiled dataset root, failing loud if unset."""
+        if self.dataset_root is None:
+            raise ValueError("ExecutingContext requires dataset_root.")
+        return Path(self.dataset_root)
+
+    def matches_workspace_owner(
+        self,
+        *,
+        dataset_root: Path,
+        metadata_handler: object,
+        filemanager: object,
+    ) -> bool:
+        """Return whether this context is still bound to the given workspace owners."""
+        if self.dataset_root is None or self.source_handler is None:
+            return False
+        return (
+            dataset_root == Path(self.dataset_root)
+            and metadata_handler is self.source_handler.metadata_handler
+            and filemanager is self.filemanager
+        )
 
     def require_output_dataset_root(self) -> Path:
         """Return the compiled output dataset root path, failing loud if unset."""
@@ -263,6 +283,32 @@ class CompiledContext(ProcessingContext):
         return ExecutingContext(self, execution_runtime)
 
 
+class RuntimeDomainCache:
+    """Base for domain-owned runtime caches attached lazily to ExecutingContext."""
+
+    @classmethod
+    def create_for_context(cls, context: ExecutingContext) -> Self:
+        """Construct a fresh cache instance for ``context``."""
+        del context
+        return cls()
+
+    @classmethod
+    def for_context(cls, context: ExecutingContext) -> Self:
+        """Return the context-scoped instance of this cache."""
+        return context.get_runtime_cache(cls, cls.create_for_context)
+
+    def clear(self) -> None:
+        """Release cached runtime state."""
+
+    def is_bound_to_context(self, context: ExecutingContext) -> bool:
+        """Return whether this cache instance remains valid for ``context``."""
+        del context
+        return True
+
+
+RuntimeDomainCacheT = TypeVar("RuntimeDomainCacheT", bound=RuntimeDomainCache)
+
+
 class ExecutingContext(CompiledContext, DebugExecutionContext):
     """One execution of a compiled context, with that execution's state.
 
@@ -311,18 +357,14 @@ class ExecutingContext(CompiledContext, DebugExecutionContext):
 
         CompiledContext.__init__(self, compiled.compiled_facts())
         self.runtime_value_store = RuntimeValueStore()
-        self.runtime_image_stack_cache = RuntimeImageStackCache()
+        self._runtime_domain_caches: dict[type[RuntimeDomainCache], RuntimeDomainCache] = {}
         self.runtime_function_output_identity_cache = FunctionOutputIdentityCache()
         self.runtime_pattern_discovery_cache = RuntimePatternDiscoveryCache()
-        self.runtime_source_binding_context_cache = RuntimeSourceBindingContextCache()
         self.completed_step_outputs = StepExecutionObservation.empty()
         self.debug_event_sink = NO_OP_DEBUG_EVENT_SINK
         self.execution_runtime = execution_runtime
         self._runtime_step_values: StepRuntimeValues | None = None
         self._runtime_execution_values = PendingExecutionValues()
-        self._runtime_source_workspace_projections: (
-            WorkspaceSourceProjections | None
-        ) = None
         if execution_runtime is not None:
             execution_runtime.install_debug_sink(self)
 
@@ -331,18 +373,26 @@ class ExecutingContext(CompiledContext, DebugExecutionContext):
             CompiledContext.__setattr__(self, name, value)
         object.__setattr__(self, name, value)
 
-    @property
-    def runtime_source_workspace_projections(
+    def get_runtime_cache(
         self,
-    ) -> WorkspaceSourceProjections:
-        """Hold the context's metadata owners; projection documents remain live."""
-        authority = self._runtime_source_workspace_projections
-        if authority is None or not authority.is_bound_to_context(self):
-            authority = WorkspaceSourceProjections.from_context(
-                self,
+        cache_type: type[RuntimeDomainCacheT],
+        factory: Callable[[ExecutingContext], RuntimeDomainCacheT],
+    ) -> RuntimeDomainCacheT:
+        """Return a context-scoped domain cache, creating or refreshing it lazily."""
+        cached = self._runtime_domain_caches.get(cache_type)
+        if cached is None or not cached.is_bound_to_context(self):
+            cached = factory(self)
+            self._runtime_domain_caches[cache_type] = cached
+        if not isinstance(cached, cache_type):
+            raise TypeError(
+                f"Expected runtime cache {cache_type.__name__}, got {type(cached).__name__}."
             )
-            self._runtime_source_workspace_projections = authority
-        return authority
+        return cached
+
+    def clear_runtime_caches(self) -> None:
+        """Release all attached domain runtime caches."""
+        for cache in self._runtime_domain_caches.values():
+            cache.clear()
 
     def require_execution_runtime(self):
         """Return this context's execution runtime or fail loud if unbound."""
@@ -372,7 +422,7 @@ class ExecutingContext(CompiledContext, DebugExecutionContext):
 
     def release_execution_image_cache(self) -> None:
         """Release image reuse storage without discarding runtime observations."""
-        self.runtime_image_stack_cache.clear()
+        self.clear_runtime_caches()
 
     @contextmanager
     def runtime_step_scope(self) -> Iterator[None]:
@@ -450,16 +500,25 @@ class ExecutingContext(CompiledContext, DebugExecutionContext):
         by_axis = MappingProxyType({axis_id: tuple(values) for axis_id, values in numbers.items()})
         self.record_runtime_step_outputs(StepExecutionObservation(MappingProxyType({}), sample_numbers_by_export_path=MappingProxyType({Path(path): by_axis for path in paths})))
 
+    _virtual_source_path_resolver: ClassVar[
+        Callable[[ExecutingContext, str | Path, FileManager], Path | None] | None
+    ] = None
+
+    @classmethod
+    def register_virtual_source_path_resolver(
+        cls,
+        resolver: Callable[[ExecutingContext, str | Path, FileManager], Path | None],
+    ) -> None:
+        """Register the domain resolver for virtual workspace source paths."""
+        cls._virtual_source_path_resolver = resolver
+
     def resolve_virtual_source_path(self, source_path: str | Path) -> Path:
         """Resolve one virtual workspace path to its physical source path."""
         if self.filemanager is None:
             raise RuntimeError("Virtual workspace source resolution requires a runtime FileManager.")
-        projection = self.runtime_source_workspace_projections.projection_if_available()
-        if projection is None:
-            return Path(source_path).resolve(strict=False)
-        raw_path = str(source_path)
-        return Path(
-            projection.for_paths(raw_path, raw_path).resolved_source_path(
-                self.filemanager
-            )
-        ).resolve(strict=False)
+        resolver = type(self)._virtual_source_path_resolver
+        if resolver is not None:
+            resolved = resolver(self, source_path, self.filemanager)
+            if resolved is not None:
+                return resolved
+        return Path(source_path).resolve(strict=False)

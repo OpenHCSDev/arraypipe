@@ -10,7 +10,7 @@ from types import MappingProxyType
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
-from arraypipe.artifacts.payloads import TablePayloadShape
+from arraypipe.payload.runtime_tabular_values import TablePayloadShape
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.materialization.contracts import MaterializationSpec

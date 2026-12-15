@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from arraypipe.payload.runtime_stack_cache import RuntimeImageStackCache
+
 import logging
 import time
 from collections.abc import Callable, Sequence
@@ -461,7 +463,7 @@ class PatternGroupExecutionRequest(PatternGroupInputLoadingMixin):
         if overwritten_output_paths:
             for output_path_text in overwritten_output_paths:
                 context.filemanager.delete(output_path_text, Backend.MEMORY.value)
-            context.runtime_image_stack_cache.discard_paths(
+            RuntimeImageStackCache.for_context(context).discard_paths(
                 tuple(overwritten_output_paths)
             )
 
@@ -487,7 +489,7 @@ class PatternGroupExecutionRequest(PatternGroupInputLoadingMixin):
                     ),
                 )
             )
-            context.runtime_image_stack_cache.store(
+            RuntimeImageStackCache.for_context(context).store(
                 tuple(output_paths_batch),
                 memory_type=output_memory_type,
                 stack=stack_payload,
@@ -549,7 +551,7 @@ class PatternGroupExecutionRequest(PatternGroupInputLoadingMixin):
                 str(unused_path),
                 Backend.MEMORY.value,
             ):
-                context.runtime_image_stack_cache.discard_paths((str(unused_path),))
+                RuntimeImageStackCache.for_context(context).discard_paths((str(unused_path),))
                 context.filemanager.delete(
                     str(unused_path),
                     Backend.MEMORY.value,

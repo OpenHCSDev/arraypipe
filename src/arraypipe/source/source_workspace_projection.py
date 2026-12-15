@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.dataset_sources.source import SourceBindingsDeclaration
+
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.dataset_sources.source_schema import SourceSchemaFilenameParser
@@ -551,7 +553,7 @@ class VirtualWorkspaceSourceProjection:
 
     def filter_by_source_bindings(
         self,
-        source_bindings: SourceBindingsConfig,
+        source_bindings: SourceBindingsDeclaration,
     ) -> VirtualWorkspaceSourceProjection:
         """Filter this prepared projection through declared source-binding filters."""
         if not source_bindings.source_filter_declarations:

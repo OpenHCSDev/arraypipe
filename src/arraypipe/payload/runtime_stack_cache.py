@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.context.processing_context import ExecutingContext, RuntimeDomainCache
+
 from dataclasses import dataclass, field
 
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
@@ -30,7 +32,7 @@ class RuntimeImageStackCacheKey:
 
 
 @dataclass(slots=True)
-class RuntimeImageStackCache:
+class RuntimeImageStackCache(RuntimeDomainCache):
     """Processing-context-local cache for adjacent step stack reuse."""
 
     stacks: dict[RuntimeImageStackCacheKey, RuntimeArrayData] = field(

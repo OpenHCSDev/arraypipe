@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.artifacts.payloads import PayloadShape
+
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from typing import Any, ClassVar, Self
@@ -252,3 +254,11 @@ def is_array_payload(data: object) -> bool:
     except ValueError:
         return False
     return True
+
+
+class ArrayPayloadShape(PayloadShape):
+    name = "array"
+
+    @classmethod
+    def accepts(cls, value: object) -> bool:
+        return is_array_payload(value)

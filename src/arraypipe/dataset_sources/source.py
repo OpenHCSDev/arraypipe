@@ -7,6 +7,8 @@ modules their axis family lists in ``extension_modules``.
 """
 from __future__ import annotations
 
+from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
+
 
 import logging
 from abc import ABC, abstractmethod
@@ -45,6 +47,9 @@ logger = logging.getLogger(__name__)
 
 
 class SourceBindingsDeclaration(Protocol):
+    @property
+    def source_filter_declarations(self) -> tuple[SourceFilterClause, ...]: ...
+    def source_path_filters_match(self, identities: tuple[str, ...]) -> bool: ...
     """Minimal contract for declared source bindings passed into source selection."""
 
     @property

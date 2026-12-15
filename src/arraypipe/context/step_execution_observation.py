@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+
+from abc import ABC, abstractmethod
+
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,9 +12,31 @@ from types import MappingProxyType
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
-from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 from arraypipe.util.post_execute import HookObservations, PostExecuteHook
 
+
+
+
+
+
+class ObservationMetadataTarget(ABC):
+    """Nominal base for metadata target keys recorded in StepExecutionObservation."""
+
+    dataset_root: Path
+    artifact_materializations: object
+
+
+class SourceProjectionObservationEntries(ABC):
+    """Nominal base for execution-ordered source projection observations."""
+
+    @classmethod
+    @abstractmethod
+    def combine(
+        cls,
+        observations: Iterable[SourceProjectionObservationEntries],
+        /,
+    ) -> SourceProjectionObservationEntries:
+        """Combine observations in execution order."""
 
 
 @dataclass(frozen=True)
@@ -31,7 +56,7 @@ class StepExecutionObservation:
     )
 
     source_projection_entries_by_target: Mapping[
-        WorkspaceMetadataTarget, VirtualWorkspaceSourceProjectionEntries
+        ObservationMetadataTarget, SourceProjectionObservationEntries
     ] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -42,7 +67,7 @@ class StepExecutionObservation:
                     raise ValueError(
                         "Persisted source projection observations cannot retain image materializations."
                     )
-                if not isinstance(entries, VirtualWorkspaceSourceProjectionEntries):
+                if not isinstance(entries, SourceProjectionObservationEntries):
                     raise TypeError(
                         "Persisted source projection observations require typed projection entries."
                     )
@@ -102,7 +127,7 @@ class StepExecutionObservation:
         combined_projections: dict = {}
         if source_projections:
             combined_projections = {
-                target: VirtualWorkspaceSourceProjectionEntries.combine(entries)
+                target: type(entries[0]).combine(entries)
                 for target, entries in source_projections.items()
             }
 

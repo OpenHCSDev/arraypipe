@@ -5,6 +5,8 @@ binds its plan role (input or output); the compiler turns it into a plan.
 """
 from __future__ import annotations
 
+from abc import ABC
+
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
@@ -32,10 +34,13 @@ from arraypipe.artifacts.relations import (
     GroupLineageSourceRelation,
     SourceStackLineageSourceRelation,
 )
-from arraypipe.measurements.measurement_declarations import MeasurementFeatureOwner
 
 
 MergedT = TypeVar("MergedT")
+
+
+class MeasurementFeatureOwner(ABC):
+    """Nominal base for typed measurement feature owners declared on ArtifactSpec."""
 
 
 @dataclass(frozen=True)

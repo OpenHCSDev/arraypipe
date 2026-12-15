@@ -19,7 +19,7 @@ from arraypipe.callable.function_reference import (
 from arraypipe.callable.registry_service import RegistryService
 from arraypipe.steps.function_step import FunctionStep
 
-import arraypipe.io.pycodify_formatters
+import arraypipe.config.pycodify_formatters
 from pycodify import SourceDocument
 from python_introspect import Enableable
 

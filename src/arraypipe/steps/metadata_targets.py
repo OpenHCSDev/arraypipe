@@ -1,4 +1,9 @@
 from __future__ import annotations
+
+from arraypipe.context.step_execution_observation import (
+    ObservationMetadataTarget,
+    SourceProjectionObservationEntries,
+)
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
 from abc import ABC, abstractmethod
@@ -44,7 +49,7 @@ from arraypipe.artifacts.kinds import ArtifactType
 
 
 @dataclass(frozen=True, kw_only=True)
-class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegisterMeta):
+class WorkspaceMetadataTarget(OutputDirBackendMixin, ObservationMetadataTarget, metaclass=AutoRegisterMeta):
     """One compiled output location projected into OpenHCS metadata."""
 
     __registry_family__ = RegistryFamily("declaration_key")
@@ -463,7 +468,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ABC, metaclass=AutoRegister
                 for target in cls.for_plan(plan):
                     target_contexts.setdefault(target, context)
 
-        produced_by_document: dict[Path, dict[WorkspaceMetadataTarget, list[VirtualWorkspaceSourceProjectionEntries]]] = {}
+        produced_by_document: dict[Path, dict[WorkspaceMetadataTarget, list[SourceProjectionObservationEntries]]] = {}
         for observation in runtime_observations:
             for context_observation in observation.contexts:
                 context = compiled_contexts[context_observation.context_key]

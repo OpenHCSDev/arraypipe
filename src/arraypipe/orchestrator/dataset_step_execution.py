@@ -238,7 +238,7 @@ def execute_dataset_scoped_steps(
                         ),
                         StepExecutionObservation(
                             materialized_locations_by_address=MappingProxyType({}),
-                            source_projection_entries_by_target=projection_entries,
+                            source_projection_entries_by_target={target: entry for target, entry in projection_entries.items()},
                         ),
                     )
                 )
@@ -339,6 +339,8 @@ def _completion_record_dir(
         or owner_plan.output_dir
         or owner_context.dataset_root
     )
+    if base_dir is None:
+        raise ValueError("Completion directory requires a dataset root or output directory.")
     return Path(base_dir) / "completions"
 
 

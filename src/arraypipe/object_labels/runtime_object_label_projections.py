@@ -9,7 +9,8 @@ from typing import Any, ClassVar, Self
 
 import numpy as np
 
-from arraypipe.artifacts.payloads import ArrayPayloadShape, PayloadShape
+from arraypipe.payload.runtime_array_values import ArrayPayloadShape
+from arraypipe.artifacts.payloads import PayloadShape
 from arraypipe.object_labels.label_declarations import ObjectLabelRepresentation
 from arraypipe.object_labels.object_label_storage import (
     ObjectLabelData,

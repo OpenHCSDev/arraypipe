@@ -70,7 +70,7 @@ def finalize_function_step_outputs(
         StepExecutionObservation.combine(
             item.observation(plan, context) for item in materializations
         ),
-        source_projection_entries_by_target=projection_entries,
+        source_projection_entries_by_target={target: entry for target, entry in projection_entries.items()},
     )
 
 

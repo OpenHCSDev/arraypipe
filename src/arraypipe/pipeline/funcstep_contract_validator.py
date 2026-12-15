@@ -474,16 +474,50 @@ class FuncStepContractValidator:
         # Validate dict pattern keys if orchestrator is available
         if orchestrator is None:
             return
+        FuncStepContractValidator.validate_grouped_pattern_keys(
+            normalized,
+            group_by,
+            step_name,
+            orchestrator,
+        )
+
+    @staticmethod
+    def validate_grouped_pattern_keys(
+        pattern,
+        group_by,
+        step_name: str,
+        orchestrator,
+        *,
+        resolved_config=None,
+        step_index: int | None = None,
+        skip_dataset_scoped: bool = False,
+    ) -> None:
+        """Validate grouped dict-pattern keys against orchestrator component values."""
+        if pattern is None or not pattern.is_grouped:
+            return
+        if group_by is None or not group_by.grouping_axes():
+            return
         if (
-            normalized.is_grouped
-            and group_by is not None
-            and group_by.grouping_axes()
+            skip_dataset_scoped
+            and FunctionStepExecutionScope.require_uniform(
+                (item.contract for item in pattern.iter_items())
+            ).spans_dataset
         ):
-            dict_validation_result = ValidationResult.validate_dict_pattern_keys(
-                normalized, group_by, step_name, orchestrator
-            )
-            if not dict_validation_result.is_valid:
-                raise ValueError(dict_validation_result.error_message)
+            return
+        result = ValidationResult.validate_dict_pattern_keys(
+            pattern,
+            group_by,
+            step_name,
+            orchestrator,
+            resolved_config=resolved_config,
+        )
+        if not result.is_valid:
+            if step_index is not None:
+                raise ValueError(
+                    f"FunctionStep {step_name!r} (index: {step_index}) failed "
+                    f"compile-time contract validation: {result.error_message}"
+                )
+            raise ValueError(result.error_message)
 
     @staticmethod
     def validate_compiled_function_pattern(

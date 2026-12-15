@@ -41,6 +41,7 @@ from arraypipe.pipeline.compilation_session import (
     CompilationSession,
 )
 from arraypipe.pipeline.path_planner_artifact_stage import PathPlannerArtifactStage
+from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
 from arraypipe.pipeline.path_planner_execution_groups import (
     ArtifactPlanMaps,
     PathPlannerComponentScopes,
@@ -576,6 +577,57 @@ class PathPlanner:
     @property
     def dataset_root(self) -> Path:
         return self.session.require_dataset_scope().path
+
+    def declared_producer_for(
+        self,
+        ref: ArtifactSpecRef,
+    ) -> ArtifactOutputPlan | None:
+        return self.declared.get(ref.for_plan_type(ArtifactOutputPlan))
+
+    def declared_producer_group_scope(
+        self,
+        ref: ArtifactSpecRef,
+    ) -> ComponentGroupScope | None:
+        producer = self.declared_producer_for(ref)
+        return None if producer is None else producer.group_scope
+
+    def declared_producer_relation_scope(
+        self,
+        ref: ArtifactSpecRef,
+        component: type[Axis],
+    ) -> ComponentGroupScope | None:
+        producer = self.declared_producer_for(ref)
+        return None if producer is None else producer.relation_scope(component)
+
+    def has_bound_or_main_flow_source(
+        self,
+        ref: ArtifactSpecRef,
+        source_bindings: SourceBindingDeclarationsMixin,
+    ) -> bool:
+        return (
+            source_bindings.binding_for_artifact_ref(ref) is not None
+            or self.artifact_context.main_flow_artifacts.by_ref(ref) is not None
+        )
+
+    def can_resolve_metadata_artifact(self, artifact_name: str) -> bool:
+        source_handler = self.ctx.source_handler
+        return (
+            source_handler is not None
+            and source_handler.can_resolve_metadata_artifact(artifact_name)
+        )
+
+    def available_artifact_producer_scope(
+        self,
+        spec: Any,
+        component: type[Axis] | None,
+    ) -> ComponentGroupScope | None:
+        context_producer = self.artifact_context.available_artifact_producer_for(spec)
+        if context_producer is None:
+            return None
+        return self.execution_groups.context_producer_scope(
+            context_producer,
+            source_component=component,
+        )
 
     def plan(self) -> dict[int, CompiledStepPlan]:
         """Plan all paths with zero duplication."""

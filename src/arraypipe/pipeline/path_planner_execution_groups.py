@@ -89,6 +89,36 @@ class PathPlannerHost(Protocol):
     @property
     def paths(self) -> PathPlannerPathsHost: ...
 
+    def declared_producer_for(
+        self,
+        ref: ArtifactSpecRef,
+    ) -> ArtifactOutputPlan | None: ...
+
+    def declared_producer_group_scope(
+        self,
+        ref: ArtifactSpecRef,
+    ) -> ComponentGroupScope | None: ...
+
+    def declared_producer_relation_scope(
+        self,
+        ref: ArtifactSpecRef,
+        component: type[Axis],
+    ) -> ComponentGroupScope | None: ...
+
+    def has_bound_or_main_flow_source(
+        self,
+        ref: ArtifactSpecRef,
+        source_bindings: SourceBindingDeclarationsMixin,
+    ) -> bool: ...
+
+    def can_resolve_metadata_artifact(self, artifact_name: str) -> bool: ...
+
+    def available_artifact_producer_scope(
+        self,
+        spec: Any,
+        component: type[Axis] | None,
+    ) -> ComponentGroupScope | None: ...
+
 
 @dataclass(frozen=True)
 class PathPlannerComponentScopes:
@@ -148,6 +178,36 @@ class PathPlannerComponentScopes:
     ) -> type[Axis] | None:
         grouping_axes = group_by.grouping_axes()
         return grouping_axes[0] if grouping_axes else None
+
+    @classmethod
+    def resolve_grouping_component(
+        cls,
+        group_by: type[GroupingDeclaration],
+        *,
+        base_component: type[Axis] | None = None,
+    ) -> type[Axis] | None:
+        if base_component is not None:
+            return base_component
+        group_component = cls.component_from_group_by(group_by)
+        return (
+            None
+            if group_component is None
+            else AxisFamily.active().require(group_component)
+        )
+
+    @staticmethod
+    def project_lineage_scopes(
+        scopes: Sequence[ComponentGroupScope],
+        consumer_scope: ComponentGroupScope,
+        consumer_variable_components: ComponentSet,
+    ) -> tuple[ComponentGroupScope, ...]:
+        return tuple(
+            scope.output_lineage_scope(
+                consumer_scope,
+                consumer_variable_components,
+            )
+            for scope in scopes
+        )
 
 
 @dataclass(frozen=True)
@@ -307,34 +367,29 @@ class PathPlannerExecutionGroups:
         available_artifacts = self.planner.artifact_context.available_artifacts
         contract_source_bindings = step.source_bindings
         group_by = self.normalized_group_by(step)
-        group_component = PathPlannerComponentScopes.component_from_group_by(group_by)
         normalized_group_component = (
-            None
-            if group_component is None
-            else AxisFamily.active().require(group_component)
+            PathPlannerComponentScopes.resolve_grouping_component(group_by)
         )
         scopes: list[ComponentGroupScope] = []
         for spec in owner_specs:
-            producer_ref = spec.ref().for_plan_type(ArtifactOutputPlan)
-            producer = self.planner.declared.get(producer_ref)
-            if producer is not None:
-                scopes.append(
-                    producer.group_scope
-                    if normalized_group_component is None
-                    else producer.relation_scope(normalized_group_component)
+            producer_scope = (
+                self.planner.declared_producer_group_scope(spec.ref())
+                if normalized_group_component is None
+                else self.planner.declared_producer_relation_scope(
+                    spec.ref(),
+                    normalized_group_component,
                 )
+            )
+            if producer_scope is not None:
+                scopes.append(producer_scope)
                 continue
 
-            context_producer = (
-                self.planner.artifact_context.available_artifact_producer_for(spec)
+            context_scope = self.planner.available_artifact_producer_scope(
+                spec,
+                normalized_group_component,
             )
-            if context_producer is not None:
-                scopes.append(
-                    self.context_producer_scope(
-                        context_producer,
-                        source_component=normalized_group_component,
-                    )
-                )
+            if context_scope is not None:
+                scopes.append(context_scope)
                 continue
 
             has_source_lineage = (
@@ -346,9 +401,7 @@ class PathPlannerExecutionGroups:
                 is not None
             )
             if not has_source_lineage:
-                if self.planner.ctx.source_handler.can_resolve_metadata_artifact(
-                    spec.name
-                ):
+                if self.planner.can_resolve_metadata_artifact(spec.name):
                     continue
                 if group_by is not Ungrouped:
                     raise ValueError(
@@ -390,12 +443,10 @@ class PathPlannerExecutionGroups:
         consumer_variable_components = ComponentSet.of(
             step.processing_config.variable_components or ()
         )
-        projected_scopes = tuple(
-            scope.output_lineage_scope(
-                consumer_scope,
-                consumer_variable_components,
-            )
-            for scope in scopes
+        projected_scopes = PathPlannerComponentScopes.project_lineage_scopes(
+            scopes,
+            consumer_scope,
+            consumer_variable_components,
         )
         execution_scope = ComponentGroupScope.union_compatible(projected_scopes)
         if execution_scope is None:

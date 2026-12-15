@@ -49,7 +49,26 @@ from arraypipe.model_training.training_loop import (
     TrainingLoopState,
 )
 
+from arraypipe.model_training.plateau_tracker import (
+    HeldOutMetric,
+    HeldOutObservation,
+    HeldOutSample,
+    IneligibleHeldOutObservation,
+    NamedHeldOutMetric,
+    PairedGain,
+    PlateauTracker,
+    PrimaryMetric,
+)
+
 __all__ = [
+    "HeldOutMetric",
+    "HeldOutObservation",
+    "HeldOutSample",
+    "IneligibleHeldOutObservation",
+    "NamedHeldOutMetric",
+    "PairedGain",
+    "PlateauTracker",
+    "PrimaryMetric",
     "AttemptFailurePolicy",
     "BackwardGraph",
     "GradientUpdate",

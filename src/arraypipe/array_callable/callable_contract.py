@@ -19,6 +19,10 @@ from typing import (
 
 from arraypipe.artifacts.plans import ArtifactOutputPlan, ArtifactSpecRef
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
+from arraypipe.array_artifacts.payload_kinds import (
+    MeasurementsArtifactType,
+    RelationshipsArtifactType,
+)
 from arraypipe.array_callable.callable_contract_runtime import (
     CallableContractRuntimeMixin,
     _callable_namespace,
@@ -330,6 +334,15 @@ class CallableContract(CallableContractRuntimeMixin):
         adapter = self.runtime_adapter
         return self.accepts_implicit_main_flow_input and not (
             adapter is not None and adapter.manages_artifact_inputs
+        )
+
+    @property
+    def uses_measurement_artifacts(self) -> bool:
+        """Whether any declared input or output artifact is a measurement or relationship table."""
+        measurement_kinds = {MeasurementsArtifactType, RelationshipsArtifactType}
+        return any(
+            spec.artifact_type in measurement_kinds
+            for spec in (*self.artifact_inputs, *self.artifact_outputs)
         )
 
     def resolve_canonical_raw_callable(self) -> Callable[..., object]:

@@ -52,6 +52,11 @@ class FunctionStep(AbstractStep):
         if "name" not in kwargs or kwargs["name"] is None:
             kwargs["name"] = _function_step_name(function_spec)
 
+        if not isinstance(dtype_config, LazyDtypeConfig):
+            raise TypeError(
+                "dtype_config override must resolve to LazyDtypeConfig; "
+                f"got {type(dtype_config).__name__}."
+            )
         super().__init__(**kwargs)
         self.dtype_config = dtype_config
         self.func = function_spec
@@ -59,6 +64,28 @@ class FunctionStep(AbstractStep):
     @classmethod
     def coerce_optional(cls, instance: object) -> FunctionStep | None:
         return instance if isinstance(instance, cls) else None
+
+    @classmethod
+    def from_step_config_kwargs(
+        cls,
+        func: FunctionSpec | None,
+        *,
+        step_config_kwargs: Mapping[str, object],
+        **step_kwargs: object,
+    ) -> FunctionStep:
+        config_kwargs = dict(step_config_kwargs)
+        raw_dtype_config = config_kwargs.pop("dtype_config", LazyDtypeConfig())
+        if not isinstance(raw_dtype_config, LazyDtypeConfig):
+            raise TypeError(
+                "dtype_config override must resolve to LazyDtypeConfig; "
+                f"got {type(raw_dtype_config).__name__}."
+            )
+        return cls(
+            func=func,
+            dtype_config=raw_dtype_config,
+            **step_kwargs,
+            **config_kwargs,
+        )
 
     def process(
         self,

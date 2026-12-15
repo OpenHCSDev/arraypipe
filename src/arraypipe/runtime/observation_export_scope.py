@@ -5,7 +5,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import ClassVar
 
-from arraypipe.materialization.runtime_export_models import RuntimeExportObservation
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.runtime.zmq.zmq_execution_observation import (
     ZMQRuntimeExecutionObservationExport,
@@ -42,8 +41,8 @@ class ZMQRuntimeObservationExportScope(KeyedAutoRegistry, registry_key="name"):
     def export(
         *,
         execution_bundle: CompiledExecutionBundle,
+        output_dataset_root,
         execution_results,
-        output_roots,
         server_environment,
         execution_id: str,
     ):
@@ -58,14 +57,15 @@ class ExportRuntimeValues(ZMQRuntimeObservationExportScope):
 
     @staticmethod
     def export(
-        *, execution_bundle, execution_results, output_roots, server_environment, execution_id
+        *, execution_bundle, output_dataset_root, execution_results, server_environment, execution_id
     ):
 
         return ZMQRuntimeExecutionObservationExport.from_execution(
+            runtime_contexts=execution_bundle.runtime_contexts,
+            output_dataset_root=output_dataset_root,
             executed_contexts=execution_results.executed_contexts,
             execution_results=execution_results,
             runtime_observations=execution_results.runtime_observations,
-            output_roots=output_roots,
             server_environment=server_environment,
             execution_id=execution_id,
         )
@@ -84,16 +84,14 @@ class ExportRuntimeOutcomes(ZMQRuntimeObservationExportScope):
 
     @staticmethod
     def export(
-        *, execution_bundle, execution_results, output_roots, server_environment, execution_id
+        *, execution_bundle, output_dataset_root, execution_results, server_environment, execution_id
     ):
 
         return ZMQRuntimeExecutionOutcomeExport.from_execution(
-            compiled_axis_ids=execution_bundle.runtime_contexts,
+            runtime_contexts=execution_bundle.runtime_contexts,
+            output_dataset_root=output_dataset_root,
             execution_results=execution_results,
-            output_roots=output_roots,
+            runtime_observations=execution_results.runtime_observations,
             server_environment=server_environment,
             execution_id=execution_id,
-            exports=RuntimeExportObservation.from_runtime_observations(
-                execution_results.runtime_observations
-            ),
         )

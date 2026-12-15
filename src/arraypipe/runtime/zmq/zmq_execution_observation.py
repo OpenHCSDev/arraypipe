@@ -14,6 +14,7 @@ from arraypipe.materialization.runtime_execution_validation import (
     RuntimeArtifactExecutionExpectation,
     RuntimeArtifactExecutionObservation,
     runtime_artifact_execution_failures,
+    runtime_output_roots,
 )
 from arraypipe.materialization.runtime_export_models import RuntimeExportObservation
 from arraypipe.context.processing_context import ExecutingContext
@@ -101,13 +102,14 @@ class ZMQRuntimeExecutionOutcomeExport(SchemaVersionOutputRootsMixin):
     def from_execution(
         cls,
         *,
-        compiled_axis_ids: Iterable[str],
+        runtime_contexts: Mapping[str, ExecutingContext],
+        output_dataset_root: Path,
         execution_results: Mapping[str, ExecutionResult],
-        output_roots: tuple[Path, ...],
+        runtime_observations: tuple[RuntimeExecutionObservation, ...],
         server_environment: RuntimeEnvironmentSnapshot | None = None,
         execution_id: str | None = None,
-        exports: RuntimeExportObservation | None = None,
     ) -> ZMQRuntimeExecutionOutcomeExport:
+        output_roots = runtime_output_roots(runtime_contexts, output_dataset_root)
         return cls(
             schema_version=ZMQ_RUNTIME_OUTCOME_EXPORT_SCHEMA_VERSION,
             outcomes_by_axis={
@@ -117,8 +119,8 @@ class ZMQRuntimeExecutionOutcomeExport(SchemaVersionOutputRootsMixin):
             output_roots=tuple(Path(root) for root in output_roots),
             server_environment=server_environment,
             execution_id=execution_id,
-            compiled_axis_ids=tuple(str(axis_id) for axis_id in compiled_axis_ids),
-            exports=exports,
+            compiled_axis_ids=tuple(str(axis_id) for axis_id in runtime_contexts),
+            exports=RuntimeExportObservation.from_runtime_observations(runtime_observations),
         )
 
     @property
@@ -170,13 +172,15 @@ class ZMQRuntimeExecutionObservationExport(
     def from_execution(
         cls,
         *,
+        runtime_contexts: Mapping[str, ExecutingContext],
+        output_dataset_root: Path,
         executed_contexts: Mapping[str, ExecutingContext],
         execution_results: Mapping[str, ExecutionResult],
-        output_roots: tuple[Path, ...],
         runtime_observations: tuple[RuntimeExecutionObservation, ...],
         server_environment: RuntimeEnvironmentSnapshot | None = None,
         execution_id: str | None = None,
     ) -> ZMQRuntimeExecutionObservationExport:
+        output_roots = runtime_output_roots(runtime_contexts, output_dataset_root)
         observation = RuntimeArtifactExecutionObservation.from_contexts(
             executed_contexts, runtime_observations=runtime_observations
         )

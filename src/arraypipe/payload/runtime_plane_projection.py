@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from arraybridge.devices import Device
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
+from arraypipe.artifacts.payloads import SlicedArtifactPayload
 from arraypipe.artifacts.plane_provenance import PlaneMetadata, PlaneProvenance
 from arraypipe.payload.runtime_array_values import RuntimeArrayData, is_array_payload
 from arraypipe.util.debug_protocols import (
@@ -25,7 +26,7 @@ class RuntimeSliceProjectionDeclarationError(ValueError):
 
 
 
-class RuntimeSliceProjectableValue(ABC):
+class RuntimeSliceProjectableValue(SlicedArtifactPayload):
     """A runtime value that owns how it splits into runtime slices.
 
     Every owned runtime value family joins this ABC; ``RuntimeSliceProjection``
@@ -169,30 +170,7 @@ class RuntimeSliceProjectableValue(ABC):
         """
         return transform(self)
 
-    def stored_slices(self) -> tuple[object, ...]:
-        """Return the separately stored members ``map_slices`` transforms."""
-        return (self,)
 
-    def wrap_raw_output(self, raw_data: object) -> object:
-        """Wrap a raw array result back into this value's type, preserving context.
-
-        Returns ``raw_data`` unchanged when this value has no context worth
-        preserving (no mask, no metadata).  Image payloads override this to
-        call ``with_pixels``.
-        """
-        return raw_data
-
-    def unwrap_aligned_runtime_values(self, artifact_type: Any) -> object:
-        """Unwrap slice-aligned RuntimeValues; scalar values stay as-is."""
-        del artifact_type
-        return self
-
-    def normalize_output_plan_payload(
-        self, kind: Any, plan: Any, *, axis_id: str
-    ) -> object:
-        """Normalize slice-aligned payloads for ``plan``; scalar values stay as-is."""
-        del kind, plan, axis_id
-        return self
 
     def bind_compiled_object_label_name(self, kind: Any, name: str) -> object:
         """Bind compiled artifact identity for scalar object labels."""
@@ -203,7 +181,7 @@ class RuntimeSliceProjectableValue(ABC):
         kind: Any,
         source: object,
         target: Any,
-        plane_projection: RuntimePlaneAxisValueProjection | None,
+        plane_projection: RuntimePlaneOutputProjection,
     ) -> object:
         """Return this returned value contextualized as an output of ``kind``."""
         return kind.contextualize_value(source, self, target, plane_projection)
@@ -2019,6 +1997,10 @@ class RuntimePlaneOutputProjection(ABC):
         """Contextualize an image output derived from aligned runtime-slice values."""
 
     @abstractmethod
+    def require_present(self, message: str) -> RuntimePlaneAxisValueProjection:
+        """Return this value projection or raise ValueError(message) when absent."""
+
+    @abstractmethod
     def as_optional_axis_projection(
         self,
     ) -> RuntimePlaneAxisValueProjection | None:
@@ -2062,6 +2044,9 @@ class NoPlaneOutputProjection(RuntimePlaneOutputProjection):
         self, aligned_values: Any, output: Any
     ) -> Any:
         return aligned_values.contextualize_unprojected_image_output(output)
+
+    def require_present(self, message: str) -> RuntimePlaneAxisValueProjection:
+        raise ValueError(message)
 
     def as_optional_axis_projection(self) -> None:
         return None
@@ -2242,6 +2227,10 @@ class RuntimePlaneAxisValueProjection(
     ) -> Any:
         return aligned_values.contextualize_projected_image_output(output, self)
 
+    def require_present(self, message: str) -> RuntimePlaneAxisValueProjection:
+        del message
+        return self
+
     def as_optional_axis_projection(self) -> RuntimePlaneAxisValueProjection:
         return self
 
@@ -2359,17 +2348,14 @@ class RuntimePlaneAxisValueProjection(
 
     @staticmethod
     def _require_present(
-        projection: RuntimePlaneAxisValueProjection | None,
+        projection: RuntimePlaneOutputProjection,
         message: str,
     ) -> RuntimePlaneAxisValueProjection:
-        if projection is not None:
-            resolved = projection
-            return resolved
-        raise ValueError(message)
+        return projection.require_present(message)
 
     @staticmethod
     def require_axis_size(
-        projection: RuntimePlaneAxisValueProjection | None,
+        projection: RuntimePlaneOutputProjection,
         slice_count: int,
         *,
         value_name: str,
@@ -2389,7 +2375,9 @@ class RuntimePlaneAxisValueProjection(
         projection: RuntimePlaneAxisValueProjection | None, message: str
     ) -> RuntimePlaneAxisValueProjection:
         """Return ``projection`` when it is declared on the runtime-slice axis."""
-        resolved = RuntimePlaneAxisValueProjection._require_present(projection, message)
+        resolved = RuntimePlaneAxisValueProjection._require_present(
+            NO_PLANE_OUTPUT_PROJECTION if projection is None else projection, message
+        )
         resolved.axis.require_runtime_slices(message)
         return resolved
 
@@ -2442,7 +2430,7 @@ class RuntimePlaneAxisValueProjection(
     ) -> RuntimePlaneAxisValueProjection:
         """Require an optional invocation projection to be a complete input axis."""
         resolved = cls._require_present(
-            projection,
+            NO_PLANE_OUTPUT_PROJECTION if projection is None else projection,
             f"{value_name} requires a complete input stack projection.",
         )
         return resolved.require_complete_axis(value_name=value_name)

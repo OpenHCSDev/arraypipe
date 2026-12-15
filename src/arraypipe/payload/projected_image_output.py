@@ -13,6 +13,7 @@ from arraypipe.payload.runtime_array_values import (
 )
 from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneAxisValueProjection,
+    RuntimePlaneOutputProjection,
     RuntimeSliceInvariantValue,
 )
 
@@ -39,7 +40,7 @@ class SourceProjectedImageOutput(
         kind: object,
         source: object,
         target: object,
-        plane_projection: RuntimePlaneAxisValueProjection | None,
+        plane_projection: RuntimePlaneOutputProjection,
     ) -> object:
         return kind.contextualize_projected_image(source, self, target, plane_projection)
 

@@ -7,8 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
-from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
-from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisProjector
+from arraypipe.artifacts.plane_provenance import PlaneMetadata
 
 from arraypipe.artifacts.kinds import ArtifactType, NamedTypedArtifact
 
@@ -36,7 +35,7 @@ class RuntimeValue:
 
     key: ArtifactKey
     data: Any
-    materialization_source_metadata: ImagePayloadMetadata | None = None
+    materialization_source_metadata: PlaneMetadata | None = None
 
     @classmethod
     def payload_of(cls, value: Any) -> Any:
@@ -49,7 +48,7 @@ class RuntimeValue:
         data: Any,
         *,
         execution_scope: RuntimeExecutionAxisScope,
-        materialization_source_metadata: ImagePayloadMetadata | None = None,
+        materialization_source_metadata: PlaneMetadata | None = None,
     ) -> RuntimeValue:
         """Construct a transient value from already-normalized data and identity."""
 
@@ -71,7 +70,7 @@ class RuntimeValue:
         data: Any,
         *,
         execution_scope: RuntimeExecutionAxisScope,
-        materialization_source_metadata: ImagePayloadMetadata | None = None,
+        materialization_source_metadata: PlaneMetadata | None = None,
     ) -> RuntimeValue:
         """Derive transient runtime identity without declaring a stored location."""
         return RuntimeValue(
@@ -142,7 +141,7 @@ class RuntimeValue:
         value: Any,
         *,
         axis_id: str,
-        materialization_source_metadata: ImagePayloadMetadata | None = None,
+        materialization_source_metadata: PlaneMetadata | None = None,
     ) -> RuntimeValue:
         """Normalize a raw artifact return exactly once through its compiled plan."""
 
@@ -153,29 +152,6 @@ class RuntimeValue:
             materialization_source_metadata=materialization_source_metadata,
         )
 
-    @staticmethod
-    def normalize_output_from_projector(
-        output_plan: ArtifactOutputPlan,
-        value: Any,
-        *,
-        source_payload: object,
-        plane_projector: RuntimePlaneAxisProjector,
-        execution_scope: RuntimeExecutionAxisScope,
-        materialization_source_metadata: ImagePayloadMetadata | None = None,
-    ) -> RuntimeValue:
-        """Admit current source context and raw output at one generic boundary."""
-        contextualized = output_plan.artifact_type.contextualize_output_from_projector(
-            source_payload,
-            value,
-            output_plan,
-            plane_projector,
-        )
-        return RuntimeValue.normalize_for_execution_scope(
-            output_plan,
-            contextualized,
-            execution_scope=execution_scope,
-            materialization_source_metadata=materialization_source_metadata,
-        )
 
     @classmethod
     def normalize_for_execution_scope(
@@ -184,7 +160,7 @@ class RuntimeValue:
         value: Any,
         *,
         execution_scope: RuntimeExecutionAxisScope,
-        materialization_source_metadata: ImagePayloadMetadata | None = None,
+        materialization_source_metadata: PlaneMetadata | None = None,
     ) -> RuntimeValue:
         """Normalize one artifact against its exact runtime execution identity."""
 

@@ -17,6 +17,7 @@ from arraypipe.artifact_store.runtime_artifact_records import (
 )
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.artifacts.plans import ArtifactOutputPlan
+from arraypipe.payload.image_payload_artifact_ops import materialization_metadata
 from arraypipe.axes.axis_declarations import AxisFamily, PartitionAxis
 from arraypipe.axes.axis_filter import step_axis_allows_config
 from arraypipe.axes.component_set import ComponentSet
@@ -481,7 +482,7 @@ class RuntimeArtifactMaterialization:
             )
 
         if record is not None:
-            metadata = output_plan.materialization_metadata(record)
+            metadata = materialization_metadata(output_plan, record)
             source_identity = (
                 None
                 if metadata is None
@@ -613,7 +614,7 @@ class RuntimeArtifactMaterialization:
         if metadata is None:
             return None
         if output_plan.names_files_from_independent_source():
-            metadata = output_plan.materialization_metadata(record)
+            metadata = materialization_metadata(output_plan, record)
         handler = context.source_handler
         parser = handler.parser
         metadata = cls.record_metadata_with_runtime_scope(

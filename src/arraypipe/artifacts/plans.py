@@ -17,13 +17,12 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar, Self, TypeVar, cast
 
-from arraypipe.artifacts.payloads import ArtifactMaterializationPayload
+from arraypipe.artifacts.payloads import ArtifactMaterializationPayload, NamedArtifactPayload, SlicedArtifactPayload
 from arraypipe.artifacts.sidecars import ArtifactSidecarRole
 from arraypipe.artifacts.streaming import AutomaticStreaming, ViewerStreaming
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_group_scope import ComponentGroupScope, UngroupedScope
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import JsonObject
 
@@ -677,10 +676,8 @@ class ArtifactOutputPlan(
         """Normalize a produced payload through this compiled storage scope."""
 
         kind = self.artifact_type
-        returned = RuntimeSliceProjection.unwrap_aligned_runtime_values(
-            value, ArtifactType
-        )
-        normalized = RuntimeSliceProjection.normalize_output_plan_payload(
+        returned = SlicedArtifactPayload.unwrap_aligned_of(value, ArtifactType)
+        normalized = SlicedArtifactPayload.normalize_for_plan_of(
             kind.normalize_runtime_payload(self.name, returned),
             kind,
             self,
@@ -694,26 +691,6 @@ class ArtifactOutputPlan(
         """Return the role this output's kind adds to retained source filenames."""
         return self.artifact_type.retained_filename_qualifier(self.name)
 
-    def materialization_metadata(
-        self,
-        value: RuntimeValue,
-    ) -> ImagePayloadMetadata:
-        """Derive filename metadata from the declared naming source."""
-
-        payload_metadata = self.artifact_type.materialization_image_metadata(value)
-        if self.names_files_from_independent_source():
-            source_metadata = value.materialization_source_metadata
-            if source_metadata is None:
-                raise ValueError(
-                    f"Artifact output {self.ref()!r} declares independent "
-                    f"materialization source {self.materialization_source()!r}, "
-                    "but its runtime value carries no materialization-source "
-                    "metadata."
-                )
-            return payload_metadata.with_source_provenance(
-                source_metadata.source_provenance
-            )
-        return payload_metadata
 
     def names_files_from_independent_source(self) -> bool:
         """Whether files are named after a source other than the context source."""

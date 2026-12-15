@@ -113,7 +113,7 @@ class RuntimeSliceAlignedValueSet(
         kind: Any,
         source: object,
         target: Any,
-        plane_projection: RuntimePlaneAxisValueProjection | None,
+        plane_projection: RuntimePlaneOutputProjection,
     ) -> object:
         return kind.contextualize_aligned(source, self, target, plane_projection)
 

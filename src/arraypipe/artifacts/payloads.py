@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar, TypeVar
+from typing import Any, ClassVar, TypeVar
 
 from arraypipe.registry import KeyedAutoRegistry
 
@@ -174,3 +174,57 @@ class NoMainFlowOutput:
 
 
 NO_MAIN_FLOW_OUTPUT = NoMainFlowOutput()
+
+
+class SlicedArtifactPayload(ABC):
+    """Nominal protocol for payloads that store or project values per runtime slice."""
+
+    def stored_slices(self) -> tuple[object, ...]:
+        """Return each nominal runtime payload stored inside this value."""
+        return (self,)
+
+    def unwrap_aligned_runtime_values(self, artifact_type: Any) -> object:
+        """Unwrap runtime values carried per aligned slice for ``artifact_type``."""
+        del artifact_type
+        return self
+
+    def normalize_output_plan_payload(
+        self,
+        kind: Any,
+        plan: Any,
+        *,
+        axis_id: str,
+    ) -> object:
+        """Normalize this payload for ``plan`` and ``kind`` on ``axis_id``."""
+        del kind, plan, axis_id
+        return self
+
+    @classmethod
+    def stored_slices_of(cls, value: object) -> tuple[object, ...]:
+        """Return stored slices when ``value`` is slice-structured, else ``(value,)``."""
+        return value.stored_slices() if isinstance(value, cls) else (value,)
+
+    @classmethod
+    def unwrap_aligned_of(cls, value: object, artifact_type: Any) -> object:
+        """Unwrap aligned slices when ``value`` is slice-structured, else ``value``."""
+        return (
+            value.unwrap_aligned_runtime_values(artifact_type)
+            if isinstance(value, cls)
+            else value
+        )
+
+    @classmethod
+    def normalize_for_plan_of(
+        cls,
+        value: object,
+        kind: Any,
+        plan: Any,
+        *,
+        axis_id: str,
+    ) -> object:
+        """Normalize slice-structured payloads for ``plan``, else return ``value``."""
+        return (
+            value.normalize_output_plan_payload(kind, plan, axis_id=axis_id)
+            if isinstance(value, cls)
+            else value
+        )

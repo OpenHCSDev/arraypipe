@@ -17,21 +17,7 @@ from typing import Any, ClassVar, TypeVar
 
 from metaclass_registry import AutoRegisterMeta
 
-from arraypipe.artifacts.payloads import AnyPayloadShape, NamedArtifactPayload, PayloadShape
-from arraypipe.artifacts.plane_provenance import PlaneMetadata
-from arraypipe.payload.runtime_plane_projection import (
-    NO_PLANE_OUTPUT_PROJECTION,
-    RuntimePlaneAxisProjector,
-    RuntimePlaneAxisValueProjection,
-    RuntimePlaneOutputProjection,
-    RuntimeSlicePlaneAxis,
-    RuntimeSliceProjectableValue,
-    owned_runtime_value,
-)
-from arraypipe.payload.runtime_projection_source_identity import (
-    preserve_declared_image_payload_axis,
-)
-from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
+from arraypipe.artifacts.payloads import AnyPayloadShape, NamedArtifactPayload, PayloadShape, SlicedArtifactPayload
 from arraypipe.pipeline.annotation_checks import annotation_accepts_runtime_type
 
 _ArtifactOptionT = TypeVar("_ArtifactOptionT")
@@ -283,126 +269,6 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         """Return a function's returned value as this kind receives it."""
         return output_value
 
-    @classmethod
-    def contextualize_output(
-        cls,
-        source_payload: object,
-        output_value: object,
-        target: Any,
-        plane_projection: RuntimePlaneOutputProjection,
-    ) -> object:
-        """Give one returned value the source context ``target`` declares."""
-        return RuntimeSliceProjection.contextualized_output(
-            cls,
-            cls.owned_output(output_value),
-            source_payload,
-            target,
-            plane_projection,
-        )
-
-    @classmethod
-    def contextualize_value(
-        cls,
-        source_payload: object,
-        output_value: object,
-        target: Any,
-        plane_projection: RuntimePlaneOutputProjection,
-    ) -> object:
-        """Contextualize one value that carries no image or slice alignment."""
-        del source_payload, target, plane_projection
-        return output_value
-
-    @classmethod
-    def contextualize_image(
-        cls,
-        source_payload: object,
-        output_value: Any,
-        target: Any,
-        plane_projection: RuntimePlaneOutputProjection,
-    ) -> object:
-        """Contextualize one returned array/image payload."""
-        return cls.contextualize_value(
-            source_payload, output_value, target, plane_projection
-        )
-
-    @classmethod
-    def contextualize_projected_image(
-        cls,
-        source_payload: object,
-        output_value: Any,
-        target: Any,
-        plane_projection: RuntimePlaneOutputProjection,
-    ) -> object:
-        """Contextualize a result that declares its own source transformation."""
-        return cls.contextualize_value(
-            source_payload, output_value, target, plane_projection
-        )
-
-    @classmethod
-    def contextualize_aligned(
-        cls,
-        source_payload: object,
-        output_value: Any,
-        target: Any,
-        plane_projection: RuntimePlaneOutputProjection,
-    ) -> object:
-        """Contextualize one returned value per runtime slice."""
-        return cls.contextualize_value(
-            source_payload, output_value, target, plane_projection
-        )
-
-    @classmethod
-    def contextualize_output_from_projector(
-        cls,
-        source_payload: object,
-        output_value: object,
-        target: Any,
-        plane_projector: RuntimePlaneAxisProjector,
-    ) -> object:
-        """Keep context-free artifacts outside plane-axis projection."""
-        del source_payload, target, plane_projector
-        return output_value
-
-    @classmethod
-    def output_owns_source_context(
-        cls,
-        source_payload: object,
-        output_value: object,
-        target: Any,
-        plane_projection: RuntimePlaneOutputProjection,
-    ) -> bool:
-        """Return whether a returned value already carries its source context."""
-        del source_payload, output_value, target, plane_projection
-        return False
-
-    @classmethod
-    def contextualize_projected_output(
-        cls,
-        source_payload: object,
-        output_value: object,
-        target: Any,
-        plane_projector: RuntimePlaneAxisProjector,
-    ) -> object:
-        """Resolve plane projection only after the artifact strategy is selected."""
-        output_value = owned_runtime_value(output_value)
-        plane_projection = preserve_declared_image_payload_axis(
-            plane_projector,
-            output_value,
-            source_payload=source_payload,
-        )
-        if plane_projection is None and target.variable_components:
-            plane_projection = RuntimePlaneAxisValueProjection.require_from_projector(
-                plane_projector,
-                RuntimeSlicePlaneAxis,
-            )
-        return cls.contextualize_output(
-            source_payload,
-            output_value,
-            target,
-            NO_PLANE_OUTPUT_PROJECTION
-            if plane_projection is None
-            else plane_projection,
-        )
 
     # -- runtime payload validation and normalization -------------------------
 
@@ -473,7 +339,7 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         data: object,
     ) -> None:
         """Validate one nominal payload, or each payload it stores per slice."""
-        members = RuntimeSliceProjection.stored_slices(data)
+        members = SlicedArtifactPayload.stored_slices_of(data)
         invalid = tuple(
             type(member).__name__
             for member in members
@@ -492,11 +358,6 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         """Return the payload exposed to materializers for this artifact type."""
         return value.data
 
-    @classmethod
-    def materialization_image_metadata(cls, value: Any) -> PlaneMetadata:
-        """Return the plane metadata this kind's payload carries for naming."""
-        del value
-        return RuntimeSliceProjectableValue.default_image_metadata()
 
     @classmethod
     def runtime_semantic_id(cls, data: object) -> str | None:
@@ -736,26 +597,6 @@ class NominalPayloadKind(ArtifactType):
     def accepts_runtime_payload(cls, data: object) -> bool:
         return isinstance(data, cls.runtime_payload_type())
 
-
-class SourceContextKind:
-    """Capability of a kind whose payloads receive the source payload's context."""
-
-    carries_source_image_context: ClassVar[bool] = True
-
-    @classmethod
-    def contextualize_output_from_projector(
-        cls,
-        source_payload: object,
-        output_value: object,
-        target: Any,
-        plane_projector: RuntimePlaneAxisProjector,
-    ) -> object:
-        return cls.contextualize_projected_output(
-            source_payload,
-            output_value,
-            target,
-            plane_projector,
-        )
 
 
 class SpecialArtifactType(ArtifactType):

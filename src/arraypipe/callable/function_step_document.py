@@ -9,7 +9,7 @@ from arraypipe.callable.function_step_transport import FunctionStepTransportAuth
 from arraypipe.steps.function_step import FunctionStep
 from pycodify import SourceDocument
 
-import arraypipe.io.pycodify_formatters
+import arraypipe.config.pycodify_formatters
 
 
 @dataclass(frozen=True, slots=True)

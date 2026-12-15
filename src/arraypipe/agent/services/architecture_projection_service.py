@@ -16,7 +16,7 @@ from arraypipe.agent.exceptions import AgentErrorHintAgentFacingErrorMixin
 from arraypipe.application import Application
 from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config import pipeline_config
-from arraypipe.io.pycodify_formatters import FunctionStepFormatter
+from arraypipe.config.pycodify_formatters import FunctionStepFormatter
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
 from arraypipe.runtime.zmq.zmq_execution_signature import ZMQExecutionRequestPayload

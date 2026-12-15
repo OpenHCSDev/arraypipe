@@ -1,5 +1,13 @@
 from __future__ import annotations
 
+from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
+
+from arraypipe.payload.runtime_source_binding_cache import (
+    RuntimeSourceBindingContextCache,
+    SourceFileUniverse,
+    SourceUniverseRuntimeState,
+)
+
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
@@ -28,93 +36,6 @@ from metaclass_registry import AutoRegisterMeta
 from polystore.constants import Backend
 
 
-@dataclass(frozen=True)
-class SourceFileUniverse:
-    """Concrete file universe plus the backend that names those files."""
-
-    files: tuple[str, ...]
-    backend: Backend
-
-    def load_images(
-        self,
-        filemanager: FileManager,
-        *,
-        zarr_config: Mapping[str, object] | None = None,
-    ) -> list[ImagePayload]:
-        """Load this exact source cohort, retaining its execution-local memory copy."""
-        if self.backend is Backend.MEMORY:
-            return [
-                ImagePayload.of(value)
-                for value in filemanager.load_batch(list(self.files), self.backend.value)
-            ]
-        missing = tuple(dict.fromkeys(
-            path for path in self.files
-            if not filemanager.exists(path, Backend.MEMORY.value)
-        ))
-        loaded_by_path = {}
-        if missing:
-            pixels = filemanager.load_batch(
-                list(missing), self.backend.value,
-                **({"zarr_config": zarr_config} if self.backend is Backend.ZARR else {}),
-            )
-            loaded_by_path.update(
-                (path, ImagePayloadSourceMetadataContext(
-                    SourceImageIdentity(path),
-                    read_backend=self.backend.value,
-                    filemanager=filemanager,
-                ).payload(image))
-                for path, image in zip(missing, pixels, strict=True)
-            )
-            for parent in dict.fromkeys(str(Path(path).parent) for path in missing):
-                filemanager.ensure_directory(parent, Backend.MEMORY.value)
-            filemanager.save_batch(
-                list(loaded_by_path.values()), list(loaded_by_path), Backend.MEMORY.value,
-            )
-        retained = tuple(dict.fromkeys(
-            path for path in self.files if path not in loaded_by_path
-        ))
-        if retained:
-            loaded_by_path.update(zip(
-                retained,
-                (
-                    ImagePayload.of(value)
-                    for value in filemanager.load_batch(list(retained), Backend.MEMORY.value)
-                ),
-                strict=True,
-            ))
-        return [loaded_by_path[path] for path in self.files]
-
-
-@dataclass(frozen=True)
-class SourceUniverseRuntimeState:
-    """Resolved source universes assembled from the registered request family."""
-
-    load_universe: SourceFileUniverse | None = None
-    source_metadata_by_path: Mapping[str, SourceMetadataMapping] = field(
-        default_factory=lambda: MappingProxyType({})
-    )
-
-    def with_source_metadata(
-        self,
-        source_metadata_by_path: Mapping[str, SourceMetadataMapping],
-    ) -> SourceUniverseRuntimeState:
-        if self.source_metadata_by_path is source_metadata_by_path:
-            return self
-        if not self.source_metadata_by_path:
-            return replace(
-                self,
-                source_metadata_by_path=source_metadata_by_path,
-            )
-        if not source_metadata_by_path:
-            return self
-        merged = dict(self.source_metadata_by_path)
-        merged.update(source_metadata_by_path)
-        return replace(self, source_metadata_by_path=MappingProxyType(merged))
-
-    def require_load_universe(self) -> SourceFileUniverse:
-        if self.load_universe is None:
-            raise RuntimeError("Source universe runtime state has no load universe.")
-        return self.load_universe
 
 
 @dataclass(frozen=True)
@@ -179,7 +100,7 @@ class SourceUniverseRequest(metaclass=AutoRegisterMeta):
                 f"Source-bound artifact {ref!r} requires main-flow source provenance."
             )
 
-        projection = request.context.runtime_source_workspace_projections.projection_if_available(
+        projection = WorkspaceSourceProjections.for_context(request.context).projection_if_available(
             axis_id=request.axis_scope.axis_id,
         )
         if projection is None:
@@ -188,7 +109,7 @@ class SourceUniverseRequest(metaclass=AutoRegisterMeta):
                 "source projection."
             )
         source_context = (
-            request.context.runtime_source_binding_context_cache.source_pattern_context(
+            RuntimeSourceBindingContextCache.for_context(request.context).source_pattern_context(
                 parser=request.context.source_handler.parser,
                 projection=projection,
                 metadata_rules=request.source_binding_plan.metadata_rules,

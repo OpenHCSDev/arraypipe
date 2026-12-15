@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+from arraypipe.dataset_sources.source import SourceBindingsDeclaration
+
+from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
+
+from arraypipe.context.processing_context import ExecutingContext, RuntimeDomainCache
+
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,12 +39,16 @@ class DatasetRootFileManagerFields:
 
 
 @dataclass(frozen=True)
-class WorkspaceSourceProjections(DatasetRootFileManagerFields):
+class WorkspaceSourceProjections(DatasetRootFileManagerFields, RuntimeDomainCache):
+    @classmethod
+    def create_for_context(cls, context: ExecutingContext) -> WorkspaceSourceProjections:
+        return cls.from_context(context)
+
     """Projection authority for source-workspace metadata owned by a plate handler."""
 
     metadata_handler: MetadataHandler
     cache: VirtualWorkspaceSourceProjectionCache | None = None
-    source_bindings: SourceBindingsConfig | None = None
+    source_bindings: SourceBindingsDeclaration | None = None
     _workspace_metadata_handler: WorkspaceMetadataHandler | None = field(
         default=None, init=False, compare=False, repr=False,
     )
@@ -50,13 +60,15 @@ class WorkspaceSourceProjections(DatasetRootFileManagerFields):
         *,
         cache: VirtualWorkspaceSourceProjectionCache | None = None,
     ) -> WorkspaceSourceProjections:
+        source_handler = context.require_source_handler()
+        source_bindings = source_handler.source_bindings_still_required()
         return RuntimeWorkspaceSourceProjections(
-            dataset_root=Path(context.dataset_root),
-            metadata_handler=context.source_handler.metadata_handler,
+            dataset_root=context.require_dataset_root(),
+            metadata_handler=source_handler.metadata_handler,
             filemanager=context.filemanager,
             cache=DEFAULT_SOURCE_PROJECTION_CACHE if cache is None else cache,
             context=context,
-            source_bindings=context.source_handler.source_bindings_still_required(),
+            source_bindings=source_bindings,
         )
 
     @classmethod
@@ -67,7 +79,7 @@ class WorkspaceSourceProjections(DatasetRootFileManagerFields):
         metadata_handler: MetadataHandler,
         filemanager: FileManager,
         cache: VirtualWorkspaceSourceProjectionCache | None = None,
-        source_bindings: SourceBindingsConfig | None = None,
+        source_bindings: SourceBindingsDeclaration | None = None,
     ) -> WorkspaceSourceProjections:
         """Build projection authority from the dataset-level metadata owners."""
 
@@ -81,13 +93,13 @@ class WorkspaceSourceProjections(DatasetRootFileManagerFields):
 
     def is_bound_to_context(self, context: ExecutingContext) -> bool:
         """Compare actual owners, never identities of already-released objects."""
-        if not (
-            self.dataset_root == Path(context.dataset_root)
-            and self.metadata_handler is context.source_handler.metadata_handler
-            and self.filemanager is context.filemanager
+        if not context.matches_workspace_owner(
+            dataset_root=self.dataset_root,
+            metadata_handler=self.metadata_handler,
+            filemanager=self.filemanager,
         ):
             return False
-        return self.source_bindings == context.source_handler.source_bindings_still_required()
+        return self.source_bindings == context.require_source_handler().source_bindings_still_required()
 
     def metadata_handlers(self) -> tuple[MetadataHandler, ...]:
         """Observe workspace eligibility live while retaining admitted providers."""
@@ -184,7 +196,8 @@ class RuntimeWorkspaceSourceProjections(
             for target, entries in (
                 self.context.completed_step_outputs.source_projection_entries_by_target.items()
             )
-            if source_path_identity_key(target.dataset_root)
+            if isinstance(entries, VirtualWorkspaceSourceProjectionEntries)
+            and source_path_identity_key(target.dataset_root)
             == source_path_identity_key(self.dataset_root)
             and not entries.is_empty
         )
@@ -214,3 +227,18 @@ class RuntimeWorkspaceSourceProjections(
             if axis_id is None
             else self._projection_for_axis(built, axis_id=axis_id)
         )
+
+
+def _resolve_virtual_source_path(
+    context: ExecutingContext, source_path: str | Path, filemanager: FileManager
+) -> Path | None:
+    projection = WorkspaceSourceProjections.for_context(context).projection_if_available()
+    if projection is None:
+        return None
+    raw_path = str(source_path)
+    return Path(
+        projection.for_paths(raw_path, raw_path).resolved_source_path(filemanager)
+    ).resolve(strict=False)
+
+
+ExecutingContext.register_virtual_source_path_resolver(_resolve_virtual_source_path)

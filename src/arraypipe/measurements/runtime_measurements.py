@@ -13,12 +13,8 @@ from arraypipe.artifacts.payloads import (
 from arraypipe.axes.alias_property import AliasProperty
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
-from arraypipe.measurements.measurement_declarations import (
-    MeasurementFeatureOwner,
-    MeasurementScope,
-    MeasurementScopeFields,
-    RuntimeMeasurementFeatureSemanticMarker,
-)
+from arraypipe.artifacts.specs import MeasurementFeatureOwner
+from arraypipe.measurements.measurement_declarations import MeasurementScope, MeasurementScopeFields, RuntimeMeasurementFeatureSemanticMarker
 from arraypipe.measurements.measurement_feature_relations import (
     RuntimeMeasurementFeatureRelation,
     RuntimeMeasurementFeatureRelationDeclaration,

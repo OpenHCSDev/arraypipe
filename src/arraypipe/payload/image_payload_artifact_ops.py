@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from arraypipe.artifacts.kinds import ArtifactType, SourceContextKind
-from arraypipe.artifacts.payloads import ArrayPayloadShape
+from arraypipe.payload.runtime_array_values import ArrayPayloadShape
 from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
 from arraypipe.payload.runtime_image_values import (
     stack_image_payloads,

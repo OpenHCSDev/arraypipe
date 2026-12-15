@@ -13,8 +13,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, TypeVar
 
-from arraypipe.payload.runtime_array_values import is_array_payload
-from arraypipe.payload.runtime_tabular_values import is_table_payload
 from arraypipe.registry import KeyedAutoRegistry
 
 PreviewT = TypeVar("PreviewT")
@@ -40,22 +38,6 @@ class AnyPayloadShape(PayloadShape):
     def accepts(cls, value: object) -> bool:
         del value
         return True
-
-
-class ArrayPayloadShape(PayloadShape):
-    name = "array"
-
-    @classmethod
-    def accepts(cls, value: object) -> bool:
-        return is_array_payload(value)
-
-
-class TablePayloadShape(PayloadShape):
-    name = "table"
-
-    @classmethod
-    def accepts(cls, value: object) -> bool:
-        return is_table_payload(value)
 
 
 class MappingPayloadShape(PayloadShape):

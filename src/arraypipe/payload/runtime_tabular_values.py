@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.artifacts.payloads import PayloadShape
+
 from abc import abstractmethod
 from collections.abc import (
     Callable,
@@ -264,3 +266,11 @@ class DeclaredObjectMeasurementDomainFields:
     __slots__ = ()
     declared_object_measurement_domain_covered: bool = False
     object_row_identity: MeasurementObjectRowIdentity | None = None
+
+
+class TablePayloadShape(PayloadShape):
+    name = "table"
+
+    @classmethod
+    def accepts(cls, value: object) -> bool:
+        return is_table_payload(value)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from arraypipe.context.step_execution_observation import SourceProjectionObservationEntries
+
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,7 +41,7 @@ from python_introspect import registered_class_from_key
 @dataclass(frozen=True)
 class VirtualWorkspaceSourceProjectionEntries(
     VirtualWorkspaceSubdirectorySection[SourceProjection]
-):
+, SourceProjectionObservationEntries):
     """Validated nominal source projections keyed by canonical virtual path."""
 
     @property
@@ -54,11 +56,16 @@ class VirtualWorkspaceSourceProjectionEntries(
 
     @classmethod
     def combine(
-        cls, observations: Iterable[VirtualWorkspaceSourceProjectionEntries]
+        cls, observations: Iterable[SourceProjectionObservationEntries], /
     ) -> VirtualWorkspaceSourceProjectionEntries:
         """Combine exact producer paths in execution order, retaining typed facts."""
         entries = {}
         for observation in observations:
+            if not isinstance(observation, VirtualWorkspaceSourceProjectionEntries):
+                raise TypeError(
+                    "VirtualWorkspaceSourceProjectionEntries.combine requires "
+                    f"VirtualWorkspaceSourceProjectionEntries, got {type(observation).__name__}."
+                )
             entries.update(observation.entries)
         if not entries:
             return cls(MappingProxyType({}))

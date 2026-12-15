@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 
-from arraypipe.measurements.measurement_declarations import MeasurementFeatureOwner
+from arraypipe.artifacts.specs import MeasurementFeatureOwner
 from arraypipe.measurements.measurement_rows_axis_projections import measurement_rows_with_source_provenance
 from arraypipe.measurements.measurement_table_joins import (
     join_measurement_tables,
@@ -38,10 +38,8 @@ from collections.abc import Sequence
 from typing import cast
 
 
-from arraypipe.artifacts.payloads import (
-    MappingPayloadShape,
-    TablePayloadShape,
-)
+from arraypipe.payload.runtime_tabular_values import TablePayloadShape
+from arraypipe.artifacts.payloads import MappingPayloadShape
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraybridge import detect_memory_type
 from arraypipe.payload.runtime_plane_projection import (

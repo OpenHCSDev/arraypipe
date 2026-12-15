@@ -48,7 +48,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QSplitter, QVBoxLayout
 from typing_extensions import override
 
-import arraypipe.io.pycodify_formatters  # noqa: F401
+import arraypipe.config.pycodify_formatters  # noqa: F401
 from arraypipe.authoring.session.operations.pipelines import (
     AddPipelineStep,
     EditPipelineStep,

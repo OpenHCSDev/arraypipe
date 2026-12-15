@@ -10,7 +10,6 @@ from arraypipe.callable.function_reference import (
     FunctionReference,
     FunctionReferenceTransportAuthority,
 )
-from arraypipe.materialization.contracts import MaterializationSpec
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.steps.function_step import FunctionStep
 from objectstate import semantic_values_equal
@@ -39,35 +38,6 @@ class FunctionReferenceFormatter(SourceFormatter):
     def format(self, value, context: FormatContext) -> SourceFragment:
         return to_source(self.reference_for(value), context)
 
-
-class MaterializationSpecFormatter(SourceFormatter):
-    priority = 110
-
-    def can_format(self, value: object) -> bool:
-
-        return isinstance(value, MaterializationSpec)
-
-    def format(self, value, context: FormatContext) -> SourceFragment:
-        class_ref = imported_name(
-            type(value).__module__, type(value).__qualname__, context
-        )
-        item_ctx = context.indented()
-        output_frags = [to_source(output, item_ctx) for output in value.outputs]
-        imports = set(class_ref.imports)
-        for frag in output_frags:
-            imports |= set(frag.imports)
-
-        args = [frag.code for frag in output_frags]
-        for kw_name, kw_value in value.non_default_keyword_args():
-            kw_frag = to_source(kw_value, item_ctx)
-            imports |= set(kw_frag.imports)
-            args.append(f"{kw_name}={kw_frag.code}")
-
-        inner = f",\n{item_ctx.indent_str}".join(args)
-        return SourceFragment(
-            f"{class_ref.code}(\n{item_ctx.indent_str}{inner}\n{context.indent_str})",
-            frozenset(imports),
-        )
 
 
 def _public_pattern_callable(value: object) -> Callable | None:

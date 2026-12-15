@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
+
+from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingContextCache
+
 import logging
 import time
 import traceback
@@ -492,10 +496,10 @@ class FunctionStepExecutor:
     def source_pattern_context(self) -> SourcePatternResolutionContext:
         """Return source-path context used to filter source-bound anchors."""
 
-        projection = self.context.runtime_source_workspace_projections.projection_or_empty(
+        projection = WorkspaceSourceProjections.for_context(self.context).projection_or_empty(
             axis_id=self.plan.axis_id,
         )
-        return self.context.runtime_source_binding_context_cache.source_pattern_context(
+        return RuntimeSourceBindingContextCache.for_context(self.context).source_pattern_context(
             parser=self.context.source_handler.parser,
             projection=projection,
             metadata_rules=self.plan.source_binding_plan.metadata_rules,
@@ -757,7 +761,7 @@ class FunctionStepExecutor:
         plan = self.plan
         source_files = step_output_manifest(self.context, plan).producer_paths()
         if source_files is None:
-            source_projection = self.context.runtime_source_workspace_projections.projection_if_available()
+            source_projection = WorkspaceSourceProjections.for_context(self.context).projection_if_available()
             source_files = plan.main_input_dependency.handle_detect_patterns(source_projection, plan, source_files)
         if source_files is not None:
             if not source_files:

@@ -231,10 +231,6 @@ class MeasurementStatistic(str, Enum):
         return len(parts) >= 2 and parts[0] == cls.COUNT.value
 
 
-class MeasurementFeatureOwner(ABC):
-    """Nominal base for typed measurement feature owners declared on ArtifactSpec."""
-
-
 @dataclass(frozen=True)
 class MeasurementScopeFields:
     """Shared measurement scope and optional subject name."""

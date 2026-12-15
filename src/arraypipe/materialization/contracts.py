@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pycodify import FormatContext, SourceFormatter, SourceFragment, imported_name, to_source
+
 import logging
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -509,3 +511,33 @@ def tabular_field_names_from_options(
         ):
             return tuple(output_options.fields)
     return ()
+
+
+class MaterializationSpecFormatter(SourceFormatter):
+    priority = 110
+
+    def can_format(self, value: object) -> bool:
+
+        return isinstance(value, MaterializationSpec)
+
+    def format(self, value, context: FormatContext) -> SourceFragment:
+        class_ref = imported_name(
+            type(value).__module__, type(value).__qualname__, context
+        )
+        item_ctx = context.indented()
+        output_frags = [to_source(output, item_ctx) for output in value.outputs]
+        imports = set(class_ref.imports)
+        for frag in output_frags:
+            imports |= set(frag.imports)
+
+        args = [frag.code for frag in output_frags]
+        for kw_name, kw_value in value.non_default_keyword_args():
+            kw_frag = to_source(kw_value, item_ctx)
+            imports |= set(kw_frag.imports)
+            args.append(f"{kw_name}={kw_frag.code}")
+
+        inner = f",\n{item_ctx.indent_str}".join(args)
+        return SourceFragment(
+            f"{class_ref.code}(\n{item_ctx.indent_str}{inner}\n{context.indent_str})",
+            frozenset(imports),
+        )

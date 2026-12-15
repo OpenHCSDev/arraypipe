@@ -15,7 +15,7 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfi
 from arraypipe.dataset_sources.dataset_scopes import DatasetScope
 from arraypipe.steps.function_step import FunctionStep
 
-import arraypipe.io.pycodify_formatters
+import arraypipe.config.pycodify_formatters
 
 
 _ScopeKeyT = TypeVar("_ScopeKeyT", bound=str | Path)

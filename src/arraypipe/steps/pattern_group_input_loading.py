@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingContextCache
+
+from arraypipe.payload.runtime_stack_cache import RuntimeImageStackCache
+
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -54,7 +58,7 @@ class PatternGroupInputLoadingMixin(PatternGroupLoadRequest):
     def _source_workspace_projection_authority(
         self,
     ) -> WorkspaceSourceProjections:
-        return self.context.runtime_source_workspace_projections
+        return WorkspaceSourceProjections.for_context(self.context)
 
     @staticmethod
     def _is_relative_to(path: Path, root: Path) -> bool:
@@ -207,7 +211,7 @@ class PatternGroupInputLoadingMixin(PatternGroupLoadRequest):
             else:
                 producer_records = producer_index.records_for_paths(matching_files)
         ImagePayloadStackComposition.validate_main_flow_cohort(producer_records)
-        cached_stack = context.runtime_image_stack_cache.get(
+        cached_stack = RuntimeImageStackCache.for_context(context).get(
             tuple(full_file_paths),
             memory_type=input_memory_type,
         )
@@ -324,7 +328,7 @@ class PatternGroupInputLoadingMixin(PatternGroupLoadRequest):
         projection = self._source_workspace_projection_authority().projection_or_empty(
             axis_id=self.execution_plan.axis_id,
         )
-        return self.context.runtime_source_binding_context_cache.source_pattern_context(
+        return RuntimeSourceBindingContextCache.for_context(self.context).source_pattern_context(
             parser=self.context.require_source_handler().parser,
             projection=projection,
             metadata_rules=self.source_binding_plan.metadata_rules,
@@ -360,7 +364,7 @@ class PatternGroupInputLoadingMixin(PatternGroupLoadRequest):
             matching_files=tuple(lookup.virtual_path for lookup in workspace_path_lookups),
             source_projection=None,
         ).runtime_universe_state()
-        cache = self.context.runtime_source_binding_context_cache
+        cache = RuntimeSourceBindingContextCache.for_context(self.context)
         source_metadata = cache.normalized_source_metadata(
             universe_state.source_metadata_by_path
         )

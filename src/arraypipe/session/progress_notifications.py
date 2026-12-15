@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from arraypipe.debug.debug_event_sinks import DebugProgressContext
 from arraypipe.debug.debug_artifacts import DebugSnapshot
 from arraypipe.progress.debug_projection import DebugProgressRecord
-from arraypipe.progress.live_measurements import LiveMeasurementProgressPayload
+from arraypipe.measurements.live_measurements import LiveMeasurementProgressPayload
 from arraypipe.progress.runtime_artifacts import RuntimeArtifactProgressPayload
 from arraypipe.progress.types import ProgressEvent
 

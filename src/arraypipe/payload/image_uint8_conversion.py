@@ -4,7 +4,7 @@ from abc import abstractmethod
 from typing import Any
 
 import numpy as np
-from arraypipe.callable.callable_preparation import PersistentNumbaKernelPreparation
+from arraypipe.payload.numba_preparation import PersistentNumbaKernelPreparation
 from arraypipe.payload.image_quantization_numba import quantize_image_uint8
 from arraypipe.payload.runtime_image_values import ImagePayload
 from metaclass_registry import AutoRegisterMeta

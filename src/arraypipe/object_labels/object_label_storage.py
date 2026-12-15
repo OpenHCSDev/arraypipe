@@ -13,7 +13,7 @@ from arraypipe.payload.runtime_slice_memory import (
     stack_runtime_slices,
     unplanned_device,
 )
-from arraypipe.util.numba_runtime import njit
+from arraypipe.payload.numba_runtime import njit
 from metaclass_registry import AutoRegisterMeta
 from metaclass_registry.strategies import (
     EnumKeyedStrategyMixin,

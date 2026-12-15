@@ -21,7 +21,7 @@ from arraypipe.progress.debug_projection import (
     RuntimeProjectionSource,
 )
 from arraypipe.progress.execution_runtime_projection import ExecutionRuntimeProjection
-from arraypipe.progress.live_measurements import LiveMeasurementPayloadError
+from arraypipe.measurements.live_measurements import LiveMeasurementPayloadError
 from arraypipe.progress.runtime_artifacts import RuntimeArtifactPayloadError
 from arraypipe.progress.types import ProgressEvent, as_execution_server_info
 from arraypipe.session.progress_notifications import (

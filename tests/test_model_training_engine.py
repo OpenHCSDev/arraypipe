@@ -6,7 +6,12 @@ from dataclasses import dataclass
 
 from arraypipe.model_training import (
     LivePassClock,
+    HeldOutMetric,
+    HeldOutSample,
+    NamedHeldOutMetric,
     PassClock,
+    PlateauTracker,
+    PrimaryMetric,
     PostStepHookCallback,
     RetryStepControl,
     StepHistory,
@@ -81,8 +86,24 @@ def test_pass_clock_synchronize_hook() -> None:
         PassClock.set_synchronize(lambda: None)
 
 
+
+class AuxValMetric(NamedHeldOutMetric):
+    pass
+
+
+def test_plateau_tracker_and_named_metrics() -> None:
+    assert PrimaryMetric().label == "primary"
+    assert AuxValMetric().label == "aux_val"
+    assert HeldOutMetric.from_wire("primary") == PrimaryMetric()
+    from arraypipe.model_training.plateau_tracker import MeasuredStart
+    tracker = PlateauTracker(min_steps=10, start=MeasuredStart(HeldOutSample(values=(1.0, 1.1, 0.9, 1.0)), step=0))
+    reading = tracker.observe(HeldOutSample(values=(0.5, 0.55, 0.45, 0.5)), step=10)
+    assert reading.improved is True and reading.promotes_best is True and reading.steps_since_best == 0
+
+
 if __name__ == "__main__":
     test_training_loop_retry_telemetry_and_stop()
     test_step_history_and_pass_clock()
     test_pass_clock_synchronize_hook()
+    test_plateau_tracker_and_named_metrics()
     print("ALL MODEL TRAINING ENGINE TESTS PASSED")

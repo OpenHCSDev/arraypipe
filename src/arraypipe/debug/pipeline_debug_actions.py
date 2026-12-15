@@ -24,9 +24,7 @@ from metaclass_registry import AutoRegisterMeta
 from formbridge.contracts import AgentError
 from python_introspect import to_jsonable
 
-from arraypipe.authoring.session.operations import SkipIfNoKeyLabelMixin
-
-from arraypipe.registry import KeyedAutoRegistry
+from arraypipe.registry import KeyedAutoRegistry, SkipIfNoKeyLabelMixin
 
 
 @dataclass(frozen=True, kw_only=True)

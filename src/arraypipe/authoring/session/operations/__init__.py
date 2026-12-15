@@ -13,7 +13,7 @@ from abc import abstractmethod
 from dataclasses import replace
 from typing import ClassVar
 
-from arraypipe.registry import DescribedSideEffectsMixin
+from arraypipe.registry import DescribedSideEffectsMixin, SkipIfNoKeyLabelMixin
 from arraypipe.session.session import Session
 from arraypipe.session.session_policies import Operation
 from metaclass_registry import AutoRegisterMeta, LazyDiscoveryDict, RegistryConfig
@@ -23,15 +23,6 @@ from arraypipe.agent.dto.session import NoArgumentsRequest, SessionOperationResu
 
 
 _SESSION_OPERATIONS = LazyDiscoveryDict(enable_cache=False)
-
-
-class SkipIfNoKeyLabelMixin:
-    """Shared __skip_if_no_key__, label, tooltip declarations."""
-
-    __skip_if_no_key__ = True
-    label: ClassVar[str]
-    tooltip: ClassVar[str]
-    confirmation_required: ClassVar[bool] = True
 
 
 class SessionOperation(

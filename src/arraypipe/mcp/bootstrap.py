@@ -19,7 +19,7 @@ def _active_app() -> type[Application]:
 from arraypipe.agent.capabilities import DesktopLocalCapabilitySurfaceProfile
 from arraypipe.agent.capability_declarations import LocalCapabilitySurfaceProfile
 from arraypipe.agent.capability_transport import ToolName
-from arraypipe.agent.dto.common import ExceptionDiagnosticFields
+from arraypipe.util.diagnostics import ExceptionDiagnosticFields
 from arraypipe.mcp.execution import McpMainThreadDispatcher
 from arraypipe.mcp.socket import (
     MCP_SOCKET_IDLE_EXIT_SECONDS_DEFAULT,

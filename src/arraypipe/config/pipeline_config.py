@@ -360,7 +360,7 @@ def _register_declared_global_sections() -> None:
     """Register every declared GlobalConfigSection once in base-before-subclass order."""
     pending = {
         injection.config_class
-        for injection in _pending_injections[GlobalPipelineConfig]
+        for injection in _pending_injections.get(GlobalPipelineConfig, ())
     }
     for section in GlobalConfigSection.declared_sections():
         if section in _registered_global_sections or section in pending:
@@ -842,13 +842,29 @@ class StepMaterializationConfig(
 # The active domain's configuration sections join before the compilation-debug section, which stays last.
 from importlib import import_module  # noqa: E402
 
-_domain_config_modules = tuple(dict.fromkeys((
-    *AxisFamily.active().config_modules,
-    *Application.active().config_modules,
-)))
-for _domain_config_module in _domain_config_modules:
-    import_module(_domain_config_module)
-_register_declared_global_sections()
+
+def _active_domain_config_modules() -> tuple[str, ...]:
+    """Config modules declared by whichever AxisFamily / Application are active."""
+    axis_family = AxisFamily.active_or_none()
+    application = Application.active_or_none()
+    return tuple(dict.fromkeys((
+        *(axis_family.config_modules if axis_family is not None else ()),
+        *(application.config_modules if application is not None else ()),
+    )))
+
+
+def register_active_domain_config_sections() -> tuple[str, ...]:
+    """Import and register global config sections for active domain declarations."""
+    modules = _active_domain_config_modules()
+    for module_name in modules:
+        import_module(module_name)
+    _register_declared_global_sections()
+    return modules
+
+
+register_active_domain_config_sections()
+AxisFamily.on_activate(register_active_domain_config_sections)
+Application.on_activate(register_active_domain_config_sections)
 
 
 @abbreviation("compile_dbg")
@@ -932,7 +948,7 @@ def _config_type_namespace() -> dict[str, object]:
     }
     for module_name in (
         "arraypipe.config.streaming_config_base",
-        *_domain_config_modules,
+        *_active_domain_config_modules(),
     ):
         module = _sys.modules.get(module_name)
         if module is not None:

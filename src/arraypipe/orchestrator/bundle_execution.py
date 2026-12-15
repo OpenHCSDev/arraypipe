@@ -55,7 +55,7 @@ from arraypipe.progress.types import (
     set_progress_queue,
 )
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.metadata_targets import WorkspaceMetadataTarget
+from arraypipe.array_steps.metadata_targets import WorkspaceMetadataTarget
 from arraypipe.util.post_execute import PostExecuteHook
 
 
@@ -239,13 +239,8 @@ def execute_bundle_request(
                                     )
                                 }
                             )
-                            if any(
-                                result.stops_lane
-                                for result in execution_results.values()
-                            ):
-                                raise ExecutionCancelledError(
-                                    "Execution cancelled during worker execution"
-                                )
+                            for result in execution_results.values():
+                                result.raise_if_cancelled()
                             cancellation.raise_if_requested("after worker execution")
                             if execution_results.is_success():
                                 dataset_result = execute_dataset_scoped_steps(

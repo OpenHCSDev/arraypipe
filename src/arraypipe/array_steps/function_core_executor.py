@@ -52,13 +52,13 @@ from arraypipe.payload.runtime_profile import RuntimeProfileLogger
 from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.dataset_sources.source_matching import with_source_component_metadata
 from arraypipe.source.source_universe_requests import SourceUniverseRequest
-from arraypipe.steps.function_runtime import (
+from arraypipe.array_steps.function_runtime import (
     ArtifactInputPlans,
     RuntimeCallableArgument,
     RuntimeFunctionOutput,
     RuntimePayload,
 )
-from arraypipe.steps.pattern_group_scope import (
+from arraypipe.array_steps.pattern_group_scope import (
     ArtifactOutputPlans,
     PatternGroupExecutionScope,
 )

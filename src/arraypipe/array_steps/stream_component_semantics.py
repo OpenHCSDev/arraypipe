@@ -15,7 +15,7 @@ from arraypipe.axes.viewer_component_system import (
     ViewerObjectDisplayConfigInput,
 )
 from arraypipe.config.streaming_config_factory import StreamingViewerSurface
-from arraypipe.steps.stream_component_domains import (
+from arraypipe.array_steps.stream_component_domains import (
     StreamComponentDomainMetadataItems,
     StreamComponentDomainProviders,
     StreamComponentNameMap,
@@ -23,7 +23,7 @@ from arraypipe.steps.stream_component_domains import (
     StreamMetadataRoot,
     StreamMetadataRootAuthority,
 )
-from arraypipe.steps.stream_payload_metadata_projector import (
+from arraypipe.array_steps.stream_payload_metadata_projector import (
     StreamComponentMetadata,
     StreamSourceComponentMetadataItems,
     StreamViewerComponentMetadataProjector,

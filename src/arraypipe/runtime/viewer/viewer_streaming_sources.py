@@ -22,7 +22,7 @@ from arraypipe.source.source_workspace_projection_cache import (
     DatasetRootFileManagerFields,
     WorkspaceSourceProjections,
 )
-from arraypipe.steps.stream_payload_metadata_projector import (
+from arraypipe.array_steps.stream_payload_metadata_projector import (
     StreamSourceComponentMetadataItems,
 )
 

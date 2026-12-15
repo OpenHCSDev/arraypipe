@@ -42,13 +42,13 @@ from arraypipe.source.source_image_identity import SourceComponentMetadata
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
 )
-from arraypipe.steps.stream_component_semantics import (
+from arraypipe.array_steps.stream_component_semantics import (
     StreamComponentMessageExtraAuthority,
 )
-from arraypipe.steps.stream_image_metadata_projector import (
+from arraypipe.array_steps.stream_image_metadata_projector import (
     StreamImagePayloadMetadataProjector,
 )
-from arraypipe.steps.stream_payload_metadata_projector import (
+from arraypipe.array_steps.stream_payload_metadata_projector import (
     StreamComponentMetadata,
     StreamSourceComponentMetadataItems,
 )

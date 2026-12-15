@@ -30,7 +30,7 @@ from arraypipe.materialization.outputs import (
 from arraypipe.materialization.path_scopes import MaterializationRelativePathScope
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.source_image_identity import SourceImageIdentity
-from arraypipe.steps.function_output_identity import FunctionOutputIdentity
+from arraypipe.array_steps.function_output_identity import FunctionOutputIdentity
 from polystore.filemanager import FileManager
 
 

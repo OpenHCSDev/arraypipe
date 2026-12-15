@@ -11,9 +11,9 @@ from arraypipe.materialization.outputs import (
     MaterializationValue,
     Output,
 )
-from arraypipe.steps.function_output_identity import FunctionOutputIdentity
-from arraypipe.steps.stream_image_metadata_projector import StreamImagePayloadMetadataProjector
-from arraypipe.steps.stream_payload_metadata_projector import StreamViewerComponentMetadataProjector
+from arraypipe.array_steps.function_output_identity import FunctionOutputIdentity
+from arraypipe.array_steps.stream_image_metadata_projector import StreamImagePayloadMetadataProjector
+from arraypipe.array_steps.stream_payload_metadata_projector import StreamViewerComponentMetadataProjector
 from polystore.streaming.viewer_transport import (
     PathMappedViewerStreamSourceMetadata,
     ViewerDisplayConfigABC,

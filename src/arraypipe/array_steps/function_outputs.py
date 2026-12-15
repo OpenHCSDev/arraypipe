@@ -14,11 +14,11 @@ from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
-from arraypipe.steps.function_artifact_materialization import ArtifactMaterializationTargetPlan
-from arraypipe.steps.function_io import save_materialized_data
-from arraypipe.steps.function_output_manifest import step_output_manifest
-from arraypipe.steps.metadata_targets import WorkspaceMetadataTarget
-from arraypipe.steps.stream_output_batch import StreamOutputsAuthority
+from arraypipe.array_steps.function_artifact_materialization import ArtifactMaterializationTargetPlan
+from arraypipe.array_steps.function_io import save_materialized_data
+from arraypipe.array_steps.function_output_manifest import step_output_manifest
+from arraypipe.array_steps.metadata_targets import WorkspaceMetadataTarget
+from arraypipe.array_steps.stream_output_batch import StreamOutputsAuthority
 from polystore.constants import Backend
 
 

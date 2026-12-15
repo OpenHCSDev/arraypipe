@@ -49,7 +49,9 @@ class SourceProjectionRole(KeyedAutoRegistry, registry_key="name"):
     def check_artifact_kind(cls, artifact_kind: type[ArtifactType]) -> None:
         """Reject an artifact kind this projection cannot carry."""
 
-    requires_current_pixels: ClassVar[bool] = False
+    @classmethod
+    def consumes_current_pixels(cls) -> bool:
+        return False
 
     @classmethod
     @abstractmethod
@@ -68,7 +70,9 @@ class PrimaryPlaneRole(SourceProjectionRole):
     """The source becomes a primary image plane of the step's stack."""
 
     name = "primary_plane"
-    requires_current_pixels = True
+    @classmethod
+    def consumes_current_pixels(cls) -> bool:
+        return True
 
     @classmethod
     def check_artifact_kind(cls, artifact_kind: type[ArtifactType]) -> None:

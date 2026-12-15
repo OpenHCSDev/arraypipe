@@ -20,7 +20,7 @@ from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_raw_value,
     source_metadata_value,
 )
-from arraypipe.steps.stream_component_domains import (
+from arraypipe.array_steps.stream_component_domains import (
     StreamComponentDomainMetadataItems,
     StreamComponentNameMap,
 )

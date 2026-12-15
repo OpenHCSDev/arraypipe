@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Mapping, Sequence
-from typing import Callable, TypeAlias, cast
+from typing import Callable, ClassVar, TypeAlias, cast
 
 from arraypipe.callable.function_pattern_normalization import (
     normalize_function_pattern,
     normalize_prepared_function_pattern,
 )
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.function_execution import FunctionStepExecutor
 from objectstate import mark_ui_special_fields, semantic_values_equal
 from python_introspect import callable_declaration_kwargs
+
+from arraypipe.context.processing_context import ExecutingContext
+from arraypipe.context.step_execution_observation import StepExecutionObservation
 
 
 
@@ -25,7 +27,18 @@ FunctionSpec: TypeAlias = (
 
 @mark_ui_special_fields("func")
 class FunctionStep(AbstractStep):
-    """Pipeline step that delegates compiled pattern execution to FunctionStepExecutor."""
+    """Pipeline step that delegates compiled pattern execution to a registered executor."""
+
+    _EXECUTOR: ClassVar[Callable[[ExecutingContext, int], StepExecutionObservation] | None] = None
+
+    @classmethod
+    def register_executor(
+        cls,
+        executor: Callable[[ExecutingContext, int], StepExecutionObservation],
+    ) -> None:
+        """Register the runtime executor used by FunctionStep.process()."""
+
+        cls._EXECUTOR = executor
 
     def __init__(
         self,
@@ -48,7 +61,14 @@ class FunctionStep(AbstractStep):
         context: ExecutingContext,
         step_index: int,
     ) -> StepExecutionObservation:
-        return FunctionStepExecutor.execute(context, step_index)
+        executor = type(self)._EXECUTOR
+        if executor is None:
+            raise RuntimeError(
+                "No FunctionStep executor registered. Import "
+                "arraypipe.array_steps.function_execution or call "
+                "FunctionStep.register_executor()."
+            )
+        return executor(context, step_index)
 
     def function_spec(self) -> FunctionSpec | None:
         """Return the declaration function spec, or None after compile stripping."""

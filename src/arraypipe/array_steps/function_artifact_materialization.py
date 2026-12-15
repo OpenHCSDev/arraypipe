@@ -42,12 +42,12 @@ from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.source.source_image_provenance import SourceImageProvenanceFields
 from arraypipe.dataset_sources.source_matching import source_component_metadata_items
 from arraypipe.dataset_sources.source_metadata import SourceMetadataFields
-from arraypipe.steps.function_output_identity_formatting import (
+from arraypipe.array_steps.function_output_identity_formatting import (
     IncompleteFunctionOutputFilenameIdentityError,
 )
-from arraypipe.steps.function_output_identity import FunctionOutputIdentity
-from arraypipe.steps.stream_component_semantics import StreamComponentMessageExtraAuthority
-from arraypipe.steps.stream_payload_metadata_projector import StreamSourceComponentMetadataItems
+from arraypipe.array_steps.function_output_identity import FunctionOutputIdentity
+from arraypipe.array_steps.stream_component_semantics import StreamComponentMessageExtraAuthority
+from arraypipe.array_steps.stream_payload_metadata_projector import StreamSourceComponentMetadataItems
 from arraypipe.util.post_execute import PostExecuteHook
 from metaclass_registry import AutoRegisterMeta
 from polystore.filemanager import FileManager

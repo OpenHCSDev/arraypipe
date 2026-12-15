@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Union
 
-from arraypipe.config.pipeline_config import source_bindings_defaults_to_base
+from arraypipe.source.source_bindings_config import source_bindings_defaults_to_base
 from arraypipe.dataset_sources.source import (
     DeclaredFileSource,
     DiskOnlyDatasetSource,

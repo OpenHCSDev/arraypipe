@@ -6,13 +6,12 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any, ClassVar, Mapping, Self
 
-import numpy as np
 from arraypipe.artifacts.plans import ArtifactPlan, ProducerStepIdentityFields
 from arraypipe.debug.debug_view_models import DebugCursorFields, DebugViewModel
-from arraypipe.payload.runtime_plane_projection import (
+from arraypipe.util.debug_protocols import (
+    DebugProjectionFactProvider,
     DebugValueFactProvider,
-    RuntimePlaneAxisProjector,
-    RuntimePlaneAxisValueProjection,
+    DebugValueProjector,
 )
 from arraypipe.registry import KeyedAutoRegistry
 from zmqruntime.messages import ResponseType, TypedWireMessage, WireView
@@ -161,19 +160,19 @@ class DebugInvocationParameter:
         *,
         name: str,
         value: object,
-        plane_projector: RuntimePlaneAxisProjector | None = None,
+        plane_projector: DebugValueProjector | None = None,
     ) -> DebugInvocationParameter:
         """Project one bound call value without materializing or repr-ing payloads."""
 
         value_type = f"{type(value).__module__}.{type(value).__qualname__}"
         facts: list[str] = []
         projection_facts: tuple[str, ...] = ()
-        projection: RuntimePlaneAxisValueProjection | None = None
+        projection: DebugProjectionFactProvider | None = None
 
         if isinstance(value, DebugValueFactProvider):
             facts, projection = value.debug_value_facts(plane_projector)
-        elif isinstance(value, np.ndarray):
-            facts = [f"shape={value.shape!r}", f"dtype={str(value.dtype)!r}"]
+        elif (external_facts := DebugValueFactProvider.external_value_facts(value)) is not None:
+            facts = external_facts
         elif isinstance(value, Enum):
             facts.append(f"member={value.name}")
         elif isinstance(value, str):
@@ -184,13 +183,7 @@ class DebugInvocationParameter:
             facts.append(f"item_count={len(value)}")
 
         if projection is not None:
-            plane_coordinate = projection.plane_coordinate_label()
-            projection_facts = (
-                f"plane_axis={projection.axis.name!r}",
-                f"plane_index={plane_coordinate}",
-                f"axis_size={projection.axis_size}",
-                f"source_alias_count={len(projection.source_aliases)}",
-            )
+            projection_facts = projection.debug_projection_facts()
         facts = [*projection_facts, *facts]
 
         value_text = value_type if not facts else f"{value_type}({', '.join(facts)})"
@@ -203,7 +196,7 @@ class DebugInvocationParameter:
         cls,
         kwargs: Mapping[str, Any],
         *,
-        plane_projector: RuntimePlaneAxisProjector | None = None,
+        plane_projector: DebugValueProjector | None = None,
     ) -> tuple[DebugInvocationParameter, ...]:
         return tuple(
             cls.from_value(

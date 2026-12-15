@@ -14,7 +14,6 @@ from arraypipe.callable.function_step_transport import FunctionStepTransportAuth
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import StatusReported
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
-from arraypipe.source.source_binding_workspace import SourceBindingWorkspaceMaterialization
 from arraypipe.steps.function_step import FunctionStep
 from polystore.constants import Backend
 
@@ -71,6 +70,10 @@ class InputWorkspacePreparationRequest:
             filemanager.save(FunctionStepTransportAuthority.source_from_pipeline(pipeline_steps), self.generated_source_path, Backend.DISK.value)
 
 
+class InputWorkspaceMaterialization(ABC):
+    """Nominal ABC for domain-specific input workspace materialization metadata."""
+
+
 @dataclass(frozen=True, slots=True)
 class InputWorkspacePreparationResult:
     """Prepared input workspace plus optional external pipeline import product."""
@@ -80,7 +83,7 @@ class InputWorkspacePreparationResult:
     pipeline_path: Path | None = None
     pipeline_steps: list[FunctionStep] | None = None
     pipeline_config: PipelineConfig | None = None
-    materialization: SourceBindingWorkspaceMaterialization | None = None
+    materialization: InputWorkspaceMaterialization | None = None
     pipeline_import_error: PipelineImportDiagnostic | None = None
 
     def __post_init__(self) -> None:
@@ -116,11 +119,11 @@ class InputWorkspacePreparationResult:
             )
         if self.materialization is not None and not isinstance(
             self.materialization,
-            SourceBindingWorkspaceMaterialization,
+            InputWorkspaceMaterialization,
         ):
             raise TypeError(
                 "InputWorkspacePreparationResult.materialization must be "
-                "SourceBindingWorkspaceMaterialization, got "
+                "InputWorkspaceMaterialization, got "
                 f"{type(self.materialization).__name__}."
             )
 

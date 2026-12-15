@@ -11,7 +11,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
 from metaclass_registry import AutoRegisterMeta
 from polystore.filemanager import FileManager
 from python_introspect import dataclass_from_mapping, to_jsonable
@@ -25,7 +24,7 @@ from arraypipe.debug.debug_types import (
     DebugInvocationParameter,
     DebugStoreManifest,
 )
-from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
+from arraypipe.util.debug_protocols import DebugShapeProvider
 from arraypipe.util.vfs_protocol import FileManagerLike
 
 
@@ -83,13 +82,10 @@ class DebugArtifactRef(DebugArtifactNameKind):
     ) -> DebugArtifactRef:
         """Build a reference carrying shape facts from one bound artifact value."""
 
-        if isinstance(value, RuntimeArrayPayload):
+        if isinstance(value, DebugShapeProvider):
             shape, dtype = value.debug_shape()
-        elif isinstance(value, np.ndarray):
-            shape = tuple(int(axis_size) for axis_size in value.shape)
-            dtype = str(value.dtype)
         else:
-            shape, dtype = None, None
+            shape, dtype = DebugShapeProvider.external_debug_shape(value)
         return replace(
             cls.from_artifact_plan(plan=plan, cursor=cursor),
             shape=shape,

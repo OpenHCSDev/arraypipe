@@ -10,7 +10,8 @@ from types import MappingProxyType
 from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
-from arraypipe.config.pipeline_config import SourceBindingsConfig
+from arraypipe.execution.input_workspace import InputWorkspaceMaterialization
+from arraypipe.source.source_bindings_config import SourceBindingsConfig
 from arraypipe.dataset_sources.plane_stores import SourceMetadataEnricher
 from arraypipe.dataset_sources.source import DeclaredFileSource
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
@@ -144,7 +145,7 @@ _validate_source_binding_projection_registry()
 
 
 @dataclass(frozen=True)
-class SourceBindingWorkspaceMaterialization:
+class SourceBindingWorkspaceMaterialization(InputWorkspaceMaterialization):
     """Result of projecting source bindings into one OpenHCS workspace."""
 
     source_root: Path

@@ -59,8 +59,8 @@ from arraypipe.authoring.ui_identities import (
     PipelineEditorStateSurfaceIdentityDeclaration,
     PipelineEditorWidgetIdentity,
 )
-from arraypipe.config.pipeline_config import (
-    PipelineConfig,
+from arraypipe.config.pipeline_config import PipelineConfig
+from arraypipe.source.source_bindings_config import (
     SourceBindingsConfig,
     source_bindings_defaults_to_base,
 )

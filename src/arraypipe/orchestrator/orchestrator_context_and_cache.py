@@ -14,8 +14,10 @@ from arraypipe.axes.alias_property import AliasProperty
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, GroupingDeclaration
 from arraypipe.config.pipeline_config import (
     GlobalPipelineConfig,
-    SourceBindingsConfig,
     TiffConfig,
+)
+from arraypipe.source.source_bindings_config import (
+    SourceBindingsConfig,
     source_bindings_defaults_to_base,
 )
 from arraypipe.config.streaming_config_base import StreamingConfig

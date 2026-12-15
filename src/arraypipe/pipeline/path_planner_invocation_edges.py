@@ -33,7 +33,7 @@ from arraypipe.callable.function_patterns import (
     MainFlowInputProjection,
     RuntimeParameterBinding,
 )
-from arraypipe.config.pipeline_config import (
+from arraypipe.source.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )

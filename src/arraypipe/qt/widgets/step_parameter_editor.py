@@ -60,7 +60,8 @@ from arraypipe.authoring.function_step_code_document import (
     FunctionStepCodeDocumentDriver,
 )
 from arraypipe.authoring.session.step_edit import StepEditorStateRequest
-from arraypipe.config.pipeline_config import PipelineConfig, SourceBindingsConfig
+from arraypipe.config.pipeline_config import PipelineConfig
+from arraypipe.source.source_bindings_config import SourceBindingsConfig
 from arraypipe.qt.widgets.source_bindings_editor import SourceBindingsEditorWidget
 from arraypipe.source.source_binding_context import SourceBindingContext
 from arraypipe.steps.abstract import AbstractStep

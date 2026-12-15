@@ -8,7 +8,7 @@ from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.artifacts.plane_provenance import PlaneMetadata
 from arraypipe.artifacts.plans import ArtifactOutputPlan
-from arraypipe.axes.runtime_execution_scope import RuntimeExecutionAxisScope
+from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.payload.runtime_array_values import ArrayPayloadShape
 from arraypipe.payload.runtime_plane_projection import (
     NO_PLANE_OUTPUT_PROJECTION,

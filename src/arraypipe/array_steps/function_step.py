@@ -10,7 +10,7 @@ from arraypipe.array_callable.function_pattern_normalization import (
     normalize_function_pattern,
     normalize_prepared_function_pattern,
 )
-from arraypipe.payload.dtype_config import LazyDtypeConfig
+from arraypipe.payload.dtype_config import DtypeConfig, LazyDtypeConfig
 from arraypipe.steps.abstract import AbstractStep
 from objectstate import mark_ui_special_fields, semantic_values_equal
 from python_introspect import callable_declaration_kwargs
@@ -45,16 +45,16 @@ class FunctionStep(AbstractStep):
         self,
         func: FunctionSpec | None = None,
         *,
-        dtype_config: LazyDtypeConfig = LazyDtypeConfig(),
+        dtype_config: DtypeConfig = LazyDtypeConfig(),
         **kwargs,
     ):
         function_spec: FunctionSpec = [] if func is None else func
         if "name" not in kwargs or kwargs["name"] is None:
             kwargs["name"] = _function_step_name(function_spec)
 
-        if not isinstance(dtype_config, LazyDtypeConfig):
+        if not isinstance(dtype_config, DtypeConfig):
             raise TypeError(
-                "dtype_config override must resolve to LazyDtypeConfig; "
+                "dtype_config override must resolve to DtypeConfig; "
                 f"got {type(dtype_config).__name__}."
             )
         super().__init__(**kwargs)
@@ -75,9 +75,9 @@ class FunctionStep(AbstractStep):
     ) -> FunctionStep:
         config_kwargs = dict(step_config_kwargs)
         raw_dtype_config = config_kwargs.pop("dtype_config", LazyDtypeConfig())
-        if not isinstance(raw_dtype_config, LazyDtypeConfig):
+        if not isinstance(raw_dtype_config, DtypeConfig):
             raise TypeError(
-                "dtype_config override must resolve to LazyDtypeConfig; "
+                "dtype_config override must resolve to DtypeConfig; "
                 f"got {type(raw_dtype_config).__name__}."
             )
         return cls(

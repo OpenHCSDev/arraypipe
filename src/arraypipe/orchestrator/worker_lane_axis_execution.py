@@ -38,7 +38,7 @@ from arraypipe.orchestrator.worker_lanes import (
     TransportAxisContexts,
     WorkerLaneExecutionContext,
 )
-from arraypipe.measurements.live_measurements import LiveMeasurementProgressPayload
+from arraypipe.measurements.live_measurements import live_measurement_progress_payload_from_records
 from arraypipe.progress.runtime_artifacts import RuntimeArtifactProgressPayload
 from arraypipe.progress.types import (
     AxisCompletedProgressPhase,
@@ -69,7 +69,7 @@ def _runtime_observation_progress_context(
 
     return ProgressContextPayload.context_of(
         RuntimeArtifactProgressPayload.from_records(records),
-        LiveMeasurementProgressPayload.from_records(
+        live_measurement_progress_payload_from_records(
             records,
             materialized_locations_by_address=materialized_locations_by_address,
         ),

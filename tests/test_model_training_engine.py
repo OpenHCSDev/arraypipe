@@ -101,9 +101,38 @@ def test_plateau_tracker_and_named_metrics() -> None:
     assert reading.improved is True and reading.promotes_best is True and reading.steps_since_best == 0
 
 
+
+def test_phase5e_calibration_timer_jsonl_and_canonical_json() -> None:
+    import tempfile
+    from pathlib import Path
+    from arraypipe.model_training import (
+        StartupPhaseTimer,
+        canonical_json,
+        expected_calibration_error,
+        read_jsonl_rows,
+        value_digest,
+    )
+
+    assert expected_calibration_error([0.0, 1.0], [0.0, 1.0]) == 0.0
+    assert abs(expected_calibration_error([0.8, 0.8], [0.0, 0.0]) - 0.8) < 1e-12
+    assert canonical_json({"b": 1, "a": 2}) == '{"a":2,"b":1}'
+    assert len(value_digest({"a": 2, "b": 1})) == 64
+
+    timer = StartupPhaseTimer(label="test")
+    elapsed = timer.mark("init")
+    assert elapsed >= 0.0 and "init" in timer.phases
+
+    with tempfile.TemporaryDirectory() as tmp:
+        p = Path(tmp) / "rows.jsonl"
+        p.write_text('{"x": 1}\n{"x": 2}\n', encoding="utf-8")
+        rows = read_jsonl_rows(p)
+        assert rows == [{"x": 1}, {"x": 2}]
+
+
 if __name__ == "__main__":
     test_training_loop_retry_telemetry_and_stop()
     test_step_history_and_pass_clock()
     test_pass_clock_synchronize_hook()
     test_plateau_tracker_and_named_metrics()
+    test_phase5e_calibration_timer_jsonl_and_canonical_json()
     print("ALL MODEL TRAINING ENGINE TESTS PASSED")

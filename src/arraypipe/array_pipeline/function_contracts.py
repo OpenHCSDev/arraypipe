@@ -12,10 +12,10 @@ from typing import (
 from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
 from arraypipe.axes.axis_declarations import AxisRole
-from arraypipe.callable.callable_declaration_values import CallableDeclaration
+from arraypipe.array_callable.callable_declaration_values import CallableDeclaration
+from arraypipe.payload.aligned_image_payload import ImagePayloadConsumption
 from arraypipe.callable.callable_declarations import (
     FunctionStepExecutionScope,
-    ImagePayloadConsumption,
 )
 from arraypipe.callable.completion_reuse import CompletionReuse
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute

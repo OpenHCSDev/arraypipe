@@ -3,12 +3,12 @@ from __future__ import annotations
 from typing import Any
 
 from arraypipe.axes.axis_declarations import AxisRole
-from arraypipe.callable.callable_contract import (
+from arraypipe.array_callable.callable_contract import (
     CallableContract,
     _callable_namespace,
     _mutable_callable_namespace,
 )
-from arraypipe.callable.callable_declaration_values import ProcessingContractBase
+from arraypipe.array_callable.callable_declaration_values import ProcessingContractBase
 from arraypipe.callable.callable_declared_fields import (
     DeclaredCallable,
     DeclaredInstance,

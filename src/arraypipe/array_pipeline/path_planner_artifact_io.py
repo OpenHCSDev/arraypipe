@@ -19,7 +19,7 @@ from arraypipe.axes.component_group_scope import (
 )
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
-from arraypipe.pipeline.artifact_declarations import MissingArtifactInputError
+from arraypipe.array_pipeline.artifact_declarations import MissingArtifactInputError
 from arraypipe.array_pipeline.artifact_planning import (
     ArtifactGraph,
     ArtifactOutputMaterializationPlanner,

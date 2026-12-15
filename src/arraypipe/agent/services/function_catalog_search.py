@@ -15,7 +15,7 @@ from arraypipe.agent.services.parameter_documentation_policy import (
     CallableParameterDocumentation,
     SummaryView,
 )
-from arraypipe.callable.unified_registry import FunctionMetadata
+from arraypipe.array_callable.unified_registry import FunctionMetadata
 
 
 class CatalogSearchRank(ABC):

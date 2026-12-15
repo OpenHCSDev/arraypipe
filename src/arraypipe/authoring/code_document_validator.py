@@ -7,7 +7,7 @@ from arraypipe.agent.services.function_catalog_service_base import (
     FunctionCatalogServiceABC,
     UnknownFunctionIdError,
 )
-from arraypipe.callable.function_reference import (
+from arraypipe.array_callable.function_reference import (
     FunctionReference,
     RegistryFunctionReference,
 )

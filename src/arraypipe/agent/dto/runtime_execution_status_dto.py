@@ -9,7 +9,7 @@ from arraypipe.agent.dto.execution_connection import (
     ExecutionConnectionFields,
     ExecutionConnectionSpec,
 )
-from arraypipe.callable.custom_functions.manager import CUSTOM_FUNCTION_NAMESPACE
+from arraypipe.array_callable.custom_functions.manager import CUSTOM_FUNCTION_NAMESPACE
 from python_introspect import JsonObject, JsonValue
 
 from formbridge.contracts import AgentError

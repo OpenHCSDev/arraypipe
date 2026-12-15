@@ -16,9 +16,9 @@ from arraypipe.axes.component_group_scope import (
     RuntimeFixedComponentValues,
 )
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.callable.compiled_function_group import CompiledFunctionGroup
-from arraypipe.callable.function_pattern_syntax import RuntimeComponentValue
-from arraypipe.callable.function_patterns import (
+from arraypipe.array_callable.compiled_function_group import CompiledFunctionGroup
+from arraypipe.array_callable.function_pattern_syntax import RuntimeComponentValue
+from arraypipe.array_callable.function_patterns import (
     InvocationArtifactInputEdgePlan,
     RuntimeInvocationDomain,
 )

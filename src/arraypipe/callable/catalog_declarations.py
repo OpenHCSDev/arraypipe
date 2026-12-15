@@ -13,10 +13,6 @@ from collections.abc import Callable
 from types import ModuleType
 from typing import Any, ClassVar
 
-from arraypipe.callable.catalog_eligibility import (
-    _module_source,
-    _parsed_source,
-)
 from metaclass_registry import LazyDiscoveryDict
 
 
@@ -232,3 +228,21 @@ def module_matches_catalog_declaration(
     selection = _CatalogDeclarationSourceSelection(keys, attributes, normalize)
     selection.visit(_parsed_source(source, origin))
     return selection.selected
+
+
+def _parsed_source(source: str, origin: str) -> ast.Module:
+    """Parse one module source once for every question discovery asks of it."""
+
+    return ast.parse(source, filename=origin)
+
+
+def _module_source(module_name: str) -> tuple[str, str] | None:
+    """Return loader-decoded module source and origin, or None without source."""
+
+    spec = importlib.util.find_spec(module_name)
+    if spec is None or not isinstance(spec.loader, importlib.abc.InspectLoader):
+        return None
+    source = spec.loader.get_source(module_name)
+    if source is None:
+        return None
+    return source, spec.origin or module_name

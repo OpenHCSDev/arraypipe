@@ -4,7 +4,7 @@ from typing import Mapping
 
 from arraypipe.artifacts.kinds import SpecialArtifactType
 from arraypipe.context.processing_context import CompiledContext
-from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
 
 
 

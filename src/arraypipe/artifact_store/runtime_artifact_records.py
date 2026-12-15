@@ -7,7 +7,6 @@ from arraypipe.artifacts.plans import ArtifactInputPlan
 
 
 from arraypipe.artifacts.kinds import ArtifactType
-from arraypipe.callable.function_patterns import InvocationArtifactInputEdgePlan
 
 
 
@@ -100,21 +99,6 @@ class RuntimeArtifactQuery:
     axis_id: str
     target: RuntimeArtifactQueryTarget
 
-    @classmethod
-    def records_for_input_edge(
-        cls,
-        edge: InvocationArtifactInputEdgePlan,
-        records: tuple[StoredRuntimeValue, ...],
-        *,
-        axis_id: str,
-        backend: str,
-    ) -> tuple[StoredRuntimeValue, ...]:
-        """Select observed records in the compiled producer-group order.
-
-        Unstored sources have no runtime records. Missing records remain empty;
-        the consuming invocation owns required-input admission across axes.
-        """
-        return edge.for_edge_records_for_input_edge(cls, axis_id, backend, records)
 
     @classmethod
     def from_input_plan(

@@ -21,10 +21,10 @@ from arraypipe.axes.component_group_scope import (
     RuntimeExecutionAxisScope,
     RuntimeFixedComponentValues,
 )
-from arraypipe.callable.function_pattern_syntax import (
+from arraypipe.array_callable.function_pattern_syntax import (
     InvocationArtifactInputProjectionKey,
 )
-from arraypipe.callable.function_patterns import (
+from arraypipe.array_callable.function_patterns import (
     CompiledFunctionInvocation,
     InvocationArtifactInputEdgePlan,
 )

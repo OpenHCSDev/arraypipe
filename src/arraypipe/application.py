@@ -90,7 +90,7 @@ class Application(ProcessDeclaration["Application"]):
     """Package whose modules declare the application's function-library registries."""
     native_function_package: ClassVar[str]
     """Package whose modules declare the application's own callables, cataloged under :attr:`name`."""
-    function_registry_module: ClassVar[str] = "arraypipe.callable.registry_service"
+    function_registry_module: ClassVar[str] = "arraypipe.array_callable.registry_service"
     """Module exporting ``get_function``, through which rendered sources look up registry callables."""
     execution_launcher_module: ClassVar[str]
     """Module a child process runs to launch the execution server or prepare its capabilities."""

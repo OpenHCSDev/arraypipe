@@ -10,7 +10,7 @@ from arraypipe.session.datasets import (
 )
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.step_scopes import FunctionStepScopeToken
-from arraypipe.steps.function_step import FunctionEntry, FunctionSpec, FunctionStep
+from arraypipe.array_steps.function_step import FunctionEntry, FunctionSpec, FunctionStep
 from objectstate import ScopeKey
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass

@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar, Generic, Self, TypeVar, cast
 
-from arraypipe.callable.function_reference import FunctionReference
+from arraypipe.array_callable.function_reference import FunctionReference
 from zmqruntime.messages import MessageFields, ResponseType
 from zmqruntime.startup import EndpointStartupStatus
 

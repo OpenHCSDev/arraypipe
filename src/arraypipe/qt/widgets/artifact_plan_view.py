@@ -21,7 +21,7 @@ from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
 from arraypipe.session.progress_notifications import (
     RuntimeArtifactAvailableNotification,
 )
-from arraypipe.util.artifact_inspection import (
+from arraypipe.array_pipeline.artifact_inspection import (
     CompiledArtifactInspection,
     CompiledArtifactStepInspection,
 )

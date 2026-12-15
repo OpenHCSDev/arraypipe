@@ -13,8 +13,8 @@ from arraypipe.array_artifacts.payload_kinds import (
     RelationshipsArtifactType,
 )
 from arraypipe.artifacts.specs import ArtifactSpec
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.unified_registry import FunctionMetadata
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.unified_registry import FunctionMetadata
 
 MAX_FUNCTION_DETAIL_DOC_CHARS = 50000
 

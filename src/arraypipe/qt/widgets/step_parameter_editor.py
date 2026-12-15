@@ -65,7 +65,7 @@ from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfi
 from arraypipe.qt.widgets.source_bindings_editor import SourceBindingsEditorWidget
 from arraypipe.source.source_binding_context import SourceBindingContext
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 logger = logging.getLogger(__name__)
 

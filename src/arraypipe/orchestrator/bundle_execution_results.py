@@ -190,11 +190,11 @@ def _dataset_artifact_batch(
             if input_ref not in selected_input_edges:
                 continue
             input_edge = selected_input_edges[input_ref]
-            matches = RuntimeArtifactQuery.records_for_input_edge(
-                input_edge,
+            matches = input_edge.for_edge_records_for_input_edge(
+                RuntimeArtifactQuery,
+                axis_id,
+                Backend.MEMORY.value,
                 records_by_axis.get(axis_id, ()),
-                axis_id=axis_id,
-                backend=Backend.MEMORY.value,
             )
             for record in matches:
                 selected[axis_id].setdefault(

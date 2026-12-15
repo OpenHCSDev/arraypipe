@@ -15,7 +15,7 @@ from arraypipe.artifacts.plans import (
 )
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_group_scope import ComponentGroupScope, UngroupedScope
-from arraypipe.callable.compiled_function_pattern import CompiledFunctionPattern
+from arraypipe.array_callable.compiled_function_pattern import CompiledFunctionPattern
 from arraypipe.array_pipeline.step_plan_components import (
     FrameworkDeviceAssignment,
     InputConversionPlan,
@@ -29,7 +29,7 @@ from arraypipe.dataset_sources.source_binding_plans import (
     CompiledSourceBindingPlan,
     CompiledSourceUniversePlan,
 )
-from arraypipe.util.step_dependencies import StepInputDependency, UnresolvedStepInput
+from arraypipe.array_pipeline.step_dependencies import StepInputDependency, UnresolvedStepInput
 from polystore.streaming.identity import StreamProducerIdentity
 
 from arraybridge.devices import HOST, Device

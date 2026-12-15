@@ -37,7 +37,7 @@ from arraypipe.qt.windows.dual_editor_window import DualEditorWindow
 from arraypipe.session.datasets import DATASET_LIST_SCOPE_ID
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.step_scopes import StepEditorScope
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
 logger = logging.getLogger(__name__)
 

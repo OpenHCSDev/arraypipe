@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.dataset_scopes import DatasetScope
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator

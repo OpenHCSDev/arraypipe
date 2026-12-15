@@ -36,7 +36,7 @@ from arraypipe.runtime.zmq.zmq_execution_submission import (
     ZMQExecutionRequestBuilder,
     _pycodify_config_source,
 )
-from arraypipe.util.artifact_inspection import (
+from arraypipe.array_pipeline.artifact_inspection import (
     CompiledArtifactInspection,
     CompiledArtifactInspectionRequest,
     CompiledArtifactInspectionResponse,

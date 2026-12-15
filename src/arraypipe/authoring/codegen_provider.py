@@ -8,7 +8,7 @@ from formbridge.protocols.codegen_provider import CodegenProviderABC
 from pycodify import Assignment, generate_python_source
 
 from arraypipe.authoring.code_document_normalization import CodeDocumentNormalizationStrategy
-import arraypipe.config.pycodify_formatters  # noqa: F401 — registers shared value formatters
+import arraypipe.array_callable.pycodify_formatters  # noqa: F401 — registers shared value formatters
 
 DeclarationT = TypeVar("DeclarationT")
 

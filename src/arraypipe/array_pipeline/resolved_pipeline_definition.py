@@ -6,8 +6,8 @@ from dataclasses import dataclass, field, replace
 from typing import Mapping, Sequence
 
 from arraypipe.artifacts.plans import ArtifactSpecRef
-from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepContext
-from arraypipe.callable.invocation_contract_providers import (
+from arraypipe.array_callable.invocation_artifacts import ArtifactDeclarationStepContext
+from arraypipe.array_callable.invocation_contract_providers import (
     InvocationArtifactDeclarationProviderLike,
     InvocationContractProvider,
     PipelineInvocationContractProviderAuthority,
@@ -20,7 +20,7 @@ from arraypipe.array_pipeline.artifact_planning import (
     extract_artifact_declarations,
 )
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
-from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.steps.abstract import AbstractStep
 
 

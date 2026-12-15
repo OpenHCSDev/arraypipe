@@ -28,7 +28,7 @@ from arraypipe.agent.dto.functions import (
 from arraypipe.agent.services.function_catalog_service_base import (
     FunctionCatalogServiceABC,
 )
-from arraypipe.callable.registry_service import RegistryService
+from arraypipe.array_callable.registry_service import RegistryService
 
 
 class FunctionCatalogPreparation:

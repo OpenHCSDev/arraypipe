@@ -195,11 +195,11 @@ class MergeDatasetInputRecords(RuntimeObservationMode):
                         continue
                     selected_addresses.update(
                         (record.key, record.location)
-                        for record in RuntimeArtifactQuery.records_for_input_edge(
-                            edge,
+                        for record in edge.for_edge_records_for_input_edge(
+                            RuntimeArtifactQuery,
+                            context.require_axis_id(),
+                            Backend.MEMORY.value,
                             records,
-                            axis_id=context.require_axis_id(),
-                            backend=Backend.MEMORY.value,
                         )
                     )
         return tuple(

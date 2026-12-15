@@ -44,8 +44,8 @@ from arraypipe.agent.services.endpoint_function_catalog_state import (
     FunctionCatalogPreparation,
     FunctionCatalogProjection,
 )
-from arraypipe.callable.custom_functions.manager import CustomFunctionManager
-from arraypipe.callable.function_reference import FunctionReference
+from arraypipe.array_callable.custom_functions.manager import CustomFunctionManager
+from arraypipe.array_callable.function_reference import FunctionReference
 from arraypipe.runtime.zmq.function_catalog_client import (
     FunctionCatalogEndpointUnavailableError,
     FunctionCatalogExecutionClient,

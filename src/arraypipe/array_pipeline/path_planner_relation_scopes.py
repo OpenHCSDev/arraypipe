@@ -14,7 +14,7 @@ from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
 from arraypipe.axes.axis_declarations import AxisFamily, GroupingDeclaration
 from arraypipe.axes.component_group_scope import ComponentGroupScope
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.pipeline.artifact_declarations import MissingArtifactInputError
+from arraypipe.array_pipeline.artifact_declarations import MissingArtifactInputError
 from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
 from arraypipe.array_pipeline.path_planner_execution_groups import (
     PathPlannerComponentScopes,

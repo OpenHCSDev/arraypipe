@@ -12,9 +12,9 @@ from arraypipe.artifacts.plans import (
 from arraypipe.artifacts.specs import ArtifactSpecCollection
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.function_pattern_syntax import InvocationArtifactInputProjectionKey
-from arraypipe.callable.function_patterns import InvocationArtifactInputEdgePlan
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.function_pattern_syntax import InvocationArtifactInputProjectionKey
+from arraypipe.array_callable.function_patterns import InvocationArtifactInputEdgePlan
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneProjection
 from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan

@@ -24,8 +24,8 @@ from arraybridge.types import MemoryType
 from python_introspect import SignatureAnalyzer, is_union_type, resolve_annotated
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.callable.processing_contracts import ContractProbe, ProcessingContract
-from arraypipe.callable.unified_registry import (
+from arraypipe.array_callable.processing_contracts import ContractProbe, ProcessingContract
+from arraypipe.array_callable.unified_registry import (
     FunctionMetadata,
     LibraryRegistryBase,
     _set_registry_runtime_parameter_exclusions,

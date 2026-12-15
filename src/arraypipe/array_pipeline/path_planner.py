@@ -28,8 +28,8 @@ from arraypipe.callable.callable_declarations import (
     AxisExecutionScope,
     FunctionStepExecutionScope,
 )
-from arraypipe.callable.compiled_function_pattern import CompiledFunctionPattern
-from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepContext
+from arraypipe.array_callable.compiled_function_pattern import CompiledFunctionPattern
+from arraypipe.array_callable.invocation_artifacts import ArtifactDeclarationStepContext
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.dataset_sources.source_bindings_config import EMPTY_SOURCE_BINDINGS
 from arraypipe.dataset_sources.dataset_roots import DatasetRootRule

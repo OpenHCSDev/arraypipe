@@ -19,30 +19,30 @@ from arraypipe.artifacts.specs import (
     ArtifactSpecCollection,
 )
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
-from arraypipe.callable.function_pattern_normalization import (
+from arraypipe.array_callable.function_pattern_normalization import (
     NormalizedFunctionPattern,
     normalize_function_pattern,
 )
-from arraypipe.callable.function_pattern_syntax import (
+from arraypipe.array_callable.function_pattern_syntax import (
     DEFAULT_GROUP_KEY,
     FunctionInvocationKey,
 )
-from arraypipe.callable.invocation_artifacts import (
+from arraypipe.array_callable.invocation_artifacts import (
     ArtifactDeclarationStepContext,
     InvocationContractPlan,
     unnamed_main_flow_artifact_name,
 )
-from arraypipe.callable.invocation_contract_providers import (
+from arraypipe.array_callable.invocation_contract_providers import (
     CompositeInvocationContractProvider,
     callable_contract_artifact_declarations,
 )
-from arraypipe.pipeline.artifact_declarations import (
+from arraypipe.array_pipeline.artifact_declarations import (
     ArtifactInvocationEndpoint,
     ArtifactProducer,
 )
 from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
-from arraypipe.util.step_dependencies import (
+from arraypipe.array_pipeline.step_dependencies import (
     NoMainFlowInput,
     PipelineStartInput,
     StepInputDependency,

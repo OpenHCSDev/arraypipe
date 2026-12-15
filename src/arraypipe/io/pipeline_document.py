@@ -6,13 +6,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from arraypipe.application import Application
-from arraypipe.callable.function_step_transport import (
+from arraypipe.array_callable.function_step_transport import (
     FunctionStepTransportAuthority,
     PipelineStepsDocument,
 )
 from arraypipe.config.pipeline_config import PipelineConfig
 
-import arraypipe.config.pycodify_formatters
+import arraypipe.array_callable.pycodify_formatters
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

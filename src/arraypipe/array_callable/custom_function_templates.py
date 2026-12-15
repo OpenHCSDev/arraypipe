@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from arraybridge import MemoryType
 
-from arraypipe.callable.custom_functions.backend_templates import (
+from arraypipe.array_callable.custom_functions.backend_templates import (
     CUPY_TEMPLATE,
     JAX_TEMPLATE,
     NUMPY_ANALYSIS_TEMPLATE,

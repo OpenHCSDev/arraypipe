@@ -87,10 +87,10 @@ class ImagePayloadStackComposition(ABC):
                     memory_type=execution_plan.input_memory_type,
                     device=execution_plan.input_device,
                 )
-            elif metadata_mode.one_plane_per_source_binding:
-                main_data_stack = ImagePayloadBundleContext.from_payloads(
-                    tuple(payloads), metadata_mode=metadata_mode,
-                ).compose()
+            else:
+                main_data_stack = metadata_mode.compose_source_binding_payloads(
+                    payloads, main_data_stack, ImagePayloadBundleContext,
+                )
         return main_data_stack
 
     @staticmethod

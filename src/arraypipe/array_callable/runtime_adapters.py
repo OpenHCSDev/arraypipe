@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Any, TypeVar
 
 from arraypipe.artifacts.specs import ArtifactSpecCollection
-from arraypipe.callable.callable_contract import CallableContract
-from arraypipe.callable.callable_declaration_values import RuntimeAdapterSpecContract
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.callable_declaration_values import RuntimeAdapterSpecContract
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.array_callable.object_label_execution_modes import (
     NoSingletonRuntimeSlice,

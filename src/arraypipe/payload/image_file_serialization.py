@@ -13,7 +13,7 @@ from typing import Any, Callable, ClassVar, Sequence
 import numpy as np
 from arraybridge import MemoryType, detect_memory_type
 from arraypipe.axes.axis_declarations import ColourAxis
-from arraypipe.callable.callable_preparation import PrepareRegisteredFamilyCompilerPreparedAutoRegisterFamily
+from arraypipe.array_callable.callable_preparation import PrepareRegisteredFamilyCompilerPreparedAutoRegisterFamily
 from arraypipe.io.result_file_formats import NumpyResultFile, TiffResultFile
 from arraypipe.payload.image_mask_domain import image_intensity_scale_for_dtype
 from arraypipe.payload.image_uint8_conversion import (

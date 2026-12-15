@@ -10,12 +10,12 @@ from typing import Any, Self, TypeVar, get_args, get_origin, get_type_hints
 
 from pycodify import Assignment, BlankLine, CodeBlock, generate_python_source
 
-from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.dataset_scopes import DatasetScope
-from arraypipe.steps.function_step import FunctionStep
+from arraypipe.array_steps.function_step import FunctionStep
 
-import arraypipe.config.pycodify_formatters
+import arraypipe.array_callable.pycodify_formatters
 
 
 _ScopeKeyT = TypeVar("_ScopeKeyT", bound=str | Path)

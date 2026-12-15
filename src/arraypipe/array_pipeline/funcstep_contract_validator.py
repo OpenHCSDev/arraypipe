@@ -30,7 +30,7 @@ from arraypipe.axes.axis_declarations import Axis, AxisFamily, Ungrouped
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.array_callable.function_pattern_normalization import normalize_function_pattern
 from arraypipe.callable.variable_component_stack_requirement import VariableComponentStackRequirementRequest
-from arraypipe.components.validation import ValidationResult
+from arraypipe.array_pipeline.component_validation import ValidationResult
 from arraypipe.pipeline.import_statement_extractor import extract_import_statements
 from arraypipe.array_steps.function_step import FunctionStep
 from arraypipe.array_pipeline.step_dependencies import NoMainFlowInput

@@ -20,7 +20,7 @@ from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_items,
 )
 from arraypipe.source.source_spatial_domain import SourceSpatialDomain
-from arraypipe.steps.function_artifact_materialization_preview import runtime_artifact_materializations_from_records
+from arraypipe.array_steps.function_artifact_materialization_preview import runtime_artifact_materializations_from_records
 from arraypipe.util.stated_types import require_stream_producer_identity
 
 from polystore.streaming.identity import StreamProducerIdentity

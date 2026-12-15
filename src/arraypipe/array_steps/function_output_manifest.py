@@ -17,7 +17,7 @@ from arraypipe.util.source_path_identity import (
     source_path_relative_to,
 )
 from arraypipe.source.source_pattern_resolution import SourcePatternResolutionContext
-from arraypipe.steps.function_output_identity import FunctionOutputIdentity
+from arraypipe.array_steps.function_output_identity import FunctionOutputIdentity
 from arraypipe.util.path_pattern_matching import PathPatternTemplateMatcher
 
 

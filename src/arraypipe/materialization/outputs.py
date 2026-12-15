@@ -32,9 +32,9 @@ from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
 )
-from arraypipe.steps.stream_component_semantics import StreamScopedDisplayConfig
-from arraypipe.steps.stream_image_metadata_projector import StreamImagePayloadMetadataProjector
-from arraypipe.steps.stream_payload_metadata_projector import StreamSourceComponentMetadataItems
+from arraypipe.array_steps.stream_component_semantics import StreamScopedDisplayConfig
+from arraypipe.array_steps.stream_image_metadata_projector import StreamImagePayloadMetadataProjector
+from arraypipe.array_steps.stream_payload_metadata_projector import StreamSourceComponentMetadataItems
 from metaclass_registry import AutoRegisterMeta
 from polystore.config import TiffConfig
 from polystore.streaming.viewer_transport import ViewerDisplayConfigABC

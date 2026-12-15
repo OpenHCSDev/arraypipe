@@ -15,11 +15,11 @@ from arraypipe.payload.runtime_projection_source_identity import (
 )
 from arraypipe.payload.runtime_slice_projection import RuntimeProjectedPayloadItem
 from arraypipe.source.source_image_identity import SourceImageIdentity
-from arraypipe.steps.function_output_identity import FunctionOutputIdentity
-from arraypipe.steps.function_output_manifest import step_output_manifest
-from arraypipe.steps.stream_component_semantics import StreamComponentMessageExtraAuthority
-from arraypipe.steps.stream_image_metadata_projector import StreamImagePayloadMetadataProjector
-from arraypipe.steps.stream_payload_metadata_projector import (
+from arraypipe.array_steps.function_output_identity import FunctionOutputIdentity
+from arraypipe.array_steps.function_output_manifest import step_output_manifest
+from arraypipe.array_steps.stream_component_semantics import StreamComponentMessageExtraAuthority
+from arraypipe.array_steps.stream_image_metadata_projector import StreamImagePayloadMetadataProjector
+from arraypipe.array_steps.stream_payload_metadata_projector import (
     StreamSourceComponentMetadataItems,
     StreamViewerComponentMetadataProjector,
 )

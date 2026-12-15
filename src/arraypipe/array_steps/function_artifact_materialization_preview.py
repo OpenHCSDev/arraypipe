@@ -10,7 +10,7 @@ from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.materialization.contracts import MaterializationSpec
-from arraypipe.steps.function_artifact_materialization import RuntimeArtifactMaterialization
+from arraypipe.array_steps.function_artifact_materialization import RuntimeArtifactMaterialization
 
 
 @dataclass(frozen=True)

@@ -33,8 +33,8 @@ from arraypipe.source.source_projection import (
     SourceProjection,
 )
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
-from arraypipe.steps.function_artifact_materialization import MaterializedRuntimeArtifact
-from arraypipe.steps.function_output_manifest import step_output_manifest
+from arraypipe.array_steps.function_artifact_materialization import MaterializedRuntimeArtifact
+from arraypipe.array_steps.function_output_manifest import step_output_manifest
 from metaclass_registry import (
     AutoRegisterMeta,
     RegistryFamily,
@@ -55,7 +55,8 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ObservationMetadataTarget, 
     __registry_family__ = RegistryFamily("declaration_key")
     __key_extractor__ = staticmethod(extract_key_from_class_name)
     declaration_key: ClassVar[str | None] = None
-    is_main: ClassVar[bool] = False
+    def is_main_target(self) -> bool:
+        return False
     create_workspace_metadata: bool = field(default=True, kw_only=True)
 
     results_dir: str | None
@@ -218,7 +219,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ObservationMetadataTarget, 
             source_filename_parser_name=parser.__class__.__name__,
             component_labels=metadata_cache,
             backend=self.backend,
-            is_main=self.is_main,
+            is_main=self.is_main_target(),
             results_dir=(
                 str(Path(self.results_dir).relative_to(self.dataset_root))
                 if self.results_dir is not None
@@ -509,7 +510,8 @@ class ProducedImageMetadataCapability(WorkspaceMetadataTarget):
 class PrimaryImageMetadataTarget(ProducedImageMetadataCapability):
     """The persistent main-flow image directory owns the primary dataset identity."""
 
-    is_main = True
+    def is_main_target(self) -> bool:
+        return True
 
     @classmethod
     def from_execution(

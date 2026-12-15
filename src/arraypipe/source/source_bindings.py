@@ -83,7 +83,7 @@ class FromStepInput(SourceBindingOrigin):
 
     @classmethod
     def handle_requires_current_pixels(cls, owner: NamedSourceBinding) -> bool:
-        return owner.projection_role.requires_current_pixels
+        return owner.projection_role.consumes_current_pixels()
 
     @classmethod
     def handle_requires_step_input_component_stack(cls, components: tuple[type[Axis], ...], owner: NamedSourceBinding) -> bool:

@@ -40,7 +40,6 @@ from arraypipe.debug.debug_runtime import (
 )
 from arraypipe.execution.runtime_pattern_cache import RuntimePatternDiscoveryCache
 from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
-from arraypipe.steps.function_output_identity import FunctionOutputIdentityCache
 from polystore.filemanager import FileManager
 
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
@@ -358,7 +357,6 @@ class ExecutingContext(CompiledContext, DebugExecutionContext):
         CompiledContext.__init__(self, compiled.compiled_facts())
         self.runtime_value_store = RuntimeValueStore()
         self._runtime_domain_caches: dict[type[RuntimeDomainCache], RuntimeDomainCache] = {}
-        self.runtime_function_output_identity_cache = FunctionOutputIdentityCache()
         self.runtime_pattern_discovery_cache = RuntimePatternDiscoveryCache()
         self.completed_step_outputs = StepExecutionObservation.empty()
         self.debug_event_sink = NO_OP_DEBUG_EVENT_SINK

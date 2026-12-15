@@ -36,18 +36,18 @@ from arraypipe.progress.types import (
 )
 from arraypipe.source.source_binding_selection import SourceBoundAnchorPatternPolicy
 from arraypipe.source.source_pattern_resolution import SourceCandidatePath
-from arraypipe.steps.function_io import (
+from arraypipe.array_steps.function_io import (
     generate_materialized_paths,
     get_all_image_paths,
     save_materialized_data,
 )
-from arraypipe.steps.function_output_manifest import (
+from arraypipe.array_steps.function_output_manifest import (
     NoStepOutputManifestMatch,
     step_output_manifest,
 )
-from arraypipe.steps.function_outputs import finalize_function_step_outputs
-from arraypipe.steps.function_runtime import JsonValue
-from arraypipe.steps.pattern_group_execution import (
+from arraypipe.array_steps.function_outputs import finalize_function_step_outputs
+from arraypipe.array_steps.function_runtime import JsonValue
+from arraypipe.array_steps.pattern_group_execution import (
     ArtifactPatternGroupExecutionRequest,
     PatternGroupExecutionRequest,
     _process_single_pattern_group,
@@ -573,10 +573,8 @@ class FunctionStepExecutor:
                 variable_components=ComponentSet.of(plan.variable_components),
             )
 
-        if scope.has_compiled_keys:
-            component_keys = scope.runtime_keys(())
-        else:
-            discovered_keys = []
+        def _discover_dynamic_keys() -> list[str | None] | None:
+            discovered_keys: list[str | None] = []
             for group in pattern.groups:
                 for invocation in group.invocations:
                     group_refs = invocation.contract.group_scope_inputs.ref_set()
@@ -584,7 +582,11 @@ class FunctionStepExecutor:
                         edge.for_edge_artifact_execution_requests(group_refs, discovered_keys, candidate_scopes, scope)
             if not any(key is not None for key in discovered_keys):
                 return None
-            component_keys = scope.runtime_keys(discovered_keys)
+            return discovered_keys
+
+        component_keys = scope.resolve_runtime_keys(_discover_dynamic_keys)
+        if component_keys is None:
+            return None
 
         selected_groups = []
         for component_key in component_keys:
@@ -992,3 +994,8 @@ class FunctionStepExecutor:
             component=str(component_value),
             pattern=str(pattern_item),
         )
+
+
+from arraypipe.steps.function_step import FunctionStep as _FunctionStep
+
+_FunctionStep.register_executor(FunctionStepExecutor.execute)

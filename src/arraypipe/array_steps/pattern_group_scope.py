@@ -28,7 +28,7 @@ from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
 from arraypipe.payload.runtime_plane_projection import as_runtime_value
-from arraypipe.steps.function_output_manifest import step_output_manifest
+from arraypipe.array_steps.function_output_manifest import step_output_manifest
 
 
 ArtifactOutputPlans = Mapping[ArtifactSpecRef, ArtifactOutputPlan]

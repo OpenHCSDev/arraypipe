@@ -23,17 +23,18 @@ from arraypipe.payload.runtime_profile import RuntimeProfileLogger
 from arraypipe.payload.runtime_slice_memory import unstack_runtime_slices
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.dataset_sources.source_matching import source_component_metadata_value
-from arraypipe.steps.function_core_executor import PatternGroupData
-from arraypipe.steps.function_output_identity import (
+from arraypipe.array_steps.function_core_executor import PatternGroupData
+from arraypipe.array_steps.function_output_identity import (
+    FunctionOutputIdentityCache,
     FunctionOutputIdentity,
     FunctionOutputPathRequest,
 )
-from arraypipe.steps.function_output_manifest import (
+from arraypipe.array_steps.function_output_manifest import (
     NoStepOutputManifestMatch,
     ProducedOutputSemantics,
     step_output_manifest,
 )
-from arraypipe.steps.pattern_group_input_loading import PatternGroupInputLoadingMixin
+from arraypipe.array_steps.pattern_group_input_loading import PatternGroupInputLoadingMixin
 from polystore.constants import Backend
 
 logger = logging.getLogger(__name__)
@@ -318,7 +319,7 @@ class PatternGroupExecutionRequest(PatternGroupInputLoadingMixin):
             input_path=input_filename,
             variable_components=self.execution_plan.require_variable_components(),
             input_aligned_output=num_outputs == num_inputs,
-            identity_cache=context.runtime_function_output_identity_cache,
+            identity_cache=context.get_runtime_cache(FunctionOutputIdentityCache, lambda _ctx: FunctionOutputIdentityCache()),
         )
         try:
             output_identity = FunctionOutputIdentity.from_request(output_path_request)

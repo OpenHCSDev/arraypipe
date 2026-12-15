@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import arraypipe.array_steps.function_execution  # noqa: F401  # registers FunctionStepExecutor
+
 
 from dataclasses import dataclass
 from functools import partial
@@ -53,8 +55,8 @@ from arraypipe.progress.types import (
     StepStartedProgressPhase,
     SuccessProgressStatus,
 )
-from arraypipe.steps.function_artifact_materialization import ArtifactMaterializationTargetPlan
-from arraypipe.steps.metadata_targets import WorkspaceMetadataTarget
+from arraypipe.array_steps.function_artifact_materialization import ArtifactMaterializationTargetPlan
+from arraypipe.array_steps.metadata_targets import WorkspaceMetadataTarget
 from polystore.constants import Backend
 
 from arraypipe.context.processing_context import ExecutingContext

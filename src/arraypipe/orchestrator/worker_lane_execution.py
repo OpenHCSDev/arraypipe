@@ -136,6 +136,8 @@ def execute_worker_lane(
                 cancellation=cancellation,
                 release_axis_resources=release_axis_resources,
             )
-            if lane_results[axis_id].stops_lane:
+            try:
+                lane_results[axis_id].raise_if_cancelled()
+            except ExecutionCancelledError:
                 break
         return lane_results

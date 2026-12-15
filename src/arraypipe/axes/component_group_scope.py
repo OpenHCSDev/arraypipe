@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
@@ -40,7 +40,6 @@ class ComponentGroupScope(ABC):
 
     component: type[Axis] | None
     keys: tuple[ComponentGroupKey, ...]
-    has_compiled_keys: ClassVar[bool] = True
     names_several_keys: ClassVar[bool] = False
 
     @property
@@ -114,12 +113,24 @@ class ComponentGroupScope(ABC):
         component = scopes[0].component
         if any(scope.component is not component for scope in scopes[1:]):
             return None
-        if not all(scope.has_compiled_keys for scope in scopes):
-            return DynamicGroupScope(component)
-        return ComponentGroupScope.of(
-            (key for scope in scopes for key in scope.keys),
-            component,
-        )
+        compiled_keys: list[ComponentGroupKey] = []
+        for scope in scopes:
+            scope_keys = scope.compiled_keys_or_none()
+            if scope_keys is None:
+                return DynamicGroupScope(component)
+            compiled_keys.extend(scope_keys)
+        return ComponentGroupScope.of(compiled_keys, component)
+
+    def compiled_keys_or_none(self) -> tuple[ComponentGroupKey, ...] | None:
+        """Return compiler-known keys, or None when keys are discovered dynamically."""
+        return self.keys
+
+    def resolve_runtime_keys(
+        self,
+        discover: Callable[[], Iterable[str | None] | None],
+    ) -> tuple[str | None, ...] | None:
+        """Return runtime keys without invoking dynamic discovery."""
+        return self.runtime_keys(())
 
     def missing_from(
         self,
@@ -425,7 +436,6 @@ class DynamicGroupScope(GroupedScope):
     """Groups of one component whose keys are discovered at run time."""
 
     keys: ClassVar[tuple[None]] = (None,)
-    has_compiled_keys = False
 
     def runtime_keys(self, discovered_keys):
         keys = tuple(
@@ -471,6 +481,18 @@ class DynamicGroupScope(GroupedScope):
 
         value = semantic_source_metadata_value(metadata, component.name)
         return None if value is None else str(value)
+
+    def compiled_keys_or_none(self) -> tuple[ComponentGroupKey, ...] | None:
+        return None
+
+    def resolve_runtime_keys(
+        self,
+        discover: Callable[[], Iterable[str | None] | None],
+    ) -> tuple[str | None, ...] | None:
+        discovered = discover()
+        if discovered is None:
+            return None
+        return self.runtime_keys(discovered)
 
     def for_has_compiled_keys_actual_materialization_records(self, artifact_type, output_plan, store, plan):
         dynamic_records = tuple((record for record in store.find(name=output_plan.name, artifact_type=output_plan.artifact_type, axis_id=plan.axis_id) if record.key.scope.for_scope_actual_materialization_records(record, store)))

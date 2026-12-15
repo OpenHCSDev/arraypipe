@@ -7,7 +7,7 @@ from arraypipe.artifacts.plans import SourceStepReferenceMixin
 from arraypipe.callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
 from arraypipe.dataset_sources.workspace_path_lookup import VirtualPathFieldsMixin
-from arraypipe.steps.function_artifact_materialization_preview import ArtifactMaterializationPathFields
+from arraypipe.array_steps.function_artifact_materialization_preview import ArtifactMaterializationPathFields
 from python_introspect import JsonObject
 
 from formbridge.contracts import AgentResultEnvelope

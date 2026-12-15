@@ -6,6 +6,8 @@ following OpenHCS standards for explicit contracts and type safety.
 """
 from __future__ import annotations
 
+from arraypipe.orchestrator.cancellation import ExecutionCancelledError
+
 
 import copyreg
 from abc import ABC, abstractmethod
@@ -219,7 +221,8 @@ class OmitRuntimeRecords(RuntimeObservationMode):
 class ExecutionResult(ABC):
     """Outcome of executing one axis value's compiled contexts."""
 
-    stops_lane: ClassVar[bool] = False
+    def raise_if_cancelled(self) -> None:
+        """Raise ExecutionCancelledError when this result represents cancellation."""
 
     axis_id: str
     runtime_observation: RuntimeExecutionObservation = field(
@@ -366,6 +369,7 @@ class ExecutionControlRequested(ExecutionFailed):
 class ExecutionCancelled(ExecutionStopped):
     """Execution was cancelled cooperatively."""
 
-    stops_lane = True
+    def raise_if_cancelled(self) -> None:
+        raise ExecutionCancelledError("Execution cancelled during worker execution")
     progress_phase = CancelledProgressPhase
     progress_status = CancelledProgressStatus

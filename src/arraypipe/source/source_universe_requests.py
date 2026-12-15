@@ -30,7 +30,7 @@ from arraypipe.source.source_image_provenance import SourceImageProvenance
 from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_pattern_resolution import SourcePatternResolutionContext
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
-from arraypipe.steps.function_io import get_all_image_paths
+from arraypipe.array_steps.function_io import get_all_image_paths
 from metaclass_registry import AutoRegisterMeta
 
 from polystore.constants import Backend

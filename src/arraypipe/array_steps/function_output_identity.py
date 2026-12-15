@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+
+from arraypipe.context.processing_context import RuntimeDomainCache
 from pathlib import Path
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
@@ -15,7 +17,7 @@ from arraypipe.source.source_image_identity import (
     SourceImageIdentity,
 )
 from arraypipe.util.source_path_identity import source_path_identity
-from arraypipe.steps.function_output_identity_formatting import (
+from arraypipe.array_steps.function_output_identity_formatting import (
     FunctionOutputComponentValue,
     FunctionOutputFilenameCacheKey,
     FunctionOutputIdentityFormattingBase,
@@ -26,7 +28,7 @@ from arraypipe.steps.function_output_identity_formatting import (
 
 
 @dataclass(slots=True)
-class FunctionOutputIdentityCache:
+class FunctionOutputIdentityCache(RuntimeDomainCache):
     """Processing-context-local cache for output identity filename resolution."""
 
     parsed_path_identities: dict[
@@ -41,6 +43,11 @@ class FunctionOutputIdentityCache:
         FunctionOutputMetadataIdentityCacheKey,
         FunctionOutputIdentity | None,
     ] = field(default_factory=dict)
+
+    def clear(self) -> None:
+        self.parsed_path_identities.clear()
+        self.filenames_by_identity.clear()
+        self.metadata_identities.clear()
 
 
 @dataclass(frozen=True)

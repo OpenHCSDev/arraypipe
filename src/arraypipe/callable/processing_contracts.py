@@ -333,7 +333,7 @@ class ProcessingContract(ProcessingContractBase, KeyedAutoRegistry, registry_key
         memory_type = detect_memory_type(image.slices[0].data)
         if canonical_specs:
             if all(
-                ImagePayload.of(output).is_aligned_image_stack
+                ImagePayload.of(output).aligned_stack_tuple()
                 for output in result_batch.main_outputs
             ):
                 aligned_main_output = Pure2DAuxiliaryOutputAggregator.aggregate(
@@ -725,7 +725,26 @@ class VolumetricToSliceContract(WholeStackInputContract):
     """Call once on the whole stack; the result has no plane axis."""
 
     key = "volumetric_to_slice"
-    collapses_input_plane_axis = True
+    @classmethod
+    def record_collapsed_group(
+        cls,
+        collapsed_groups: set[int],
+        group_index: int,
+    ) -> None:
+        collapsed_groups.add(group_index)
+
+    @classmethod
+    def advance_stack_availability(
+        cls,
+        stack_available: bool,
+        collapsed_by: Any,
+        invocation: Any,
+        *,
+        preserves_main_flow: bool,
+    ) -> tuple[bool, Any]:
+        if preserves_main_flow:
+            return stack_available, collapsed_by
+        return False, invocation
     @classmethod
     def explains_probe(cls, probe: ContractProbe) -> bool:
         return (

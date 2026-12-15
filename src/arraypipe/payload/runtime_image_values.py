@@ -1730,7 +1730,9 @@ class ImagePayload(RuntimeArrayPayload, RuntimeSliceProjectableValue, SpatiallyP
             adapter_fn,
         )
 
-    is_aligned_image_stack: ClassVar[bool] = False
+    def aligned_stack_tuple(self) -> tuple[ImagePayload, ...]:
+        """Return ``(self,)`` for aligned stacks, or ``()`` for unaligned payloads."""
+        return ()
 
     def validate_measurement_alignment(
         self,

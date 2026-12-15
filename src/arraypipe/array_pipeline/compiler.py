@@ -29,22 +29,22 @@ from arraypipe.context.processing_context import (
     RequiredVisualizer,
 )
 from arraypipe.source.workspace_metadata import WorkspaceMetadataHandler
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
-from arraypipe.execution.step_plan_components import (
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.step_plan_components import (
     InputConversionPlan,
     RuntimeArtifactMaterializationPlan,
     SequentialRuntimeFilter,
     SequentialRuntimeFilterPlan,
 )
-from arraypipe.pipeline.compilation_session import CompilationSession
-from arraypipe.pipeline.compile_validators import PipelineCompileValidator
+from arraypipe.array_pipeline.compilation_session import CompilationSession
+from arraypipe.array_pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.array_pipeline.framework_device_assignment import assign_framework_devices
 from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
-from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
-from arraypipe.pipeline.path_planner import PipelinePathPlanner
-from arraypipe.pipeline.path_planner_execution_groups import PathPlannerExecutionGroups
+from arraypipe.array_pipeline.materialization_flag_planner import MaterializationFlagPlanner
+from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
+from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerExecutionGroups
 from arraypipe.array_pipeline.payload_axis_validation import PayloadAxisRequirementValidator
-from arraypipe.pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
+from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.steps.abstract import AbstractStep
 

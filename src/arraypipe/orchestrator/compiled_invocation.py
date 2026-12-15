@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from python_introspect import project_dataclass
 
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.orchestrator.bundle_execution import BundleExecutionControls, BundleExecutionRequest
 from arraypipe.orchestrator.bundle_execution_results import BundleExecutionResults
 

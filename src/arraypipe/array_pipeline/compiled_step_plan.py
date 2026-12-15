@@ -16,7 +16,7 @@ from arraypipe.artifacts.plans import (
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_group_scope import ComponentGroupScope, UngroupedScope
 from arraypipe.callable.compiled_function_pattern import CompiledFunctionPattern
-from arraypipe.execution.step_plan_components import (
+from arraypipe.array_pipeline.step_plan_components import (
     FrameworkDeviceAssignment,
     InputConversionPlan,
     MaterializedOutputPlan,

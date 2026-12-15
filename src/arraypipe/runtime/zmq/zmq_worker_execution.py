@@ -9,7 +9,7 @@ from multiprocessing.queues import Queue
 from collections.abc import Callable
 from python_introspect import project_dataclass
 
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.orchestrator.bundle_execution import BundleExecutionControls, execute_bundle_request
 from arraypipe.orchestrator.compiled_invocation import CompiledInvocation

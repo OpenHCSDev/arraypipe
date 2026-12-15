@@ -142,7 +142,8 @@ class AlignedImageStack(ImagePayloadSliceStack):
             metadata.source_provenance.with_runtime_planes_as_contributors()
         )
 
-    is_aligned_image_stack: ClassVar[bool] = True
+    def aligned_stack_tuple(self) -> tuple[AlignedImageStack, ...]:
+        return (self,)
 
     def handle_validate_aligned_stack(self, slice_count, labels: ObjectLabelMeasurementSource | RuntimeSliceAlignedValueSet, label_payload: ObjectLabelValue | None):
         """Dispatch behavior for validate_aligned_stack."""

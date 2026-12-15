@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from multiprocessing.connection import wait as wait_for_worker_connections
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence
 
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.orchestrator.cancellation import ExecutionCancellationSignal
 from arraypipe.orchestrator.fork_worker_lane_runners import (
     ForkInheritedWorkerLaneRunner,

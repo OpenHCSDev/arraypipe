@@ -24,7 +24,7 @@ from arraypipe.callable.function_patterns import (
 )
 from polystore.constants import Backend
 from arraypipe.context.processing_context import ExecutingContext
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
 from arraypipe.payload.runtime_plane_projection import as_runtime_value

@@ -37,8 +37,8 @@ from arraypipe.dataset_sources.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )
-from arraypipe.pipeline.artifact_planning import ArtifactGraph
-from arraypipe.pipeline.path_planner_relation_scopes import (
+from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
+from arraypipe.array_pipeline.path_planner_relation_scopes import (
     PathPlannerRelationScopesStage,
 )
 from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin

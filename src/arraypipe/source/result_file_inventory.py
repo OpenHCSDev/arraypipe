@@ -21,7 +21,7 @@ from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import AnalysisResultDirectory
 from arraypipe.io.result_file_formats import ResultFileFormat
 from arraypipe.payload.image_file_serialization import ImageFileFormat
-from arraypipe.pipeline.path_planner import PathPlannerPathAuthority
+from arraypipe.array_pipeline.path_planner import PathPlannerPathAuthority
 
 
 @dataclass(frozen=True)

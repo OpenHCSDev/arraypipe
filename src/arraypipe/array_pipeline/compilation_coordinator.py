@@ -32,7 +32,7 @@ from arraypipe.debug.debug_execution_policies import (
     DebugExecutionPolicy,
     NoOpDebugExecutionPolicy,
 )
-from arraypipe.execution.compiled_execution import (
+from arraypipe.array_pipeline.compiled_execution import (
     CompiledExecutionBundle,
     CompiledRuntimeEnvironmentPlan,
 )
@@ -42,20 +42,20 @@ from arraypipe.execution.orchestrator_states import (
     OrchestratorState,
 )
 from arraypipe.util.vfs_protocol import FileManagerLike
-from arraypipe.pipeline.compilation_session import (
+from arraypipe.array_pipeline.compilation_session import (
     CompilationDatasetScope,
     CompilationPathResolver,
     CompilationSession,
     resolve_declared_dataclass_paths,
 )
-from arraypipe.pipeline.compile_validators import PipelineCompileValidator
+from arraypipe.array_pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.array_pipeline.compiler import PipelineCompiler
-from arraypipe.pipeline.materialization_flag_planner import (
+from arraypipe.array_pipeline.materialization_flag_planner import (
     DatasetInputSourceFields,
     MaterializationFlagPlanner,
 )
-from arraypipe.pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
-from arraypipe.pipeline.step_attribute_stripper import StepAttributeStripper
+from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
+from arraypipe.array_pipeline.step_attribute_stripper import StepAttributeStripper
 from arraypipe.progress.types import (
     CompileProgressPhase,
     ProgressExecutionContext,

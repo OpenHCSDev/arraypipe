@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import ProcessingContext
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.execution_state import ExecutionOutputSummary
 from arraypipe.orchestrator.pipeline_compilation import PipelineCompilation
 from arraypipe.orchestrator.compiled_invocation import CompiledBundleInvocation, CompiledInvocation

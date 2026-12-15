@@ -39,7 +39,7 @@ from arraypipe.debug.debug_execution_policies import (
     DebugExecutionPolicy,
     NoOpDebugExecutionPolicy,
 )
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.orchestrator_states import (
     OrchestratorCreated,
     OrchestratorInitFailed,

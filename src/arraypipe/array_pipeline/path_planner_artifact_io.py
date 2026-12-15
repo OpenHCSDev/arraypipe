@@ -20,14 +20,14 @@ from arraypipe.axes.component_group_scope import (
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.pipeline.artifact_declarations import MissingArtifactInputError
-from arraypipe.pipeline.artifact_planning import (
+from arraypipe.array_pipeline.artifact_planning import (
     ArtifactGraph,
     ArtifactOutputMaterializationPlanner,
 )
-from arraypipe.pipeline.path_planner_execution_groups import (
+from arraypipe.array_pipeline.path_planner_execution_groups import (
     PathPlannerStepDisplayName,
 )
-from arraypipe.pipeline.path_planner_relation_scopes import (
+from arraypipe.array_pipeline.path_planner_relation_scopes import (
     PathPlannerRelationScopesStage,
 )
 from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin

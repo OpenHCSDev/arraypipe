@@ -23,7 +23,7 @@ from arraypipe.artifact_store.runtime_artifact_records import (
 )
 from arraypipe.context.processing_context import ExecutingContext, ProcessingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.orchestrator.execution_control import ExecutionControlRequest
 from arraypipe.progress.types import (
     AxisErrorProgressPhase,

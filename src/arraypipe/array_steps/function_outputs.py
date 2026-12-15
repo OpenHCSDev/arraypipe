@@ -12,7 +12,7 @@ from typing import TypeVar
 
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
 from arraypipe.array_steps.function_artifact_materialization import ArtifactMaterializationTargetPlan
 from arraypipe.array_steps.function_io import save_materialized_data

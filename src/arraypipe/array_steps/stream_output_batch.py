@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 from arraypipe.axes.axis_filter import step_axis_allows_config
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.payload.runtime_array_values import RuntimeArrayData
 from arraypipe.payload.runtime_projection_source_identity import (
     RequiredSourceComponentMetadata,

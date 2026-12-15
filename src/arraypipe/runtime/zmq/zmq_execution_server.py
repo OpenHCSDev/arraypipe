@@ -18,7 +18,7 @@ from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.dataset_sources.discovery import discover_domain_registries
-from arraypipe.execution.compiled_execution import CompiledExecutionBundle
+from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
 from arraypipe.orchestrator.cancellation import ExecutionCancelledError
 from arraypipe.orchestrator.fork_worker_lane_runners import PreparedForkWorkerLaneRunner

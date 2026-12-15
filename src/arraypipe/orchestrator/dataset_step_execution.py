@@ -20,7 +20,7 @@ from arraypipe.callable.completion_selection import CompletionSelection, Declare
 from arraypipe.array_callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.step_execution_observation import StepExecutionObservation
-from arraypipe.execution.compiled_step_plan import StepIndexNameFields
+from arraypipe.array_pipeline.compiled_step_plan import StepIndexNameFields
 from arraypipe.orchestrator.bundle_dataset_validation import validate_dataset_scoped_contexts
 from arraypipe.orchestrator.bundle_execution_results import (
     _dataset_artifact_batch,

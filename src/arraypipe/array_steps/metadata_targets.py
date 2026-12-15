@@ -15,8 +15,8 @@ from typing import Any, ClassVar
 
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.source.workspace_metadata import WorkspaceMetadataHandler
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
-from arraypipe.execution.step_plan_components import OutputDirBackendMixin
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.step_plan_components import OutputDirBackendMixin
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries

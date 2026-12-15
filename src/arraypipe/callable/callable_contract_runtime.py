@@ -316,11 +316,32 @@ class CallableContractRuntimeMixin(
             source_payload,
         )
 
-    @property
-    def collapses_input_plane_axis(self) -> bool:
-        """Whether the nominal processing declaration reduces the stack axis."""
-        return self.processing_contract is not None and (
-            self.require_processing_contract().collapses_input_plane_axis
+    def record_collapsed_group(
+        self,
+        collapsed_groups: set[int],
+        group_index: int,
+    ) -> None:
+        """Mark ``group_index`` collapsed if this callable's contract reduces the stack axis."""
+        if self.processing_contract is not None:
+            self.processing_contract.record_collapsed_group(
+                collapsed_groups,
+                group_index,
+            )
+
+    def advance_stack_availability(
+        self,
+        stack_available: bool,
+        collapsed_by: Any,
+        invocation: Any,
+    ) -> tuple[bool, Any]:
+        """Advance stack availability state across one invocation."""
+        if self.processing_contract is None:
+            return stack_available, collapsed_by
+        return self.processing_contract.advance_stack_availability(
+            stack_available,
+            collapsed_by,
+            invocation,
+            preserves_main_flow=self.preserves_input_main_flow(),
         )
 
     @property
@@ -600,14 +621,12 @@ class CallableContractRuntimeMixin(
                 parameter
             ):
                 continue
-            if any(
-                spec.artifact_type.handle_validate_artifact_input_parameter_bindings
-                for spec in bound_specs
-            ):
-                raise ValueError(
-                    f"Callable {self.function_name!r} scalar artifact-fed parameter "
-                    f"{parameter_name!r} has multiple exact artifact occurrences "
-                    f"{tuple(spec.ref() for spec in bound_specs)!r}."
+            bound_refs = tuple(spec.ref() for spec in bound_specs)
+            for spec in bound_specs:
+                spec.artifact_type.validate_scalar_parameter_bindings(
+                    self.function_name,
+                    parameter_name,
+                    bound_refs,
                 )
 
     def _allows_multiple_artifact_bindings(

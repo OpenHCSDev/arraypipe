@@ -31,10 +31,10 @@ from arraypipe.callable.invocation_artifacts import (
     ArtifactDeclarationStepContext,
     pipeline_input_artifacts,
 )
-from arraypipe.execution.compiled_step_plan import CompiledStepPlan
+from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.pipeline.artifact_declarations import ArtifactProducer
-from arraypipe.pipeline.artifact_planning import ArtifactGraph
-from arraypipe.pipeline.compilation_session import CompilationSession
+from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
+from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.dataset_sources.source_binding_declarations import (
     SourceBindingDeclarationsMixin,

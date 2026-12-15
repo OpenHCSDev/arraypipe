@@ -6,7 +6,6 @@ from dataclasses import dataclass, field, replace
 from typing import Mapping, Sequence
 
 from arraypipe.artifacts.plans import ArtifactSpecRef
-from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepContext
 from arraypipe.callable.invocation_contract_providers import (
     InvocationArtifactDeclarationProviderLike,
@@ -20,6 +19,7 @@ from arraypipe.pipeline.artifact_planning import (
     ArtifactGraph,
     extract_artifact_declarations,
 )
+from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.steps.abstract import AbstractStep
 
@@ -155,27 +155,15 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         for index, (graph, context) in enumerate(
             zip(self.artifact_graphs, self.artifact_contexts)
         ):
-            pattern = graph.pattern
-            if pattern is None or not pattern.is_grouped:
-                continue
-            if not context.group_by.grouping_axes():
-                continue
-            if FunctionStepExecutionScope.require_uniform(
-                (item.contract for item in pattern.iter_items())
-            ).spans_dataset:
-                continue
-            result = ValidationResult.validate_dict_pattern_keys(
-                pattern,
+            FuncStepContractValidator.validate_grouped_pattern_keys(
+                graph.pattern,
                 context.group_by,
-                context.step_name,
+                context.step_name or "",
                 orchestrator,
                 resolved_config=global_config,
+                step_index=index,
+                skip_dataset_scoped=True,
             )
-            if not result.is_valid:
-                raise ValueError(
-                    f"FunctionStep {context.step_name!r} (index: {index}) failed "
-                    f"compile-time contract validation: {result.error_message}"
-                )
 
     def __call__(
         self,

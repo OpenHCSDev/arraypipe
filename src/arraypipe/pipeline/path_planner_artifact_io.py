@@ -310,15 +310,12 @@ class PathPlannerArtifactIoStage(PathPlannerRelationScopesStage):
                     source_step_id=sid,
                     source_step_scope_id=self.planner.plans[sid].step_scope_id,
                 )
-            elif (
-                source_bindings.binding_for_artifact_ref(input_spec.ref()) is not None
-                or self.planner.artifact_context.main_flow_artifacts.by_ref(input_ref)
-                is not None
+            elif self.planner.has_bound_or_main_flow_source(
+                input_ref,
+                source_bindings,
             ):
                 continue
-            elif not self.planner.ctx.source_handler.can_resolve_metadata_artifact(
-                key
-            ):
+            elif not self.planner.can_resolve_metadata_artifact(key):
                 raise MissingArtifactInputError(
                     step_id=sid,
                     artifact_key=key,

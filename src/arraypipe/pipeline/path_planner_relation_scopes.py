@@ -8,7 +8,6 @@ from typing import Mapping
 
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
-    ArtifactOutputPlan,
     ArtifactSpecRef,
 )
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
@@ -96,12 +95,10 @@ class PathPlannerRelationScopesStage(PathPlannerMetadataArtifactInjection):
                     artifact_key=source.name,
                     step_name=step_name,
                 ) from exc
-            projected_scopes = tuple(
-                lineage_scope.output_lineage_scope(
-                    group_scope,
-                    consumer_variable_components,
-                )
-                for lineage_scope in lineage_scopes
+            projected_scopes = PathPlannerComponentScopes.project_lineage_scopes(
+                lineage_scopes,
+                group_scope,
+                consumer_variable_components,
             )
             first_scope = projected_scopes[0]
             output_groups[output_ref] = (
@@ -195,26 +192,19 @@ class PathPlannerRelationScopesStage(PathPlannerMetadataArtifactInjection):
             artifact_inputs,
             boundary="Path planner artifact input",
         )
-        component = group_scope.component
-        if component is None:
-            grouped_component = PathPlannerComponentScopes.component_from_group_by(
-                group_by
-            )
-            if grouped_component is not None:
-                component = AxisFamily.active().require(grouped_component)
+        component = PathPlannerComponentScopes.resolve_grouping_component(
+            group_by,
+            base_component=group_scope.component,
+        )
         for input_ref, spec in declarations.inputs.items():
             input_plan = artifact_inputs.get(input_ref)
             if input_plan is None:
-                context_producer = (
-                    self.planner.artifact_context.available_artifact_producer_for(spec)
+                context_scope = self.planner.available_artifact_producer_scope(
+                    spec,
+                    component,
                 )
-                if context_producer is not None:
-                    source_scopes_by_ref[spec.ref()] = (
-                        self.planner.execution_groups.context_producer_scope(
-                            context_producer,
-                            source_component=component,
-                        )
-                    )
+                if context_scope is not None:
+                    source_scopes_by_ref[spec.ref()] = context_scope
                 continue
             source_scopes_by_ref[spec.ref()] = (
                 input_plan.group_scope
@@ -257,16 +247,16 @@ class PathPlannerRelationScopesStage(PathPlannerMetadataArtifactInjection):
         for source_ref in relation_sources:
             if source_ref in source_scopes_by_ref:
                 continue
-            producer_plan = self.planner.declared.get(
-                source_ref.for_plan_type(ArtifactOutputPlan)
-            )
-            if producer_plan is None:
-                continue
-            source_scopes_by_ref[source_ref] = (
-                producer_plan.group_scope
+            producer_scope = (
+                self.planner.declared_producer_group_scope(source_ref)
                 if component is None
-                else producer_plan.relation_scope(component)
+                else self.planner.declared_producer_relation_scope(
+                    source_ref,
+                    component,
+                )
             )
+            if producer_scope is not None:
+                source_scopes_by_ref[source_ref] = producer_scope
         for spec in dict.fromkeys(
             consumer.spec for consumer in declarations.consumers
         ):

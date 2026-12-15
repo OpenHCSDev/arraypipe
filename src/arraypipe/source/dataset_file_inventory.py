@@ -7,7 +7,7 @@ from arraypipe.dataset_sources.file_inventory import (
     DatasetFileInventoryQuery,
     DatasetFileKind,
 )
-from arraypipe.dataset_sources.file_records import (
+from arraypipe.source.file_records import (
     DatasetFileInventoryQueryResult,
     DatasetFileRecord,
     DatasetFileRecordAmbiguityError,
@@ -15,8 +15,8 @@ from arraypipe.dataset_sources.file_records import (
     DatasetImageRecord,
     DatasetResultFileRecord,
 )
-from arraypipe.dataset_sources.image_inventory import DatasetImageInventory
-from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
+from arraypipe.source.image_inventory import DatasetImageInventory
+from arraypipe.source.result_file_inventory import DatasetResultFileInventory
 from arraypipe.dataset_sources.source import DatasetSource
 from polystore.filemanager import FileManager
 

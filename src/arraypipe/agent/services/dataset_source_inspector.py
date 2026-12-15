@@ -20,11 +20,11 @@ from arraypipe.agent.services.dataset_inspection_policies import (
     DatasetInspectionText,
 )
 from arraypipe.config.pipeline_config import PathPlanningConfig
-from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
+from arraypipe.source.dataset_file_inventory import DatasetFileInventory
 from arraypipe.dataset_sources.file_inventory import DatasetFileKind, DatasetFileSelection
 from arraypipe.dataset_sources.filename_parser import FilenameParser
-from arraypipe.dataset_sources.image_inventory import DatasetImageInventory
-from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
+from arraypipe.source.image_inventory import DatasetImageInventory
+from arraypipe.source.result_file_inventory import DatasetResultFileInventory
 
 
 @dataclass(frozen=True)

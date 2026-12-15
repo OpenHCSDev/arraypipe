@@ -11,7 +11,7 @@ from pathlib import Path
 from polystore.roi import ROI, ROIShape, load_rois_from_zip
 from python_introspect import JsonValue, to_jsonable
 
-from arraypipe.dataset_sources.file_records import DatasetResultFileRecord
+from arraypipe.source.file_records import DatasetResultFileRecord
 from arraypipe.io.result_file_formats import RoiPreviewReader
 from arraypipe.runtime.viewer.viewer_payload_summary import (
     hashable_json_value,

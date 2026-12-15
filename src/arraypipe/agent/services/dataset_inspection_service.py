@@ -35,7 +35,7 @@ from arraypipe.agent.services.dataset_inspection_queries import (
     DatasetInspectionQueryMixin,
 )
 from arraypipe.dataset_sources.file_inventory import AllFileSelection
-from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
+from arraypipe.source.result_file_inventory import DatasetResultFileInventory
 
 
 class DatasetInspectionService(DatasetInspectionQueryMixin):

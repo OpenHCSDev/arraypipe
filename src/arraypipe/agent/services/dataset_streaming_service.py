@@ -47,7 +47,7 @@ from arraypipe.agent.services.dataset_inspection_service import DatasetInspectio
 from formbridge.bridge.service import DEFAULT_UI_BRIDGE_CONNECTION_SPEC, UiBridgeService
 from polystore.constants import Backend
 from arraypipe.dataset_sources.file_inventory import DatasetFileInventoryQuery
-from arraypipe.dataset_sources.file_records import DatasetFileRecord
+from arraypipe.source.file_records import DatasetFileRecord
 
 
 def _active_declared_axes() -> DeclaredAxes:

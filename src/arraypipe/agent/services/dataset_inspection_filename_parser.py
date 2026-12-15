@@ -22,8 +22,8 @@ from arraypipe.agent.services.dataset_inspection_components import (
     DatasetInspectionComponentEntrySet,
     DatasetInspectionComponentSort,
 )
-from arraypipe.dataset_sources.file_records import DatasetFileRecord
-from arraypipe.dataset_sources.result_preview import DatasetResultFilePreviewReader
+from arraypipe.source.file_records import DatasetFileRecord
+from arraypipe.source.result_preview import DatasetResultFilePreviewReader
 
 
 class DatasetInspectionFileQueryProjection:

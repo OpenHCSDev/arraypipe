@@ -12,7 +12,7 @@ from typing import ClassVar
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.execution.input_workspace import InputWorkspaceMaterialization
 from arraypipe.source.source_bindings_config import SourceBindingsConfig
-from arraypipe.dataset_sources.plane_stores import SourceMetadataEnricher
+from arraypipe.source.plane_stores import SourceMetadataEnricher
 from arraypipe.dataset_sources.source import DeclaredFileSource
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path

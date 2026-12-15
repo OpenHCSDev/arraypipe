@@ -10,17 +10,17 @@ from typing import Any, Dict, Mapping, Optional, Tuple, Union, cast
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.dataset_sources.interfaces import MetadataHandler
-from arraypipe.dataset_sources.image_metadata_interfaces import GetPixelSizeMetadataHandler
+from arraypipe.source.image_metadata_interfaces import GetPixelSizeMetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import (
     AnalysisResultDirectory,
     MetadataComponentValueSet,
 )
-from arraypipe.dataset_sources.workspace_metadata_document import (
+from arraypipe.source.workspace_metadata_document import (
     MetadataViewDocument,
     MetadataViewEntry,
     WorkspaceMetadata,
 )
-from arraypipe.dataset_sources.workspace_metadata_generator import WorkspaceMetadataBase
+from arraypipe.source.workspace_metadata_generator import WorkspaceMetadataBase
 from arraypipe.dataset_sources.workspace_metadata_config import (
     workspace_metadata_config,
     MetadataWriteError,

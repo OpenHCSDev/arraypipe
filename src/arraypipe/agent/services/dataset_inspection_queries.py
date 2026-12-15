@@ -25,15 +25,15 @@ from arraypipe.agent.services.dataset_inspection_filename_parser import (
     DatasetInspectionFileQueryProjection,
 )
 from arraypipe.agent.services.dataset_inspection_policies import DatasetInspectionText
-from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
+from arraypipe.source.dataset_file_inventory import DatasetFileInventory
 from arraypipe.dataset_sources.file_inventory import (
     DatasetFileInventoryQuery,
     DatasetFileKind,
     ImageFileSelection,
 )
-from arraypipe.dataset_sources.image_inventory import DatasetImageInventory
-from arraypipe.dataset_sources.image_sampler import DatasetImageSampler
-from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
+from arraypipe.source.image_inventory import DatasetImageInventory
+from arraypipe.source.image_sampler import DatasetImageSampler
+from arraypipe.source.result_file_inventory import DatasetResultFileInventory
 
 
 class DatasetInspectionQueryMixin(DatasetInspectionCoreService):

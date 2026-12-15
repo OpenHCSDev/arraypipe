@@ -18,11 +18,11 @@ from typing import (
 )
 
 from arraypipe.dataset_sources.interfaces import MetadataHandler
-from arraypipe.dataset_sources.workspace_metadata import (
+from arraypipe.source.workspace_metadata import (
     WorkspaceMetadataBackedSource,
     WorkspaceMetadataHandler,
 )
-from arraypipe.dataset_sources.workspace_metadata_generator import WorkspaceMetadataGenerator
+from arraypipe.source.workspace_metadata_generator import WorkspaceMetadataGenerator
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path
 from arraypipe.io.virtual_workspace_metadata_schema import (

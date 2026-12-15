@@ -33,7 +33,7 @@ from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 from arraypipe.authoring.ui_identities import DatasetBrowserWindowIdentity
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.dataset_sources.interfaces import MetadataHandler
-from arraypipe.dataset_sources.workspace_metadata_document import (
+from arraypipe.source.workspace_metadata_document import (
     build_metadata_view_document,
 )
 from arraypipe.qt.config import ProgressUIConfig

@@ -6,11 +6,11 @@ from enum import Enum
 
 from python_introspect import JsonObject, JsonValue
 
-from arraypipe.dataset_sources.file_records import (
+from arraypipe.source.file_records import (
     DatasetVirtualPathFieldsMixin,
     RelativeFullPathFields,
 )
-from arraypipe.dataset_sources.result_preview import DatasetResultFilePreview
+from arraypipe.source.result_preview import DatasetResultFilePreview
 
 
 class DatasetInspectionStatus(str, Enum):

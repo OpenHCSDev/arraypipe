@@ -44,13 +44,13 @@ from arraypipe.agent.services.dataset_inspection_policies import (
 )
 from arraypipe.agent.services.dataset_source_inspector import DatasetSourceInspector
 from arraypipe.config.pipeline_config import PathPlanningConfig
-from arraypipe.dataset_sources.dataset_file_inventory import DatasetFileInventory
+from arraypipe.source.dataset_file_inventory import DatasetFileInventory
 from arraypipe.dataset_sources.file_inventory import DatasetFileSelection
-from arraypipe.dataset_sources.file_records import DatasetResultFileRecord
-from arraypipe.dataset_sources.image_inventory import DatasetImageInventory
+from arraypipe.source.file_records import DatasetResultFileRecord
+from arraypipe.source.image_inventory import DatasetImageInventory
 from arraypipe.dataset_sources.metadata_component_values import AnalysisResultDirectory
-from arraypipe.dataset_sources.result_file_inventory import DatasetResultFileInventory
-from arraypipe.dataset_sources.result_preview import DatasetResultFilePreviewReader
+from arraypipe.source.result_file_inventory import DatasetResultFileInventory
+from arraypipe.source.result_preview import DatasetResultFilePreviewReader
 from arraypipe.dataset_sources.source import DatasetSource, DatasetSourceChoice
 
 _DATASET_INSPECTION_ERRORS: tuple[type[Exception], ...] = (

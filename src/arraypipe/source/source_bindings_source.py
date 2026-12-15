@@ -11,8 +11,8 @@ from arraypipe.dataset_sources.source import (
     DiskOnlyDatasetSource,
     ProjectsDeclaredSourceBindingsDatasetSource,
 )
-from arraypipe.dataset_sources.source_schema import SourceSchemaFilenameParser
-from arraypipe.dataset_sources.workspace_metadata import (
+from arraypipe.source.source_schema import SourceSchemaFilenameParser
+from arraypipe.source.workspace_metadata import (
     WorkspaceMetadataBackedSource,
     WorkspaceMetadataHandler,
 )

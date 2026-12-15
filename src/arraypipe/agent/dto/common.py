@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Self
 
 from formbridge.contracts import AgentCliRequest, AgentError, AgentWarning
 
@@ -50,21 +49,6 @@ class SchemaVersionedErrorsFields:
 
     schema_version: str
     errors: tuple[AgentError, ...] = ()
-
-
-@dataclass(frozen=True, kw_only=True)
-class ExceptionDiagnosticFields:
-    """Shared exception type name and message for structured failure payloads."""
-
-    exception_type: str
-    message: str
-
-    @classmethod
-    def from_exception(cls, exception: BaseException) -> Self:
-        return cls(
-            exception_type=type(exception).__name__,
-            message=str(exception),
-        )
 
 
 @dataclass(frozen=True, slots=True)

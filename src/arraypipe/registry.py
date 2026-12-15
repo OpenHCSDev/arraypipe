@@ -117,3 +117,11 @@ class DescribedSideEffectsMixin:
     description: ClassVar[str]
     side_effects: ClassVar[tuple[str, ...]] = ()
 
+
+class SkipIfNoKeyLabelMixin:
+    """Shared __skip_if_no_key__, label, tooltip declarations."""
+
+    __skip_if_no_key__ = True
+    label: ClassVar[str]
+    tooltip: ClassVar[str]
+    confirmation_required: ClassVar[bool] = True

@@ -10,10 +10,8 @@ from arraypipe.agent.capability_declarations import (
     FullLocalCapabilitySurfaceProfile,
     LocalCapabilitySurfaceProfile,
 )
-from arraypipe.agent.dto.common import (
-    ExceptionDiagnosticFields,
-    NamedDescriptionFields,
-)
+from arraypipe.agent.dto.common import NamedDescriptionFields
+from arraypipe.util.diagnostics import ExceptionDiagnosticFields
 from arraypipe.agent.dto.mcp import McpFailurePayload
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.application import Application

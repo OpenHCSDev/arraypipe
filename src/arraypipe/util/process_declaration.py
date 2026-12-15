@@ -5,10 +5,12 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+from collections.abc import Callable
 from typing import ClassVar, Generic, TypeVar
 
 
 DeclaredType = TypeVar("DeclaredType")
+_ACTIVATION_LISTENERS: dict[type[ProcessDeclaration], list[Callable[[], object]]] = {}
 
 
 class ProcessDeclaration(Generic[DeclaredType]):
@@ -46,6 +48,15 @@ class ProcessDeclaration(Generic[DeclaredType]):
         return f"{cls.__module__}:{cls.__qualname__}"
 
     @classmethod
+    def on_activate(cls, callback: Callable[[], object]) -> None:
+        """Register a listener invoked whenever a member of this family activates."""
+
+        base = cls.declaring_base()
+        listeners = _ACTIVATION_LISTENERS.setdefault(base, [])
+        if callback not in listeners:
+            listeners.append(callback)
+
+    @classmethod
     def activate(cls) -> None:
         """Make this member the active one of this process and its children."""
 
@@ -54,6 +65,8 @@ class ProcessDeclaration(Generic[DeclaredType]):
             raise TypeError(f"Activate a declared member, not the {base.__qualname__} base.")
         base._active = cls
         os.environ[base.activation_variable] = cls.declaration_name()
+        for listener in tuple(_ACTIVATION_LISTENERS.get(base, ())):
+            listener()
 
     @classmethod
     def activate_entry_point(cls) -> None:

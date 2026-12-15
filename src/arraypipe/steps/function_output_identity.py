@@ -14,7 +14,7 @@ from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_image_identity import (
     SourceImageIdentity,
 )
-from arraypipe.source.source_path_identity import source_path_identity
+from arraypipe.util.source_path_identity import source_path_identity
 from arraypipe.steps.function_output_identity_formatting import (
     FunctionOutputComponentValue,
     FunctionOutputFilenameCacheKey,

@@ -4,35 +4,19 @@ import json
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import ClassVar, Generic, Self, TypeAlias, TypeVar
 
-from arraypipe.application import Application
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
+from arraypipe.dataset_sources.workspace_metadata_config import (
+    DEFAULT_WORKSPACE_SUBDIRECTORY,
+)
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 from polystore.metadata_writer import MetadataConfig
 from polystore.virtual_workspace import SourcePixelRef
 
 _EntryT = TypeVar("_EntryT")
-
-
-@cache
-def workspace_metadata_config() -> MetadataConfig:
-    """The workspace metadata file contract; the file is named for the active application."""
-
-    return MetadataConfig(METADATA_FILENAME=f"{Application.active().name}_metadata.json")
-
-
-class MetadataWriteError(Exception):
-    """Raised when a workspace metadata transaction fails."""
-
-
-def get_metadata_path(dataset_root: str | Path) -> Path:
-    """Return the metadata path for one dataset root."""
-
-    return workspace_metadata_config().metadata_path(dataset_root)
 
 
 @dataclass(frozen=True)
@@ -66,7 +50,7 @@ class WorkspaceMetadataFields:
     # Per-axis collection fields derive from axis.metadata_collection_field.
     # Collection fields owned by no axis; readers consume them from persisted datasets.
     OBJECTIVES: str = "objectives"
-    DEFAULT_SUBDIRECTORY: str = "."
+    DEFAULT_SUBDIRECTORY: str = DEFAULT_WORKSPACE_SUBDIRECTORY
 
 
 FIELDS = WorkspaceMetadataFields()

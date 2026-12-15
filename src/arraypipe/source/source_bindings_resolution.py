@@ -33,7 +33,7 @@ from arraypipe.source.source_metadata_filters import (
     SourceFilterClause,
     normalize_source_binding_values,
 )
-from arraypipe.source.source_path_identity import source_path_posix
+from arraypipe.util.source_path_identity import source_path_posix
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
 
 

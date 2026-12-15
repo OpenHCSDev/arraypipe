@@ -17,7 +17,7 @@ from arraypipe.agent.services.config_service import ConfigService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.dataset_sources.exceptions import PixelSizeUnavailableError
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
-from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.pipeline.artifact_declarations import MissingArtifactInputError
 from arraypipe.progress.types import ProgressEvent, ProgressQueue, set_progress_queue

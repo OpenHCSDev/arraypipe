@@ -14,10 +14,8 @@ from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.dataset_sources.plane_stores import SourceMetadataEnricher
 from arraypipe.dataset_sources.source import DeclaredFileSource
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
-from arraypipe.io.virtual_workspace_metadata_schema import (
-    FIELDS,
-    get_metadata_path,
-)
+from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path
+from arraypipe.io.virtual_workspace_metadata_schema import FIELDS
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_binding_roles import (
     PrimaryPlaneRole,
@@ -42,7 +40,7 @@ from arraypipe.source.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
 )
-from arraypipe.source.source_path_identity import source_path_posix
+from arraypipe.util.source_path_identity import source_path_posix
 from arraypipe.source.source_projection import (
     SourceArtifactProjection,
     SourcePlaneProjection,

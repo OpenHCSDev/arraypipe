@@ -12,7 +12,7 @@ from arraypipe.source.source_metadata_filters import (
     SourceFilterMatchType,
     SourceFilterSubject,
 )
-from arraypipe.source.source_path_identity import source_path_posix
+from arraypipe.util.source_path_identity import source_path_posix
 from polystore.formats import get_format_from_extension
 
 

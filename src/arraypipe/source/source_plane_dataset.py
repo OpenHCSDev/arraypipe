@@ -11,7 +11,7 @@ from arraypipe.source.source_candidate import (
     SourceDatasetIdentity,
     SourcePlaneStoreIdentity,
 )
-from arraypipe.source.source_path_identity import absolute_source_path
+from arraypipe.util.source_path_identity import absolute_source_path
 from arraypipe.source.source_projection_set import SourceDatasetDiagnostic
 
 

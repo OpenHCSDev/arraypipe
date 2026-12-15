@@ -19,7 +19,7 @@ from arraypipe.source.source_matching import (
     semantic_source_metadata_value,
 )
 from arraypipe.source.source_metadata_records import SourceMetadataRecord
-from arraypipe.source.source_path_identity import source_path_identity_key
+from arraypipe.util.source_path_identity import source_path_identity_key
 from arraypipe.source.source_pattern_resolution import (
     DeclaredSourceMetadataRecord,
     SourceCandidatePath,

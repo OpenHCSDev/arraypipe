@@ -35,7 +35,7 @@ from arraypipe.source.source_metadata import (
     source_metadata_scalar,
 )
 from arraypipe.source.source_metadata_filters import normalize_source_binding_values
-from arraypipe.source.source_path_identity import source_paths_equal
+from arraypipe.util.source_path_identity import source_paths_equal
 from arraypipe.source.source_selectors import (
     ComponentSelector,
     SourceSelector,

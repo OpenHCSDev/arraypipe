@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
-from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.session.session_policies import DatasetAccess
 
 

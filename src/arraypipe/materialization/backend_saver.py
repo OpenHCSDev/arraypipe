@@ -10,7 +10,7 @@ from typing import ClassVar, TypeAlias
 from arraypipe.materialization.constants import WriteMode
 from arraypipe.materialization.options import FileOutputOptions
 from arraypipe.materialization.outputs import Output, RawBackendKwargs
-from arraypipe.source.source_path_identity import source_path_identity
+from arraypipe.util.source_path_identity import source_path_identity
 from metaclass_registry import AutoRegisterMeta
 from polystore.filemanager import FileManager
 

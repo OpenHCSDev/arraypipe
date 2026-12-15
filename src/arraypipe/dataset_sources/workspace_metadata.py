@@ -9,10 +9,8 @@ from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Tuple, Union, cast
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.dataset_sources.interfaces import (
-    GetPixelSizeMetadataHandler,
-    MetadataHandler,
-)
+from arraypipe.dataset_sources.interfaces import MetadataHandler
+from arraypipe.dataset_sources.image_metadata_interfaces import GetPixelSizeMetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import (
     AnalysisResultDirectory,
     MetadataComponentValueSet,
@@ -23,12 +21,14 @@ from arraypipe.dataset_sources.workspace_metadata_document import (
     WorkspaceMetadata,
 )
 from arraypipe.dataset_sources.workspace_metadata_generator import WorkspaceMetadataBase
-from arraypipe.io.virtual_workspace_metadata_schema import (
-    FIELDS,
+from arraypipe.dataset_sources.workspace_metadata_config import (
     workspace_metadata_config,
     MetadataWriteError,
-    WorkspaceMetadataSubdirectories,
     get_metadata_path,
+)
+from arraypipe.io.virtual_workspace_metadata_schema import (
+    FIELDS,
+    WorkspaceMetadataSubdirectories,
 )
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing

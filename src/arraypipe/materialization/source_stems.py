@@ -15,7 +15,7 @@ from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
 )
-from arraypipe.source.source_path_identity import source_path_identity
+from arraypipe.util.source_path_identity import source_path_identity
 from metaclass_registry.strategies import (
     AlwaysMatchesContextMixin,
     MostDerivedContextStrategyMixin,

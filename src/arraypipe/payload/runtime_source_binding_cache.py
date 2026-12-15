@@ -13,7 +13,7 @@ from arraypipe.source.source_matching import source_component_metadata_items
 from arraypipe.source.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_metadata_filters import MetadataExtractionRule
 from arraypipe.source.source_metadata_records import ResolvedSourceMetadataRecord
-from arraypipe.source.source_path_identity import source_path_identity_key
+from arraypipe.util.source_path_identity import source_path_identity_key
 from arraypipe.source.source_pattern_resolution import (
     DeclaredSourceMetadataRecord,
     SourceCandidatePathResolution,

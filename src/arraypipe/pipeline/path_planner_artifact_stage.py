@@ -11,7 +11,7 @@ from arraypipe.callable.callable_declarations import (
     AxisExecutionScope,
     FunctionStepExecutionScope,
 )
-from arraypipe.config.pipeline_config import (
+from arraypipe.source.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )

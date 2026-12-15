@@ -30,7 +30,8 @@ from arraypipe.callable.callable_declarations import (
 )
 from arraypipe.callable.compiled_function_pattern import CompiledFunctionPattern
 from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepContext
-from arraypipe.config.pipeline_config import EMPTY_SOURCE_BINDINGS, PathPlanningConfig
+from arraypipe.config.pipeline_config import PathPlanningConfig
+from arraypipe.source.source_bindings_config import EMPTY_SOURCE_BINDINGS
 from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
 from arraypipe.execution.step_plan_components import (
     InputConversionPlan,

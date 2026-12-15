@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from arraypipe.config.pipeline_config import (
+from arraypipe.source.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     SourceBindingsConfig,
     StepSourceBindingsConfig,

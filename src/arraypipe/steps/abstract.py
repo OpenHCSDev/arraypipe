@@ -15,9 +15,11 @@ from typing import get_type_hints
 
 from arraypipe.axes.axis_declarations import GroupingDeclaration, Ungrouped
 from arraypipe.config.pipeline_config import (
-    LazyDtypeConfig,
     LazyProcessingConfig,
     LazyStepMaterializationConfig,
+)
+from arraypipe.payload.dtype_config import LazyDtypeConfig
+from arraypipe.source.source_bindings_config import (
     LazyStepSourceBindingsConfig,
     StepSourceBindingsConfig,
 )
@@ -366,7 +368,7 @@ def _refresh_step_streaming_config_signature() -> None:
             )
         )
         annotations[config_key] = streaming_config_cls
-    init_fn.__signature__ = base_sig.replace(parameters=params)
+    setattr(init_fn, "__signature__", base_sig.replace(parameters=params))
     init_fn.__annotations__ = annotations
     init_fn.__doc__ = "\n".join((init_fn.__doc__.rstrip(), *parameter_docs, "        "))
 

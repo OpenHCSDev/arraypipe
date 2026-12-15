@@ -729,3 +729,16 @@ class SourceAxisProjection:
         if axis.has_role(ColourAxis):
             return cls.project(axis, candidate_metadata, candidate_index)
         return cls.project(axis, set_metadata, set_index)
+
+
+def coerce_source_metadata_scalar(
+    field_name: str,
+    coerced: object,
+) -> SourceMetadataScalar:
+    """Validate and normalize a field-spec coerced metadata scalar value."""
+    if coerced is not None and not isinstance(coerced, (str, int, float, bool)):
+        raise TypeError(
+            f"Source metadata field {field_name!r} produced unsupported scalar "
+            f"type {type(coerced).__name__}."
+        )
+    return source_metadata_scalar(coerced)

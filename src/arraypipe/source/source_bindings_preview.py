@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from arraypipe.config.pipeline_config import EMPTY_SOURCE_BINDINGS
+from arraypipe.source.source_bindings_config import EMPTY_SOURCE_BINDINGS
 from arraypipe.source.source_binding_workspace import (
     SourceBindingWorkspaceProjector,
     SourceCandidate,

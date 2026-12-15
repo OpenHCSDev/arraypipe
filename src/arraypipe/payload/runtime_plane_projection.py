@@ -9,6 +9,11 @@ from arraybridge.devices import Device
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.artifacts.plane_provenance import PlaneMetadata, PlaneProvenance
 from arraypipe.payload.runtime_array_values import RuntimeArrayData, is_array_payload
+from arraypipe.util.debug_protocols import (
+    DebugProjectionFactProvider,
+    DebugValueFactProvider,
+    DebugValueProjector,
+)
 from arraypipe.registry import KeyedAutoRegistry
 from collections.abc import Callable, Sequence
 from typing import Any, ClassVar, cast
@@ -545,13 +550,13 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
         payload_shape: tuple[int, ...],
         facts: list[str],
         *,
-        plane_projector: RuntimePlaneAxisProjector | None = None,
-    ) -> tuple[RuntimePlaneAxisValueProjection | None, int | None]:
+        plane_projector: DebugValueProjector | None = None,
+    ) -> tuple[DebugProjectionFactProvider | None, int | None]:
         projection = (
             None
             if plane_projector is None
-            else cls.debug_projection_for_projector(
-                plane_projector,
+            else plane_projector.project_debug_axis(
+                cls,
                 metadata.source_image_names,
             )
         )
@@ -1451,8 +1456,8 @@ class NoPlaneAxis(RuntimePlaneAxis):
         payload_shape: tuple[int, ...],
         facts: list[str],
         *,
-        plane_projector: RuntimePlaneAxisProjector | None = None,
-    ) -> tuple[RuntimePlaneAxisValueProjection | None, int | None]:
+        plane_projector: DebugValueProjector | None = None,
+    ) -> tuple[DebugProjectionFactProvider | None, int | None]:
         del metadata, payload_shape, plane_projector, facts
         return None, None
 
@@ -1771,8 +1776,15 @@ class NoPlaneAxis(RuntimePlaneAxis):
         raise ValueError("Members are composed along a declared plane axis.")
 
 
-class RuntimePlaneAxisProjector(ABC):
+class RuntimePlaneAxisProjector(DebugValueProjector):
     """Nominal provider for execution-local runtime plane selection."""
+
+    def project_debug_axis(
+        self,
+        plane_axis: Any,
+        source_image_names: tuple[str, ...],
+    ) -> RuntimePlaneAxisValueProjection | None:
+        return plane_axis.debug_projection_for_projector(self, source_image_names)
 
     @abstractmethod
     def runtime_slice_plane_index(self) -> int | None:
@@ -1873,17 +1885,6 @@ class StackPlaneSelection(RuntimePlaneProjection):
 
     def runtime_slice_plane_index(self) -> int:
         return self.plane_index
-
-
-class DebugValueFactProvider(ABC):
-    """Nominal contract for runtime values that project debug inspection facts."""
-
-    @abstractmethod
-    def debug_value_facts(
-        self,
-        plane_projector: RuntimePlaneAxisProjector | None,
-    ) -> tuple[list[str], RuntimePlaneAxisValueProjection | None]:
-        """Return summary facts and optional plane projection for debug inspection."""
 
 
 class RuntimePlaneOutputProjection(ABC):
@@ -1989,7 +1990,10 @@ NO_PLANE_OUTPUT_PROJECTION = NoPlaneOutputProjection()
 
 @dataclass(frozen=True, slots=True)
 class RuntimePlaneAxisValueProjection(
-    RuntimePlaneOutputProjection, RuntimeSliceIndexedValue, DebugValueFactProvider
+    RuntimePlaneOutputProjection,
+    RuntimeSliceIndexedValue,
+    DebugValueFactProvider,
+    DebugProjectionFactProvider,
 ):
     """Projection of values that explicitly carry a declared runtime plane axis.
 
@@ -2023,9 +2027,18 @@ class RuntimePlaneAxisValueProjection(
 
     def debug_value_facts(
         self,
-        plane_projector: RuntimePlaneAxisProjector | None,
+        plane_projector: DebugValueProjector | None,
     ) -> tuple[list[str], RuntimePlaneAxisValueProjection | None]:
         return [f"declared_cardinality={self.axis_size}"], self
+
+    def debug_projection_facts(self) -> tuple[str, ...]:
+        plane_coordinate = self.plane_coordinate_label()
+        return (
+            f"plane_axis={self.axis.name!r}",
+            f"plane_index={plane_coordinate}",
+            f"axis_size={self.axis_size}",
+            f"source_alias_count={len(self.source_aliases)}",
+        )
 
     @abstractmethod
     def plane_coordinate_label(self) -> str:

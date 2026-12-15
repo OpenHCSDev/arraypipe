@@ -21,6 +21,7 @@ from arraypipe.debug.debug_artifacts import (
     DebugExecutionContextBase,
     DebugSnapshot,
 )
+from arraypipe.util.debug_protocols import DebugValueProjector
 from arraypipe.debug.debug_types import (
     DebugCursor,
     DebugInvocationParameter,
@@ -666,7 +667,7 @@ class DebugEventSink(SkipIfNoKeyShouldSkipInvocationMixin, metaclass=AutoRegiste
         final_kwargs: Mapping[str, object],
         *,
         loaded_artifact_payloads: Mapping[ArtifactSpecRef, object],
-        plane_projector: object,
+        plane_projector: DebugValueProjector | None,
     ) -> None:
         """Record a before-invocation boundary event when this sink captures events."""
         primary_parameter = executor.invocation.primary_input_parameter_name

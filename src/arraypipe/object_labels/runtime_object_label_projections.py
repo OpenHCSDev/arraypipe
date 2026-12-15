@@ -22,6 +22,7 @@ from arraypipe.object_labels.runtime_object_label_domains import (
     ObjectLabelDomainMetadata,
 )
 from arraypipe.payload import runtime_image_values
+from arraypipe.util.debug_protocols import DebugValueProjector
 from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneAxis,
     RuntimePlaneAxisProjector,
@@ -151,7 +152,7 @@ class ObjectLabelValueProjectionMixin(
 
     def debug_value_facts(
         self,
-        plane_projector: RuntimePlaneAxisProjector | None = None,
+        plane_projector: DebugValueProjector | None = None,
     ) -> tuple[list[str], RuntimePlaneAxisValueProjection | None]:
         del plane_projector
         domain = self.object_label_domain()

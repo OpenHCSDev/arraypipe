@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from arraypipe.util.framework_device_resolver import resolve_framework_devices
+from arraypipe.payload.framework_device_resolver import resolve_framework_devices
 
 
 

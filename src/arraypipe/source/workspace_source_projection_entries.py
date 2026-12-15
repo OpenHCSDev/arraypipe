@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 
-from arraypipe.config.pipeline_config import SourceBindingsConfig
+from arraypipe.source.source_bindings_config import SourceBindingsConfig
 from arraypipe.io.virtual_workspace_metadata_schema import WorkspaceMetadataPayload
 from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection

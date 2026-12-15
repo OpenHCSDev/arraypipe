@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.util.debug_protocols import DebugProjectionFactProvider, DebugValueFactProvider, DebugValueProjector
+
 from arraypipe.axes.alias_property import AliasProperty
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.payload.image_mask_domain import (
@@ -31,7 +33,6 @@ from arraypipe.payload.runtime_array_values import (
 from arraypipe.payload.runtime_plane_projection import (
     NO_PLANE_OUTPUT_PROJECTION,
     as_runtime_value,
-    DebugValueFactProvider,
     NoPlaneAxis,
     RuntimePlaneAxis,
     RuntimePlaneAxisProjector,
@@ -1321,11 +1322,11 @@ class ImagePayload(RuntimeArrayPayload, RuntimeSliceProjectableValue, SpatiallyP
 
     def debug_value_facts(
         self,
-        plane_projector: RuntimePlaneAxisProjector | None = None,
-    ) -> tuple[list[str], RuntimePlaneAxisValueProjection | None]:
+        plane_projector: DebugValueProjector | None = None,
+    ) -> tuple[list[str], DebugProjectionFactProvider | None]:
         array_facts, _ = self.debug_array_facts()
         facts = list(array_facts)
-        projection: RuntimePlaneAxisValueProjection | None = None
+        projection: DebugProjectionFactProvider | None = None
         metadata = self.metadata
         if metadata.has_values:
             facts.extend(

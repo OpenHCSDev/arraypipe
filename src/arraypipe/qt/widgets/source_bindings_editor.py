@@ -40,7 +40,7 @@ from python_introspect import (
     RegisteredClassChoices,
 )
 
-from arraypipe.config.pipeline_config import (
+from arraypipe.source.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     SourceBindingsConfig,
     StepSourceBindingsConfig,

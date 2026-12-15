@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from arraypipe.util.debug_protocols import DebugShapeProvider, DebugValueFactProvider
 from arraypipe.artifacts.payloads import PayloadShape
 
 from abc import ABC, abstractmethod
@@ -90,7 +91,7 @@ def runtime_array_ufunc_result(
     return invoker.invoke(ufunc, inputs, kwargs)
 
 
-class RuntimeArrayPayload(ArrayPayload, ABC):
+class RuntimeArrayPayload(ArrayPayload, DebugShapeProvider, ABC):
     """Nominal ABC for array payload types accepted by runtime artifacts."""
 
     __array_priority__ = 1000
@@ -262,3 +263,21 @@ class ArrayPayloadShape(PayloadShape):
     @classmethod
     def accepts(cls, value: object) -> bool:
         return is_array_payload(value)
+
+
+def _ndarray_debug_value_facts(value: object) -> list[str] | None:
+    if not isinstance(value, np.ndarray):
+        return None
+    return [f"shape={value.shape!r}", f"dtype={str(value.dtype)!r}"]
+
+
+def _ndarray_debug_shape(
+    value: object,
+) -> tuple[tuple[int, ...] | None, str | None] | None:
+    if not isinstance(value, np.ndarray):
+        return None
+    return tuple(int(axis_size) for axis_size in value.shape), str(value.dtype)
+
+
+DebugValueFactProvider.register_external_value_facts_provider(_ndarray_debug_value_facts)
+DebugShapeProvider.register_external_shape_provider(_ndarray_debug_shape)

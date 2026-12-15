@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from arraypipe.config.pipeline_config import SourceBindingsConfig
+from arraypipe.source.source_bindings_config import SourceBindingsConfig
 from arraypipe.source.source_binding_plans import SourceBindingMatchField
 from arraypipe.source.source_binding_workspace import SourceCandidate
 from arraypipe.source.source_bindings import NamedSourceBinding

@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import ClassVar
 
-from arraypipe.config.pipeline_config import SourceBindingsConfig
+from arraypipe.source.source_bindings_config import SourceBindingsConfig
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.dataset_sources.source_matching import merge_source_metadata
 from arraypipe.util.source_path_identity import absolute_source_path

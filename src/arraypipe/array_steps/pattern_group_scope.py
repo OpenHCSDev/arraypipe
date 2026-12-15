@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
-from arraypipe.artifact_store.runtime_artifact_inputs import RuntimeArtifactInput
+from arraypipe.array_artifacts.runtime_artifact_inputs import RuntimeArtifactInput
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
     ArtifactOutputPlan,

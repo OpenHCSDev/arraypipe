@@ -11,7 +11,7 @@ from arraypipe.callable.callable_declaration_values import (
     CallableDeclaration,
 )
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
-from arraypipe.callable.object_label_execution_modes import ObjectLabelInputExecutionMode
+from arraypipe.array_callable.object_label_execution_modes import ObjectLabelInputExecutionMode
 from arraypipe.callable.processing_contracts import (
     ContractCall,
     PlaneSplit,

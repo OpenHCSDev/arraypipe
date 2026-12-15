@@ -49,7 +49,7 @@ from arraypipe.pipeline.compilation_session import (
     resolve_declared_dataclass_paths,
 )
 from arraypipe.pipeline.compile_validators import PipelineCompileValidator
-from arraypipe.pipeline.compiler import PipelineCompiler
+from arraypipe.array_pipeline.compiler import PipelineCompiler
 from arraypipe.pipeline.materialization_flag_planner import (
     DatasetInputSourceFields,
     MaterializationFlagPlanner,

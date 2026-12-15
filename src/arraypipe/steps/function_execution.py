@@ -22,7 +22,7 @@ from arraypipe.callable.callable_declarations import ImagePayloadConsumption
 from arraypipe.callable.function_pattern_syntax import FunctionGroupKey
 from arraypipe.callable.function_patterns import RuntimeInvocationDomain
 from arraypipe.dataset_sources.pattern_discovery import PatternDiscoveryEngine
-from arraypipe.dataset_sources.workspace_format import update_metadata_for_zarr_conversion
+from arraypipe.source.workspace_format import update_metadata_for_zarr_conversion
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.execution.runtime_pattern_cache import RuntimePatternDiscoveryCacheKey
 from arraypipe.payload.image_extensions import LOADABLE_IMAGE_EXTENSIONS

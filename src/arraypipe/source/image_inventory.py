@@ -11,7 +11,7 @@ from polystore.virtual_workspace import SourcePixelRef
 from python_introspect import JsonValue
 
 import arraypipe.payload.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
-from arraypipe.dataset_sources.file_records import (
+from arraypipe.source.file_records import (
     FILE_NAME_FIELD,
     DatasetImageRecord,
     DatasetRecordInventory,

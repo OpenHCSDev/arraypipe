@@ -28,7 +28,7 @@ from arraypipe.context.processing_context import (
     CompilingContext,
     RequiredVisualizer,
 )
-from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandler
+from arraypipe.source.workspace_metadata import WorkspaceMetadataHandler
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.execution.step_plan_components import (
     InputConversionPlan,

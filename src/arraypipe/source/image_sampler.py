@@ -8,7 +8,7 @@ import numpy as np
 from polystore.base import ImageSamplingResult
 from python_introspect import JsonValue, to_jsonable
 
-from arraypipe.dataset_sources.file_records import DatasetImageRecord
+from arraypipe.source.file_records import DatasetImageRecord
 
 JsonLike = str | int | float | bool | None
 

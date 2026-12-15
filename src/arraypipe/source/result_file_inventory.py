@@ -10,7 +10,7 @@ from polystore.constants import Backend
 from polystore.virtual_workspace import SourcePixelRef
 from python_introspect import JsonValue
 
-from arraypipe.dataset_sources.file_records import (
+from arraypipe.source.file_records import (
     FILE_NAME_FIELD,
     DatasetRecordInventory,
     DatasetResultFileRecord,

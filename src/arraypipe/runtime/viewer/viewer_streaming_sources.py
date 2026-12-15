@@ -7,7 +7,7 @@ from pathlib import Path
 from polystore.streaming.viewer_transport import ViewerStreamSourceIdentity
 from zmqruntime.viewer_protocol import ViewerWireMapping
 
-from arraypipe.dataset_sources.image_metadata_interfaces import ImageMetadataHandler
+from arraypipe.source.image_metadata_interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.payload.runtime_image_loading import ImagePayloadSourceMetadataContext
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata

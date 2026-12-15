@@ -6,7 +6,7 @@ from arraypipe.dataset_sources.source import SourceBindingsDeclaration
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.source.source_bindings_config import SourceBindingsConfig
-from arraypipe.dataset_sources.source_schema import SourceSchemaFilenameParser
+from arraypipe.source.source_schema import SourceSchemaFilenameParser
 from arraypipe.io.virtual_workspace_metadata_schema import (
     VirtualWorkspaceMapping,
     WorkspaceMetadataPayload,

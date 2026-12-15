@@ -10,9 +10,9 @@ from typing import Dict, Optional
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.context.processing_context import ProcessingContext
-from arraypipe.dataset_sources.image_metadata_interfaces import ImageMetadataHandler
+from arraypipe.source.image_metadata_interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.source import DatasetSource
-from arraypipe.dataset_sources.workspace_metadata_document import (
+from arraypipe.source.workspace_metadata_document import (
     SpatialMetadataGeometryFields,
     WorkspaceMetadata,
 )

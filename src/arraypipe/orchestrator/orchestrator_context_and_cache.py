@@ -23,7 +23,7 @@ from arraypipe.source.source_bindings_config import (
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.context.processing_context import CompilingContext
-from arraypipe.dataset_sources.workspace_metadata_generator import (
+from arraypipe.source.workspace_metadata_generator import (
     WorkspaceMetadataGenerator,
 )
 from arraypipe.execution.orchestrator_states import OrchestratorState

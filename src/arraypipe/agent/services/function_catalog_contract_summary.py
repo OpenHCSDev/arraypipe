@@ -8,10 +8,6 @@ from arraypipe.agent.dto.function_parameter_dto import (
     FunctionArtifactSpec,
     FunctionRuntimeContractSummary,
 )
-from arraypipe.array_artifacts.payload_kinds import (
-    MeasurementsArtifactType,
-    RelationshipsArtifactType,
-)
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.unified_registry import FunctionMetadata
@@ -114,11 +110,7 @@ def materialization_rule(contract: CallableContract) -> str | None:
 
 
 def measurement_rule(contract: CallableContract) -> str | None:
-    measurement_kinds = {MeasurementsArtifactType, RelationshipsArtifactType}
-    if any(
-        spec.artifact_type in measurement_kinds
-        for spec in (*contract.artifact_inputs, *contract.artifact_outputs)
-    ):
+    if contract.uses_measurement_artifacts:
         return (
             "Measurement and relationship rows are projected by the selected runtime "
             "plan and materialized as declared artifacts."

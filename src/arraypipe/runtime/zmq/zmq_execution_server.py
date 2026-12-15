@@ -13,7 +13,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
 
-from arraypipe.materialization.runtime_execution_validation import runtime_output_roots
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
@@ -763,14 +762,10 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
             return
 
         execution_bundle = compilation.execution_bundle
-        output_roots = runtime_output_roots(
-            execution_bundle.runtime_contexts,
-            compilation.output_dataset.output_dataset_root,
-        )
         export = request_context.auxiliary_params.runtime_observation_export_scope.export(
             execution_bundle=execution_bundle,
+            output_dataset_root=compilation.output_dataset.output_dataset_root,
             execution_results=execution_results,
-            output_roots=output_roots,
             server_environment=self._server_environment,
             execution_id=request_context.execution_id,
         )

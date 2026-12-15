@@ -154,8 +154,45 @@ def test_l2_clean_shell_has_no_pure_array_imports() -> None:
     assert not violations, "L2 clean shell imports PURE_ARRAY:\n" + "\n".join(violations)
 
 
+
+
+def test_l2_remaining_shell_scopes_stay_bounded() -> None:
+    """Lock non-dataset agent, non-viewer/observation runtime, and non-source qt at 0 PURE_ARRAY."""
+    violations: list[str] = []
+    # 1. agent/ outside dataset inspection/streaming & artifact-plan source projection -> 0 PURE_ARRAY
+    agent_source_allowed = (
+        "agent/services/dataset_",
+        "agent/dto/dataset_inspection",
+        "agent/services/artifact_plan_inspection_summary.py",
+    )
+    for py_file in sorted((SRC_ROOT / "agent").rglob("*.py")):
+        rel = py_file.relative_to(SRC_ROOT).as_posix()
+        if rel.startswith(agent_source_allowed):
+            continue
+        for mod in _iter_imported_modules(py_file):
+            if mod.startswith("arraypipe.") and mod.split(".")[1] in PURE_ARRAY_SUBPACKAGES:
+                violations.append(f"{rel} -> {mod}")
+    # 2. runtime/ outside viewer/ and zmq_execution_observation.py -> 0 PURE_ARRAY
+    for py_file in sorted((SRC_ROOT / "runtime").rglob("*.py")):
+        rel = py_file.relative_to(SRC_ROOT).as_posix()
+        if rel.startswith("runtime/viewer/") or rel == "runtime/zmq/zmq_execution_observation.py":
+            continue
+        for mod in _iter_imported_modules(py_file):
+            if mod.startswith("arraypipe.") and mod.split(".")[1] in PURE_ARRAY_SUBPACKAGES:
+                violations.append(f"{rel} -> {mod}")
+    # 3. qt/ -> 0 non-source PURE_ARRAY
+    non_source_pure = PURE_ARRAY_SUBPACKAGES - {"source"}
+    for py_file in sorted((SRC_ROOT / "qt").rglob("*.py")):
+        rel = py_file.relative_to(SRC_ROOT).as_posix()
+        for mod in _iter_imported_modules(py_file):
+            if mod.startswith("arraypipe.") and mod.split(".")[1] in non_source_pure:
+                violations.append(f"{rel} -> {mod}")
+    assert not violations, "L2 bounded-scope PURE_ARRAY violations:\n" + "\n".join(violations)
+
+
 if __name__ == "__main__":
     test_l1_kernel_has_no_upward_or_heavy_imports()
     test_l4_training_has_no_l3_array_or_heavy_imports()
     test_l2_clean_shell_has_no_pure_array_imports()
+    test_l2_remaining_shell_scopes_stay_bounded()
     print("ALL LAYER BOUNDARY INVARIANTS PASSED")

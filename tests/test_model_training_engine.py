@@ -1,0 +1,69 @@
+"""Unit tests for the backend-agnostic arraypipe.model_training engine."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from arraypipe.model_training import (
+    LivePassClock,
+    PostStepHookCallback,
+    RetryStepControl,
+    StepHistory,
+    StepRecord,
+    TelemetryEmitCallback,
+    TrainingLoop,
+    TrainingLoopState,
+    restore_keyboard_interrupt,
+)
+
+
+@dataclass(frozen=True)
+class _LossRecord(StepRecord):
+    step: int
+    loss: float
+
+
+def test_training_loop_retry_telemetry_and_stop() -> None:
+    emitted: list[dict[str, object]] = []
+    seen_steps: list[int] = []
+    retried_once = False
+
+    def execute_attempt(state: TrainingLoopState) -> None:
+        nonlocal retried_once
+        if state.step == 2 and not retried_once:
+            retried_once = True
+            raise RetryStepControl()
+        state.record = {"step": state.step}
+
+    loop = TrainingLoop(
+        callbacks=(
+            TelemetryEmitCallback(emit=emitted.append),
+            PostStepHookCallback(
+                after=seen_steps.append,
+                stop_requested=lambda: len(seen_steps) >= 3,
+            ),
+        ),
+    )
+    records = loop.run(range(1, 6), execute_attempt=execute_attempt)
+    assert [r["step"] for r in records] == [1, 2, 3]
+    assert [r["attempt"] for r in records] == [0, 1, 0]
+    assert emitted == records
+    assert seen_steps == [1, 2, 3]
+
+
+def test_step_history_and_pass_clock() -> None:
+    history: StepHistory[_LossRecord] = StepHistory.empty()
+    history = history.appended(_LossRecord(step=1, loss=1.5))
+    history = history.appended(_LossRecord(step=2, loss=0.8))
+    assert history.at(1).latest().loss == 1.5
+    assert history.last().latest().loss == 0.8
+
+    sw = LivePassClock().start()
+    assert sw.elapsed_ms() >= 0.0
+    assert callable(restore_keyboard_interrupt)
+
+
+if __name__ == "__main__":
+    test_training_loop_retry_telemetry_and_stop()
+    test_step_history_and_pass_clock()
+    print("ALL MODEL TRAINING ENGINE TESTS PASSED")

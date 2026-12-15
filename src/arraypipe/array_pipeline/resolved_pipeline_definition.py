@@ -13,7 +13,7 @@ from arraypipe.array_callable.invocation_contract_providers import (
     PipelineInvocationContractProviderAuthority,
     callable_contract_artifact_declarations,
 )
-from arraypipe.components.validation import ValidationResult
+from arraypipe.array_pipeline.component_validation import ValidationResult
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.array_pipeline.artifact_planning import (
     ArtifactGraph,

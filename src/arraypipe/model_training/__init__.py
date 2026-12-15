@@ -60,6 +60,21 @@ from arraypipe.model_training.plateau_tracker import (
     PrimaryMetric,
 )
 
+from arraypipe.model_training.calibration_metrics import expected_calibration_error
+from arraypipe.model_training.canonical_json import canonical_json, value_digest
+from arraypipe.model_training.jsonl_io import (
+    as_json_list,
+    as_json_object,
+    iter_jsonl_numbered_rows,
+    iter_jsonl_numbered_values,
+    iter_jsonl_rows,
+    iter_jsonl_values,
+    json_sha256,
+    read_jsonl_rows,
+    read_jsonl_values,
+)
+from arraypipe.model_training.startup_timer import StartupPhaseTimer
+
 __all__ = [
     "HeldOutMetric",
     "HeldOutObservation",
@@ -107,4 +122,17 @@ __all__ = [
     "TrainingStageModule",
     "restore_keyboard_interrupt",
     "training_stage",
+    "StartupPhaseTimer",
+    "as_json_list",
+    "as_json_object",
+    "canonical_json",
+    "expected_calibration_error",
+    "iter_jsonl_numbered_rows",
+    "iter_jsonl_numbered_values",
+    "iter_jsonl_rows",
+    "iter_jsonl_values",
+    "json_sha256",
+    "read_jsonl_rows",
+    "read_jsonl_values",
+    "value_digest",
 ]

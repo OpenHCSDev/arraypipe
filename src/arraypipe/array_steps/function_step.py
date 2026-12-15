@@ -10,6 +10,7 @@ from arraypipe.array_callable.function_pattern_normalization import (
     normalize_function_pattern,
     normalize_prepared_function_pattern,
 )
+from arraypipe.payload.dtype_config import LazyDtypeConfig
 from arraypipe.steps.abstract import AbstractStep
 from objectstate import mark_ui_special_fields, semantic_values_equal
 from python_introspect import callable_declaration_kwargs
@@ -43,6 +44,8 @@ class FunctionStep(AbstractStep):
     def __init__(
         self,
         func: FunctionSpec | None = None,
+        *,
+        dtype_config: LazyDtypeConfig = LazyDtypeConfig(),
         **kwargs,
     ):
         function_spec: FunctionSpec = [] if func is None else func
@@ -50,6 +53,7 @@ class FunctionStep(AbstractStep):
             kwargs["name"] = _function_step_name(function_spec)
 
         super().__init__(**kwargs)
+        self.dtype_config = dtype_config
         self.func = function_spec
 
     @classmethod

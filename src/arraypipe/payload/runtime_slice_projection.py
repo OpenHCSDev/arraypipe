@@ -6,6 +6,7 @@ from arraypipe.payload.runtime_array_values import RuntimeArrayData, is_array_pa
 from arraypipe.payload.runtime_plane_projection import (
     NoPlaneAxis,
     RuntimePlaneAxisValueProjection,
+    RuntimePlaneOutputProjection,
     RuntimeSlicePlaneAxis,
     RuntimeSliceProjectableValue,
     RuntimeSliceProjectionDeclarationError,
@@ -253,7 +254,7 @@ class RuntimeSliceProjection:
         value: RuntimeProjectionData,
         source: object,
         target: Any,
-        plane_projection: RuntimePlaneAxisValueProjection | None,
+        plane_projection: RuntimePlaneOutputProjection,
     ) -> object:
         """Contextualize a returned value as ``kind``'s output; foreign values are plain."""
         if isinstance(value, RuntimeSliceProjectableValue):

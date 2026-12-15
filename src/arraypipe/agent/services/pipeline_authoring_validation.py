@@ -15,7 +15,7 @@ from arraypipe.agent.services.parameter_documentation_policy import (
     CallableParameterDocumentation,
 )
 from arraypipe.array_callable.invocation_contract_providers import PipelineInvocationContractProviderAuthority
-from arraypipe.steps.abstract import AbstractStep
+from arraypipe.array_steps.function_step import FunctionStep
 from objectstate import get_base_type_for_lazy
 from python_introspect import JsonObject, JsonValue
 
@@ -163,7 +163,7 @@ def _step_config_kwargs(step_spec: FunctionStepSpec) -> dict[str, StepConfig]:
 def _step_config_patches(
     values_by_field_name: Mapping[str, JsonObject],
 ) -> dict[str, ConfigPatch]:
-    class_by_field_name = AbstractStep.config_classes_by_field_name()
+    class_by_field_name = FunctionStep.config_classes_by_field_name()
     unknown = tuple(
         field_name
         for field_name in values_by_field_name
@@ -187,7 +187,7 @@ def _step_config_patches(
 def _step_config_class_by_config_type() -> dict[str, type[StepConfig]]:
     return {
         config_class.__name__: config_class
-        for config_class in AbstractStep.config_classes_by_field_name().values()
+        for config_class in FunctionStep.config_classes_by_field_name().values()
     }
 
 

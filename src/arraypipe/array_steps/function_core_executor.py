@@ -9,6 +9,10 @@ from typing import Mapping, Sequence, cast
 from arraypipe.artifact_store.runtime_artifact_batch import replace_runtime_artifact_payload
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
+from arraypipe.payload.image_payload_artifact_ops import (
+    contextualize_artifact_output_from_projector,
+    normalize_output_from_projector,
+)
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.artifacts.payloads import NO_MAIN_FLOW_OUTPUT, NoMainFlowOutput
 from arraypipe.artifacts.plans import (
@@ -225,7 +229,7 @@ def _save_artifact_value(
         else output_plan.for_invocation_group(group_key)
     )
     vfs_path = resolved_output_plan.path
-    runtime_value = RuntimeValue.normalize_output_from_projector(
+    runtime_value = normalize_output_from_projector(
         resolved_output_plan,
         value,
         source_payload=source_payload,
@@ -816,7 +820,8 @@ class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
         )
         return cast(
             RuntimePayload,
-            ArtifactType.default_primary_plane_type().contextualize_output_from_projector(
+            contextualize_artifact_output_from_projector(
+                ArtifactType.default_primary_plane_type(),
                 output_source_payload,
                 main_output,
                 MAIN_FLOW,

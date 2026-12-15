@@ -37,6 +37,7 @@ from arraypipe.io.pipeline_document import (
     PipelineDocumentCodec,
 )
 from arraypipe.array_steps.function_step import FunctionStep
+from arraypipe.payload.dtype_config import LazyDtypeConfig
 
 
 from formbridge.contracts import AgentError
@@ -163,13 +164,21 @@ class PipelineAuthoringService:
         if not step_spec.functions:
             raise ValueError(f"FunctionStepSpec {step_spec.step_id!r} has no functions")
 
+        step_config_kwargs = _step_config_kwargs(step_spec)
+        raw_dtype_config = step_config_kwargs.pop("dtype_config", LazyDtypeConfig())
+        if not isinstance(raw_dtype_config, LazyDtypeConfig):
+            raise TypeError(
+                "dtype_config override must resolve to LazyDtypeConfig; "
+                f"got {type(raw_dtype_config).__name__}."
+            )
         return FunctionStep(
             func=self._function_spec(step_spec.functions),
             name=step_spec.name,
             description=step_spec.description,
             enabled=step_spec.enabled,
             debug_pause=step_spec.debug_pause,
-            **_step_config_kwargs(step_spec),
+            dtype_config=raw_dtype_config,
+            **step_config_kwargs,
         )
 
     def _function_spec(self, refs: tuple[FunctionSpecRef, ...]):

@@ -18,7 +18,6 @@ from arraypipe.config.pipeline_config import (
     LazyProcessingConfig,
     LazyStepMaterializationConfig,
 )
-from arraypipe.payload.dtype_config import LazyDtypeConfig
 from arraypipe.dataset_sources.source_bindings_config import (
     LazyStepSourceBindingsConfig,
     StepSourceBindingsConfig,
@@ -91,20 +90,23 @@ class AbstractStep(abc.ABC):
 
     @classmethod
     def config_classes_by_field_name(cls) -> dict[str, type]:
-        """Return config kwargs declared by this root's constructor signature."""
+        """Return config kwargs declared by this step class hierarchy's constructors."""
 
-        del cls
-        type_hints = get_type_hints(AbstractStep.__init__)
-        return {
-            field_name: declared_type
-            for field_name, parameter in inspect.signature(
-                AbstractStep.__init__
-            ).parameters.items()
-            if field_name != "self"
-            and parameter.kind is inspect.Parameter.KEYWORD_ONLY
-            and isinstance((declared_type := type_hints.get(field_name)), type)
-            and is_dataclass(get_base_type_for_lazy(declared_type) or declared_type)
-        }
+        result: dict[str, type] = {}
+        for base in reversed(cls.__mro__):
+            init_fn = base.__dict__.get("__init__")
+            if init_fn is None:
+                continue
+            type_hints = get_type_hints(init_fn)
+            for field_name, parameter in inspect.signature(init_fn).parameters.items():
+                if field_name == "self" or parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
+                    continue
+                declared_type = type_hints.get(field_name)
+                if not isinstance(declared_type, type):
+                    continue
+                if is_dataclass(get_base_type_for_lazy(declared_type) or declared_type):
+                    result[field_name] = declared_type
+        return result
 
     def declaration_parameters(self) -> dict[str, object]:
         """Return the public values owned by this step declaration."""
@@ -142,7 +144,6 @@ class AbstractStep(abc.ABC):
         description: str = None,
         enabled: bool = True,
         debug_pause: bool = False,
-        dtype_config: LazyDtypeConfig = LazyDtypeConfig(),
         processing_config: LazyProcessingConfig = LazyProcessingConfig(),
         source_bindings: LazyStepSourceBindingsConfig = LazyStepSourceBindingsConfig(),
         step_partition_filter_config: LazyStepPartitionFilterConfig = LazyStepPartitionFilterConfig(),
@@ -164,8 +165,6 @@ class AbstractStep(abc.ABC):
             debug_pause: Whether bounded debug "run to pause" should stop after
                     this step. This is definition-time debug metadata and does
                     not affect normal execution.
-            dtype_config: Output dtype policy for this step's decorated callable.
-                Unset fields inherit the pipeline dtype policy.
             processing_config: Stack-axis components, post-assembly grouping,
                 and previous-step versus pipeline-start main-flow source for
                 this step. Pipeline-level sequential processing is owned
@@ -186,7 +185,6 @@ class AbstractStep(abc.ABC):
         self.description = description
         self.enabled = enabled
         self.debug_pause = debug_pause
-        self.dtype_config = dtype_config
         self.processing_config = processing_config
         if not isinstance(source_bindings, StepSourceBindingsConfig):
             raise TypeError(

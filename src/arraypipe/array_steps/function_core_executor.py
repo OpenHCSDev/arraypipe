@@ -49,7 +49,7 @@ from arraypipe.payload.runtime_plane_projection import (
     owned_runtime_value,
 )
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.dataset_sources.source_matching import with_source_component_metadata
 from arraypipe.source.source_universe_requests import SourceUniverseRequest
 from arraypipe.array_steps.function_runtime import (

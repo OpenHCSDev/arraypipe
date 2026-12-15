@@ -37,11 +37,11 @@ from arraypipe.source.source_provenance_requirements import (
     SourceImageProvenanceAddressRequirement,
     SourceImageProvenancePlaneCountRequirement,
 )
-from arraypipe.source.source_spatial_domain import (
+from arraypipe.dataset_sources.source_spatial_domain import (
     SourceSpatialDomain,
     SourceSpatialDomainFields,
 )
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 
 
 @dataclass(kw_only=True)

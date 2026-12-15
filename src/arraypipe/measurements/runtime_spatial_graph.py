@@ -16,7 +16,7 @@ from arraypipe.measurements.runtime_spatial_graph_elements import (
 )
 from arraypipe.payload.runtime_plane_projection import RuntimeSliceInvariantValue
 from arraypipe.source.source_image_provenance import SourceImageProvenanceFields
-from arraypipe.source.source_voxel_spacing import (
+from arraypipe.dataset_sources.source_voxel_spacing import (
     SourceVoxelSpacing,
     SourceVoxelSpacingFields,
 )

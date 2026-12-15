@@ -14,7 +14,7 @@ from pyqt_reactive.windows.tabbed_editor_window import (
 )
 
 from arraypipe.authoring.session.step_edit import StepEditState
-from arraypipe.source.source_bindings_config import SourceBindingsConfig
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.execution.session_events import SessionEventObserver
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.source.source_binding_context import SourceBindingContext

@@ -23,9 +23,9 @@ from arraypipe.dataset_sources.source_metadata import (
     source_metadata_scalar,
 )
 from arraypipe.util.field_spec import FieldSpec
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
-from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_bindings_resolution import (
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_bindings_resolution import (
     SourceBindingsPlanResolutionMixin,
 )
 

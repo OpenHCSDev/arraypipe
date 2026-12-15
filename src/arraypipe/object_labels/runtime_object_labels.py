@@ -1,6 +1,8 @@
 """Nominal runtime object-label values and transformations."""
 
 from __future__ import annotations
+
+from arraypipe.source.source_spatial_domain_adapters import materialize_source_spatial_domain
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.object_labels.label_declarations import (
     ObjectLabelRepresentation,
@@ -33,9 +35,9 @@ from arraypipe.payload.runtime_plane_projection import (
 )
 from arraypipe.payload.runtime_tabular_values import MeasurementObjectRowIdentity
 from arraypipe.source.source_image_provenance import SourceImageProvenance
-from arraypipe.source.source_spatial_domain import SourceSpatialDomain
+from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
 from arraypipe.source.source_spatial_domain_adapters import SourceSpatialDomainAdapter
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 
 
 from collections.abc import (
@@ -744,7 +746,7 @@ class ObjectLabelPayloadSourceSpatialDomainAdapter(SourceSpatialDomainAdapter):
         )
         variants = self.value.variant_data.project(
             lambda labels: target.extract_source_array(
-                self.domain.materialize(
+                materialize_source_spatial_domain(self.domain, 
                     self.dense_variant(labels),
                     spatial_axes_yx=self.spatial_axes_yx,
                 ),

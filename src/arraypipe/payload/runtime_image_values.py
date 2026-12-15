@@ -51,7 +51,7 @@ from arraypipe.source.source_image_provenance import (
     SourceImageProvenanceFields,
 )
 from arraypipe.source.source_provenance_requirements import SourcePlaneIndexedProvenanceExpansion
-from arraypipe.source.source_spatial_domain import (
+from arraypipe.dataset_sources.source_spatial_domain import (
     FillValue,
     SourceSpatialDomain,
     SourceSpatialDomainFields,
@@ -62,7 +62,7 @@ from arraypipe.source.source_spatial_domain_adapters import (
     SourceSpatialDomainAdapterGroup,
     SpatiallyPlacedValue,
 )
-from arraypipe.source.source_voxel_spacing import (
+from arraypipe.dataset_sources.source_voxel_spacing import (
     SourceVoxelSpacing,
     SourceVoxelSpacingFields,
 )

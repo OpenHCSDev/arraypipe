@@ -33,7 +33,7 @@ from arraypipe.callable.function_patterns import (
     MainFlowInputProjection,
     RuntimeParameterBinding,
 )
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )
@@ -41,8 +41,8 @@ from arraypipe.pipeline.artifact_planning import ArtifactGraph
 from arraypipe.pipeline.path_planner_relation_scopes import (
     PathPlannerRelationScopesStage,
 )
-from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.steps.abstract import AbstractStep
 
 

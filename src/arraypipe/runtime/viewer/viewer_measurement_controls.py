@@ -7,7 +7,7 @@ from numbers import Real
 from typing import TypeAlias
 
 import numpy as np
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from polystore.streaming.identity import StreamProducerIdentity
 from zmqruntime.viewer_protocol import (
     ViewerNativeLayerTransform,

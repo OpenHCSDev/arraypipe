@@ -22,7 +22,7 @@ from pyqt_reactive.theming import ColorScheme
 from pyqt_reactive.windows.tabbed_editor_window import TabbedEditorWindow
 from PySide6.QtCore import QTimer
 
-from arraypipe.source.source_bindings_config import SourceBindingsConfig
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.execution.session_events import (
     GlobalConfigChanged,
     PipelineMutationEvent,

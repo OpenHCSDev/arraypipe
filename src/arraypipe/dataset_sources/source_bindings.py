@@ -8,19 +8,14 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
-import numpy as np
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import FieldLabel, RegisteredClassChoices
 
 from arraypipe.artifacts.kinds import ArtifactType, DefaultPrimaryPlaneArtifactType
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, ColourAxis
-from arraypipe.payload.image_mask_domain import ImageUnitIntervalIntensityMetadata
-from arraypipe.payload.payload_axes import PayloadAxes
-from arraypipe.payload.runtime_array_values import RuntimeArrayData
-from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata
 from arraypipe.registry import KeyedAutoRegistry
-from arraypipe.source import source_matchers
+from arraypipe.dataset_sources import source_matchers
 from arraypipe.dataset_sources.source_binding_roles import (
     ImagePlaneSource,
     MatchedSource,
@@ -36,7 +31,7 @@ from arraypipe.dataset_sources.source_metadata import (
 )
 from arraypipe.dataset_sources.source_metadata_filters import normalize_source_binding_values
 from arraypipe.util.source_path_identity import source_paths_equal
-from arraypipe.source.source_selectors import (
+from arraypipe.dataset_sources.source_selectors import (
     ComponentSelector,
     SourceSelector,
     _coerce_component,
@@ -427,137 +422,12 @@ class NamedSourceBinding(SourceAssignmentBase):
             required=self.required,
         )
 
-    def apply_loaded_payload(
-        self,
-        payload: RuntimeArrayData,
-        source_context,
-    ) -> RuntimeArrayData:
-        """Apply this declaration to one freshly loaded source payload."""
-        payload = ImagePayload.of(payload)
-        # The physical context needs the declared channel axis before it
-        # admits source geometry. It resolves this binding's axis once.
-        metadata = source_context.metadata(payload, source_binding=self)
-        return self._finalize_loaded_payload(payload, metadata)
-
-    def _apply_projected_step_payload(
-        self,
-        payload: RuntimeArrayData,
-    ) -> RuntimeArrayData:
-        """Apply this declaration to a payload projected from an upstream step."""
-        import numpy as np
-
-        payload = ImagePayload.of(payload)
-        existing = payload.metadata
-        metadata = (
-            existing
-            if existing.has_values
-            else ImagePayloadMetadata.for_array_payload(payload.data)
-        )
-        metadata = metadata.replace_fields(
-            axes=PayloadAxes.colour_samples(
-                self.source_channel_axis_for_shape(
-                    np.shape(payload.data),
-                    observed_axis=metadata.axis_position(ColourAxis),
-                )
-            ),
-        )
-        return self._finalize_loaded_payload(payload, metadata)
-
-    def _finalize_loaded_payload(
-        self,
-        payload: ImagePayload,
-        metadata: ImagePayloadMetadata,
-    ) -> RuntimeArrayData:
-        metadata = metadata.replace_fields(
-            source_provenance=metadata.source_provenance.with_source_image_names(
-                (self.alias,)
-            )
-        )
-        metadata.axis_index(ColourAxis, payload)
-
-        channel_axis = metadata.axis_position(ColourAxis)
-        if channel_axis is None:
-            data, colour_axis_position = payload.data, None
-        else:
-            data, colour_axis_position = self.artifact_kind.normalize_source_payload(
-                payload.data,
-                channel_axis,
-            )
-        if self.load_as_monochrome and colour_axis_position is not None:
-            data = self._monochrome_source_data(data, colour_axis_position, metadata)
-            colour_axis_position = None
-            metadata = metadata.replace_fields(
-                unit_interval_intensity=ImageUnitIntervalIntensityMetadata(),
-            )
-        if self.load_as_mask:
-            data = np.asarray(data, dtype=bool)
-            metadata = metadata.replace_fields(
-                unit_interval_intensity=ImageUnitIntervalIntensityMetadata(scale=1),
-            )
-
-        metadata = metadata.replace_fields(
-            axes=PayloadAxes.colour_samples(colour_axis_position)
-        )
-        return metadata.payload_with(data, payload.mask)
-
-    def project_step_input_payload(self, payload: RuntimeArrayData) -> RuntimeArrayData:
-        """Select current pixels by provenance, then assign this binding's name.
-
-        An existing alias selects its represented current planes before applying
-        selectors. A new alias names the selector's current-plane selection.
-        Neither case reloads original pixels.
-        """
-
-        metadata = payload.metadata
-        provenance = metadata.source_provenance
-        if not provenance.has_values:
-            raise ValueError(f"Step-input binding {self.alias!r} requires source provenance.")
-
-        if not provenance.source_plane_count:
-            if not self.selector.matches_provenance(provenance):
-                raise ValueError(f"Step-input binding {self.alias!r} selects no current planes.")
-            selected = payload
-        else:
-            named_planes = provenance.source_plane_selection(self.alias)
-            candidate_planes = (
-                range(provenance.source_plane_count)
-                if named_planes is None else named_planes
-            )
-            selection = tuple(
-                index for index in candidate_planes
-                if self.selector.matches_provenance(provenance.for_source_plane(index))
-            )
-            if not selection:
-                raise ValueError(f"Step-input binding {self.alias!r} selects no current planes.")
-            selected = metadata.project_source_planes(payload, selection)
-        return self._apply_projected_step_payload(selected)
-
     @property
     def requires_current_pixels(self) -> bool:
         """Whether this source projects the actual current main-flow pixels."""
         return (
             self.origin.handle_requires_current_pixels(self)
         )
-
-    @staticmethod
-    def _monochrome_source_data(
-        data: RuntimeArrayData,
-        channel_axis: int,
-        metadata: ImagePayloadMetadata,
-    ) -> RuntimeArrayData:
-        """Convert declared RGB channels using the source intensity domain."""
-        import numpy as np
-
-
-        normalized = metadata.payload_with(data).normalize_intensity_payload(dtype=np.float32,)
-        rgb = np.moveaxis(
-            np.asarray(normalized.data), channel_axis, -1
-        )[..., :3]
-        if np.all(rgb == rgb[..., :1]):
-            return np.ascontiguousarray(rgb[..., 0])
-
-        coeffs = np.array([0.2125, 0.7154, 0.0721], dtype=rgb.dtype)
-        return rgb @ coeffs
 
     def component_values(
         self,

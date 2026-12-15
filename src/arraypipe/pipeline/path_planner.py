@@ -31,7 +31,7 @@ from arraypipe.callable.callable_declarations import (
 from arraypipe.callable.compiled_function_pattern import CompiledFunctionPattern
 from arraypipe.callable.invocation_artifacts import ArtifactDeclarationStepContext
 from arraypipe.config.pipeline_config import PathPlanningConfig
-from arraypipe.source.source_bindings_config import EMPTY_SOURCE_BINDINGS
+from arraypipe.dataset_sources.source_bindings_config import EMPTY_SOURCE_BINDINGS
 from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
 from arraypipe.execution.step_plan_components import (
     InputConversionPlan,
@@ -42,13 +42,13 @@ from arraypipe.pipeline.compilation_session import (
     CompilationSession,
 )
 from arraypipe.pipeline.path_planner_artifact_stage import PathPlannerArtifactStage
-from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
 from arraypipe.pipeline.path_planner_execution_groups import (
     ArtifactPlanMaps,
     PathPlannerComponentScopes,
     PathPlannerExecutionGroups,
 )
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 
 from arraypipe.steps.abstract import AbstractStep
 

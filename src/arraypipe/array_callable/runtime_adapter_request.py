@@ -17,7 +17,7 @@ from arraypipe.callable.function_pattern_syntax import InvocationArtifactInputPr
 from arraypipe.callable.function_patterns import InvocationArtifactInputEdgePlan
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneProjection
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.source.source_universe_requests import SourceUniverseRequest
 
 

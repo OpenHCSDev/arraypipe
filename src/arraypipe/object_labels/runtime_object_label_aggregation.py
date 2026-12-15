@@ -17,7 +17,7 @@ from arraypipe.object_labels.runtime_object_labels import (
     ObjectLabelVariantData,
 )
 from arraypipe.payload.runtime_plane_projection import RuntimeSlicePlaneAxis
-from arraypipe.source.source_spatial_domain import SourceSpatialDomain
+from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
 from arraypipe.source.source_spatial_domain_adapters import SourceSpatialDomainAdapter
 
 

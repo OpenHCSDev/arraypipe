@@ -14,7 +14,7 @@ from dataclasses import dataclass, field, fields, replace
 from typing import Any, ClassVar, Generic, Self, TypeVar
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.source.common_runtime_value import (
+from arraypipe.dataset_sources.common_runtime_value import (
     CommonRuntimeValue,
     SourceContextFallbackMergeMixin,
 )
@@ -22,7 +22,6 @@ from arraypipe.util.jsonable import MappingJsonable
 
 
 from metaclass_registry import AutoRegisterMeta, RegistryFamily
-import numpy as np
 
 from zmqruntime.viewer_protocol import (
     ViewerSourceSpatialDomainPayload,
@@ -213,16 +212,6 @@ class SourceSpatialDomain(
             return metadata.without_spatial_domain()
         return metadata
 
-    def materialize_if_declared(
-        self,
-        data: Any,
-        *,
-        spatial_axes_yx: tuple[int, int],
-    ) -> Any:
-        """Materialize ``data`` into this domain when domain values are declared."""
-        if not self.has_values:
-            return data
-        return self.materialize(data, spatial_axes_yx=spatial_axes_yx)
 
     @classmethod
     def from_viewer_wire_mapping(
@@ -486,21 +475,6 @@ class SourceSpatialDomain(
     def _shape_yx(value: Sequence[int], field_name: str) -> tuple[int, int]:
         return _spatial_shape_pair(value, field_name)
 
-    def materialize(
-        self,
-        value: Any,
-        *,
-        spatial_axes_yx: tuple[int, int],
-    ) -> Any:
-        """Place an array-like value into this source spatial domain."""
-        return dense_array_in_source_spatial_domain(
-            value,
-            spatial_axes_yx=spatial_axes_yx,
-            spatial_origin_yx=self.origin_yx,
-            source_spatial_shape_yx=self.source_shape_yx,
-            fill_value=self.fill_value,
-            value_name=self.value_name,
-        )
 
     def for_domain_admitted_plane(self):
         """Return the origin coordinates for an admitted plane, defaulting to ``(0, 0)``."""
@@ -688,54 +662,3 @@ SourceSpatialDomainFields.source_spatial_shape_yx = SourceSpatialDomainAlias(
     lambda domain: domain.source_shape_yx,
     SourceSpatialDomain.with_source_shape_yx,
 )
-
-
-def dense_array_in_source_spatial_domain(
-    value: Any,
-    *,
-    spatial_axes_yx: tuple[int, int],
-    spatial_origin_yx: tuple[int, int] | None,
-    source_spatial_shape_yx: tuple[int, int] | None,
-    fill_value: FillValue = 0,
-    value_name: str = "Dense array",
-) -> Any:
-    """Place a dense XY array payload into its declared source XY domain."""
-    label_array = np.asarray(value)
-    origin = spatial_origin_yx
-    source_shape = source_spatial_shape_yx
-    if origin is None or source_shape is None:
-        return label_array
-
-    source_y, source_x = (int(source_shape[0]), int(source_shape[1]))
-    origin_y, origin_x = (int(origin[0]), int(origin[1]))
-    if label_array.ndim < SourceSpatialDomain.spatial_rank:
-        raise ValueError(
-            f"{value_name} spatial domains require at least 2D arrays; got "
-            f"shape {label_array.shape!r}."
-        )
-    y_axis, x_axis = (int(axis) for axis in spatial_axes_yx)
-    if y_axis == x_axis or not all(0 <= axis < label_array.ndim for axis in (y_axis, x_axis)):
-        raise ValueError(
-            f"{value_name} spatial axes {spatial_axes_yx!r} are invalid for "
-            f"shape {label_array.shape!r}."
-        )
-    payload_y = int(label_array.shape[y_axis])
-    payload_x = int(label_array.shape[x_axis])
-    SourceSpatialDomain(
-        origin_yx=origin,
-        source_shape_yx=source_shape,
-        fill_value=fill_value,
-        value_name=value_name,
-    ).require_image_window((payload_y, payload_x))
-    if (payload_y, payload_x) == (source_y, source_x) and origin == (0, 0):
-        return label_array
-
-    expanded_shape = list(label_array.shape)
-    expanded_shape[y_axis] = source_y
-    expanded_shape[x_axis] = source_x
-    expanded = np.full(expanded_shape, fill_value, dtype=label_array.dtype)
-    target_slices = [slice(None)] * label_array.ndim
-    target_slices[y_axis] = slice(origin_y, origin_y + payload_y)
-    target_slices[x_axis] = slice(origin_x, origin_x + payload_x)
-    expanded[tuple(target_slices)] = label_array
-    return expanded

@@ -7,8 +7,8 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.source.source_bindings_config import SourceBindingsConfig
-from arraypipe.source.imported_metadata_table import ImportedMetadataTable
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
+from arraypipe.dataset_sources.imported_metadata_table import ImportedMetadataTable
 from arraypipe.source.source_candidate import SourceCandidate
 from arraypipe.dataset_sources.source_matching import (
     merge_source_metadata,

@@ -30,7 +30,7 @@ from arraypipe.pipeline.path_planner_execution_groups import (
 from arraypipe.pipeline.path_planner_relation_scopes import (
     PathPlannerRelationScopesStage,
 )
-from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
 
 
 @dataclass(frozen=True)

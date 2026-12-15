@@ -30,7 +30,7 @@ from arraypipe.source.source_pattern_resolution import (
     SourceCandidatePathResolution,
     SourcePatternResolutionContext,
 )
-from arraypipe.source.source_selectors import SourceBindingRuntimeMetadataNormalizer
+from arraypipe.dataset_sources.source_selectors import SourceBindingRuntimeMetadataNormalizer
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 
 

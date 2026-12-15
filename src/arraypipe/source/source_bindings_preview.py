@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from arraypipe.source.source_bindings_config import EMPTY_SOURCE_BINDINGS
+from arraypipe.dataset_sources.source_bindings_config import EMPTY_SOURCE_BINDINGS
 from arraypipe.source.source_binding_workspace import (
     SourceBindingWorkspaceProjector,
     SourceCandidate,
 )
-from arraypipe.source.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
 from arraypipe.source.source_set_assemblers import SourceSetAssembler
 

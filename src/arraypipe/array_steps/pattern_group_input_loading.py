@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.source.source_binding_payload import apply_loaded_payload
+
 from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingContextCache
 
 from arraypipe.payload.runtime_stack_cache import RuntimeImageStackCache
@@ -19,7 +21,7 @@ from arraypipe.payload.runtime_profile import RuntimeProfileLogger
 from arraypipe.util.vfs_protocol import FileManagerLike
 from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
 from arraypipe.source.source_binding_matched_image_set import SourceBindingMatchedImageSet
-from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
+from arraypipe.dataset_sources.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
@@ -469,4 +471,4 @@ class PatternGroupInputLoadingMixin(PatternGroupLoadRequest):
                 f"Source-bound payload {source_path!r} declares unknown alias "
                 f"{alias!r}."
             )
-        return binding.apply_loaded_payload(payload, source_context)
+        return apply_loaded_payload(binding, payload, source_context)

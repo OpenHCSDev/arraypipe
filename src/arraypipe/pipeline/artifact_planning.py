@@ -40,7 +40,7 @@ from arraypipe.pipeline.artifact_declarations import (
     ArtifactInvocationEndpoint,
     ArtifactProducer,
 )
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
 from arraypipe.util.step_dependencies import (
     NoMainFlowInput,

@@ -25,7 +25,7 @@ from arraypipe.execution.step_plan_components import (
     StreamingConfig,
 )
 from arraypipe.payload.runtime_slice_memory import uses_accelerator
-from arraypipe.source.source_binding_plans import (
+from arraypipe.dataset_sources.source_binding_plans import (
     CompiledSourceBindingPlan,
     CompiledSourceUniversePlan,
 )

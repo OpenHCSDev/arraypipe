@@ -31,7 +31,7 @@ from arraypipe.io.virtual_workspace_metadata_schema import (
     WorkspaceMetadataSubdirectories,
 )
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
 )

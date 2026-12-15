@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Self
 
 from arraypipe.dataset_sources.filename_parser import FilenameParser
-from arraypipe.source.common_runtime_value import SourceContextFallbackMergeMixin
+from arraypipe.dataset_sources.common_runtime_value import SourceContextFallbackMergeMixin
 from arraypipe.dataset_sources.source_matching import (
     SourceImageSetIdentity,
     source_component_metadata_items,

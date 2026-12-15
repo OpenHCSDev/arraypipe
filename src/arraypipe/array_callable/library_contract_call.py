@@ -18,7 +18,7 @@ from arraypipe.callable.processing_contracts import (
     Pure2DSliceResultBatch,
     contextualize_main_image_output,
 )
-from arraypipe.callable.pure2d_strategies import (
+from arraypipe.array_callable.pure2d_strategies import (
     Pure2DAuxiliaryOutputAggregator,
     Pure2DInputSlicer,
 )

@@ -28,7 +28,7 @@ from arraypipe.callable.function_patterns import (
     CompiledFunctionInvocation,
     InvocationArtifactInputEdgePlan,
 )
-from arraypipe.callable.runtime_adapter_request import RuntimeAdapterRequest
+from arraypipe.array_callable.runtime_adapter_request import RuntimeAdapterRequest
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.debug.debug_event_sinks import (
     NoOpDebugEventSink,

@@ -13,7 +13,7 @@ from arraypipe.callable.callable_declaration_values import (
     CallableDeclaration,
     ProcessingContractBase,
 )
-from arraypipe.callable.pure2d_strategies import Pure2DAuxiliaryOutputAggregator
+from arraypipe.array_callable.pure2d_strategies import Pure2DAuxiliaryOutputAggregator
 from arraypipe.callable.runtime_batch_executors import (
     Pure2DSliceBatchExecutor,
     RuntimePure2DSliceBatchRequest,
@@ -726,7 +726,6 @@ class VolumetricToSliceContract(WholeStackInputContract):
 
     key = "volumetric_to_slice"
     collapses_input_plane_axis = True
-
     @classmethod
     def explains_probe(cls, probe: ContractProbe) -> bool:
         return (

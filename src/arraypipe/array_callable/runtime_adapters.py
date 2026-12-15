@@ -15,7 +15,7 @@ from arraypipe.callable.object_label_execution_modes import (
     NoSingletonRuntimeSlice,
     SingletonRuntimeSlice,
 )
-from arraypipe.callable.runtime_adapter_request import RuntimeAdapterRequest
+from arraypipe.array_callable.runtime_adapter_request import RuntimeAdapterRequest
 from arraypipe.payload.aligned_image_execution_modes import (
     ImagePayloadExecutionMode,
     NaturalExecution,

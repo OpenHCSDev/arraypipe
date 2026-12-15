@@ -47,9 +47,9 @@ from typing import (
 
 from arraypipe.callable.callable_contract import CallableContract
 from arraypipe.callable.callable_declarations import CallableImportIdentity
-from arraypipe.callable.callable_decorators import attach_callable_contract_metadata
+from arraypipe.array_callable.callable_decorators import attach_callable_contract_metadata
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
-from arraypipe.callable.library_contract_call import LibraryContractCall
+from arraypipe.array_callable.library_contract_call import LibraryContractCall
 from arraypipe.callable.processing_contracts import ProcessingContract
 from arraypipe.config.pipeline_config import runtime_config_parameter
 from metaclass_registry import (

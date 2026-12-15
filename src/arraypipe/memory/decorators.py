@@ -14,7 +14,7 @@ from typing import Any
 
 import arraybridge as _arraybridge
 from arraybridge import MemoryType
-from arraypipe.callable.callable_decorators import attach_callable_contract_metadata
+from arraypipe.array_callable.callable_decorators import attach_callable_contract_metadata
 from arraypipe.callable.callable_request_decorators import attach_processing_prepare
 from arraypipe.callable.processing_contracts import (
     FlexibleContract,

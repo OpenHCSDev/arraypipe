@@ -12,22 +12,18 @@ from typing import (
 from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
 from arraypipe.axes.axis_declarations import AxisRole
-from arraypipe.array_callable.callable_declaration_values import CallableDeclaration
-from arraypipe.payload.aligned_image_payload import ImagePayloadConsumption
 from arraypipe.callable.callable_declarations import (
     FunctionStepExecutionScope,
+    callable_signature,
+    prepared_callable_signature,
 )
 from arraypipe.callable.completion_reuse import CompletionReuse
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
-from arraypipe.array_callable.object_label_execution_modes import (
-    ObjectLabelInputExecutionMode,
-    SliceAlignedLabels,
-)
 from arraypipe.callable.variable_component_stack_requirement import (
     AlwaysRequiresVariableComponentStack,
     VariableComponentStackRequirement,
 )
-from arraypipe.materialization.contracts import MaterializationSpec
+from arraypipe.artifacts.payloads import ArtifactMaterializationPayload
 from python_introspect import RuntimeParameterDeclarationABC, add_parameter_exclusions
 
 from arraypipe.artifacts.kinds import SpecialArtifactType
@@ -59,7 +55,7 @@ def runtime_context_parameter(parameter_name: str) -> Callable[[F], F]:
 def resolved_callable_type_hints(func: Callable) -> dict[str, Any]:
     """Return the callable's resolved type contract or propagate its error."""
 
-    signature = CallableDeclaration.prepared_callable_signature(func)
+    signature = prepared_callable_signature(func)
     if signature is None:
         return get_type_hints(func)
     from typing import _strip_annotations
@@ -77,7 +73,7 @@ def resolved_callable_parameter(
 ) -> inspect.Parameter:
     """Return one callable parameter with its runtime type hint resolved."""
 
-    signature = CallableDeclaration.callable_signature(func)
+    signature = callable_signature(func)
     parameter = signature.parameters.get(parameter_name)
     if parameter is None:
         raise ValueError(
@@ -92,7 +88,7 @@ def resolved_callable_parameter(
 
 
 def _artifact_spec_from_output_declaration(
-    spec: str | ArtifactSpec | tuple[str, MaterializationSpec | None],
+    spec: str | ArtifactSpec | tuple[str, ArtifactMaterializationPayload | None],
 ) -> ArtifactSpec:
     """Normalize one output declaration into an ArtifactSpec."""
     if isinstance(spec, ArtifactSpec):
@@ -113,11 +109,8 @@ def _artifact_spec_from_output_declaration(
         name = key.strip()
         if not name:
             raise ValueError("Artifact output names cannot be empty.")
-        if mat_spec is not None and not isinstance(mat_spec, MaterializationSpec):
-            raise ValueError(
-                "Materialization spec must be a MaterializationSpec or None. "
-                f"Got {type(mat_spec)} for key '{key}'."
-            )
+        if mat_spec is not None:
+            mat_spec = ArtifactMaterializationPayload.require(mat_spec, key=key)
         return ArtifactSpec.output(
             name,
             SpecialArtifactType,
@@ -127,7 +120,7 @@ def _artifact_spec_from_output_declaration(
     raise ValueError(
         f"Invalid artifact output spec: {spec}. "
         "Must be string, ArtifactSpec, or "
-        "(string, MaterializationSpec) tuple."
+        "(string, ArtifactMaterializationPayload) tuple."
     )
 
 
@@ -149,7 +142,7 @@ def _artifact_spec_from_input_declaration(
 
 
 def artifact_outputs(
-    *output_specs: str | ArtifactSpec | tuple[str, MaterializationSpec | None],
+    *output_specs: str | ArtifactSpec | tuple[str, ArtifactMaterializationPayload | None],
 ) -> Callable[[F], F]:
     """Declare named artifacts produced by a processing function."""
 
@@ -323,52 +316,3 @@ def completion_reuse(policy: CompletionReuse) -> Callable[[F], F]:
         return func
 
     return decorator
-
-
-def object_label_input_execution_mode(
-    mode: type[ObjectLabelInputExecutionMode],
-) -> Callable[[F], F]:
-    """Declare how a callable consumes object-label special inputs."""
-
-    if not (isinstance(mode, type) and issubclass(mode, ObjectLabelInputExecutionMode)):
-        raise TypeError(
-            "object_label_input_execution_mode mode must be "
-            "ObjectLabelInputExecutionMode."
-        )
-
-    def decorator(func: F) -> F:
-        vars(func)[FunctionContractAttribute.object_label_input_execution_mode] = mode
-        return func
-
-    return decorator
-
-
-def object_label_input_execution_mode_from_callable(
-    func: Callable,
-) -> type[ObjectLabelInputExecutionMode]:
-    """Return the declared object-label special-input execution mode."""
-
-    try:
-        namespace = vars(func)
-    except TypeError:
-        return SliceAlignedLabels
-    if FunctionContractAttribute.object_label_input_execution_mode not in namespace:
-        return SliceAlignedLabels
-    declared = namespace[FunctionContractAttribute.object_label_input_execution_mode]
-    if not (
-        isinstance(declared, type)
-        and issubclass(declared, ObjectLabelInputExecutionMode)
-    ):
-        raise TypeError(
-            f"{func} object-label input execution mode must be "
-            "ObjectLabelInputExecutionMode."
-        )
-    return declared
-
-
-def composed_image_payload(func: F) -> F:
-    """Declare that a callable consumes its image input as a composed image set."""
-    vars(func)[
-        FunctionContractAttribute.image_payload_consumption
-    ] = ImagePayloadConsumption.COMPOSED
-    return func

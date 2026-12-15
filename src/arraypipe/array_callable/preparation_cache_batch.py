@@ -12,7 +12,7 @@ from multiprocessing.connection import Connection, wait
 from multiprocessing.process import BaseProcess
 
 from arraypipe.array_callable.callable_preparation import CallablePreparation
-from arraypipe.array_callable.processing_preparation import PreparationOperation
+from arraypipe.callable.processing_preparation import PreparationOperation
 
 
 

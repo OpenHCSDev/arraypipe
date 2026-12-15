@@ -14,7 +14,7 @@ from arraypipe.array_callable.callable_declaration_values import (
     ProcessingContractBase,
 )
 from arraypipe.array_callable.pure2d_strategies import Pure2DAuxiliaryOutputAggregator
-from arraypipe.array_callable.runtime_batch_executors import (
+from arraypipe.callable.runtime_batch_executors import (
     Pure2DSliceBatchExecutor,
     RuntimePure2DSliceBatchRequest,
 )

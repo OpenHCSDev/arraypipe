@@ -48,14 +48,14 @@ from arraypipe.array_pipeline.compilation_session import (
     CompilationSession,
     resolve_declared_dataclass_paths,
 )
-from arraypipe.array_pipeline.compile_validators import PipelineCompileValidator
+from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.array_pipeline.compiler import PipelineCompiler
-from arraypipe.array_pipeline.materialization_flag_planner import (
+from arraypipe.pipeline.materialization_flag_planner import (
     DatasetInputSourceFields,
     MaterializationFlagPlanner,
 )
 from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
-from arraypipe.array_pipeline.step_attribute_stripper import StepAttributeStripper
+from arraypipe.pipeline.step_attribute_stripper import StepAttributeStripper
 from arraypipe.progress.types import (
     CompileProgressPhase,
     ProgressExecutionContext,

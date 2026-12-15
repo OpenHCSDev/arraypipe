@@ -9,7 +9,7 @@ from types import MappingProxyType
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactBatch
 from arraypipe.callable.callable_declarations import KeywordRuntimeParameter
 from arraypipe.array_callable.runtime_adapters import RuntimeImageExecutionContext
-from arraypipe.array_callable.runtime_batch_executors import runtime_callable_defaults
+from arraypipe.callable.runtime_batch_executors import runtime_callable_defaults
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 

@@ -168,7 +168,7 @@ def my_custom_function(image, radius: float = 2.0):
 
 
 NUMPY_ANALYSIS_TEMPLATE = """from arraypipe.memory import numpy
-from arraypipe.array_pipeline.function_contracts import artifact_outputs
+from arraypipe.callable.function_contracts import artifact_outputs
 from arraypipe.materialization.options import CsvOptions
 from arraypipe.materialization.contracts import MaterializationSpec
 from dataclasses import dataclass
@@ -230,7 +230,7 @@ def my_analysis_function(image, threshold: float = 0.5) -> Tuple[np.ndarray, Lis
 
 
 NUMPY_DUAL_OUTPUT_TEMPLATE = """from arraypipe.memory import numpy
-from arraypipe.array_pipeline.function_contracts import artifact_outputs
+from arraypipe.callable.function_contracts import artifact_outputs
 from arraypipe.materialization.options import CsvOptions, JsonOptions
 from arraypipe.materialization.contracts import MaterializationSpec
 from dataclasses import dataclass

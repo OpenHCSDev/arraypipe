@@ -22,7 +22,7 @@ from arraypipe.array_callable.pure2d_strategies import (
     Pure2DAuxiliaryOutputAggregator,
     Pure2DInputSlicer,
 )
-from arraypipe.array_callable.runtime_batch_executors import runtime_batch_executors_from_callable
+from arraypipe.callable.runtime_batch_executors import runtime_batch_executors_from_callable
 from arraypipe.array_callable.runtime_callable_policy import RuntimeCallablePolicy
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection

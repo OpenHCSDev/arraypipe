@@ -6,7 +6,7 @@ following OpenHCS standards for explicit contracts and type safety.
 """
 from __future__ import annotations
 
-from arraypipe.orchestrator.cancellation import ExecutionCancelledError
+from arraypipe.execution.cancellation import ExecutionCancelledError
 
 
 import copyreg
@@ -24,7 +24,7 @@ from arraypipe.artifact_store.runtime_artifact_records import (
 from arraypipe.context.processing_context import ExecutingContext, ProcessingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
-from arraypipe.orchestrator.execution_control import ExecutionControlRequest
+from arraypipe.execution.execution_control import ExecutionControlRequest
 from arraypipe.progress.types import (
     AxisErrorProgressPhase,
     CancelledProgressPhase,

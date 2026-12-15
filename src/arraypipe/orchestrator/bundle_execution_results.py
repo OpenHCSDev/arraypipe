@@ -18,7 +18,7 @@ from arraypipe.execution.orchestrator_states import (
     OrchestratorExecFailed,
 )
 from arraypipe.execution.viewer_contract_types import ViewerControlResponse
-from arraypipe.orchestrator.execution_control import ExecutionControlRequest
+from arraypipe.execution.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionResult,
     RuntimeExecutionObservation,

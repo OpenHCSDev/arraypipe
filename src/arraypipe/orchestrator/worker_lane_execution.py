@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Self
 
-from arraypipe.orchestrator.cancellation import (
+from arraypipe.execution.cancellation import (
     ExecutionCancellationSignal,
     ExecutionCancelledError,
 )
@@ -23,7 +23,7 @@ from arraypipe.orchestrator.worker_lanes import (
     ForkInheritedWorkerExecutionState,
     WorkerLaneExecutionContext,
 )
-from arraypipe.orchestrator.worker_profiling import CProfileWorkerProfilingPolicy
+from arraypipe.execution.worker_profiling import CProfileWorkerProfilingPolicy
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
 
 

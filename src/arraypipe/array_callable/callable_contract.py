@@ -37,7 +37,7 @@ from arraypipe.callable.callable_declared_fields import (
     _is_function_reference,
 )
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
-from arraypipe.array_callable.runtime_batch_executors import RuntimeBatchCallableFamily
+from arraypipe.callable.runtime_batch_executors import RuntimeBatchCallableFamily
 from arraypipe.payload.aligned_image_payload import pack_aligned_image_outputs
 from arraypipe.payload.aligned_image_slice_context import AlignedImageSliceContext
 from arraypipe.payload.aligned_image_stacks import AlignedImageStack

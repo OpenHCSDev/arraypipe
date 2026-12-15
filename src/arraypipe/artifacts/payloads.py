@@ -153,6 +153,21 @@ class ArtifactMaterializationPayload(ABC):
         return {RuntimeArtifactAddress.from_record(owner.record): tuple((RuntimeArtifactLocation(path=output.path, backend=backend) for output in outputs))}
 
 
+
+    @classmethod
+    def require(
+        cls,
+        value: ArtifactMaterializationPayload,
+        *,
+        key: str,
+    ) -> ArtifactMaterializationPayload:
+        """Validate a materialization payload declared for an artifact output."""
+        if not isinstance(value, cls):
+            raise ValueError(
+                "Materialization spec must be an ArtifactMaterializationPayload or None. "
+                f"Got {type(value)} for key '{key}'."
+            )
+        return value
 @dataclass(kw_only=True)
 class NamedSourceImageArtifactFields:
     """Shared artifact name and optional source-image qualification on mutable payloads."""

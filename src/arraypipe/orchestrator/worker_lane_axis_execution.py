@@ -18,11 +18,11 @@ from arraypipe.artifacts.plans import ArtifactInputPlan
 from arraypipe.context.processing_context import CompiledContext, ExecutingContext
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.array_pipeline.step_plan_components import FrameworkDeviceAssignment
-from arraypipe.orchestrator.cancellation import (
+from arraypipe.execution.cancellation import (
     ExecutionCancellationSignal,
     ExecutionCancelledError,
 )
-from arraypipe.orchestrator.execution_control import ExecutionControlRequest
+from arraypipe.execution.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionCancelled,
     ExecutionControlRequested,

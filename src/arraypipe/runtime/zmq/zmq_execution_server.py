@@ -20,7 +20,7 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfi
 from arraypipe.dataset_sources.discovery import discover_domain_registries
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
-from arraypipe.orchestrator.cancellation import ExecutionCancelledError
+from arraypipe.execution.cancellation import ExecutionCancelledError
 from arraypipe.orchestrator.fork_worker_lane_runners import PreparedForkWorkerLaneRunner
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.progress.types import ProgressEvent, ProgressExecutionContext

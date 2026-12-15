@@ -18,7 +18,7 @@ from arraypipe.util.vfs_protocol import (
     FileManagerBackendFields,
     FileManagerLike,
 )
-from arraypipe.array_pipeline.compile_validators import PipelineCompileValidator
+from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.dataset_sources.source_metadata import SourceMetadataFields
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection

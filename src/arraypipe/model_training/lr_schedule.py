@@ -9,8 +9,10 @@ import math
 from metaclass_registry.declared_family import DeclaredFamily
 
 #: AdamW momentum and variance coefficients (the standard AdamW defaults).
-DEFAULT_ADAMW_BETA1: float = 0.9
-DEFAULT_ADAMW_BETA2: float = 0.999
+from arraypipe.model_training.forgetting_curve import (
+    DEFAULT_ADAMW_BETA1,
+    DEFAULT_ADAMW_BETA2,
+)
 
 
 class LrSchedulePolicy(DeclaredFamily, affix="LrSchedule", declared_name=None):

@@ -166,3 +166,53 @@ if __name__ == "__main__":
     test_phase5e_calibration_timer_jsonl_and_canonical_json()
     test_phase5f_lr_schedules_and_state()
     print("ALL MODEL TRAINING ENGINE TESTS PASSED")
+
+
+def test_forgetting_curve_and_brier_prior_and_foreign_types() -> None:
+    import math
+    from arraypipe.model_training.forgetting_curve import (
+        DECAY,
+        DEFAULT_ADAMW_BETA1,
+        DEFAULT_ADAMW_BETA2,
+        FACTOR,
+        STABLE_RECALL,
+    )
+    from arraypipe.model_training.brier_prior import (
+        CHANCE_BRIER_ERROR,
+        CalibratedEpistemicPrior,
+        CalibrationInputs,
+        EVEN_ODDS,
+    )
+    from arraypipe.model_training.foreign_types import (
+        finite_float,
+        finite_float_from,
+        is_dict,
+        is_list,
+        parse_finite_float,
+    )
+    from arraypipe.model_training.http_json import (
+        http_request_bytes,
+        http_json_value,
+    )
+    from arraypipe.model_training.lr_schedule import (
+        DEFAULT_ADAMW_BETA1 as LR_BETA1,
+        DEFAULT_ADAMW_BETA2 as LR_BETA2,
+    )
+
+    assert math.isclose(STABLE_RECALL, 0.9, rel_tol=1e-12)
+    assert math.isclose((1.0 + FACTOR) ** DECAY, STABLE_RECALL, rel_tol=1e-12)
+    assert DEFAULT_ADAMW_BETA1 == LR_BETA1
+    assert DEFAULT_ADAMW_BETA2 == LR_BETA2
+    assert CHANCE_BRIER_ERROR == 0.25
+    assert EVEN_ODDS == 0.5
+    prior = CalibratedEpistemicPrior()
+    assert prior.derived_boundary_weights() == (0.5, 1.0)
+    assert issubclass(CalibrationInputs, CalibratedEpistemicPrior)
+    assert is_dict({"a": 1}) and not is_dict([1])
+    assert is_list([1]) and not is_list({"a": 1})
+    assert finite_float(3.5) == 3.5
+    assert finite_float(float("nan")) is None
+    assert finite_float(True) is None
+    assert parse_finite_float("2.25") == 2.25
+    assert finite_float_from({"x": 1.5}, "x") == 1.5
+    assert callable(http_request_bytes) and callable(http_json_value)

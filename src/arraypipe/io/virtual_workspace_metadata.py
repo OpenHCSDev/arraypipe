@@ -9,10 +9,12 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Callable
 
-from arraypipe.io.virtual_workspace_metadata_schema import (
-    FIELDS,
+from arraypipe.dataset_sources.workspace_metadata_config import (
     workspace_metadata_config,
     MetadataWriteError,
+)
+from arraypipe.io.virtual_workspace_metadata_schema import (
+    FIELDS,
     WorkspaceMetadataSubdirectories,
 )
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries

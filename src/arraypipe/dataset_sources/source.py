@@ -13,20 +13,18 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from inspect import isabstract
 from pathlib import Path
-from typing import ClassVar, List, Optional, Type, Union
+from typing import ClassVar, List, Optional, Protocol, Self, Type, Union
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.dataset_sources.discovery import domain_registry_config
-from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
-from arraypipe.dataset_sources.interfaces import FilenameParser, MetadataHandler
+from arraypipe.dataset_sources.filename_parser import FilenameParser, FilenameParserCapability
+from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.dataset_sources.pattern_discovery import PatternDiscoveryEngine
-from arraypipe.io.virtual_workspace_metadata_schema import (
-    FIELDS,
+from arraypipe.dataset_sources.workspace_metadata_config import (
+    DEFAULT_WORKSPACE_SUBDIRECTORY,
     workspace_metadata_config,
 )
-from arraypipe.payload.image_extensions import LOADABLE_IMAGE_EXTENSIONS
-from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
-from arraypipe.source.source_path_identity import absolute_source_path
+from arraypipe.util.source_path_identity import absolute_source_path
 from arraypipe.util.singleton_value import TypeIdentityValue
 from metaclass_registry import AutoRegisterMeta
 from objectstate.lazy_factory import replace_raw
@@ -44,6 +42,17 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Selection roles (capability mixins on source classes)
 # ---------------------------------------------------------------------------
+
+
+class SourceBindingsDeclaration(Protocol):
+    """Minimal contract for declared source bindings passed into source selection."""
+
+    @property
+    def is_empty(self) -> bool:
+        ...
+
+    def resolve_defaults(self) -> Self:
+        ...
 
 
 class SourceSelectionRole(ABC):
@@ -280,7 +289,7 @@ class DatasetSourceChoice(ABC):
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingDeclarationsMixin | None,
+        source_bindings: SourceBindingsDeclaration | None,
         *,
         has_declared_bindings: bool = False,
     ) -> type[DatasetSource]:
@@ -293,7 +302,7 @@ class DatasetSourceChoice(ABC):
         *,
         filemanager: FileManager,
         pattern_format: str | None = None,
-        source_bindings_config: SourceBindingDeclarationsMixin | None = None,
+        source_bindings_config: SourceBindingsDeclaration | None = None,
     ) -> DatasetSource:
         """Construct the selected source bound to ``root``."""
 
@@ -396,7 +405,7 @@ class DatasetSource(
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingDeclarationsMixin | None,
+        source_bindings: SourceBindingsDeclaration | None,
         *,
         has_declared_bindings: bool = False,
     ) -> type[DatasetSource]:
@@ -436,7 +445,7 @@ class DatasetSource(
         cls,
         dataset_root: Path,
         filemanager: FileManager,
-        source_bindings_config: Optional[SourceBindingDeclarationsMixin] = None,
+        source_bindings_config: Optional[SourceBindingsDeclaration] = None,
     ) -> bool:
         """Detect this source through its metadata handler's metadata file.
 
@@ -476,7 +485,7 @@ class DatasetSource(
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingDeclarationsMixin | None,
+        source_bindings: SourceBindingsDeclaration | None,
     ) -> type[DatasetSource] | None:
         """The first source in detection order that claims ``root``."""
 
@@ -493,7 +502,7 @@ class DatasetSource(
         *,
         filemanager: FileManager,
         pattern_format: Optional[str] = None,
-        source_bindings_config: Optional[SourceBindingDeclarationsMixin] = None,
+        source_bindings_config: Optional[SourceBindingsDeclaration] = None,
     ) -> DatasetSource:
         """Construct this source from factory inputs."""
         del source_bindings_config
@@ -505,7 +514,7 @@ class DatasetSource(
 
         return False
 
-    def source_bindings_still_required(self) -> Optional[SourceBindingDeclarationsMixin]:
+    def source_bindings_still_required(self) -> Optional[SourceBindingsDeclaration]:
         """Declarations still required to select from a retained source set."""
         return None
 
@@ -593,18 +602,34 @@ class DatasetSource(
 
     # -- axis values and patterns --------------------------------------------------
 
+    axis_file_extensions: ClassVar[set[str] | None] = None
+    _default_axis_file_extensions: ClassVar[set[str] | None] = None
+
+    @classmethod
+    def register_default_axis_file_extensions(
+        cls,
+        extensions: Iterable[str],
+    ) -> None:
+        """Register default file extensions scanned by ``axis_values``."""
+        cls._default_axis_file_extensions = set(extensions)
+
     def axis_values(
         self,
         input_dir: Union[str, Path],
         filemanager: FileManager,
         axes: Iterable[type[Axis]],
     ) -> dict[type[Axis], list[str]]:
-        """Values of ``axes`` found by parsing the dataset's image filenames once."""
+        """Values of ``axes`` found by parsing the dataset's filenames once."""
 
         values: dict[type[Axis], set[object]] = {axis: set() for axis in axes}
         backend = self.get_primary_backend(input_dir, filemanager)
+        extensions = (
+            self.axis_file_extensions
+            if self.axis_file_extensions is not None
+            else self._default_axis_file_extensions
+        )
         for filename in filemanager.list_files(
-            str(input_dir), backend, extensions=LOADABLE_IMAGE_EXTENSIONS
+            str(input_dir), backend, extensions=extensions
         ):
             parsed = self.parser.parse_filename(str(filename))
             if parsed is None:
@@ -699,7 +724,7 @@ class ProjectsDeclaredSourceBindingsDatasetSource(DatasetSource):
 
     @property
     def root_dir(self) -> str:
-        return FIELDS.DEFAULT_SUBDIRECTORY
+        return DEFAULT_WORKSPACE_SUBDIRECTORY
 
     @classmethod
     def projects_declared_source_bindings(cls) -> bool:
@@ -725,7 +750,7 @@ class AutoDetectedSource(DatasetSourceChoice):
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingDeclarationsMixin | None,
+        source_bindings: SourceBindingsDeclaration | None,
         *,
         has_declared_bindings: bool = False,
     ) -> type[DatasetSource]:

@@ -18,7 +18,7 @@ from arraypipe.source.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
 )
-from arraypipe.source.source_path_identity import (
+from arraypipe.util.source_path_identity import (
     absolute_source_path,
     source_path_posix,
 )

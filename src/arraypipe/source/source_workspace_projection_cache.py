@@ -9,7 +9,7 @@ from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.io.virtual_workspace_metadata_schema import (
     WorkspaceMetadataPayload,
 )
-from arraypipe.source.source_path_identity import source_path_identity_key
+from arraypipe.util.source_path_identity import source_path_identity_key
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,

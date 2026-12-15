@@ -10,14 +10,15 @@ from typing import Dict, Optional
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.context.processing_context import ProcessingContext
-from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
+from arraypipe.dataset_sources.image_metadata_interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.dataset_sources.workspace_metadata_document import (
     SpatialMetadataGeometryFields,
     WorkspaceMetadata,
 )
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
-from arraypipe.io.virtual_workspace_metadata_schema import FIELDS, get_metadata_path
+from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path
+from arraypipe.io.virtual_workspace_metadata_schema import FIELDS
 from metaclass_registry import AutoRegisterMeta
 from polystore.filemanager import FileManager
 

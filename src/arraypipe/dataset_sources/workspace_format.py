@@ -24,10 +24,10 @@ from arraypipe.dataset_sources.workspace_metadata import (
 )
 from arraypipe.dataset_sources.workspace_metadata_generator import WorkspaceMetadataGenerator
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
+from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
     WorkspaceMetadataSubdirectories,
-    get_metadata_path,
 )
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 from polystore.constants import Backend

@@ -26,7 +26,7 @@ from arraypipe.source.source_matching import (
     source_metadata_values_equal,
 )
 from arraypipe.source.source_metadata import SourceMetadataFields, SourceMetadataMapping
-from arraypipe.source.source_path_identity import (
+from arraypipe.util.source_path_identity import (
     source_path_identity,
     source_path_identity_key,
     source_path_join,

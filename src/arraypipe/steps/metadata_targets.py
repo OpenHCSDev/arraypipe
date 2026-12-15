@@ -13,7 +13,7 @@ from arraypipe.dataset_sources.workspace_metadata import WorkspaceMetadataHandle
 from arraypipe.execution.compiled_step_plan import CompiledStepPlan
 from arraypipe.execution.step_plan_components import OutputDirBackendMixin
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
-from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 from arraypipe.payload.image_file_serialization import (
     ImageFileFormat,

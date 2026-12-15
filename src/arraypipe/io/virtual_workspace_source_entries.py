@@ -8,10 +8,10 @@ from typing import Any
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
+from arraypipe.dataset_sources.workspace_metadata_config import MetadataWriteError
 from arraypipe.io.virtual_workspace_metadata_schema import (
     FIELDS,
     JsonValue,
-    MetadataWriteError,
     VirtualWorkspaceSubdirectorySection,
     WorkspaceSubdirectoryPayload,
 )

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
-from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
 from zmqruntime.messages import ExecutionRecord, PongResponse
 

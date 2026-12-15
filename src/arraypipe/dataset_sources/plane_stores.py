@@ -18,7 +18,7 @@ from typing import ClassVar
 from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.source.source_matching import merge_source_metadata
-from arraypipe.source.source_path_identity import absolute_source_path
+from arraypipe.util.source_path_identity import absolute_source_path
 from arraypipe.source.source_plane_dataset import (
     SourceDatasetConflictError,
     SourcePlaneDataset,

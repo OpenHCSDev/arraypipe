@@ -23,7 +23,7 @@ from arraypipe.source.source_metadata import (
     source_metadata_scalar,
 )
 from arraypipe.source.source_metadata_records import source_metadata_dict
-from arraypipe.source.source_path_identity import source_path_identity_key
+from arraypipe.util.source_path_identity import source_path_identity_key
 
 
 

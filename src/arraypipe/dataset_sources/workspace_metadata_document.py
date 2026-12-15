@@ -4,7 +4,7 @@ from dataclasses import Field, asdict, dataclass, field, fields
 from typing import Any, Dict, List, Mapping, Optional
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.dataset_sources.interfaces import ImageMetadataHandler
+from arraypipe.dataset_sources.image_metadata_interfaces import ImageMetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import MetadataComponentValueSet
 from arraypipe.source.source_projection_set import SourceProjectionMetadataSerializer
 

@@ -13,7 +13,7 @@ from arraypipe.util.diagnostics import ExceptionDiagnosticFields
 from arraypipe.callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import StatusReported
-from arraypipe.io.virtual_workspace_metadata_schema import workspace_metadata_config
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.source.source_binding_workspace import SourceBindingWorkspaceMaterialization
 from arraypipe.steps.function_step import FunctionStep
 from polystore.constants import Backend

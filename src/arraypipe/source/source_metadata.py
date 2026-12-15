@@ -17,7 +17,7 @@ from typing import (
 )
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, ColourAxis
-from arraypipe.source.source_path_identity import source_path_identity_key
+from arraypipe.util.source_path_identity import source_path_identity_key
 
 
 

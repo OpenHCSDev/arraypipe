@@ -19,7 +19,7 @@ from arraypipe.source.source_metadata import (
     SourceMetadataMapping,
     SourceMetadataScalar,
 )
-from arraypipe.source.source_path_identity import (
+from arraypipe.util.source_path_identity import (
     source_path_identity_key,
     source_paths_equal,
 )

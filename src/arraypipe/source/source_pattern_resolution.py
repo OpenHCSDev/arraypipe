@@ -21,7 +21,7 @@ from arraypipe.source.source_metadata import (
 )
 from arraypipe.source.source_metadata_filters import MetadataExtractionRule
 from arraypipe.source.source_metadata_records import SourceMetadataRecord
-from arraypipe.source.source_path_identity import (
+from arraypipe.util.source_path_identity import (
     source_path_identity,
     source_path_identity_key,
     source_path_posix,

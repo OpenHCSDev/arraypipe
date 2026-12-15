@@ -16,7 +16,8 @@ from arraypipe.dataset_sources.workspace_metadata import (
     WorkspaceMetadataBackedSource,
     WorkspaceMetadataHandler,
 )
-from arraypipe.io.virtual_workspace_metadata_schema import FIELDS, workspace_metadata_config
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
+from arraypipe.io.virtual_workspace_metadata_schema import FIELDS
 from arraypipe.source.source_binding_workspace import (
     SourceBindingWorkspaceProjector,
     materialize_source_binding_workspace,

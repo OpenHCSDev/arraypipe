@@ -11,7 +11,7 @@ from arraypipe.array_artifacts.payload_kinds import (
 )
 from arraypipe.artifacts.plans import ArtifactPlan, ArtifactSpecRef
 from arraypipe.artifacts.specs import ArtifactSpec
-from arraypipe.callable.pure2d_strategies import Pure2DAuxiliaryOutputAggregator
+from arraypipe.array_callable.pure2d_strategies import Pure2DAuxiliaryOutputAggregator
 from arraypipe.measurements.measurement_declarations import ObjectReferenceFeatureMarker
 from arraypipe.measurements.runtime_measurements import MeasurementScalarLiteral
 from arraypipe.object_labels.runtime_relationship_values import (

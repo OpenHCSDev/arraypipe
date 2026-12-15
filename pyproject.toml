@@ -49,3 +49,6 @@ path = "src/arraypipe/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/arraypipe"]
+
+[tool.nominal-refactor-advisor]
+public-modules = ["arraypipe.array_callable.runtime_testing_registry"]

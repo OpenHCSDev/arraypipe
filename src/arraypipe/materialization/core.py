@@ -75,7 +75,7 @@ from arraypipe.materialization.tiff_stack_metadata import (
 from arraypipe.payload.image_file_serialization import ImageFileFormat
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 from arraypipe.source.source_image_identity import SourceImageIdentity
-from arraypipe.source.source_matching import source_metadata_value
+from arraypipe.dataset_sources.source_matching import source_metadata_value
 from polystore.filemanager import FileManager
 
 

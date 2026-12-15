@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import ClassVar, NoReturn, Self
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     DECLARED_SOURCE_METADATA_FIELD,
     SOURCE_FILTER_PATHS_METADATA_FIELD,
     DeclaredSourceMetadata,
@@ -21,7 +21,7 @@ from arraypipe.source.source_metadata import (
     _MetadataViewT,
     source_metadata_scalar,
 )
-from arraypipe.source.source_metadata_filters import MetadataExtractionRule
+from arraypipe.dataset_sources.source_metadata_filters import MetadataExtractionRule
 
 
 

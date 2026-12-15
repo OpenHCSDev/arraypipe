@@ -12,7 +12,7 @@ from arraypipe.application import Application
 from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.source_image_identity import SourceComponentMetadata
-from arraypipe.source.source_matching import source_component_metadata_items
+from arraypipe.dataset_sources.source_matching import source_component_metadata_items
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
 
 

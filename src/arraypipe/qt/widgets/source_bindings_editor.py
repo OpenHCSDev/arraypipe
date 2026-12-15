@@ -66,7 +66,7 @@ from arraypipe.source.source_matchers import (
     PathIsImage,
     SourceFileName,
 )
-from arraypipe.source.source_metadata_filters import (
+from arraypipe.dataset_sources.source_metadata_filters import (
     MetadataExtractionRule,
     SourceFilterClause,
 )

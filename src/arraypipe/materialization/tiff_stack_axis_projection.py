@@ -12,7 +12,7 @@ from arraypipe.source.source_image_identity import (
     SourceImageIdentity,
 )
 from arraypipe.source.source_image_provenance import SourceImageProvenance
-from arraypipe.source.source_matching import source_component_metadata_value
+from arraypipe.dataset_sources.source_matching import source_component_metadata_value
 from arraypipe.source.source_plane_indexed_metadata import SourcePlaneIndexedMetadata
 from arraypipe.source.source_provenance_requirements import VariableComponentAxisProjection
 

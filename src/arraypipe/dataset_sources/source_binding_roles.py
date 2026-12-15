@@ -7,7 +7,7 @@ from typing import ClassVar
 
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.registry import KeyedAutoRegistry
-from arraypipe.source.source_location_schemes import resolve_source_file
+from arraypipe.dataset_sources.source_location_schemes import resolve_source_file
 
 
 class SourceSetRole(KeyedAutoRegistry, registry_key="name"):

@@ -15,7 +15,7 @@ from arraypipe.materialization.runtime_export_models import (
 )
 from arraypipe.materialization.runtime_exports import runtime_export_failures
 from arraypipe.artifacts.specs import ArtifactSpec
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     SourceImageSetIdentityPolicy,
     source_component_metadata_items,
 )

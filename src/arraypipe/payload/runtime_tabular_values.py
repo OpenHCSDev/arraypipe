@@ -14,7 +14,7 @@ from enum import Enum
 from typing import Any
 
 import numpy as np
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import RuntimeSliceProjectableValue
 from arraypipe.util.jsonable import Jsonable
 from python_introspect import JsonValue, to_jsonable

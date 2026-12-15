@@ -41,7 +41,7 @@ from arraypipe.debug.debug_runtime import (
 from arraypipe.execution.runtime_pattern_cache import RuntimePatternDiscoveryCache
 from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingContextCache
 from arraypipe.payload.runtime_stack_cache import RuntimeImageStackCache
-from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
+from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
 from arraypipe.steps.function_output_identity import FunctionOutputIdentityCache
 from polystore.filemanager import FileManager

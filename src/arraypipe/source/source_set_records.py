@@ -10,14 +10,14 @@ from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.source.imported_metadata_table import ImportedMetadataTable
 from arraypipe.source.source_candidate import SourceCandidate
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     merge_source_metadata,
     semantic_source_metadata_value,
     source_metadata_component,
     source_metadata_value,
     source_metadata_values_equal,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     DeclaredSourceMetadata,
     SourceMetadataFields,
     SourceMetadataMapping,

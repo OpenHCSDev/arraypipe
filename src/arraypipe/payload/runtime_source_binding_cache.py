@@ -9,10 +9,10 @@ from typing import Any, Hashable
 
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.source.source_binding_matched_image_set import SourceIdentityResolutionContext
-from arraypipe.source.source_matching import source_component_metadata_items
-from arraypipe.source.source_metadata import SourceMetadataMapping
-from arraypipe.source.source_metadata_filters import MetadataExtractionRule
-from arraypipe.source.source_metadata_records import ResolvedSourceMetadataRecord
+from arraypipe.dataset_sources.source_matching import source_component_metadata_items
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_metadata_filters import MetadataExtractionRule
+from arraypipe.dataset_sources.source_metadata_records import ResolvedSourceMetadataRecord
 from arraypipe.util.source_path_identity import source_path_identity_key
 from arraypipe.source.source_pattern_resolution import (
     DeclaredSourceMetadataRecord,

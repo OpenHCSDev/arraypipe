@@ -22,14 +22,14 @@ from arraypipe.measurements.runtime_measurements import (
     measurement_axis_integer_domain,
     measurement_axis_integer_value,
 )
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     StoredColumnsMixin,
     measurement_row_mapping,
 )
 from arraypipe.source.source_image_provenance import SourceImageProvenance
-from arraypipe.source.source_matching import source_component_metadata_value
+from arraypipe.dataset_sources.source_matching import source_component_metadata_value
 
 
 def projected_columnar_fields(

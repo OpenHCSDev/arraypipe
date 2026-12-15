@@ -12,7 +12,7 @@ from arraypipe.source.source_binding_workspace import (
     SourceCandidate,
 )
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_metadata import SourceMetadataValue
+from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
 from arraypipe.source.source_set_assemblers import SourceSetAssembler
 
 

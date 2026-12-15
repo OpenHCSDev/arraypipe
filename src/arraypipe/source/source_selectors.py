@@ -6,22 +6,22 @@ from types import MappingProxyType
 from typing import Annotated, Any
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     semantic_source_metadata_value,
     source_component_metadata_values,
     source_filters_match,
     source_metadata_values_equal,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataMapping,
     SourceMetadataScalar,
     source_metadata_scalar,
 )
-from arraypipe.source.source_metadata_filters import (
+from arraypipe.dataset_sources.source_metadata_filters import (
     SourceFilterClause,
     normalize_source_binding_values,
 )
-from arraypipe.source.source_metadata_records import (
+from arraypipe.dataset_sources.source_metadata_records import (
     ResolvedSourceMetadataRecord,
     source_metadata_dict,
 )

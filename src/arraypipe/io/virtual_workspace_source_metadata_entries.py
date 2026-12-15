@@ -14,8 +14,8 @@ from arraypipe.io.virtual_workspace_metadata_schema import (
     JsonValue,
     VirtualWorkspaceMappingSection,
 )
-from arraypipe.source.source_metadata import SourceMetadataMapping
-from arraypipe.source.source_metadata_records import DurableSourceMetadata
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_metadata_records import DurableSourceMetadata
 
 
 

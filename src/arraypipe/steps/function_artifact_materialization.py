@@ -40,8 +40,8 @@ from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.source.source_image_provenance import SourceImageProvenanceFields
-from arraypipe.source.source_matching import source_component_metadata_items
-from arraypipe.source.source_metadata import SourceMetadataFields
+from arraypipe.dataset_sources.source_matching import source_component_metadata_items
+from arraypipe.dataset_sources.source_metadata import SourceMetadataFields
 from arraypipe.steps.function_output_identity_formatting import (
     IncompleteFunctionOutputFilenameIdentityError,
 )

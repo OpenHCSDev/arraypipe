@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from arraybridge.devices import Device
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
-from arraypipe.payload.plane_provenance import PlaneMetadata, PlaneProvenance
+from arraypipe.artifacts.plane_provenance import PlaneMetadata, PlaneProvenance
 from arraypipe.payload.runtime_array_values import RuntimeArrayData, is_array_payload
 from arraypipe.registry import KeyedAutoRegistry
 from collections.abc import Callable, Sequence
@@ -1069,7 +1069,7 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
         provenances: Sequence[PlaneProvenance],
         *,
         scalar_sources: Sequence[PlaneProvenance],
-        **topology: bool,
+        preserve_single_topology: bool = False,
     ) -> PlaneProvenance:
         """Return the provenance of members composed along this axis.
 
@@ -1206,11 +1206,13 @@ class RuntimeSlicePlaneAxis(RuntimePlaneAxis):
         provenances: Sequence[PlaneProvenance],
         *,
         scalar_sources: Sequence[PlaneProvenance],
-        **topology: bool,
+        preserve_single_topology: bool = True,
     ) -> PlaneProvenance:
 
         return PlaneProvenance.stack_provenances(
-            provenances, scalar_sources=scalar_sources, **topology
+            provenances,
+            scalar_sources=scalar_sources,
+            preserve_single_topology=preserve_single_topology,
         )
 
     @classmethod
@@ -1293,11 +1295,13 @@ class SourceBindingPlaneAxis(RuntimePlaneAxis):
         provenances: Sequence[PlaneProvenance],
         *,
         scalar_sources: Sequence[PlaneProvenance],
-        **topology: bool,
+        preserve_single_topology: bool = False,
     ) -> PlaneProvenance:
 
         return PlaneProvenance.bundle_provenances(
-            provenances, scalar_sources=scalar_sources, **topology
+            provenances,
+            scalar_sources=scalar_sources,
+            preserve_single_topology=preserve_single_topology,
         )
 
     @classmethod
@@ -1762,7 +1766,7 @@ class NoPlaneAxis(RuntimePlaneAxis):
         provenances: Sequence[PlaneProvenance],
         *,
         scalar_sources: Sequence[PlaneProvenance],
-        **topology: bool,
+        preserve_single_topology: bool = False,
     ) -> PlaneProvenance:
         raise ValueError("Members are composed along a declared plane axis.")
 

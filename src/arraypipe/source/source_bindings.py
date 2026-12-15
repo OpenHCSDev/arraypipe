@@ -21,20 +21,20 @@ from arraypipe.payload.runtime_array_values import RuntimeArrayData
 from arraypipe.payload.runtime_image_values import ImagePayload, ImagePayloadMetadata
 from arraypipe.registry import KeyedAutoRegistry
 from arraypipe.source import source_matchers
-from arraypipe.source.source_binding_roles import (
+from arraypipe.dataset_sources.source_binding_roles import (
     ImagePlaneSource,
     MatchedSource,
     PrimaryPlaneRole,
     SourceProjectionRole,
     SourceSetRole,
 )
-from arraypipe.source.source_matching import source_component_metadata_values
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_matching import source_component_metadata_values
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
     source_metadata_scalar,
 )
-from arraypipe.source.source_metadata_filters import normalize_source_binding_values
+from arraypipe.dataset_sources.source_metadata_filters import normalize_source_binding_values
 from arraypipe.util.source_path_identity import source_paths_equal
 from arraypipe.source.source_selectors import (
     ComponentSelector,

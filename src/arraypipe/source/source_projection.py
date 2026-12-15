@@ -15,15 +15,15 @@ from arraypipe.axes.axis_declarations import Axis, AxisFamily, StackAxis
 from arraypipe.axes.component_group_scope import RuntimeExecutionAxisScope
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.plane_address import PlaneAddress
-from arraypipe.source.source_binding_roles import (
+from arraypipe.dataset_sources.source_binding_roles import (
     PrimaryPlaneRole,
     SourceArtifactRole,
     SourceProjectionRole,
 )
 from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
-from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
-from arraypipe.source.source_metadata import SourceMetadataMapping
-from arraypipe.source.source_metadata_records import ResolvedSourceMetadataRecord
+from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_metadata_records import ResolvedSourceMetadataRecord
 from polystore.virtual_workspace import SourcePixelRef
 
 from arraypipe.artifacts.kinds import ArtifactType

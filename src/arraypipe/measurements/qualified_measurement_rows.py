@@ -15,7 +15,7 @@ from arraypipe.measurements.runtime_measurements import (
     MeasurementRowAxisField,
     MeasurementScope,
 )
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     measurement_row_mapping,

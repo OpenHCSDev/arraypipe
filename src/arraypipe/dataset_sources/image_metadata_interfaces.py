@@ -15,8 +15,8 @@ from arraypipe.dataset_sources.interfaces import (
 from arraypipe.dataset_sources.metadata_component_values import (
     list_relative_disk_image_files,
 )
-from arraypipe.source.source_metadata import SourceMetadataValue
-from arraypipe.source.source_metadata_records import source_metadata_dict
+from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
+from arraypipe.dataset_sources.source_metadata_records import source_metadata_dict
 from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
 from polystore.filemanager import FileManager
 

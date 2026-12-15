@@ -7,7 +7,7 @@ from types import MappingProxyType
 
 from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.io.virtual_workspace_metadata_schema import WorkspaceMetadataPayload
-from arraypipe.source.source_metadata_filters import SourceFilterClause
+from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 
 

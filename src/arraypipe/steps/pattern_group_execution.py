@@ -20,7 +20,7 @@ from arraypipe.payload.runtime_plane_projection import NoPlaneAxis
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
 from arraypipe.payload.runtime_slice_memory import unstack_runtime_slices
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
-from arraypipe.source.source_matching import source_component_metadata_value
+from arraypipe.dataset_sources.source_matching import source_component_metadata_value
 from arraypipe.steps.function_core_executor import PatternGroupData
 from arraypipe.steps.function_output_identity import (
     FunctionOutputIdentity,

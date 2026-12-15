@@ -16,7 +16,7 @@ from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
 )
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_raw_value,
     source_metadata_value,
 )

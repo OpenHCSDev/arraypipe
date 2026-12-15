@@ -16,7 +16,7 @@ from arraypipe.source.source_image_identity import (
     SourceImageIdentity,
     SourceImageProvenancePlaneIdentity,
 )
-from arraypipe.source.source_metadata import SourceMetadataScalar
+from arraypipe.dataset_sources.source_metadata import SourceMetadataScalar
 from arraypipe.util.jsonable import MappingJsonable
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import to_jsonable

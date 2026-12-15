@@ -18,7 +18,7 @@ from arraypipe.debug.debug_types import (
     SnapshotStoreRefSnapshotStoreBackendMixin,
 )
 from arraypipe.execution.session_events import StatusReported
-from arraypipe.payload.vfs_protocol import FileManagerBackendFields, FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerBackendFields, FileManagerLike
 from python_introspect import project_dataclass
 
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.payload.plane_provenance import PlaneProvenance
+from arraypipe.artifacts.plane_provenance import PlaneProvenance
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
@@ -17,13 +17,13 @@ from arraypipe.source.source_image_provenance_planes import (
     RepresentedSourceImageNamesMixin,
     SourceImageProvenancePlanes,
 )
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     SourceImageSetIdentity,
     SourceImageSetIdentityPolicy,
     source_component_metadata_raw_value,
     source_component_metadata_value,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataScalar,
 )

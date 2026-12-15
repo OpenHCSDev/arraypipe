@@ -5,14 +5,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import MappingProxyType
 
-from arraypipe.source.source_matching import semantic_source_metadata_value
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_matching import semantic_source_metadata_value
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataMapping,
     SourceMetadataScalar,
 )
-from arraypipe.source.source_metadata_filters import normalize_source_binding_values
+from arraypipe.dataset_sources.source_metadata_filters import normalize_source_binding_values
 
-from arraypipe.source.source_location_schemes import (
+from arraypipe.dataset_sources.source_location_schemes import (
     _declared_local_source_path,
     resolve_source_file,
 )

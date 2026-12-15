@@ -15,7 +15,7 @@ from typing import Sequence
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.dataset_sources.source import DatasetSource
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerLike
 from polystore.constants import Backend
 
 

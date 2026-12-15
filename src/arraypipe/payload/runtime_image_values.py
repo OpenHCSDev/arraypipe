@@ -18,7 +18,7 @@ from arraypipe.payload.payload_axes import (
     SpatialAxisSpec,
     UndeclaredAxisSpec,
 )
-from arraypipe.payload.plane_provenance import PlaneMetadata
+from arraypipe.artifacts.plane_provenance import PlaneMetadata
 from arraypipe.payload.runtime_array_values import (
     DataBackedRuntimeArrayPayload,
     RuntimeArrayData,

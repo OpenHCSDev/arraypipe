@@ -14,22 +14,22 @@ from python_introspect import to_jsonable
 
 from arraypipe.artifacts.specs import ArtifactSpecCollection
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.source.imported_metadata_table import ImportedMetadataTable
 from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
 from arraypipe.source.source_binding_plans import (
     CompiledSourceBindingPlan,
     _SourceBindingPlanBase,
 )
-from arraypipe.source.source_binding_roles import ImagePlaneSource
+from arraypipe.dataset_sources.source_binding_roles import ImagePlaneSource
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_matching import source_filters_match
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_matching import source_filters_match
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataMapping,
     SourceMetadataScalar,
     SourceMetadataValue,
 )
-from arraypipe.source.source_metadata_filters import (
+from arraypipe.dataset_sources.source_metadata_filters import (
     SourceFilterClause,
     normalize_source_binding_values,
 )

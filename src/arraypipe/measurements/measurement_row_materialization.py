@@ -22,7 +22,7 @@ from arraypipe.measurements.runtime_measurements import (
     MeasurementTable,
     measurement_axis_integer_domain,
 )
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,

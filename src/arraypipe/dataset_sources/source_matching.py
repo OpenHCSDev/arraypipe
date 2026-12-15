@@ -9,7 +9,7 @@ from functools import lru_cache
 from typing import Mapping, Sequence, TypeAlias
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     DECLARED_SOURCE_METADATA_FIELD,
     SOURCE_FILTER_PATHS_METADATA_FIELD,
     DeclaredSourceMetadata,
@@ -22,7 +22,7 @@ from arraypipe.source.source_metadata import (
     source_metadata_field_identity,
     source_metadata_scalar,
 )
-from arraypipe.source.source_metadata_records import source_metadata_dict
+from arraypipe.dataset_sources.source_metadata_records import source_metadata_dict
 from arraypipe.util.source_path_identity import source_path_identity_key
 
 

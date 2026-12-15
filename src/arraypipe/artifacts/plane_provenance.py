@@ -78,11 +78,15 @@ class PlaneProvenance(ABC):
         provenances: Sequence[PlaneProvenance],
         *,
         scalar_sources: Sequence[PlaneProvenance] = (),
-        **topology: bool,
+        preserve_single_topology: bool = True,
     ) -> PlaneProvenance:
         """Compose provenances polymorphically through their owning subclass's ``stack``."""
         owner = cls._resolve_composition_owner(provenances, scalar_sources)
-        return owner.stack(provenances, scalar_sources=scalar_sources, **topology)
+        return owner.stack(
+            provenances,
+            scalar_sources=scalar_sources,
+            preserve_single_topology=preserve_single_topology,
+        )
 
     @classmethod
     def bundle_provenances(
@@ -90,11 +94,15 @@ class PlaneProvenance(ABC):
         provenances: Sequence[PlaneProvenance],
         *,
         scalar_sources: Sequence[PlaneProvenance] = (),
-        **topology: bool,
+        preserve_single_topology: bool = False,
     ) -> PlaneProvenance:
         """Compose provenances polymorphically through their owning subclass's ``bundle``."""
         owner = cls._resolve_composition_owner(provenances, scalar_sources)
-        return owner.bundle(provenances, scalar_sources=scalar_sources, **topology)
+        return owner.bundle(
+            provenances,
+            scalar_sources=scalar_sources,
+            preserve_single_topology=preserve_single_topology,
+        )
 
     @property
     @abstractmethod
@@ -115,9 +123,10 @@ class PlaneProvenance(ABC):
     def stack(
         cls,
         provenances: Sequence[PlaneProvenance],
+        /,
         *,
-        scalar_sources: Sequence[PlaneProvenance],
-        **topology: bool,
+        scalar_sources: Sequence[PlaneProvenance] = (),
+        preserve_single_topology: bool = True,
     ) -> PlaneProvenance:
         """Compose provenances by stacking planes along the leading axis."""
 
@@ -126,8 +135,9 @@ class PlaneProvenance(ABC):
     def bundle(
         cls,
         provenances: Sequence[PlaneProvenance],
+        /,
         *,
-        scalar_sources: Sequence[PlaneProvenance],
-        **topology: bool,
+        scalar_sources: Sequence[PlaneProvenance] = (),
+        preserve_single_topology: bool = False,
     ) -> PlaneProvenance:
         """Compose provenances by bundling data-source planes."""

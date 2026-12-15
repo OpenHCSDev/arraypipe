@@ -8,11 +8,11 @@ from typing import Any
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, PartitionAxis
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_value,
     with_source_component_metadata,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
     SourceMetadataScalar,

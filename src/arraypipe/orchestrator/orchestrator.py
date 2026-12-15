@@ -58,7 +58,7 @@ from arraypipe.orchestrator.execution_result import (
 from arraypipe.orchestrator.orchestrator_context_and_cache import (
     OrchestratorContextAndCacheMixin,
 )
-from arraypipe.pipeline.compilation_coordinator import PipelineCompilationCoordinator
+from arraypipe.array_pipeline.compilation_coordinator import PipelineCompilationCoordinator
 from arraypipe.progress.types import (
     LoggedProgressQueue,
     ProgressExecutionContext,

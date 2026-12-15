@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from arraypipe.artifact_store.runtime_artifact_inputs import RuntimeArtifactInput
+from arraypipe.array_artifacts.runtime_artifact_inputs import RuntimeArtifactInput
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
     ArtifactOutputPlan,

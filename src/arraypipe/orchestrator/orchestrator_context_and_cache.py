@@ -31,7 +31,7 @@ from arraypipe.execution.viewer_contract_types import (
     StreamingVisualizerProvider,
     ViewerPersistenceMode,
 )
-from arraypipe.pipeline.compilation_coordinator import (
+from arraypipe.array_pipeline.compilation_coordinator import (
     CompilationOrchestratorPort,
     InitializedOrchestratorInputs,
 )

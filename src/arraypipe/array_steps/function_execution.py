@@ -12,7 +12,7 @@ import traceback
 from collections.abc import Callable, Mapping, Sequence
 from itertools import zip_longest
 
-from arraypipe.artifact_store.runtime_artifact_inputs import RuntimeArtifactInput
+from arraypipe.array_artifacts.runtime_artifact_inputs import RuntimeArtifactInput
 from arraypipe.axes.component_group_scope import (
     ComponentGroupScope,
     RuntimeExecutionAxisScope,

@@ -1,7 +1,7 @@
 """Pluggable compile-time validators registered by domains on the kernel.
 
 A :class:`PipelineCompileValidator` is bound once per compilation from the
-resolved global config and runs inside :class:`~arraypipe.pipeline.compiler.PipelineCompiler`
+resolved global config and runs inside :class:`~arraypipe.array_pipeline.compiler.PipelineCompiler`
 before any execution starts: first across the whole pipeline request, then
 across each compiled axis session. Domains register validators from their
 ``AxisFamily.extension_modules``; the kernel calls only this family.

@@ -19,7 +19,7 @@ from arraypipe.callable.callable_declarations import (
 )
 from arraypipe.callable.completion_reuse import CompletionReuse
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
-from arraypipe.callable.object_label_execution_modes import (
+from arraypipe.array_callable.object_label_execution_modes import (
     ObjectLabelInputExecutionMode,
     SliceAlignedLabels,
 )

@@ -89,7 +89,7 @@ def my_custom_function(image, scale: float = 1.0, offset: float = 0.0):
 #    from arraypipe.array_artifacts.payload_relations import ArtifactMeasurementSubjectRelation
 #    from arraypipe.artifacts.specs import ArtifactSpec
 #    from arraypipe.measurements.measurement_row_materialization import DataclassMeasurementColumnarRows
-#    from arraypipe.pipeline.function_contracts import artifact_outputs
+#    from arraypipe.array_pipeline.function_contracts import artifact_outputs
 #    from arraypipe.materialization import csv_only
 #
 # 2. Declare the semantic output and derive its columns from the row dataclass:

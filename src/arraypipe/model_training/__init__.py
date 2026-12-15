@@ -75,6 +75,19 @@ from arraypipe.model_training.jsonl_io import (
 )
 from arraypipe.model_training.startup_timer import StartupPhaseTimer
 
+from arraypipe.model_training.lr_schedule import (
+    DEFAULT_ADAMW_BETA1,
+    DEFAULT_ADAMW_BETA2,
+    ConstantLrSchedule,
+    CosineLrSchedule,
+    LrSchedulePolicy,
+    LrScheduleState,
+    WarmupLrSchedule,
+    WarmupPeakLrSchedule,
+    adam_warmup_fraction,
+    adam_warmup_steps,
+)
+
 __all__ = [
     "HeldOutMetric",
     "HeldOutObservation",
@@ -135,4 +148,14 @@ __all__ = [
     "read_jsonl_rows",
     "read_jsonl_values",
     "value_digest",
+    "ConstantLrSchedule",
+    "CosineLrSchedule",
+    "DEFAULT_ADAMW_BETA1",
+    "DEFAULT_ADAMW_BETA2",
+    "LrSchedulePolicy",
+    "LrScheduleState",
+    "WarmupLrSchedule",
+    "WarmupPeakLrSchedule",
+    "adam_warmup_fraction",
+    "adam_warmup_steps",
 ]

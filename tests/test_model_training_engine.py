@@ -129,10 +129,40 @@ def test_phase5e_calibration_timer_jsonl_and_canonical_json() -> None:
         assert rows == [{"x": 1}, {"x": 2}]
 
 
+
+def test_phase5f_lr_schedules_and_state() -> None:
+    from arraypipe.model_training import (
+        ConstantLrSchedule,
+        CosineLrSchedule,
+        LrScheduleState,
+        WarmupPeakLrSchedule,
+        adam_warmup_fraction,
+        adam_warmup_steps,
+    )
+
+    assert adam_warmup_steps(200) == 45
+    assert abs(adam_warmup_fraction(200) - 45 / 200) < 1e-12
+    assert ConstantLrSchedule(0.5).factor(10) == 0.5
+
+    wp = WarmupPeakLrSchedule(steps=100, warmup=0.1)
+    assert wp.ramp == 10
+    assert abs(wp.factor(0) - 0.1) < 1e-12
+    assert wp.factor(10) == 1.0
+
+    cos = CosineLrSchedule(steps=100, warmup=0.1, floor=0.1)
+    assert abs(cos.factor(10) - 1.0) < 1e-12
+    assert abs(cos.factor(100) - 0.1) < 1e-12
+
+    state = LrScheduleState.fresh()
+    assert state.multiplier(0.5) == 1.0
+    assert abs(LrScheduleState(decays_used=2, adaptive_scale=0.8).multiplier(0.5) - 0.2) < 1e-12
+
+
 if __name__ == "__main__":
     test_training_loop_retry_telemetry_and_stop()
     test_step_history_and_pass_clock()
     test_pass_clock_synchronize_hook()
     test_plateau_tracker_and_named_metrics()
     test_phase5e_calibration_timer_jsonl_and_canonical_json()
+    test_phase5f_lr_schedules_and_state()
     print("ALL MODEL TRAINING ENGINE TESTS PASSED")

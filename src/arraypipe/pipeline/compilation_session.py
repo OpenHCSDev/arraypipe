@@ -225,6 +225,11 @@ class CompilationSession:
     def axis_id(self) -> str:
         return self.context.axis_id
 
+    def require_dataset_scope(self) -> CompilationDatasetScope:
+        if self.dataset_scope is None:
+            self.dataset_scope = CompilationDatasetScope.from_context(self.context)
+        return self.dataset_scope
+
     @property
     def dataset_root(self) -> Path | None:
         if self.dataset_scope is None:

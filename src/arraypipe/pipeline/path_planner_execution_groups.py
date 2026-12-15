@@ -194,14 +194,9 @@ class PathPlannerExecutionGroups:
             )
         if source_component is None:
             return UngroupedScope()
-        source_keys = tuple(
-            self.planner.orchestrator.get_component_keys(
-                source_component, resolved_config=self.planner.session.global_config
-            )
-        )
-        return (
-            ComponentGroupScope.of(source_keys, component=source_component)
-            if source_keys else DynamicGroupScope(source_component)
+        return self._scope_for_component_keys(
+            source_component,
+            self._orchestrator_component_keys(source_component),
         )
 
     def get_execution_groups(
@@ -419,6 +414,25 @@ class PathPlannerExecutionGroups:
             return None
         return AxisFamily.active().require(group_by_component)
 
+    def _orchestrator_component_keys(
+        self, component: type[Axis]
+    ) -> tuple[str, ...]:
+        return tuple(
+            self.planner.orchestrator.get_component_keys(
+                component,
+                resolved_config=self.planner.session.global_config,
+            )
+        )
+
+    @staticmethod
+    def _scope_for_component_keys(
+        component: type[Axis],
+        source_keys: Sequence[str],
+    ) -> ComponentGroupScope:
+        if source_keys:
+            return ComponentGroupScope.of(source_keys, component=component)
+        return DynamicGroupScope(component)
+
     def dynamic_execution_scope_for_group_by(
         self,
         step: AbstractStep,
@@ -429,14 +443,9 @@ class PathPlannerExecutionGroups:
         if component is None:
             return UngroupedScope()
         source_keys = step.processing_config.input_source.source_component_keys(
-            lambda: self.planner.orchestrator.get_component_keys(
-                component,
-                resolved_config=self.planner.session.global_config,
-            )
+            lambda: self._orchestrator_component_keys(component)
         )
-        if source_keys:
-            return ComponentGroupScope.of(source_keys, component=component)
-        return DynamicGroupScope(component)
+        return self._scope_for_component_keys(component, source_keys)
 
     def source_binding_scope_for_group_by(
         self,

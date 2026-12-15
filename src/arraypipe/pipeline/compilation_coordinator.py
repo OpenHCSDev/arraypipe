@@ -180,6 +180,15 @@ def _empty_compiled_bundle(
     )
 
 
+def _available_partition_values(
+    orchestrator: CompilationOrchestratorPort,
+    resolved_config: GlobalPipelineConfig,
+) -> Sequence[str]:
+    return orchestrator.get_component_keys(
+        AxisFamily.active().partition_axis(), resolved_config=resolved_config
+    )
+
+
 def _resolve_step_axis_filters(
     pipeline: ResolvedPipelineDefinition,
     context: CompilingContext,
@@ -187,9 +196,7 @@ def _resolve_step_axis_filters(
     global_config: GlobalPipelineConfig,
 ) -> None:
     """Resolve axis filters for steps with any PartitionFilterConfig instances."""
-    available_axis_values = orchestrator.get_component_keys(
-        AxisFamily.active().partition_axis(), resolved_config=global_config
-    )
+    available_axis_values = _available_partition_values(orchestrator, global_config)
     if not available_axis_values:
         logger.warning("No available axis values found for axis filter resolution")
         return
@@ -326,8 +333,8 @@ class PipelineCompilationCoordinator:
         )
         if not partition_filter_config.has_partition_filter:
             return None
-        available_values = self.orchestrator.get_component_keys(
-            AxisFamily.active().partition_axis(), resolved_config=effective_config
+        available_values = _available_partition_values(
+            self.orchestrator, effective_config
         )
         resolved_values = partition_filter_config.resolve_values(available_values)
         logger.info(
@@ -439,6 +446,33 @@ class PipelineCompilationCoordinator:
             )
         return compiled_contexts
 
+    @staticmethod
+    def _open_axis_compiler(
+        request: AxisCompilationRequest,
+        axis_id: str,
+        metadata_writer: bool,
+        *,
+        sequential_combinations: Sequence[tuple[object, ...]] | None = None,
+        current_combination: tuple[object, ...] | None = None,
+    ) -> tuple[CompilingContext, CompilationSession, PipelineCompiler]:
+        context = request.context_for(axis_id)
+        if sequential_combinations is not None:
+            context.pipeline_sequential_mode = True
+            context.pipeline_sequential_combinations = sequential_combinations
+            context.current_sequential_combination = current_combination
+        session = request.initialize_axis_session(context, metadata_writer)
+        return context, session, PipelineCompiler(session)
+
+    @staticmethod
+    def _compile_initialized_context(
+        request: AxisCompilationRequest,
+        compiler: PipelineCompiler,
+    ) -> CompiledContext:
+        return compiler.compile_single_axis_context(
+            materialization_planner=request.materialization_planner,
+            enable_visualizer_override=request.enable_visualizer_override,
+        )
+
     def _compile_axis_value(
         self,
         *,
@@ -446,9 +480,9 @@ class PipelineCompilationCoordinator:
         axis_id: str,
         metadata_writer: bool,
     ) -> Dict[str, CompiledContext]:
-        context = request.context_for(axis_id)
-        session = request.initialize_axis_session(context, metadata_writer)
-        compiler = PipelineCompiler(session)
+        context, session, compiler = self._open_axis_compiler(
+            request, axis_id, metadata_writer
+        )
         compiler.validate_sequential_components_for_session()
         PipelineCompiler.analyze_pipeline_sequential_mode(
             context,
@@ -465,12 +499,7 @@ class PipelineCompilationCoordinator:
                 axis_id=axis_id,
                 metadata_writer=metadata_writer,
             )
-        return {
-            axis_id: compiler.compile_single_axis_context(
-                materialization_planner=request.materialization_planner,
-                enable_visualizer_override=request.enable_visualizer_override,
-            )
-        }
+        return {axis_id: self._compile_initialized_context(request, compiler)}
 
     def _compile_sequential_axis_contexts(
         self,
@@ -483,17 +512,15 @@ class PipelineCompilationCoordinator:
         compiled_contexts: Dict[str, CompiledContext] = {}
         combinations = temp_context.pipeline_sequential_combinations or ()
         for combo_idx, combo in enumerate(combinations):
-            context = request.context_for(axis_id)
-            context.pipeline_sequential_mode = True
-            context.pipeline_sequential_combinations = combinations
-            context.current_sequential_combination = combo
-            session = request.initialize_axis_session(context, metadata_writer)
-            compiler = PipelineCompiler(session)
+            _, _, compiler = self._open_axis_compiler(
+                request,
+                axis_id,
+                metadata_writer,
+                sequential_combinations=combinations,
+                current_combination=combo,
+            )
             compiled_contexts[f"{axis_id}__combo_{combo_idx}"] = (
-                compiler.compile_single_axis_context(
-                    materialization_planner=request.materialization_planner,
-                    enable_visualizer_override=request.enable_visualizer_override,
-                )
+                self._compile_initialized_context(request, compiler)
             )
         return compiled_contexts
 

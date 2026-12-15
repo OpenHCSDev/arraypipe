@@ -38,7 +38,6 @@ from arraypipe.execution.step_plan_components import (
 )
 from arraypipe.pipeline.artifact_planning import ArtifactGraph
 from arraypipe.pipeline.compilation_session import (
-    CompilationDatasetScope,
     CompilationSession,
 )
 from arraypipe.pipeline.path_planner_artifact_stage import PathPlannerArtifactStage
@@ -548,7 +547,6 @@ class PathPlanner:
     paths: PathPlannerPathAuthority
     artifacts: PathPlannerArtifactStage
     materialization: PathPlannerMaterializationStage
-    dataset_root: Path
 
     def __init__(
         self,
@@ -573,8 +571,11 @@ class PathPlanner:
 
         # Initial input determination (once)
         self.initial_input = self.ctx.require_input_dir()
-        self.dataset_scope = CompilationDatasetScope.from_context(self.ctx)
-        self.dataset_root = self.dataset_scope.path
+        self.session.require_dataset_scope()
+
+    @property
+    def dataset_root(self) -> Path:
+        return self.session.require_dataset_scope().path
 
     def plan(self) -> dict[int, CompiledStepPlan]:
         """Plan all paths with zero duplication."""

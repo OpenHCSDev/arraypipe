@@ -20,7 +20,7 @@ from arraypipe.dataset_sources.source_binding_roles import (
     SourceArtifactRole,
     SourceProjectionRole,
 )
-from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
+from arraypipe.dataset_sources.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
 from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
 from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.dataset_sources.source_metadata_records import ResolvedSourceMetadataRecord

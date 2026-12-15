@@ -17,7 +17,7 @@ from arraypipe.dataset_sources.metadata_component_values import (
 )
 from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
 from arraypipe.dataset_sources.source_metadata_records import source_metadata_dict
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from polystore.filemanager import FileManager
 
 

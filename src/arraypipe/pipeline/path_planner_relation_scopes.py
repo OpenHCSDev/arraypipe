@@ -20,7 +20,7 @@ from arraypipe.pipeline.path_planner_execution_groups import (
     PathPlannerComponentScopes,
     PathPlannerMetadataArtifactInjection,
 )
-from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
 
 
 @dataclass(frozen=True)

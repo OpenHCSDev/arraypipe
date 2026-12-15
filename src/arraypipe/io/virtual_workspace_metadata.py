@@ -24,7 +24,7 @@ from arraypipe.source.source_projection_set import (
     SourceProjectionSet,
 )
 from arraypipe.source.source_tile_geometry import SourceTileLayout
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from polystore.metadata_writer import MetadataConfig
 from polystore.atomic import (
     LOCK_CONFIG,

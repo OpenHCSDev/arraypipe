@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from arraypipe.source.source_binding_payload import project_step_input_payload
+
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
 
 from arraypipe.payload.runtime_source_binding_cache import (
@@ -19,7 +21,7 @@ from arraypipe.payload.runtime_plane_projection import as_runtime_value
 from arraypipe.payload.runtime_image_values import ImagePayload, stack_image_payloads
 from arraypipe.payload.runtime_plane_projection import RuntimeSlicePlaneAxis
 from arraypipe.source.source_binding_matched_image_set import SourceBindingMatchedImageSet
-from arraypipe.source.source_bindings import (
+from arraypipe.dataset_sources.source_bindings import (
     FromPipelineStart,
     FromStepInput,
     NamedSourceBinding,
@@ -342,7 +344,7 @@ class StepInputSourceUniverseRequest(SourceUniverseRequest):
         """Resolve primary planes from current pixels; companions from source."""
         if not binding.requires_current_pixels:
             return SourceUniverseRequest.source_artifact_payload(request, binding)
-        return binding.project_step_input_payload(
+        return project_step_input_payload(binding, 
             request.require_source_payload(binding.alias)
         )
 

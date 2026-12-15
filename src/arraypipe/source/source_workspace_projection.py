@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from arraypipe.source.source_binding_payload import apply_loaded_payload
+
 from arraypipe.dataset_sources.source import SourceBindingsDeclaration
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.source.source_bindings_config import SourceBindingsConfig
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.source.source_schema import SourceSchemaFilenameParser
 from arraypipe.io.virtual_workspace_metadata_schema import (
     VirtualWorkspaceMapping,
@@ -20,7 +22,7 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimeSlicePlaneAxis,
     SourceBindingPlaneAxis,
 )
-from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
+from arraypipe.dataset_sources.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
 from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_values,
@@ -458,7 +460,7 @@ class VirtualWorkspaceSourceProjection:
                     f"Workspace projection for {path!r} does not match compiled "
                     f"source artifact {binding.input_spec().ref()!r}."
                 )
-            projected_payloads.append(binding.apply_loaded_payload(
+            projected_payloads.append(apply_loaded_payload(binding, 
                 entry.project_payload(payload),
                 ImagePayloadSourceMetadataContext(
                     SourceImageIdentity(

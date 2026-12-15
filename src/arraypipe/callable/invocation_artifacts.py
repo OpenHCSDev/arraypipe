@@ -16,7 +16,7 @@ from arraypipe.axes.axis_declarations import (
 from arraypipe.callable.callable_contract import CallableContract
 from arraypipe.callable.function_pattern_syntax import FunctionInvocationKey
 from arraypipe.config.input_source import InputSource, ReadPreviousStep
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )

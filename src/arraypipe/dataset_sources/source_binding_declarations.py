@@ -15,14 +15,14 @@ from arraypipe.dataset_sources.source_binding_roles import (
     MatchedSource,
     PrimaryPlaneRole,
 )
-from arraypipe.source.source_bindings import (
+from arraypipe.dataset_sources.source_bindings import (
     FromPipelineStart,
     NamedSourceBinding,
 )
 from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
 from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
-from arraypipe.source.source_selectors import _coerce_component
-from arraypipe.source.source_spatial_domain import SourceSpatialDomain
+from arraypipe.dataset_sources.source_selectors import _coerce_component
+from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
 
 
 

@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from typing import Any, ClassVar
 
 import numpy as np
-from arraypipe.source.common_runtime_value import CommonRuntimeValue
-from arraypipe.source.source_spatial_domain import FillValue, SourceSpatialDomain
+from arraypipe.dataset_sources.common_runtime_value import CommonRuntimeValue
+from arraypipe.dataset_sources.source_spatial_domain import FillValue, SourceSpatialDomain
 
 
 
@@ -134,7 +134,8 @@ class SourceSpatialDomainAdapter(ABC):
 
     def materialize(self) -> Any:
         """Return the payload array in source-image XY coordinates."""
-        return self.domain.materialize(
+        return materialize_source_spatial_domain(
+            self.domain,
             self.array,
             spatial_axes_yx=self.spatial_axes_yx,
         )
@@ -251,3 +252,71 @@ class SourceSpatialDomainAdapterGroup:
         if source_shape is None:
             return False
         return self.common_payload_domain() is None
+
+
+def dense_array_in_source_spatial_domain(
+    value: Any,
+    *,
+    spatial_axes_yx: tuple[int, int],
+    spatial_origin_yx: tuple[int, int] | None,
+    source_spatial_shape_yx: tuple[int, int] | None,
+    fill_value: FillValue = 0,
+    value_name: str = "Dense array",
+) -> Any:
+    """Place a dense XY array payload into its declared source XY domain."""
+    label_array = np.asarray(value)
+    origin = spatial_origin_yx
+    source_shape = source_spatial_shape_yx
+    if origin is None or source_shape is None:
+        return label_array
+
+    source_y, source_x = (int(source_shape[0]), int(source_shape[1]))
+    origin_y, origin_x = (int(origin[0]), int(origin[1]))
+    if label_array.ndim < SourceSpatialDomain.spatial_rank:
+        raise ValueError(
+            f"{value_name} spatial domains require at least 2D arrays; got "
+            f"shape {label_array.shape!r}."
+        )
+    y_axis, x_axis = (int(axis) for axis in spatial_axes_yx)
+    if y_axis == x_axis or not all(0 <= axis < label_array.ndim for axis in (y_axis, x_axis)):
+        raise ValueError(
+            f"{value_name} spatial axes {spatial_axes_yx!r} are invalid for "
+            f"shape {label_array.shape!r}."
+        )
+    payload_y = int(label_array.shape[y_axis])
+    payload_x = int(label_array.shape[x_axis])
+    SourceSpatialDomain(
+        origin_yx=origin,
+        source_shape_yx=source_shape,
+        fill_value=fill_value,
+        value_name=value_name,
+    ).require_image_window((payload_y, payload_x))
+    if (payload_y, payload_x) == (source_y, source_x) and origin == (0, 0):
+        return label_array
+
+    expanded_shape = list(label_array.shape)
+    expanded_shape[y_axis] = source_y
+    expanded_shape[x_axis] = source_x
+    expanded = np.full(expanded_shape, fill_value, dtype=label_array.dtype)
+    target_slices = [slice(None)] * label_array.ndim
+    target_slices[y_axis] = slice(origin_y, origin_y + payload_y)
+    target_slices[x_axis] = slice(origin_x, origin_x + payload_x)
+    expanded[tuple(target_slices)] = label_array
+    return expanded
+
+
+def materialize_source_spatial_domain(
+    domain: SourceSpatialDomain,
+    value: Any,
+    *,
+    spatial_axes_yx: tuple[int, int],
+) -> Any:
+    """Place an array-like value into ``domain``."""
+    return dense_array_in_source_spatial_domain(
+        value,
+        spatial_axes_yx=spatial_axes_yx,
+        spatial_origin_yx=domain.origin_yx,
+        source_spatial_shape_yx=domain.source_shape_yx,
+        fill_value=domain.fill_value,
+        value_name=domain.value_name,
+    )

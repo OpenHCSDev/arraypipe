@@ -28,7 +28,7 @@ from arraypipe.config.pipeline_config import (
     GlobalPipelineConfig,
     PipelineConfig,
 )
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     SourceBindingsConfig,
     source_bindings_defaults_to_base,
 )

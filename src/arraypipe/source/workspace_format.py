@@ -54,7 +54,7 @@ from arraypipe.dataset_sources.source import (
     PreparedWorkspaceSource,
 )
 from arraypipe.dataset_sources.filename_parser import FilenameParser
-from arraypipe.source.source_bindings_config import source_bindings_defaults_to_base
+from arraypipe.dataset_sources.source_bindings_config import source_bindings_defaults_to_base
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
 from dataclasses import replace
 from pathlib import PurePosixPath

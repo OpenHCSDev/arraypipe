@@ -10,7 +10,7 @@ from arraypipe.runtime.viewer.viewer_protocol import (
     ViewerFieldAbsent,
     ViewerProjectionRecord,
 )
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from pydantic import StrictInt
 from python_introspect import JsonObject, JsonScalar
 from zmqruntime.viewer_protocol import ViewerSourceSpatialDomainPayload

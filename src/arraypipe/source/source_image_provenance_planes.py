@@ -10,7 +10,7 @@ from math import isfinite
 from typing import Any, ClassVar, Self
 
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.source.common_runtime_value import SourceContextFallbackMergeMixin
+from arraypipe.dataset_sources.common_runtime_value import SourceContextFallbackMergeMixin
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,

@@ -7,7 +7,7 @@ from math import isfinite
 from typing import Self
 
 from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
-from arraypipe.source.common_runtime_value import (
+from arraypipe.dataset_sources.common_runtime_value import (
     CommonRuntimeValue,
     SourceContextFallbackMergeMixin,
 )

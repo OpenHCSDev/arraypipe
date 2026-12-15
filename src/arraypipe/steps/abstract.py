@@ -19,7 +19,7 @@ from arraypipe.config.pipeline_config import (
     LazyStepMaterializationConfig,
 )
 from arraypipe.payload.dtype_config import LazyDtypeConfig
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     LazyStepSourceBindingsConfig,
     StepSourceBindingsConfig,
 )

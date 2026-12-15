@@ -11,7 +11,7 @@ from arraypipe.callable.callable_declarations import (
     AxisExecutionScope,
     FunctionStepExecutionScope,
 )
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     StepSourceBindingsConfig,
 )
@@ -24,7 +24,7 @@ from arraypipe.pipeline.path_planner_execution_groups import (
 from arraypipe.pipeline.path_planner_invocation_edges import (
     PathPlannerInvocationEdgesStage,
 )
-from arraypipe.source.source_binding_plans import (
+from arraypipe.dataset_sources.source_binding_plans import (
     CompiledSourceBindingPlan,
     CompiledSourceUniversePlan,
 )

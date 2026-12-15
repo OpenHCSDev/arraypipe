@@ -8,12 +8,12 @@ from typing import Sequence
 
 from arraypipe.registry import NominalTypeKeyedRegistry
 from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
-from arraypipe.source.source_binding_plans import (
+from arraypipe.dataset_sources.source_binding_plans import (
     PairByMetadata,
     PairByOrder,
     SourceSetPairing,
 )
-from arraypipe.source.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_matching import source_metadata_value
 from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_pattern_resolution import (

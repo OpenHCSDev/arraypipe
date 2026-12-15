@@ -18,7 +18,7 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimeSlicePlaneAxis,
 )
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.dataset_sources.source_matching import (
     SourceAxisMetadataMatcher,
     SourceAxisMetadataScope,

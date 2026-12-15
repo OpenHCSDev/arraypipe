@@ -11,7 +11,7 @@ from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.execution.input_workspace import InputWorkspaceMaterialization
-from arraypipe.source.source_bindings_config import SourceBindingsConfig
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.source.plane_stores import SourceMetadataEnricher
 from arraypipe.dataset_sources.source import DeclaredFileSource
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
@@ -57,7 +57,7 @@ from arraypipe.source.source_set_records import (
     _SourceSet,
 )
 from arraypipe.source.source_tile_geometry import SourceTileLayout
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from metaclass_registry import AutoRegisterMeta
 from polystore.virtual_workspace import SourcePixelRef

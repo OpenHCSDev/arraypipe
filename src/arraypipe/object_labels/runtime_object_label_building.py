@@ -21,8 +21,8 @@ from arraypipe.payload.runtime_plane_projection import (
     NoPlaneAxis,
     RuntimePlaneAxisValueProjection,
 )
-from arraypipe.source.source_spatial_domain import SourceSpatialDomain
-from arraypipe.source.source_voxel_spacing import SourceVoxelSpacing
+from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 
 
 from dataclasses import dataclass, field

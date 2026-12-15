@@ -14,7 +14,7 @@ from arraypipe.artifact_store.runtime_artifact_records import (
 from arraypipe.artifact_store.runtime_artifact_values import ArtifactKey
 from arraypipe.artifacts.plans import ArtifactSpecRef
 from arraypipe.artifacts.specs import ArtifactSpec
-from arraypipe.source.source_binding_plans import CompiledSourceBindingPlan
+from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
 from python_introspect import RuntimeParameterDeclarationABC
 

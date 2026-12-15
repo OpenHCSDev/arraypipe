@@ -36,11 +36,11 @@ from arraypipe.pipeline.artifact_declarations import ArtifactProducer
 from arraypipe.pipeline.artifact_planning import ArtifactGraph
 from arraypipe.pipeline.compilation_session import CompilationSession
 from arraypipe.pipeline.funcstep_contract_validator import FuncStepContractValidator
-from arraypipe.source.source_binding_declarations import (
+from arraypipe.dataset_sources.source_binding_declarations import (
     SourceBindingDeclarationsMixin,
     source_binding_group_keys_for_group_by,
 )
-from arraypipe.source.source_binding_plans import (
+from arraypipe.dataset_sources.source_binding_plans import (
     CompiledSourceBindingPlan,
     CompiledSourceUniversePlan,
 )

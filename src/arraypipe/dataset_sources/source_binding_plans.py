@@ -8,14 +8,14 @@ from typing import ClassVar
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.util.field_spec import FieldSpec
-from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
-from arraypipe.source.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_metadata_filters import (
     MetadataExtractionRule,
     normalize_source_binding_values,
 )
-from arraypipe.source.source_selectors import _require_name
-from arraypipe.source.source_spatial_domain import SourceSpatialDomain
+from arraypipe.dataset_sources.source_selectors import _require_name
+from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
 from arraypipe.registry import KeyedAutoRegistry
 
 

@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from arraypipe.source.source_bindings_config import SourceBindingsConfig
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.dataset_sources.interfaces import MetadataHandler
 from arraypipe.io.virtual_workspace_metadata_schema import (
     WorkspaceMetadataPayload,

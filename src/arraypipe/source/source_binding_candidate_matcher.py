@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from arraypipe.dataset_sources.source_binding_roles import MatchedSource
-from arraypipe.source.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_matching import source_filters_match
 from arraypipe.source.source_pattern_resolution import (
     SourceCandidatePath,

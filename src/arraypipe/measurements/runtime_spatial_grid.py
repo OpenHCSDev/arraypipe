@@ -31,7 +31,7 @@ from arraypipe.source.source_image_provenance import (
     SourceImageProvenance,
     SourceImageProvenanceFields,
 )
-from arraypipe.source.source_spatial_domain import SpatialShapeYX
+from arraypipe.dataset_sources.source_spatial_domain import SpatialShapeYX
 
 
 

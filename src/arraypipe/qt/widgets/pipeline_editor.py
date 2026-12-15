@@ -60,7 +60,7 @@ from arraypipe.authoring.ui_identities import (
     PipelineEditorWidgetIdentity,
 )
 from arraypipe.config.pipeline_config import PipelineConfig
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     SourceBindingsConfig,
     source_bindings_defaults_to_base,
 )

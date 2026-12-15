@@ -9,7 +9,7 @@ from types import MappingProxyType
 from typing import Mapping, Sequence
 
 from arraypipe.dataset_sources.filename_parser import FilenameParser
-from arraypipe.source.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_matching import (
     merge_source_metadata,
     metadata_from_rules,

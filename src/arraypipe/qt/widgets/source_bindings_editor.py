@@ -40,7 +40,7 @@ from python_introspect import (
     RegisteredClassChoices,
 )
 
-from arraypipe.source.source_bindings_config import (
+from arraypipe.dataset_sources.source_bindings_config import (
     EMPTY_SOURCE_BINDINGS,
     SourceBindingsConfig,
     StepSourceBindingsConfig,
@@ -49,19 +49,19 @@ from arraypipe.qt.widgets.step_bindings_dialog import (
     StepBindingsDialog,
     source_binding_suggestions,
 )
-from arraypipe.source.source_binding_plans import (
+from arraypipe.dataset_sources.source_binding_plans import (
     PairByMetadata,
     PairByOrder,
     SourceBindingMatchDimension,
     SourceBindingMatchField,
     SourceSetPairing,
 )
-from arraypipe.source.source_bindings import NamedSourceBinding
+from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.source.source_bindings_preview import (
     SourceBindingsPreview,
     SourceInventory,
 )
-from arraypipe.source.source_matchers import (
+from arraypipe.dataset_sources.source_matchers import (
     FromFileName,
     PathIsImage,
     SourceFileName,

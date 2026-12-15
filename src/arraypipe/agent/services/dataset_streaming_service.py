@@ -19,7 +19,7 @@ from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_image_provenance_planes import SourceImageProvenancePlanes
 from arraypipe.source.source_image_provenance import SourceImageProvenance
 from arraypipe.source.source_projection import SourcePlaneProjection
-from arraypipe.source.source_spatial_domain import SourceSpatialDomain
+from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
     VirtualWorkspaceSourceProjectionBuilder,

@@ -122,7 +122,40 @@ def test_l4_training_has_no_l3_array_or_heavy_imports() -> None:
     assert not violations, f"L4_training boundary violations: {violations}"
 
 
+
+L2_CLEAN_SHELL_SUBPACKAGES = ("authoring", "desktop", "mcp", "session")
+PURE_ARRAY_SUBPACKAGES = {
+    "array_artifacts",
+    "backends",
+    "equivalence",
+    "materialization",
+    "measurements",
+    "memory",
+    "microscopy",
+    "object_labels",
+    "payload",
+    "source",
+    "spatial_graphs",
+    "spatial_grids",
+    "storage",
+    "tables",
+}
+
+
+def test_l2_clean_shell_has_no_pure_array_imports() -> None:
+    violations: list[str] = []
+    for subpkg in L2_CLEAN_SHELL_SUBPACKAGES:
+        for py_file in sorted((SRC_ROOT / subpkg).rglob("*.py")):
+            for mod in _iter_imported_modules(py_file):
+                if mod.startswith("arraypipe."):
+                    target = mod.split(".")[1]
+                    if target in PURE_ARRAY_SUBPACKAGES:
+                        violations.append(f"{py_file.relative_to(SRC_ROOT)} -> {mod}")
+    assert not violations, "L2 clean shell imports PURE_ARRAY:\n" + "\n".join(violations)
+
+
 if __name__ == "__main__":
     test_l1_kernel_has_no_upward_or_heavy_imports()
     test_l4_training_has_no_l3_array_or_heavy_imports()
+    test_l2_clean_shell_has_no_pure_array_imports()
     print("ALL LAYER BOUNDARY INVARIANTS PASSED")

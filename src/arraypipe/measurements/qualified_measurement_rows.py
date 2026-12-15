@@ -15,6 +15,7 @@ from arraypipe.measurements.runtime_measurements import (
     MeasurementRowAxisField,
     MeasurementScope,
 )
+from arraypipe.progress.live_measurements import MeasurementRowOwnershipFields
 from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
@@ -63,13 +64,6 @@ class MeasurementRowQualifier:
         return FieldSpec(self.field_name, str)
 
 
-@dataclass(frozen=True)
-class MeasurementRowOwnershipFields:
-    """Shared optional object and source-image ownership fields."""
-
-    __slots__ = ()
-    object_name: str | None = None
-    source_image_name: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

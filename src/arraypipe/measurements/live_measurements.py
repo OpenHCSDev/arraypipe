@@ -1,28 +1,28 @@
-"""Live measurement table previews carried by progress events."""
-
+"""Array/tabular live measurement preview extraction (L3 array layer)."""
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import asdict, is_dataclass
 import math
 from types import MappingProxyType
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.measurements.measurement_row_values import is_structural_missing_measurement_cell
-from arraypipe.measurements.qualified_measurement_rows import (
-    MeasurementRowOwnershipFields,
-)
 from arraypipe.measurements.runtime_measurements import MeasurementTable
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
-from arraypipe.progress.types import ProgressContextPayload
+from arraypipe.progress.live_measurements import (
+    DEFAULT_LIVE_MEASUREMENT_COLUMN_LIMIT,
+    DEFAULT_LIVE_MEASUREMENT_PREVIEW_LIMIT,
+    DEFAULT_LIVE_MEASUREMENT_ROW_LIMIT,
+    LiveMeasurementPayloadError,
+    LiveMeasurementProgressPayload,
+    LiveMeasurementRowPreview,
+    LiveMeasurementTablePreview,
+)
 
-
-DEFAULT_LIVE_MEASUREMENT_ROW_LIMIT = 50
-DEFAULT_LIVE_MEASUREMENT_COLUMN_LIMIT = 64
-DEFAULT_LIVE_MEASUREMENT_PREVIEW_LIMIT = 8
 MAX_CELL_TEXT_LENGTH = 200
 NO_MATERIALIZED_ARTIFACT_LOCATIONS: Mapping[
     RuntimeArtifactAddress,
@@ -30,114 +30,74 @@ NO_MATERIALIZED_ARTIFACT_LOCATIONS: Mapping[
 ] = MappingProxyType({})
 
 
-class LiveMeasurementPayloadError(ValueError):
-    """Raised when a live-measurement progress context is malformed."""
+def live_measurement_table_preview_from_record(
+    record: StoredRuntimeValue,
+    *,
+    row_limit: int = DEFAULT_LIVE_MEASUREMENT_ROW_LIMIT,
+    column_limit: int = DEFAULT_LIVE_MEASUREMENT_COLUMN_LIMIT,
+    materialized_locations: Sequence[RuntimeArtifactLocation] = (),
+) -> LiveMeasurementTablePreview | None:
+    table = record.key.artifact_type.preview_measurement_table(record)
+    if table is None:
+        return None
+    row_preview = _measurement_row_preview(
+        table.rows,
+        row_limit,
+        column_limit,
+    )
+    all_columns = _ordered_columns(table=table, rows=row_preview.rows)
+    columns = all_columns[:column_limit]
+    preview_rows = tuple(
+        {column: _preview_cell(row.get(column)) for column in columns}
+        for row in row_preview.rows
+    )
+    return LiveMeasurementTablePreview(
+        address=RuntimeArtifactAddress.from_record(record),
+        columns=columns,
+        rows=preview_rows,
+        row_count=row_preview.row_count,
+        truncated_rows=row_preview.row_count > row_limit,
+        truncated_columns=len(all_columns) > len(columns),
+        materialized_locations=tuple(materialized_locations),
+        object_name=table.subject.object_name,
+        source_image_name=table.source_image_name,
+    )
 
 
-@dataclass(frozen=True)
-class LiveMeasurementRowPreview:
-    """Bounded row preview plus full row count for one measurement table."""
-
-    rows: tuple[Mapping[str, Any], ...]
-    row_count: int
-
-
-@dataclass(frozen=True, kw_only=True)
-class LiveMeasurementTablePreview(
-    MeasurementRowOwnershipFields,
-    LiveMeasurementRowPreview,
-):
-    """Bounded row preview for one measurement artifact write."""
-
-    address: RuntimeArtifactAddress
-    columns: tuple[str, ...]
-    truncated_rows: bool
-    truncated_columns: bool
-    materialized_locations: tuple[RuntimeArtifactLocation, ...] = ()
-
-    @classmethod
-    def from_record(
-        cls,
-        record: StoredRuntimeValue,
-        *,
-        row_limit: int = DEFAULT_LIVE_MEASUREMENT_ROW_LIMIT,
-        column_limit: int = DEFAULT_LIVE_MEASUREMENT_COLUMN_LIMIT,
-        materialized_locations: Sequence[RuntimeArtifactLocation] = (),
-    ) -> LiveMeasurementTablePreview | None:
-        table = record.key.artifact_type.preview_measurement_table(record)
-        if table is None:
-            return None
-        row_preview = _measurement_row_preview(
-            table.rows,
-            row_limit,
-            column_limit,
-        )
-        all_columns = _ordered_columns(table=table, rows=row_preview.rows)
-        columns = all_columns[:column_limit]
-        preview_rows = tuple(
-            {column: _preview_cell(row.get(column)) for column in columns}
-            for row in row_preview.rows
-        )
-        return cls(
-            address=RuntimeArtifactAddress.from_record(record),
-            columns=columns,
-            rows=preview_rows,
-            row_count=row_preview.row_count,
-            truncated_rows=row_preview.row_count > row_limit,
-            truncated_columns=len(all_columns) > len(columns),
-            materialized_locations=tuple(materialized_locations),
-            object_name=table.subject.object_name,
-            source_image_name=table.source_image_name,
-        )
-
-
-@dataclass(frozen=True)
-class LiveMeasurementProgressPayload(ProgressContextPayload):
-    """Live measurement preview payload stored inside ProgressEvent.context."""
-
-    context_key: ClassVar[str] = "live_measurements"
-    malformed_error: ClassVar[type[ValueError]] = LiveMeasurementPayloadError
-
-    previews: tuple[LiveMeasurementTablePreview, ...]
-    preview_count: int
-    truncated_previews: bool
-
-    @classmethod
-    def from_records(
-        cls,
-        records: Sequence[StoredRuntimeValue],
-        *,
-        row_limit: int = DEFAULT_LIVE_MEASUREMENT_ROW_LIMIT,
-        column_limit: int = DEFAULT_LIVE_MEASUREMENT_COLUMN_LIMIT,
-        preview_limit: int = DEFAULT_LIVE_MEASUREMENT_PREVIEW_LIMIT,
-        materialized_locations_by_address: Mapping[
-            RuntimeArtifactAddress,
-            tuple[RuntimeArtifactLocation, ...],
-        ] = NO_MATERIALIZED_ARTIFACT_LOCATIONS,
-    ) -> LiveMeasurementProgressPayload | None:
-        previews = tuple(
-            preview
-            for record in records
-            for preview in (
-                LiveMeasurementTablePreview.from_record(
-                    record,
-                    row_limit=row_limit,
-                    column_limit=column_limit,
-                    materialized_locations=materialized_locations_by_address.get(
-                        RuntimeArtifactAddress.from_record(record),
-                        (),
-                    ),
+def live_measurement_progress_payload_from_records(
+    records: Sequence[StoredRuntimeValue],
+    *,
+    row_limit: int = DEFAULT_LIVE_MEASUREMENT_ROW_LIMIT,
+    column_limit: int = DEFAULT_LIVE_MEASUREMENT_COLUMN_LIMIT,
+    preview_limit: int = DEFAULT_LIVE_MEASUREMENT_PREVIEW_LIMIT,
+    materialized_locations_by_address: Mapping[
+        RuntimeArtifactAddress,
+        tuple[RuntimeArtifactLocation, ...],
+    ] = NO_MATERIALIZED_ARTIFACT_LOCATIONS,
+) -> LiveMeasurementProgressPayload | None:
+    previews = tuple(
+        preview
+        for record in records
+        for preview in (
+            live_measurement_table_preview_from_record(
+                record,
+                row_limit=row_limit,
+                column_limit=column_limit,
+                materialized_locations=materialized_locations_by_address.get(
+                    RuntimeArtifactAddress.from_record(record),
+                    (),
                 ),
-            )
-            if preview is not None and preview.row_count > 0
+            ),
         )
-        if not previews:
-            return None
-        return cls(
-            previews=previews[:preview_limit],
-            preview_count=len(previews),
-            truncated_previews=len(previews) > preview_limit,
-        )
+        if preview is not None and preview.row_count > 0
+    )
+    if not previews:
+        return None
+    return LiveMeasurementProgressPayload(
+        previews=previews[:preview_limit],
+        preview_count=len(previews),
+        truncated_previews=len(previews) > preview_limit,
+    )
 
 
 def _measurement_row_preview(

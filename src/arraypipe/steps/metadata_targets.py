@@ -21,7 +21,7 @@ from arraypipe.payload.image_file_serialization import (
 )
 from arraypipe.payload.image_mask_domain import image_intensity_scale_for_dtype
 from arraypipe.source.plane_address import PlaneAddress
-from arraypipe.source.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_projection import (
     SourceArtifactProjection,
     SourcePlaneProjection,

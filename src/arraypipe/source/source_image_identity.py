@@ -7,14 +7,14 @@ from typing import Self
 
 from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.source.common_runtime_value import SourceContextFallbackMergeMixin
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     SourceImageSetIdentity,
     source_component_metadata_items,
     source_component_metadata_value,
     source_metadata_value,
     source_metadata_values_equal,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
     SourceMetadataScalar,

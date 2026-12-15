@@ -10,7 +10,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar, Mapping, get_type_hints
 
 from arraypipe.axes.axis_declarations import AxisRole
-from arraypipe.payload.vfs_protocol import DatasetPathDeclaration
+from arraypipe.util.vfs_protocol import DatasetPathDeclaration
 
 
 

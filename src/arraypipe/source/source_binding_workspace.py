@@ -17,13 +17,13 @@ from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path
 from arraypipe.io.virtual_workspace_metadata_schema import FIELDS
 from arraypipe.source.plane_address import PlaneAddress
-from arraypipe.source.source_binding_roles import (
+from arraypipe.dataset_sources.source_binding_roles import (
     PrimaryPlaneRole,
     SourceArtifactRole,
     SourceProjectionRole,
 )
 from arraypipe.source.source_candidate import SourceCandidate
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     metadata_from_rules,
     overlay_source_metadata,
     semantic_source_metadata_value,
@@ -32,7 +32,7 @@ from arraypipe.source.source_matching import (
     source_metadata_values_equal,
     with_source_component_metadata,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     DECLARED_SOURCE_METADATA_FIELD,
     DeclaredSourceMetadata,
     SourceAxisProjection,

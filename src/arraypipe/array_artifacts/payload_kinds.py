@@ -53,7 +53,7 @@ from arraypipe.payload.runtime_slice_alignment import RuntimeSliceAlignedValues
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.payload.runtime_plane_projection import as_runtime_value
-from arraypipe.source.source_plane_alignment import SourcePlaneIdentitySequenceAlignment
+from arraypipe.dataset_sources.source_plane_alignment import SourcePlaneIdentitySequenceAlignment
 from arraypipe.payload.image_payload_artifact_ops import (
     ImageArtifactRuntimeMixin,
     ImagePayloadArtifactKind,

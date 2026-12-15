@@ -7,10 +7,10 @@ from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.source.source_binding_declarations import SourceBindingDeclarationsMixin
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_metadata_filters import (
+from arraypipe.dataset_sources.source_metadata_filters import (
     MetadataExtractionRule,
     normalize_source_binding_values,
 )

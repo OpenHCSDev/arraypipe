@@ -8,7 +8,7 @@ from typing import Any
 
 from arraypipe.measurements.measurement_declarations import MeasurementScope
 from arraypipe.measurements.measurement_dialect import MeasurementDialect
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import (
     RuntimeSliceProjectionDeclarationError,
 )

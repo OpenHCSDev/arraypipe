@@ -10,17 +10,17 @@ from typing import Mapping, Sequence
 
 from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     merge_source_metadata,
     metadata_from_rules,
     source_metadata_value,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
 )
-from arraypipe.source.source_metadata_filters import MetadataExtractionRule
-from arraypipe.source.source_metadata_records import SourceMetadataRecord
+from arraypipe.dataset_sources.source_metadata_filters import MetadataExtractionRule
+from arraypipe.dataset_sources.source_metadata_records import SourceMetadataRecord
 from arraypipe.util.source_path_identity import (
     source_path_identity,
     source_path_identity_key,

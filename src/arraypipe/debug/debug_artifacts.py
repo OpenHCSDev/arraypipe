@@ -26,7 +26,7 @@ from arraypipe.debug.debug_types import (
     DebugStoreManifest,
 )
 from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerLike
 
 
 class DebugExecutionContextBase(ABC):

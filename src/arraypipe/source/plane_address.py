@@ -8,8 +8,8 @@ from pathlib import Path
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.components.component_values import AxisValues
-from arraypipe.source.source_matching import source_component_metadata_raw_value
-from arraypipe.source.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_matching import source_component_metadata_raw_value
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 
 
 

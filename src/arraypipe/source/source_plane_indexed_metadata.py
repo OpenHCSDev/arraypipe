@@ -8,11 +8,11 @@ from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     common_source_component_metadata,
 )
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_value,
     source_metadata_value,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SOURCE_PLANE_COUNT_FIELD,
     SOURCE_PLANE_INDEX_FIELD,
     SourceMetadataFields,

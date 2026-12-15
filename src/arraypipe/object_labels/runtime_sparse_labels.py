@@ -9,7 +9,7 @@ from typing import Any, ClassVar, cast
 
 import numpy as np
 from arraypipe.object_labels.object_label_domain_strategies import ObjectLabelIdDomainStrategy
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import RuntimeSliceCountRuntimeSliceProjectableValue
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 from arraypipe.source.source_spatial_domain import SourceSpatialDomain, SpatialShapeYX

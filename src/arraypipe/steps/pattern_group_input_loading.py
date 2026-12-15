@@ -12,7 +12,7 @@ from arraypipe.payload.aligned_image_contexts import ImagePayloadStackCompositio
 from arraypipe.payload.runtime_image_loading import ImagePayloadSourceMetadataContext
 from arraypipe.payload.runtime_image_values import ImagePayload
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerLike
 from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
 from arraypipe.source.source_binding_matched_image_set import SourceBindingMatchedImageSet
 from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
@@ -27,7 +27,7 @@ from arraypipe.source.source_universe_requests import (
 )
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.source.source_workspace_projection_cache import WorkspaceSourceProjections
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
+from arraypipe.dataset_sources.workspace_path_lookup import VirtualWorkspacePathLookup
 from arraypipe.steps.function_core_executor import PatternGroupLoadRequest
 from arraypipe.steps.function_output_manifest import (
     NoStepOutputManifestMatch,

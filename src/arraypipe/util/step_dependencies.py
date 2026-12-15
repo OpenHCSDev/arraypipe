@@ -15,7 +15,7 @@ from arraypipe.callable.function_patterns import (
     InvocationArtifactInputEdgePlan,
     RuntimeInvocationDomain,
 )
-from arraypipe.source.source_binding_roles import PrimaryPlaneRole
+from arraypipe.dataset_sources.source_binding_roles import PrimaryPlaneRole
 from polystore.constants import Backend
 
 

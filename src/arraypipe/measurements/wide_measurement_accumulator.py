@@ -28,7 +28,7 @@ from arraypipe.measurements.runtime_measurements import (
     MeasurementScalarLiteral,
     MeasurementScope,
 )
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 

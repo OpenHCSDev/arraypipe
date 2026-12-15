@@ -38,7 +38,7 @@ from arraypipe.callable.function_contract_metadata import FunctionContractAttrib
 from arraypipe.config.pipeline_config import runtime_config_parameter
 from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.payload.runtime_plane_projection import owned_runtime_value
-from arraypipe.payload.vfs_protocol import DatasetPathDeclaration
+from arraypipe.util.vfs_protocol import DatasetPathDeclaration
 from arraypipe.pipeline.annotation_checks import special_input_parameter_accepts_sequence
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
 

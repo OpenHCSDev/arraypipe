@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from arraypipe.artifacts.plane_provenance import PlaneProvenance
+
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import InitVar, dataclass, field, replace
 from inspect import signature
 from pathlib import Path
 from typing import Any, Generic, Self, TypeVar, get_type_hints
 
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.source.source_image_identity import (
     SourceComponentMetadata,
     SourceImageIdentity,
@@ -25,11 +27,11 @@ from arraypipe.source.source_image_provenance_planes import (
 from arraypipe.source.source_image_provenance_projections import (
     SourceImageProvenanceProjectionsMixin,
 )
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     SourceImageSetIdentity,
     SourceImageSetIdentityPolicy,
 )
-from arraypipe.source.source_metadata import SourceMetadataFields, SourceMetadataValue
+from arraypipe.dataset_sources.source_metadata import SourceMetadataFields, SourceMetadataValue
 from arraypipe.util.jsonable import Jsonable
 from python_introspect import to_jsonable
 from python_introspect.validation import validate_annotation_value
@@ -99,18 +101,38 @@ class SourceImageProvenance(
         )
 
     @classmethod
+    def _coerce_provenances(
+        cls,
+        sources: Sequence[PlaneProvenance],
+    ) -> tuple[SourceImageProvenance, ...]:
+        coerced: list[SourceImageProvenance] = []
+        for source in sources:
+            if not isinstance(source, SourceImageProvenance):
+                raise TypeError(
+                    f"{cls.__name__} composition requires SourceImageProvenance "
+                    f"members, got {type(source).__name__}."
+                )
+            coerced.append(source)
+        return tuple(coerced)
+
+    @classmethod
     def stack(
         cls,
-        sources: Sequence[SourceImageProvenance],
+        sources: Sequence[PlaneProvenance],
         *,
-        scalar_sources: Sequence[SourceImageProvenance] = (),
+        scalar_sources: Sequence[PlaneProvenance] = (),
         preserve_single_topology: bool = True,
     ) -> Self:
         """Compose ordered runtime sources with their common scalar coordinates."""
-        resolved_sources = tuple(sources)
+        resolved_sources = cls._coerce_provenances(sources)
+        resolved_scalars = (
+            cls._coerce_provenances(scalar_sources)
+            if scalar_sources
+            else resolved_sources
+        )
         return cls._compose(
             resolved_sources,
-            scalar_sources or resolved_sources,
+            resolved_scalars,
             preserve_single_topology=preserve_single_topology,
             bundle=False,
         )
@@ -118,16 +140,21 @@ class SourceImageProvenance(
     @classmethod
     def bundle(
         cls,
-        sources: Sequence[SourceImageProvenance],
+        sources: Sequence[PlaneProvenance],
         *,
-        scalar_sources: Sequence[SourceImageProvenance] = (),
+        scalar_sources: Sequence[PlaneProvenance] = (),
         preserve_single_topology: bool = False,
     ) -> Self:
         """Compose same-slice sources, retaining nonconflicting partial coordinates."""
-        resolved_sources = tuple(sources)
+        resolved_sources = cls._coerce_provenances(sources)
+        resolved_scalars = (
+            cls._coerce_provenances(scalar_sources)
+            if scalar_sources
+            else resolved_sources
+        )
         return cls._compose(
             resolved_sources,
-            scalar_sources or resolved_sources,
+            resolved_scalars,
             preserve_single_topology=preserve_single_topology,
             bundle=True,
         )

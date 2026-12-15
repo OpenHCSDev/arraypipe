@@ -8,17 +8,17 @@ from typing import Mapping, Sequence
 
 from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
 from arraypipe.source.source_binding_plans import SourceSetPairing
-from arraypipe.source.source_binding_roles import MatchedSource
+from arraypipe.dataset_sources.source_binding_roles import MatchedSource
 from arraypipe.source.source_bindings import NamedSourceBinding
 from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.source.source_image_provenance import SourceImageProvenance
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     SourceImageSetIdentity,
     SourceImageSetIdentityCompatibility,
     SourceImageSetIdentityPolicy,
     semantic_source_metadata_value,
 )
-from arraypipe.source.source_metadata_records import SourceMetadataRecord
+from arraypipe.dataset_sources.source_metadata_records import SourceMetadataRecord
 from arraypipe.util.source_path_identity import source_path_identity_key
 from arraypipe.source.source_pattern_resolution import (
     DeclaredSourceMetadataRecord,

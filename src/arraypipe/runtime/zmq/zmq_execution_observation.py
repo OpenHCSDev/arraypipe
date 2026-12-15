@@ -22,7 +22,7 @@ from arraypipe.orchestrator.execution_result import (
     RuntimeExecutionObservation,
 )
 from arraypipe.runtime.environment_provenance import RuntimeEnvironmentSnapshot
-from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
+from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
 
 
 ZMQ_RUNTIME_OBSERVATION_EXPORT_SCHEMA_VERSION = 8

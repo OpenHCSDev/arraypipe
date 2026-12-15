@@ -6,7 +6,7 @@ from arraypipe.agent.dto.common import NamedKindFields
 from arraypipe.artifacts.plans import SourceStepReferenceMixin
 from arraypipe.callable.function_patterns import StepIndexStepNameMixin
 from arraypipe.execution.step_plan_components import DatasetSubDirBackendMixin
-from arraypipe.source.workspace_path_lookup import VirtualPathFieldsMixin
+from arraypipe.dataset_sources.workspace_path_lookup import VirtualPathFieldsMixin
 from arraypipe.steps.function_artifact_materialization_preview import ArtifactMaterializationPathFields
 from python_introspect import JsonObject
 

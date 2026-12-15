@@ -26,7 +26,7 @@ from arraypipe.measurements.spatial_grid_schema import (
     normalize_spot_table,
     _SpatialGridWirePayload,
 )
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.source.source_image_provenance import (
     SourceImageProvenance,
     SourceImageProvenanceFields,

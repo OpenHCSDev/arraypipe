@@ -10,7 +10,7 @@ from arraypipe.config.pipeline_config import (
     SourceBindingsConfig,
     StepSourceBindingsConfig,
 )
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerLike
 from arraypipe.source.source_bindings_preview import SourceInventory
 
 

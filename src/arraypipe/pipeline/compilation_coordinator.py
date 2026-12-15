@@ -41,7 +41,7 @@ from arraypipe.execution.orchestrator_states import (
     OrchestratorCompileFailed,
     OrchestratorState,
 )
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerLike
 from arraypipe.pipeline.compilation_session import (
     CompilationDatasetScope,
     CompilationPathResolver,
@@ -61,7 +61,7 @@ from arraypipe.progress.types import (
     ProgressExecutionContext,
     RunningProgressStatus,
 )
-from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
+from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
 )

@@ -36,9 +36,9 @@ from arraypipe.dataset_sources.source import (
     DatasetSourceChoice,
     DatasetSourceChoices,
 )
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import RuntimeSliceInvariantValue
-from arraypipe.payload.vfs_protocol import DatasetOutputDirectory, DatasetOutputFile
+from arraypipe.util.vfs_protocol import DatasetOutputDirectory, DatasetOutputFile
 from arraypipe.source.source_bindings_resolution import (
     SourceBindingsPlanResolutionMixin,
 )
@@ -46,7 +46,7 @@ from arraypipe.source.source_binding_plans import (
     CompiledSourceBindingPlan,
 )
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
     SourceMetadataScalar,

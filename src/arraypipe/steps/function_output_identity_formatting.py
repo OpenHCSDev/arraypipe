@@ -17,8 +17,8 @@ from arraypipe.source.source_image_identity import (
     SourceImageIdentity,
     SourceImageProvenanceIdentity,
 )
-from arraypipe.source.source_matching import source_component_metadata_items
-from arraypipe.source.source_metadata import SourceMetadataFields
+from arraypipe.dataset_sources.source_matching import source_component_metadata_items
+from arraypipe.dataset_sources.source_metadata import SourceMetadataFields
 
 
 ParsedFilenameValue: TypeAlias = str | int | float | bool | None

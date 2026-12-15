@@ -18,7 +18,7 @@ from typing import Any, ClassVar, TypeVar
 from metaclass_registry import AutoRegisterMeta
 
 from arraypipe.artifacts.payloads import AnyPayloadShape, NamedArtifactPayload, PayloadShape
-from arraypipe.payload.plane_provenance import PlaneMetadata
+from arraypipe.artifacts.plane_provenance import PlaneMetadata
 from arraypipe.payload.runtime_plane_projection import (
     NO_PLANE_OUTPUT_PROJECTION,
     RuntimePlaneAxisProjector,

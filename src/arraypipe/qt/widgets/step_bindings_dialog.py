@@ -30,7 +30,7 @@ from arraypipe.config.pipeline_config import SourceBindingsConfig
 from arraypipe.source.source_binding_plans import SourceBindingMatchField
 from arraypipe.source.source_binding_workspace import SourceCandidate
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_metadata_filters import SourceFilterClause
+from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
 from arraypipe.source.source_selectors import ComponentSelector, MetadataSelector
 
 

@@ -20,12 +20,12 @@ from arraypipe.payload.runtime_plane_projection import (
 )
 from arraypipe.source.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
 from arraypipe.source.source_image_identity import SourceImageIdentity
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_values,
     source_metadata_value,
     source_metadata_values_equal,
 )
-from arraypipe.source.source_metadata import SourceMetadataFields, SourceMetadataMapping
+from arraypipe.dataset_sources.source_metadata import SourceMetadataFields, SourceMetadataMapping
 from arraypipe.util.source_path_identity import (
     source_path_identity,
     source_path_identity_key,
@@ -35,7 +35,7 @@ from arraypipe.source.source_projection import (
     SourceProjection,
     require_source_pixel_ref,
 )
-from arraypipe.source.workspace_path_lookup import VirtualWorkspacePathLookup
+from arraypipe.dataset_sources.workspace_path_lookup import VirtualWorkspacePathLookup
 
 
 

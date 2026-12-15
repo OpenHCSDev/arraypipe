@@ -14,8 +14,8 @@ from arraypipe.source.source_binding_plans import (
     SourceSetPairing,
 )
 from arraypipe.source.source_bindings import NamedSourceBinding
-from arraypipe.source.source_matching import source_metadata_value
-from arraypipe.source.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_matching import source_metadata_value
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_pattern_resolution import (
     SourceCandidatePath,
     SourcePatternResolutionContext,

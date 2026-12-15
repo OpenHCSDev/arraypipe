@@ -11,7 +11,7 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimeSlicePlaneAxis,
 )
 from arraypipe.source.source_binding_matched_image_set import SourceBindingMatchedImageSet
-from arraypipe.source.source_metadata_records import DurableSourceMetadata
+from arraypipe.dataset_sources.source_metadata_records import DurableSourceMetadata
 from arraypipe.util.source_path_identity import (
     source_path_identity,
     source_path_relative_to,

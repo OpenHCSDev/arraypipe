@@ -9,22 +9,22 @@ from typing import Any, ClassVar, Mapping, cast
 
 from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
 from arraypipe.source.plane_address import PlaneAddress
-from arraypipe.source.source_binding_roles import (
+from arraypipe.dataset_sources.source_binding_roles import (
     PrimaryPlaneRole,
     SourceArtifactRole,
 )
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     source_component_metadata_values,
     source_metadata_component,
     source_metadata_values_equal,
     with_declared_source_metadata,
     with_source_component_metadata,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     source_metadata_scalar,
 )
-from arraypipe.source.source_metadata_records import source_metadata_dict
+from arraypipe.dataset_sources.source_metadata_records import source_metadata_dict
 from arraypipe.source.source_projection import (
     SourceArtifactProjection,
     SourcePlaneProjection,

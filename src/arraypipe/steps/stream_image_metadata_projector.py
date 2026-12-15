@@ -13,7 +13,7 @@ from arraypipe.payload.runtime_projection_source_identity import (
     RuntimeProjectionSourceIdentityRequest,
 )
 from arraypipe.payload.runtime_slice_projection import RuntimeProjectedPayloadItem
-from arraypipe.source.source_matching import source_component_metadata_raw_value
+from arraypipe.dataset_sources.source_matching import source_component_metadata_raw_value
 from zmqruntime.viewer_protocol import ViewerWireField, ViewerWireValue
 
 

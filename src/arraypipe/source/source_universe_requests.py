@@ -19,7 +19,7 @@ from arraypipe.source.source_bindings import (
 )
 from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.source.source_image_provenance import SourceImageProvenance
-from arraypipe.source.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_pattern_resolution import SourcePatternResolutionContext
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.steps.function_io import get_all_image_paths

@@ -10,7 +10,7 @@ from arraypipe.artifacts.plans import ArtifactSpecRef
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.axes.component_set import ComponentSet
-from arraypipe.source.source_binding_roles import (
+from arraypipe.dataset_sources.source_binding_roles import (
     BroadcastSource,
     MatchedSource,
     PrimaryPlaneRole,
@@ -19,8 +19,8 @@ from arraypipe.source.source_bindings import (
     FromPipelineStart,
     NamedSourceBinding,
 )
-from arraypipe.source.source_matching import SourceImageSetIdentityPolicy
-from arraypipe.source.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_matching import SourceImageSetIdentityPolicy
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_selectors import _coerce_component
 from arraypipe.source.source_spatial_domain import SourceSpatialDomain
 

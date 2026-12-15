@@ -11,7 +11,7 @@ from arraypipe.measurements.measurement_row_values import (
     is_structural_missing_measurement_cell,
 )
 from arraypipe.measurements.runtime_measurements import MeasurementRowAxisField
-from arraypipe.payload.field_spec import FieldSpec
+from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     MeasurementObjectRowIdentity,

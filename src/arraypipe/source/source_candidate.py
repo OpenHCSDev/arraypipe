@@ -12,8 +12,8 @@ from typing import Mapping
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.payload.runtime_array_values import array_geometry
 from arraypipe.source.plane_address import PlaneAddress
-from arraypipe.source.source_matching import with_source_component_metadata
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_matching import with_source_component_metadata
+from arraypipe.dataset_sources.source_metadata import (
     SourceAxisProjection,
     SourceMetadataFields,
     SourceMetadataMapping,

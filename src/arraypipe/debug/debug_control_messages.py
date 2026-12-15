@@ -14,7 +14,7 @@ from arraypipe.debug.debug_types import (
     DebugSessionRequest,
     SnapshotStoreRefSnapshotStoreBackendMixin,
 )
-from arraypipe.payload.vfs_protocol import FileManagerLike
+from arraypipe.util.vfs_protocol import FileManagerLike
 from zmqruntime.messages import TypedWireMessage
 
 

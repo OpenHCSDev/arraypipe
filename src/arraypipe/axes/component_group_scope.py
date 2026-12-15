@@ -14,13 +14,13 @@ from arraypipe.axes.runtime_execution_axis_scope_ops import (
     RuntimeExecutionAxisScopeOpsMixin,
     RuntimeFixedComponentValues,
 )
-from arraypipe.source.source_matching import (
+from arraypipe.dataset_sources.source_matching import (
     SourceAxisMetadataScope,
     SourceImageSetIdentity,
     SourceImageSetIdentityPolicy,
     semantic_source_metadata_value,
 )
-from arraypipe.source.source_metadata import SourceMetadataScalar
+from arraypipe.dataset_sources.source_metadata import SourceMetadataScalar
 from polystore.constants import Backend
 
 

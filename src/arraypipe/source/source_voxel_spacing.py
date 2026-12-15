@@ -11,7 +11,7 @@ from arraypipe.source.common_runtime_value import (
     CommonRuntimeValue,
     SourceContextFallbackMergeMixin,
 )
-from arraypipe.source.source_metadata import (
+from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataMapping,
     SourceMetadataValue,
 )

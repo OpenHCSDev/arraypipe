@@ -21,8 +21,8 @@ from arraypipe.io.virtual_workspace_source_metadata_entries import (
 )
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.plane_address import PlaneAddress
-from arraypipe.source.source_binding_roles import SourceProjectionRole
-from arraypipe.source.source_metadata import SourceMetadataMapping
+from arraypipe.dataset_sources.source_binding_roles import SourceProjectionRole
+from arraypipe.dataset_sources.source_metadata import SourceMetadataMapping
 from arraypipe.source.source_projection import (
     SourcePlaneProjection,
     SourceProjection,

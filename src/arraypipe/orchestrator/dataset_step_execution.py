@@ -18,7 +18,7 @@ from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
 from arraypipe.callable.completion_reuse import CompletionIdentity
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
 from arraypipe.array_callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
-from arraypipe.array_callable.runtime_batch_executors import RuntimeBatchExecutionDomain
+from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.array_pipeline.compiled_step_plan import StepIndexNameFields
 from arraypipe.orchestrator.bundle_dataset_validation import validate_dataset_scoped_contexts
@@ -28,14 +28,14 @@ from arraypipe.orchestrator.bundle_execution_results import (
     _records_with_output,
     _runtime_record_snapshot,
 )
-from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
+from arraypipe.execution.bundle_visualizer_lifecycle import (
     DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     ProgressQueueObserverFields,
     _emit_execution_progress,
 )
 from arraypipe.orchestrator.dataset_step_observer import DatasetStepObserver
-from arraypipe.orchestrator.dataset_step_schedule import DatasetStepSchedule
-from arraypipe.orchestrator.execution_control import ExecutionControlRequest
+from arraypipe.execution.dataset_step_schedule import DatasetStepSchedule
+from arraypipe.execution.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionControlRequested,
     ExecutionResult,

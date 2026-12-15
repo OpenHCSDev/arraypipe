@@ -25,7 +25,7 @@ from arraypipe.callable.completion_reuse import (
     ReuseRecordedCompletion,
 )
 from arraypipe.context.runtime_values import ExecutionRuntimeParameter
-from arraypipe.array_pipeline.function_contracts import (
+from arraypipe.callable.function_contracts import (
     artifact_inputs,
     artifact_outputs,
     completion_reuse,

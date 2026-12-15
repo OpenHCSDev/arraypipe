@@ -11,7 +11,7 @@ import os
 from typing import Any
 
 from arraypipe.execution.native_threading import configure_native_thread_count
-from arraypipe.orchestrator.cancellation import ExecutionCancellationSignal
+from arraypipe.execution.cancellation import ExecutionCancellationSignal
 from arraypipe.orchestrator.fork_worker_lane_runners import (
     ForkInheritedWorkerLaneRunner,
     PreparedForkWorkerLaneRunner,

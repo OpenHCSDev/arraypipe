@@ -9,7 +9,7 @@ from arraypipe.array_callable.callable_preparation import (
     DeclaredHookPreparation,
     PrepareRegisteredFamilyCompilerPreparedAutoRegisterFamily,
 )
-from arraypipe.array_callable.processing_preparation import (
+from arraypipe.callable.processing_preparation import (
     CompilerPreparedAutoRegisterFamily,
     PreparationOperation,
 )

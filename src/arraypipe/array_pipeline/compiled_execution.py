@@ -11,7 +11,7 @@ from arraypipe.config.pipeline_config import (
     MultiprocessingStartMethod,
 )
 from arraypipe.context.processing_context import CompiledContext
-from arraypipe.array_pipeline.worker_start_policy import (
+from arraypipe.pipeline.worker_start_policy import (
     WorkerStartDecision,
     WorkerStartDecisionFields,
     WorkerStartExecutionFacts,

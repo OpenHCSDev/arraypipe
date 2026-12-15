@@ -14,7 +14,7 @@ from typing import (
 )
 
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
-from arraypipe.array_callable.runtime_batch_executors import RuntimeBatchExecutionDomain
+from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.processing_context import CompiledContext, ExecutingContext
 from arraypipe.array_pipeline.compiled_execution import CompiledRuntimeEnvironmentPlan
 from arraypipe.execution.execution_visualizer import ExecutionVisualizerABC
@@ -32,13 +32,13 @@ from arraypipe.orchestrator.bundle_execution_results import (
     actual_max_workers,
     project_execution_state,
 )
-from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
+from arraypipe.execution.bundle_visualizer_lifecycle import (
     _emit_execution_progress,
     bootstrap_execution_visualizers,
     settle_viewer_state,
     stop_execution_visualizers,
 )
-from arraypipe.orchestrator.cancellation import ExecutionCancelledError
+from arraypipe.execution.cancellation import ExecutionCancelledError
 from arraypipe.orchestrator.dataset_step_execution import execute_dataset_scoped_steps
 from arraypipe.orchestrator.execution_result import (
     ExecutionSucceeded,

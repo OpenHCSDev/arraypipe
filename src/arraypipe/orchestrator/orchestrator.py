@@ -50,7 +50,7 @@ from arraypipe.orchestrator.bundle_execution import (
     BundleExecutionRequest,
     execute_bundle_request,
 )
-from arraypipe.orchestrator.cancellation import ExecutionCancellationAuthority
+from arraypipe.execution.cancellation import ExecutionCancellationAuthority
 from arraypipe.orchestrator.execution_result import (
     ExecutionResult,
     RuntimeObservationMode,

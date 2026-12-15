@@ -2,6 +2,11 @@
 
 from __future__ import annotations
 
+import inspect
+from collections.abc import Callable
+from typing import TypeVar
+from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
+
 from abc import ABC
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -83,6 +88,42 @@ class ObjectLabelInputExecutionMode(KeyedAutoRegistry, registry_key="key"):
         )
 
 
+
+    @classmethod
+    def require_mode(cls, mode: type[ObjectLabelInputExecutionMode]) -> type[ObjectLabelInputExecutionMode]:
+        """Validate that ``mode`` is a subclass of ObjectLabelInputExecutionMode."""
+        try:
+            valid = issubclass(mode, cls)
+        except TypeError:
+            valid = False
+        if not valid:
+            raise TypeError(
+                "object_label_input_execution_mode must be a subclass of "
+                "ObjectLabelInputExecutionMode."
+            )
+        return mode
+
+    @classmethod
+    def from_callable(cls, func: Callable) -> type[ObjectLabelInputExecutionMode]:
+        """Resolve the declared object-label input execution mode for ``func``."""
+        raw_func = inspect.unwrap(func)
+        declared = getattr(
+            raw_func,
+            FunctionContractAttribute.object_label_input_execution_mode,
+            None,
+        )
+        if declared is None:
+            return SliceAlignedLabels
+        try:
+            valid = issubclass(declared, cls)
+        except TypeError:
+            valid = False
+        if valid:
+            return declared
+        raise TypeError(
+            "object_label_input_execution_mode must be a subclass of "
+            "ObjectLabelInputExecutionMode."
+        )
 class SliceAlignedLabels(ObjectLabelInputExecutionMode):
     """Labels are consumed plane by plane, aligned with the image."""
 
@@ -150,3 +191,29 @@ class MatchImageStackLabels(ObjectLabelInputExecutionMode):
     @classmethod
     def preserves_full_stack(cls, *, image_stack_required: bool) -> bool:
         return image_stack_required
+
+_F = TypeVar("_F", bound=Callable)
+
+
+def object_label_input_execution_mode(
+    mode: type[ObjectLabelInputExecutionMode],
+) -> Callable[[_F], _F]:
+    """Declare how an object-label-consuming callable consumes label artifacts."""
+
+    validated = ObjectLabelInputExecutionMode.require_mode(mode)
+
+    def decorator(func: _F) -> _F:
+        vars(func)[FunctionContractAttribute.object_label_input_execution_mode] = (
+            validated
+        )
+        return func
+
+    return decorator
+
+
+def object_label_input_execution_mode_from_callable(
+    func: Callable,
+) -> type[ObjectLabelInputExecutionMode]:
+    """Read the declared object-label input execution mode for a callable."""
+
+    return ObjectLabelInputExecutionMode.from_callable(func)

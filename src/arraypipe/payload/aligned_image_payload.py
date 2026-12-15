@@ -294,3 +294,18 @@ class ImagePayloadConsumption(str, Enum):
             stack_broadcast_source_indices=stack_broadcast_source_indices,
             retain_single_input=self._retain_single_input,
         )
+
+
+from collections.abc import Callable
+from typing import TypeVar
+
+from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
+
+_F = TypeVar("_F", bound=Callable)
+
+def composed_image_payload(func: _F) -> _F:
+    """Declare that a callable consumes its image input as a composed image set."""
+    vars(func)[
+        FunctionContractAttribute.image_payload_consumption
+    ] = ImagePayloadConsumption.COMPOSED
+    return func

@@ -19,7 +19,7 @@ from arraypipe.orchestrator.bundle_execution_results import (
     BundleExecutionResults,
     BundleExecutionTargetFields,
 )
-from arraypipe.orchestrator.cancellation import ExecutionCancelledError
+from arraypipe.execution.cancellation import ExecutionCancelledError
 from arraypipe.progress.types import ProgressExecutionContext
 from zmqruntime.execution.logs import ExecutionWorkerLogIdentity
 from zmqruntime.messages import ExecutionRecord, ExecutionStatus

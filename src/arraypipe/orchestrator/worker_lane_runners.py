@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, List, Mapping, Sequence
 
 from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
-from arraypipe.orchestrator.cancellation import ExecutionCancellationSignal
+from arraypipe.execution.cancellation import ExecutionCancellationSignal
 from arraypipe.orchestrator.worker_lane_axis_execution import PIPELINE_PROGRESS_STEP_NAME
 from arraypipe.orchestrator.worker_lane_execution import execute_worker_lane
 from arraypipe.orchestrator.worker_lanes import (

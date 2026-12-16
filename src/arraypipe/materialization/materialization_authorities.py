@@ -3,9 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import ClassVar, TypeAlias
+from typing import TypeAlias
 
-import numpy as np
 from arraypipe.materialization.backend_saver import NormalizedBackendKwargs
 from arraypipe.materialization.contracts import (
     _WRITERS_BY_OPTIONS,
@@ -14,10 +13,7 @@ from arraypipe.materialization.contracts import (
     WriterSpec,
 )
 from arraypipe.materialization.input_projections import MaterializationInput
-from arraypipe.materialization.options import (
-    TextOptions,
-    TiffStackOptions,
-)
+from arraypipe.materialization.options import TextOptions
 from arraypipe.materialization.outputs import (
     BackendCallKwargs,
     MaterializationValue,
@@ -91,43 +87,6 @@ def validate_text_payload(
         )
 
 
-@dataclass(frozen=True, slots=True)
-class TiffArrayValue:
-    """Own array inspection and normalization for one TIFF stack payload."""
-
-    value: MaterializationValue
-
-    UINT8_DTYPE: ClassVar[np.dtype] = np.dtype("uint8")
-
-    def output_array(self, options: TiffStackOptions) -> MaterializationValue:
-        if options.normalize_uint8:
-            return self.as_uint8()
-        return self.value
-
-    def as_uint8(self) -> MaterializationValue:
-        array = np.asarray(self.value)
-        if array.dtype == self.UINT8_DTYPE:
-            return self.value
-        max_val = self.max_value(array)
-        if max_val <= 1.0:
-            return (array * 255).astype(self.UINT8_DTYPE)
-        return array.astype(self.UINT8_DTYPE)
-
-    @staticmethod
-    def max_value(array: np.ndarray) -> float:
-        if array.size == 0:
-            return 0.0
-        return float(np.max(array))
-
-    def dtype_name(self) -> str:
-        if self.value is None:
-            return "unknown"
-        return str(np.asarray(self.value).dtype)
-
-    def shape_text(self) -> str:
-        if self.value is None:
-            return "unknown"
-        return str(np.shape(self.value))
 
 
 def normalize_backend_sequence(backends: Sequence[str] | str) -> list[str]:

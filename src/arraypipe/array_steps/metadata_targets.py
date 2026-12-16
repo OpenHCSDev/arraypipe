@@ -1,12 +1,9 @@
 from __future__ import annotations
 
-from arraypipe.context.step_execution_observation import (
-    ObservationMetadataTarget,
-    SourceProjectionObservationEntries,
-)
+from arraypipe.context.step_execution_observation import ObservationMetadataTarget
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -469,7 +466,7 @@ class WorkspaceMetadataTarget(OutputDirBackendMixin, ObservationMetadataTarget, 
                 for target in cls.for_plan(plan):
                     target_contexts.setdefault(target, context)
 
-        produced_by_document: dict[Path, dict[WorkspaceMetadataTarget, list[SourceProjectionObservationEntries]]] = {}
+        produced_by_document: dict[Path, dict[WorkspaceMetadataTarget, list[VirtualWorkspaceSourceProjectionEntries]]] = {}
         for observation in runtime_observations:
             for context_observation in observation.contexts:
                 context = compiled_contexts[context_observation.context_key]

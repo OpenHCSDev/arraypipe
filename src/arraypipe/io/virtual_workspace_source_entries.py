@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from arraypipe.context.step_execution_observation import SourceProjectionObservationEntries
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -40,8 +39,8 @@ from python_introspect import registered_class_from_key
 
 @dataclass(frozen=True)
 class VirtualWorkspaceSourceProjectionEntries(
-    VirtualWorkspaceSubdirectorySection[SourceProjection]
-, SourceProjectionObservationEntries):
+    VirtualWorkspaceSubdirectorySection[SourceProjection],
+):
     """Validated nominal source projections keyed by canonical virtual path."""
 
     @property
@@ -56,7 +55,7 @@ class VirtualWorkspaceSourceProjectionEntries(
 
     @classmethod
     def combine(
-        cls, observations: Iterable[SourceProjectionObservationEntries], /
+        cls, observations: Iterable[VirtualWorkspaceSourceProjectionEntries], /
     ) -> VirtualWorkspaceSourceProjectionEntries:
         """Combine exact producer paths in execution order, retaining typed facts."""
         entries = {}

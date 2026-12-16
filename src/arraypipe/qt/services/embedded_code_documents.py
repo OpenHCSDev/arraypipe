@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from typing import ClassVar
 
 from metaclass_registry import AutoRegisterMeta
@@ -21,6 +20,17 @@ class EmbeddedCodeDocumentRegistrationABC(ABC, metaclass=AutoRegisterMeta):
     scope_id: ClassVar[str | None] = None
 
     @classmethod
+    def register_for_main_window(cls, main_window: object) -> None:
+        if cls.scope_id is None:
+            raise ValueError(f"{cls.__name__} does not declare a scope id.")
+        window = cls.window_for_main_window(main_window)
+        WindowManager.register(
+            cls.scope_id,
+            window,
+            code_document_driver=cls.code_document_driver_for_window(window),
+        )
+
+    @classmethod
     @abstractmethod
     def window_for_main_window(cls, main_window) -> QWidget:
         """Return the embedded widget owned by the main window."""
@@ -36,29 +46,3 @@ class EmbeddedCodeDocumentRegistrationABC(ABC, metaclass=AutoRegisterMeta):
         raise NotImplementedError
 
 
-@dataclass(frozen=True, slots=True)
-class MainWindowEmbeddedCodeDocuments:
-    """Bind one desktop main window to register all embedded code documents."""
-
-    main_window: object
-
-    def register(
-        self,
-        declaration_type: type[EmbeddedCodeDocumentRegistrationABC],
-    ) -> None:
-        if declaration_type.scope_id is None:
-            raise ValueError(
-                f"{declaration_type.__name__} does not declare a scope id."
-            )
-        window = declaration_type.window_for_main_window(self.main_window)
-        WindowManager.register(
-            declaration_type.scope_id,
-            window,
-            code_document_driver=declaration_type.code_document_driver_for_window(
-                window
-            ),
-        )
-
-    def register_all(self) -> None:
-        for declaration_type in EmbeddedCodeDocumentRegistrationABC.__registry__.values():
-            self.register(declaration_type)

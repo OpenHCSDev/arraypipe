@@ -28,14 +28,9 @@ def _default_synchronize() -> None:
     _DEFAULT_SYNCHRONIZE()
 
 
-class PassStopwatch(ABC):
-    """Milliseconds since one looped forward started."""
-
-    @abstractmethod
-    def elapsed_ms(self) -> float: ...
 
 
-class LivePassStopwatch(PassStopwatch):
+class LivePassStopwatch:
     """Reads synchronized `time.perf_counter()` against the instant the forward started."""
 
     def __init__(self, synchronize: Callable[[], None] = _default_synchronize) -> None:
@@ -67,10 +62,10 @@ class PassClock(ABC):
     """Source of the stopwatches looped forwards start."""
 
     @abstractmethod
-    def start(self) -> PassStopwatch: ...
+    def start(self) -> LivePassStopwatch: ...
 
     @classmethod
-    def stopwatch(cls) -> PassStopwatch:
+    def stopwatch(cls) -> LivePassStopwatch:
         return _ACTIVE_PASS_CLOCK.start()
 
     @classmethod
@@ -83,7 +78,7 @@ class LivePassClock(PassClock):
     def __init__(self, synchronize: Callable[[], None] = _default_synchronize) -> None:
         self._synchronize = synchronize
 
-    def start(self) -> PassStopwatch:
+    def start(self) -> LivePassStopwatch:
         return LivePassStopwatch(self._synchronize)
 
 
@@ -96,7 +91,7 @@ class HeldPassClock(PassClock):
         self._readings: list[float] = []
         self._cursor = 0
 
-    def start(self) -> PassStopwatch:
+    def start(self) -> LivePassStopwatch:
         return HeldPassStopwatch(self, self._synchronize)
 
     def replay_or_record(self, read_live: Callable[[], float]) -> float:
@@ -121,11 +116,4 @@ class HeldPassClock(PassClock):
 _ACTIVE_PASS_CLOCK: PassClock = LivePassClock()
 
 
-__all__ = [
-    "HeldPassClock",
-    "HeldPassStopwatch",
-    "LivePassClock",
-    "LivePassStopwatch",
-    "PassClock",
-    "PassStopwatch",
-]
+__all__ = ('HeldPassClock', 'HeldPassStopwatch', 'LivePassClock', 'LivePassStopwatch', 'PassClock')

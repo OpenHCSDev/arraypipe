@@ -23,17 +23,7 @@ from arraypipe.materialization.input_projections import (
     MaterializationInput,
     MaterializationInputItem,
 )
-from arraypipe.materialization.materialization_authorities import (
-    BackendKwargsAbsent,
-    BackendKwargsInput,
-    MaterializationBatch,
-    normalize_backend_kwargs,
-    normalize_backend_sequence,
-    single_file_writer,
-    TiffArrayValue,
-    validate_allowed_backends,
-    validate_text_payload,
-)
+from arraypipe.materialization.materialization_authorities import BackendKwargsAbsent, BackendKwargsInput, MaterializationBatch, normalize_backend_kwargs, normalize_backend_sequence, single_file_writer, validate_allowed_backends, validate_text_payload
 from arraypipe.materialization.materialization_path_authorities import (
     image_file_candidate_paths,
     MaterializationCandidatePathAuthority,
@@ -874,7 +864,7 @@ def _write_tiff_stack(
             index=i,
             slice_count=len(slices),
         )
-        out_arr = TiffArrayValue(arr).output_array(options)
+        out_arr = tiff_array_value_output_array(arr, options)
         outs.append(
             Output.from_metadata(
                 path=filename,
@@ -884,7 +874,7 @@ def _write_tiff_stack(
         )
 
     summary_path = _tiff_stack_summary_path(paths, options)
-    first_array = TiffArrayValue(slices[0] if slices else None)
+    _first_array_value = slices[0] if slices else None
     source_path = paths.source_identity_base_path()
     if source_path is not None:
         base_filename_pattern = (
@@ -897,8 +887,8 @@ def _write_tiff_stack(
     summary_content = (
         f"Images saved: {len(slices)} files\n"
         f"Base filename pattern: {base_filename_pattern}\n"
-        f"Image dtype: {first_array.dtype_name()}\n"
-        f"Image shape: {first_array.shape_text()}\n"
+        f"Image dtype: {tiff_array_value_dtype_name(_first_array_value)}\n"
+        f"Image shape: {tiff_array_value_shape_text(_first_array_value)}\n"
     )
     outs.append(TextOutput(path=summary_path, content=summary_content))
     return outs
@@ -1019,3 +1009,40 @@ def materialize(
     )
     batch.save()
     return batch.primary_path
+
+
+UINT8_DTYPE: np.dtype = np.dtype("uint8")
+
+
+def tiff_array_value_output_array(value: MaterializationValue, options: TiffStackOptions) -> MaterializationValue:
+    if options.normalize_uint8:
+        return tiff_array_value_as_uint8(value)
+    return value
+
+
+def tiff_array_value_as_uint8(value: MaterializationValue) -> MaterializationValue:
+    array = np.asarray(value)
+    if array.dtype == UINT8_DTYPE:
+        return value
+    max_val = tiff_array_value_max_value(array)
+    if max_val <= 1.0:
+        return (array * 255).astype(UINT8_DTYPE)
+    return array.astype(UINT8_DTYPE)
+
+
+def tiff_array_value_max_value(array: np.ndarray) -> float:
+    if array.size == 0:
+        return 0.0
+    return float(np.max(array))
+
+
+def tiff_array_value_dtype_name(value: MaterializationValue) -> str:
+    if value is None:
+        return "unknown"
+    return str(np.asarray(value).dtype)
+
+
+def tiff_array_value_shape_text(value: MaterializationValue) -> str:
+    if value is None:
+        return "unknown"
+    return str(np.shape(value))

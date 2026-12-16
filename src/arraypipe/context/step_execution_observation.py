@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-from abc import ABC, abstractmethod
+from abc import ABC
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -13,6 +13,7 @@ from types import MappingProxyType
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.util.post_execute import HookObservations, PostExecuteHook
+from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 
 
 
@@ -26,17 +27,6 @@ class ObservationMetadataTarget(ABC):
     artifact_materializations: object
 
 
-class SourceProjectionObservationEntries(ABC):
-    """Nominal base for execution-ordered source projection observations."""
-
-    @classmethod
-    @abstractmethod
-    def combine(
-        cls,
-        observations: Iterable[SourceProjectionObservationEntries],
-        /,
-    ) -> SourceProjectionObservationEntries:
-        """Combine observations in execution order."""
 
 
 @dataclass(frozen=True)
@@ -56,7 +46,7 @@ class StepExecutionObservation:
     )
 
     source_projection_entries_by_target: Mapping[
-        ObservationMetadataTarget, SourceProjectionObservationEntries
+        ObservationMetadataTarget, VirtualWorkspaceSourceProjectionEntries
     ] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -67,7 +57,7 @@ class StepExecutionObservation:
                     raise ValueError(
                         "Persisted source projection observations cannot retain image materializations."
                     )
-                if not isinstance(entries, SourceProjectionObservationEntries):
+                if not isinstance(entries, VirtualWorkspaceSourceProjectionEntries):
                     raise TypeError(
                         "Persisted source projection observations require typed projection entries."
                     )

@@ -199,40 +199,6 @@ def _native_installer_suffix(system_name: str) -> str | None:
     return None
 
 
-@dataclass(frozen=True)
-class _LatestReleaseWirePayload:
-    draft: bool | None = None
-    prerelease: bool | None = None
-    tag_name: str | None = None
-    html_url: str | None = None
-    assets: list[object] | None = None
-
-    def validated_fields(
-        self,
-        *,
-        official_release_path: str,
-    ) -> tuple[str, str, tuple[dict[str, object], ...]]:
-        if self.draft is not False or self.prerelease is not False:
-            raise DesktopUpdateError(
-                "The release service did not return a stable release."
-            )
-        if not isinstance(self.tag_name, str) or not self.tag_name:
-            raise DesktopUpdateError("The latest release has no valid version tag.")
-        if not isinstance(self.html_url, str) or not is_official_release_url(
-            self.html_url,
-            official_release_path=official_release_path,
-        ):
-            raise DesktopUpdateError(
-                "The latest release has no trusted release page."
-            )
-        assets = (
-            tuple(asset for asset in self.assets if isinstance(asset, dict))
-            if isinstance(self.assets, list)
-            else ()
-        )
-        return self.tag_name, self.html_url, assets
-
-
 def parse_latest_release(
     payload: object,
     *,
@@ -248,13 +214,23 @@ def parse_latest_release(
         )
     if not isinstance(payload, dict):
         raise DesktopUpdateError("The release service returned an invalid response.")
-    tag_name, release_url, assets = _LatestReleaseWirePayload(
-        draft=payload.get("draft"),
-        prerelease=payload.get("prerelease"),
-        tag_name=payload.get("tag_name"),
-        html_url=payload.get("html_url"),
-        assets=payload.get("assets"),
-    ).validated_fields(official_release_path=official_release_path)
+    if payload.get("draft") is not False or payload.get("prerelease") is not False:
+        raise DesktopUpdateError("The release service did not return a stable release.")
+    tag_name = payload.get("tag_name")
+    if not isinstance(tag_name, str) or not tag_name:
+        raise DesktopUpdateError("The latest release has no valid version tag.")
+    release_url = payload.get("html_url")
+    if not isinstance(release_url, str) or not is_official_release_url(
+        release_url,
+        official_release_path=official_release_path,
+    ):
+        raise DesktopUpdateError("The latest release has no trusted release page.")
+    raw_assets = payload.get("assets")
+    assets = (
+        tuple(asset for asset in raw_assets if isinstance(asset, dict))
+        if isinstance(raw_assets, list)
+        else ()
+    )
 
     try:
         current = Version(installed_version)

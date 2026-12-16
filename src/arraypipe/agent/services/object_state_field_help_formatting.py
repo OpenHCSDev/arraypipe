@@ -11,33 +11,6 @@ from arraypipe.agent.dto.function_parameter_dto import (
 from arraypipe.agent.dto.functions import FunctionDetail
 
 
-@dataclass(frozen=True)
-class _CallableValueMapping:
-    kind: str | None = None
-    import_path: str | None = None
-    name: str | None = None
-
-    @classmethod
-    def from_mapping(cls, value: Mapping[object, object]) -> _CallableValueMapping:
-        kind = value.get("kind")
-        import_path = value.get("import_path")
-        name = value.get("name")
-        return cls(
-            kind=kind if isinstance(kind, str) else None,
-            import_path=import_path if isinstance(import_path, str) else None,
-            name=name if isinstance(name, str) else None,
-        )
-
-    def to_reference(self) -> _CallableValueReference | None:
-        if self.kind != "callable":
-            return None
-        if self.import_path is None:
-            return None
-        if self.name is None:
-            return None
-        return _CallableValueReference(import_path=self.import_path, name=self.name)
-
-
 @dataclass(frozen=True, slots=True)
 class _CallableValueReference:
     import_path: str
@@ -54,7 +27,12 @@ class _CallableValueReference:
         cls,
         value: Mapping[object, object],
     ) -> _CallableValueReference | None:
-        return _CallableValueMapping.from_mapping(value).to_reference()
+        kind = value.get("kind")
+        import_path = value.get("import_path")
+        name = value.get("name")
+        if kind != "callable" or not isinstance(import_path, str) or not isinstance(name, str):
+            return None
+        return cls(import_path=import_path, name=name)
 
     @classmethod
     def from_sequence(

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from functools import cached_property
+from pathlib import Path
 
-from arraypipe.agent.path_policy import AgentPathPolicy
+from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
 from arraypipe.agent.profile import AgentProfile
 from arraypipe.agent.services.architecture_projection_service import (
     ArchitectureProjectionService,
@@ -45,12 +46,38 @@ from arraypipe.agent.services.viewer_endpoint_discovery import (
     ViewerEndpointDiscoveryService,
 )
 from arraypipe.agent.services.viewer_window_service import ViewerWindowService
-from arraypipe.agent.session_access import AgentPathDatasetAccess
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.session.session import Session
-from arraypipe.session.session_policies import CallerThread, MainThread
+from arraypipe.session.session_policies import CallerThread, DatasetAccess, MainThread
 from formbridge.bridge.service import UiBridgeService
+
+
+class AgentPathDatasetAccess(DatasetAccess):
+    """An agent session reads and writes only under its path policy's roots."""
+
+    def __init__(self, path_policy: AgentPathPolicy) -> None:
+        self._path_policy = path_policy
+
+    def require_readable(self, root: Path) -> Path:
+        return self._path_policy.assert_readable(root)
+
+    def initializes_in_place(self, root: Path) -> bool:
+        """In place only when the policy and the filesystem both allow it."""
+
+        try:
+            dataset_root = self._path_policy.assert_writable(root)
+            for destination in workspace_metadata_config().managed_paths(dataset_root):
+                self._path_policy.assert_writable(destination)
+                # Atomic replacement stages temporary files next to the destination.
+                self._path_policy.assert_writable(destination.parent)
+        except AgentPathPolicyError:
+            return False
+        return super().initializes_in_place(dataset_root)
+
+    def require_writable(self, path: Path) -> Path:
+        return self._path_policy.assert_writable(path)
 
 
 class AgentContext:

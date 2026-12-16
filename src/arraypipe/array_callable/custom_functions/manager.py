@@ -26,8 +26,10 @@ from arraypipe.array_callable.application_function_registry import ApplicationFu
 from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.custom_function_runtime import (
     CustomFunctionLifetime,
+    CustomFunctionMetadata,
     CustomFunctionRuntimeRegistry,
     CustomFunctionSourceNamespace,
+    EphemeralLifetime,
     PersistedLifetime,
 )
 from arraypipe.callable.custom_function_sources import (
@@ -43,7 +45,6 @@ from arraypipe.array_callable.custom_functions.persisted import (
     PersistedCustomFunction,
     load_each_source,
 )
-from arraypipe.array_callable.custom_functions.runtime_registry import project_custom_function
 from arraypipe.array_callable.custom_functions.validation import (
     declaration_line,
     failing_source_line,
@@ -53,8 +54,39 @@ from arraypipe.array_callable.custom_functions.validation import (
 from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.array_callable.unified_registry import FunctionMetadata
 
+from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.memory import decorators
 from arraypipe.application import Application
+
+def project_custom_function(
+    func: Callable,
+    *,
+    declaration_revision: str | None = None,
+) -> FunctionMetadata:
+    """Build one custom runtime projection without publishing mutable state."""
+    registry = ApplicationFunctionRegistry.active()
+    if declaration_revision is not None:
+        vars(func)[FunctionContractAttribute.declaration_revision] = (
+            declaration_revision
+        )
+    metadata = registry._metadata_for_function(
+        func.__name__, func, "custom", metadata_type=CustomFunctionMetadata,
+    )
+    if metadata is None:
+        raise ValueError(
+            f"Function {func.__name__!r} is not an admitted {Application.active().display_name} declaration."
+        )
+    return metadata
+
+
+def register_custom_function(func: Callable) -> Callable:
+    """Project and publish one validated custom declaration."""
+    metadata = project_custom_function(func)
+    CustomFunctionRuntimeRegistry.for_metadata(metadata).publish(
+        EphemeralLifetime,
+    )
+    return metadata.func
+
 
 logger = logging.getLogger(__name__)
 

@@ -12,10 +12,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
-from arraypipe.session.code_document import (
-    DatasetManagerCodeDocumentAuthority,
-    DatasetManagerOrchestratorCodePayload,
-)
+from arraypipe.session.code_document import DatasetManagerOrchestratorCodePayload
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.session import Session
 from metaclass_registry import AutoRegisterMeta
@@ -127,7 +124,7 @@ def render_dataset_document(
     *,
     selection_mode: type[SelectionScope],
 ) -> DatasetDocument:
-    payload = DatasetManagerCodeDocumentAuthority.from_values(
+    payload = DatasetManagerOrchestratorCodePayload.from_values(
         dataset_paths=list(scope_ids),
         global_pipeline_config=live_global_config(session),
         per_dataset_configs={
@@ -138,7 +135,7 @@ def render_dataset_document(
         },
     )
     return DatasetDocument(
-        source=DatasetManagerCodeDocumentAuthority.render(payload),
+        source=DatasetManagerOrchestratorCodePayload.render(payload),
         payload=payload,
         selection_mode=selection_mode.name,
         selected_scope_ids=tuple(scope_ids),

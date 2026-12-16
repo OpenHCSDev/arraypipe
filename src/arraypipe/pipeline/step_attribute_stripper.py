@@ -56,84 +56,37 @@ def _slot_names(step_type: type) -> frozenset[str]:
     return frozenset(slots)
 
 
-class StepAttributeStripper:
-    """
-    Planner that strips all attributes from Step instances after planning.
+def strip_step_attributes(
+    steps: Sequence[AbstractStep],
+    step_plans: Mapping[int, object] | None = None,
+) -> None:
+    """Strip all attributes from Step instances after planning."""
+    if not steps:
+        logger.warning("No steps provided to strip_step_attributes")
+        return
 
-    This planner ensures that steps are attribute-less shells that operate
-    solely via the processing context, with no mutable state or pre-declared
-    fields accessible during execution.
+    for step in steps:
+        step_name = str(step.name)
+        step_type = type(step)
+        slot_names = _slot_names(step_type)
+        attributes = set(vars(step).keys())
+        logger.debug("Stripping %d attributes from step '%s': %s", len(attributes), step_name, attributes)
 
-    Key principles:
-    1. All attributes must be stripped from steps after planning
-    2. Steps must operate solely via the processing context
-    3. No mutable state or pre-declared fields can be accessed during execution
-    4. Execution must be based solely on the plan context
-    """
+        for attr in list(attributes):
+            try:
+                delattr(step, attr)
+            except (AttributeError, TypeError) as e:
+                if _class_defines_attribute(step_type, attr) and not slot_names:
+                    logger.debug("Skipping class attribute/method '%s' on step '%s'", attr, step_name)
+                    continue
+                if attr in slot_names:
+                    raise RuntimeError(ERROR_RESERVED_ATTRIBUTE.format(step_name, attr)) from e
+                raise ValueError(ERROR_ATTRIBUTE_DELETION_FAILED.format(attr, step_name)) from e
 
-    @staticmethod
-    def strip_step_attributes(
-        steps: Sequence[AbstractStep],
-        step_plans: Mapping[int, object] | None = None,
-    ) -> None:
-        """
-        Strip all attributes from Step instances after planning.
-
-        Args:
-            steps: List of Step instances
-            step_plans: Compiled step plans owned by the processing context.
-
-        Raises:
-            ValueError: If attribute deletion fails
-            RuntimeError: If a step has reserved attributes that cannot be deleted
-        """
-        if not steps:
-            logger.warning("No steps provided to StepAttributeStripper")
-            return
-
-        # Process each step
-        for step in steps:
-            # Get step identifier for error messages
-            step_name = str(step.name)
-            step_type = type(step)
-            slot_names = _slot_names(step_type)
-
-            # Get all attributes
-            attributes = set(vars(step).keys())
-
-            # Log attributes being stripped
-            logger.debug(
-                f"Stripping {len(attributes)} attributes from step '{step_name}': {attributes}"
+        remaining_attrs = set(vars(step).keys())
+        if remaining_attrs:
+            raise ValueError(
+                f"Clause 66 Violation: Step '{step_name}' still has attributes after stripping: {remaining_attrs}. "
+                "All attributes must be stripped after planning."
             )
-
-            # Delete all attributes
-            for attr in list(attributes):
-                try:
-                    delattr(step, attr)
-                except (AttributeError, TypeError) as e:
-                    # Check if this is a reserved attribute that cannot be deleted
-                    if _class_defines_attribute(step_type, attr) and not slot_names:
-                        # This is likely a class attribute or method, not an instance attribute
-                        logger.debug(
-                            f"Skipping class attribute/method '{attr}' on step '{step_name}'"
-                        )
-                        continue
-
-                    # If deletion failed for other reasons, raise an error
-                    if attr in slot_names:
-                        raise RuntimeError(
-                            ERROR_RESERVED_ATTRIBUTE.format(step_name, attr)
-                        ) from e
-                    raise ValueError(
-                        ERROR_ATTRIBUTE_DELETION_FAILED.format(attr, step_name)
-                    ) from e
-
-            # Verify that all attributes have been stripped
-            remaining_attrs = set(vars(step).keys())
-            if remaining_attrs:
-                raise ValueError(
-                    f"Clause 66 Violation: Step '{step_name}' still has attributes after stripping: {remaining_attrs}. "
-                    f"All attributes must be stripped after planning."
-                )
-
-            logger.info(f"Successfully stripped all attributes from step '{step_name}'")
+        logger.info("Successfully stripped all attributes from step '%s'", step_name)

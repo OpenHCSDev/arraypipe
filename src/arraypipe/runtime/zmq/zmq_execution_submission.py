@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TypeAlias
 
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import render_config_document
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
 from arraypipe.runtime.zmq.zmq_auxiliary_params import ZMQAuxiliaryExecutionParams
@@ -182,7 +182,7 @@ class PipelineExecutionSubmission(SubjectIdSelectedPipelinePathMixin):
 def _pycodify_config_source(
     config: GlobalPipelineConfig | CheckoutZMQConfig,
 ) -> str:
-    return ConfigDocumentCodec.render(
+    return render_config_document(
         config,
         expected_config_type=type(config),
     )

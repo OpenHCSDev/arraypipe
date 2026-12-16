@@ -32,7 +32,7 @@ from arraypipe.agent.services.config_schema_types import (
     _type_repr,
 )
 from arraypipe.application import Application
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import render_config_document
 
 from formbridge.services.parameter_help_service import class_docstring_text
 
@@ -150,7 +150,7 @@ class ConfigService:
         return RenderedSource(
             schema_version=SCHEMA_VERSION,
             title=f"{type(instance).__name__} source",
-            source=ConfigDocumentCodec.render(
+            source=render_config_document(
                 instance,
                 expected_config_type=type(instance),
                 clean_mode=clean,

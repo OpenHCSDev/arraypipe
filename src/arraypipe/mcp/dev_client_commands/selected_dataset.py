@@ -19,7 +19,7 @@ from arraypipe.mcp.dev_client_cli_parsers import (
 )
 from arraypipe.mcp.dev_client_commanding import UiRequestCommandSpec
 from arraypipe.mcp.dev_client_commands.dataset_file_commands import (
-    DatasetFileStreamCommandOptions,
+    configure_dataset_file_stream_parser,
     dataset_file_stream_kind_default,
 )
 
@@ -310,7 +310,7 @@ class SelectedDatasetStreamCommandSpec(UiRequestCommandSpec):
     default_timeout_seconds = 60.0
 
     def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
-        DatasetFileStreamCommandOptions.configure_parser(
+        configure_dataset_file_stream_parser(
             parser,
             include_dataset_path=False,
             include_selected_target=True,

@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import parse_config_document
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.debug.debug_runtime import DebugExecutionConfig
 from arraypipe.runtime.zmq.zmq_auxiliary_params import (
@@ -233,6 +233,6 @@ class ZMQExecutionRequestPayload(
     def for_request_payload_resolve_request_config(self, pipeline_config: PipelineConfig) -> ExecutionConfigBundle:
         """Handle request_payload presence for ZMQExecutionServer._resolve_request_config."""
         if self.config_code is not None:
-            global_config = ConfigDocumentCodec.from_source(self.config_code, expected_config_type=GlobalPipelineConfig)
+            global_config = parse_config_document(self.config_code, expected_config_type=GlobalPipelineConfig)
             return ExecutionConfigBundle(global_pipeline=global_config, pipeline=pipeline_config)
         raise ValueError('config_code is required for execution config resolution')

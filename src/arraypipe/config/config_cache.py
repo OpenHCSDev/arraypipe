@@ -14,7 +14,7 @@ from typing import (
     TypeVar,
 )
 
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import parse_config_document, render_config_document
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 
 from arraypipe.application import Application
@@ -68,7 +68,7 @@ def load_config_sync(spec: ConfigCacheSpec[ConfigT]) -> ConfigT | None:
     try:
         if not spec.cache_file.exists():
             return None
-        cached_config = ConfigDocumentCodec.from_source(
+        cached_config = parse_config_document(
             spec.cache_file.read_text(encoding="utf-8"),
             expected_config_type=spec.config_type,
         )
@@ -97,7 +97,7 @@ def save_config_sync(config: ConfigT, spec: ConfigCacheSpec[ConfigT]) -> bool:
         )
     try:
         spec.cache_file.parent.mkdir(parents=True, exist_ok=True)
-        payload = ConfigDocumentCodec.render(
+        payload = render_config_document(
             config,
             expected_config_type=spec.config_type,
         ).encode("utf-8")

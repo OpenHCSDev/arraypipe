@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import ClassVar
 
-from arraypipe.session.code_document import DatasetManagerCodeDocumentAuthority
+from arraypipe.session.code_document import DatasetManagerOrchestratorCodePayload
 from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
 from formbridge.core.path_cache import PathCacheKey
 from formbridge.managers.item_hooks import AttributeItemIdProjection, ManagerItemHooks
@@ -103,13 +103,13 @@ class DatasetManagerCodeWorkflow(ManagerCodeExecutionWorkflow):
     def apply_namespace(self, namespace) -> bool:
         apply_dataset_document(
             self.session,
-            DatasetManagerCodeDocumentAuthority.from_namespace(namespace),
+            DatasetManagerOrchestratorCodePayload.from_namespace(namespace),
             self.scope,
         )
         return True
 
     def validate_namespace(self, namespace) -> bool:
-        DatasetManagerCodeDocumentAuthority.from_namespace(namespace)
+        DatasetManagerOrchestratorCodePayload.from_namespace(namespace)
         return True
 
 

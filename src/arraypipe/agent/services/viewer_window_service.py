@@ -39,7 +39,7 @@ from arraypipe.agent.services.viewer_response_payload import (
     ViewerControlResponsePayload,
     ViewerResponsePayload,
 )
-from arraypipe.agent.services.viewer_window_validation import ViewerWindowValidationAuthority
+from arraypipe.agent.services.viewer_window_validation import viewer_validation_summary
 from arraypipe.runtime.viewer.viewer_payload_summary import (
     ViewerPayloadContent,
     semantic_roi_identity_from_metadata,
@@ -617,7 +617,7 @@ class ViewerWindowService:
                 include_response=False,
             )
         )
-        return ViewerWindowValidationAuthority.validation_summary(
+        return viewer_validation_summary(
             connection=connection,
             request=request,
             state=state,

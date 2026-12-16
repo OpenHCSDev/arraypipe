@@ -18,12 +18,9 @@ from arraypipe.array_callable.function_step_document import (
     FunctionStepDocument,
     FunctionStepDocumentCodec,
 )
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import parse_config_document, render_config_document
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
-from arraypipe.session.code_document import (
-    DatasetManagerCodeDocumentAuthority,
-    DatasetManagerOrchestratorCodePayload,
-)
+from arraypipe.session.code_document import DatasetManagerOrchestratorCodePayload
 from arraypipe.array_steps.function_step import FunctionStep
 
 DeclarationT = TypeVar("DeclarationT")
@@ -105,11 +102,11 @@ class ConfigDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
         declaration_type: type[DeclarationT],
         clean_mode: bool,
     ) -> str:
-        config = ConfigDocumentCodec.from_source(
+        config = parse_config_document(
             source,
             expected_config_type=declaration_type,
         )
-        return ConfigDocumentCodec.render(
+        return render_config_document(
             config,
             expected_config_type=declaration_type,
             clean_mode=clean_mode,
@@ -162,7 +159,7 @@ class DatasetManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrat
         clean_mode: bool,
     ) -> str:
         del declaration_type
-        return DatasetManagerCodeDocumentAuthority.render(
-            DatasetManagerCodeDocumentAuthority.from_source(source),
+        return DatasetManagerOrchestratorCodePayload.render(
+            DatasetManagerOrchestratorCodePayload.from_source(source),
             clean_mode=clean_mode,
         )

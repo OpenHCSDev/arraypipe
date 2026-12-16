@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import parse_config_document, render_config_document
 from pyqt_reactive.windows.config_window import ConfigDocumentFormat, ConfigWindow
 
 from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
@@ -14,14 +14,14 @@ class ArrayPipeConfigDocument(ConfigDocumentFormat):
     """The arraypipe configuration document (``ConfigDocumentCodec``)."""
 
     def render(self, config: object, *, expected_config_type: type, clean_mode: bool) -> str:
-        return ConfigDocumentCodec.render(
+        return render_config_document(
             config,
             expected_config_type=expected_config_type,
             clean_mode=clean_mode,
         )
 
     def from_source(self, source: str, *, expected_config_type: type) -> object:
-        return ConfigDocumentCodec.from_source(
+        return parse_config_document(
             source,
             expected_config_type=expected_config_type,
         )

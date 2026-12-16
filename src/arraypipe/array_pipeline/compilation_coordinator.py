@@ -55,7 +55,7 @@ from arraypipe.pipeline.materialization_flag_planner import (
     MaterializationFlagPlanner,
 )
 from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
-from arraypipe.pipeline.step_attribute_stripper import StepAttributeStripper
+from arraypipe.pipeline.step_attribute_stripper import strip_step_attributes
 from arraypipe.progress.types import (
     CompileProgressPhase,
     ProgressExecutionContext,
@@ -532,7 +532,7 @@ class PipelineCompilationCoordinator:
     ) -> None:
         self._log_path_planning_summary(compiled_contexts)
         logger.info("Stripping attributes from pipeline definition steps.")
-        StepAttributeStripper.strip_step_attributes(pipeline_definition, {})
+        strip_step_attributes(pipeline_definition, {})
         self.orchestrator._state = OrchestratorCompiled
         logger.info(
             f"Execution config: {effective_config.num_workers} workers configured for pipeline execution"

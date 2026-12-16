@@ -121,123 +121,99 @@ class QueryDatasetFilesCommandSpec(RequestCommandSpec):
         )
 
 
-class DatasetFileStreamCommandOptions:
-    """Shared CLI options for dataset file streaming commands."""
-
-    @staticmethod
-    def configure_parser(
-        parser: argparse.ArgumentParser,
-        *,
-        include_dataset_path: bool,
-        include_selected_target: bool,
-        include_viewer_connection_aliases: bool = False,
-        request_type: type = DatasetFileStreamRequest,
-    ) -> None:
-        if include_dataset_path:
-            parser.add_argument(
-                "dataset_path",
-                help="Local dataset folder path under the configured agent read roots.",
-            )
+def configure_dataset_file_stream_parser(
+    parser: argparse.ArgumentParser,
+    *,
+    include_dataset_path: bool,
+    include_selected_target: bool,
+    include_viewer_connection_aliases: bool = False,
+    request_type: type = DatasetFileStreamRequest,
+) -> None:
+    """Configure shared CLI options for dataset file streaming commands."""
+    if include_dataset_path:
         parser.add_argument(
-            "file_paths",
-            nargs="*",
-            help=(
-                "Virtual image paths, source paths, result paths, or unique basenames. "
-                "If omitted, a bounded query selects streamable records."
-            ),
+            "dataset_path",
+            help="Local dataset folder path under the configured agent read roots.",
         )
+    parser.add_argument(
+        "file_paths",
+        nargs="*",
+        help=(
+            "Virtual image paths, source paths, result paths, or unique basenames. "
+            "If omitted, a bounded query selects streamable records."
+        ),
+    )
+    add_request_field_option(
+        parser,
+        request_type,
+        "source_format",
+        "--source-format",
+        help="Dataset source format to use, or auto for handler detection.",
+    )
+    add_request_field_option(
+        parser,
+        request_type,
+        "pattern_format",
+        "--pattern-format",
+        help="Optional filename pattern format forwarded to the handler parser.",
+    )
+    parser.add_argument(
+        "--kind",
+        type=DatasetFileSelection.named,
+        choices=DatasetFileSelection.members(),
+        metavar=DatasetFileSelection.names(),
+        default=None,
+        help=(
+            "File kind to resolve. Defaults to all for explicit paths and image "
+            "for query-based streaming."
+        ),
+    )
+    if include_selected_target:
         add_request_field_option(
             parser,
             request_type,
-            "source_format",
-            "--source-format",
-            help="Dataset source format to use, or auto for handler detection.",
+            "target",
+            "--target",
+            choices=tuple(SelectedDatasetFileQueryTarget.__registry__),
+            help="Dataset root to stream from the selected dataset manager row.",
         )
-        add_request_field_option(
-            parser,
-            request_type,
-            "pattern_format",
-            "--pattern-format",
-            help="Optional filename pattern format forwarded to the handler parser.",
-        )
-        parser.add_argument(
-            "--kind",
-            type=DatasetFileSelection.named,
-            choices=DatasetFileSelection.members(),
-            metavar=DatasetFileSelection.names(),
-            default=None,
-            help=(
-                "File kind to resolve. Defaults to all for explicit paths and image "
-                "for query-based streaming."
-            ),
-        )
-        if include_selected_target:
-            add_request_field_option(
-                parser,
-                request_type,
-                "target",
-                "--target",
-                choices=tuple(SelectedDatasetFileQueryTarget.__registry__),
-                help="Dataset root to stream from the selected dataset manager row.",
-            )
-        parser.add_argument("--path-contains")
-        add_component_filter_option(parser)
-        add_request_field_option(
-            parser,
-            request_type,
-            "limit",
-            "--limit",
-        )
-        add_request_field_option(
-            parser,
-            request_type,
-            "viewer_config_key",
-            "--viewer-config-key",
-            help="Registered viewer streaming config key (empty selects the default viewer).",
-        )
-        viewer_host_options = ["--viewer-host"]
-        viewer_port_options = ["--viewer-port"]
-        viewer_transport_options = ["--viewer-transport-mode"]
-        if include_viewer_connection_aliases:
-            viewer_host_options.append("--host")
-            viewer_port_options.append("--port")
-            viewer_transport_options.append("--transport-mode")
-        add_request_field_option(
-            parser,
-            request_type,
-            "host",
-            *viewer_host_options,
-            dest="viewer_host",
-        )
-        add_request_field_option(
-            parser,
-            request_type,
-            "port",
-            *viewer_port_options,
-            dest="viewer_port",
-        )
-        add_request_field_option(
-            parser,
-            request_type,
-            "transport_mode",
-            *viewer_transport_options,
-            dest="viewer_transport_mode",
-        )
-        persistence = parser.add_mutually_exclusive_group()
-        add_request_field_option(
-            persistence,
-            request_type,
-            "persistent",
-            "--persistent",
-            dest="persistent",
-            action="store_true",
-        )
-        persistence.add_argument(
-            "--non-persistent",
-            dest="persistent",
-            action="store_false",
-        )
-        parser.add_argument("--fresh-viewer", action="store_true")
+    parser.add_argument("--path-contains")
+    add_component_filter_option(parser)
+    add_request_field_option(parser, request_type, "limit", "--limit")
+    add_request_field_option(
+        parser,
+        request_type,
+        "viewer_config_key",
+        "--viewer-config-key",
+        help="Registered viewer streaming config key (empty selects the default viewer).",
+    )
+    viewer_host_options = ["--viewer-host"]
+    viewer_port_options = ["--viewer-port"]
+    viewer_transport_options = ["--viewer-transport-mode"]
+    if include_viewer_connection_aliases:
+        viewer_host_options.append("--host")
+        viewer_port_options.append("--port")
+        viewer_transport_options.append("--transport-mode")
+    add_request_field_option(parser, request_type, "host", *viewer_host_options, dest="viewer_host")
+    add_request_field_option(parser, request_type, "port", *viewer_port_options, dest="viewer_port")
+    add_request_field_option(
+        parser,
+        request_type,
+        "transport_mode",
+        *viewer_transport_options,
+        dest="viewer_transport_mode",
+    )
+    persistence = parser.add_mutually_exclusive_group()
+    add_request_field_option(
+        persistence,
+        request_type,
+        "persistent",
+        "--persistent",
+        dest="persistent",
+        action="store_true",
+    )
+    persistence.add_argument("--non-persistent", dest="persistent", action="store_false")
+    parser.add_argument("--fresh-viewer", action="store_true")
 
 
 class StreamDatasetFilesCommandSpec(RequestCommandSpec):
@@ -245,7 +221,7 @@ class StreamDatasetFilesCommandSpec(RequestCommandSpec):
     default_timeout_seconds = 60.0
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        DatasetFileStreamCommandOptions.configure_parser(
+        configure_dataset_file_stream_parser(
             parser,
             include_dataset_path=True,
             include_selected_target=False,

@@ -35,7 +35,7 @@ from arraypipe.config.config_cache import (
     load_config_sync,
     save_config_sync,
 )
-from arraypipe.config.config_document import ConfigDocumentCodec
+from arraypipe.config.config_document import project_config_dataclass_field
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 
@@ -411,7 +411,7 @@ def load_cached_ui_execution_endpoint_sync_for(
     if not cache_file.exists():
         return zmq_config_type()
     try:
-        return ConfigDocumentCodec.project_dataclass_field_from_source(
+        return project_config_dataclass_field(
             cache_file.read_text(encoding="utf-8"),
             expected_config_type=ui_config_type,
             expected_field_type=zmq_config_type,

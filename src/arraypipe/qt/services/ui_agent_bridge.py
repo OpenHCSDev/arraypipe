@@ -43,7 +43,6 @@ from arraypipe.authoring.ui_identities import (
 )
 from arraypipe.array_callable.function_reference import FunctionReference
 from arraypipe.session.code_document import (
-    DatasetManagerCodeDocumentAuthority,
     DatasetManagerCodeNamespace,
     DatasetManagerDocumentAssignments,
     DatasetManagerOrchestratorCodePayload,
@@ -93,7 +92,7 @@ class CodeDocumentExecutionResult(DatasetManagerOrchestratorCodePayload):
         return self.dataset_paths[0]
 
     def apply_namespace(self) -> DatasetManagerCodeNamespace:
-        return DatasetManagerCodeDocumentAuthority.to_namespace(self)
+        return DatasetManagerOrchestratorCodePayload.to_namespace(self)
 
 
 class UiCodeDocumentSourcePolicy:
@@ -137,7 +136,7 @@ class UiCodeDocumentSourcePolicy:
         visitor = DeclarativeCodeDocumentAstValidator(
             allowed_import_roots=self.resolved_allowed_import_roots(),
             allowed_external_value_types=(
-                DatasetManagerCodeDocumentAuthority.declared_external_value_types()
+                DatasetManagerOrchestratorCodePayload.declared_external_value_types()
             ),
             allowed_builtin_references=self.allowed_builtin_references,
             function_catalog=self._function_catalog,
@@ -230,7 +229,7 @@ class UiCodeDocumentExecutionService:
             exec(executable, namespace)
 
         try:
-            payload = DatasetManagerCodeDocumentAuthority.from_namespace(namespace)
+            payload = DatasetManagerOrchestratorCodePayload.from_namespace(namespace)
         except UiCodeDocumentValidationError:
             raise
         except Exception as exc:

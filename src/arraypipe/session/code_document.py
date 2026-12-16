@@ -58,27 +58,15 @@ class DatasetManagerDocumentAssignments:
 class DatasetManagerOrchestratorCodePayload:
     """Validated semantic contents of one DatasetManager code document."""
 
+    HEADER = "# Edit this orchestrator configuration and save to apply changes"
+
     dataset_paths: tuple[str, ...]
     global_pipeline_config: GlobalPipelineConfig
     per_dataset_configs: dict[str, PipelineConfig]
     pipeline_data: dict[str, list[FunctionStep]]
 
-
-class DatasetManagerCodeDocumentAuthority:
-    """Normalize, render, and parse the canonical DatasetManager document."""
-
-    HEADER = "# Edit this orchestrator configuration and save to apply changes"
-
     @classmethod
     def declared_external_value_types(cls) -> frozenset[type[object]]:
-        """Return external value types reachable from the document config roots.
-
-        The document renderer emits the defining import for enum and dataclass
-        values. Derive those trusted external types from the same config classes
-        accepted by :meth:`from_namespace`, so UI source validation cannot drift
-        into a separately maintained dependency allowlist.
-        """
-
         return _declared_external_value_types()
 
     @classmethod
@@ -159,7 +147,7 @@ class DatasetManagerCodeDocumentAuthority:
         if frozenset(pipeline_data) != dataset_scope_ids:
             raise ValueError("pipeline_data keys must exactly match dataset_paths.")
 
-        return DatasetManagerOrchestratorCodePayload(
+        return cls(
             dataset_paths=dataset_paths,
             global_pipeline_config=global_config_value,
             per_dataset_configs=per_dataset_configs,

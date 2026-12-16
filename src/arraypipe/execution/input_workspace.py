@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Generic, TypeVar
 
-from abc import ABC, abstractmethod
+from abc import ABC
 
 import hashlib
 import shutil
@@ -27,12 +27,6 @@ class PipelineImportDiagnostic(ExceptionDiagnosticFields):
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "pipeline_path", Path(self.pipeline_path))
-
-
-class InputWorkspacePreparer(ABC):
-    @abstractmethod
-    def source_workspace_root(self, pipeline_path: Path) -> Path:
-        """Return the source workspace root derived from an imported pipeline."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +55,7 @@ class InputWorkspacePreparationRequest:
                 Path(self.generated_source_path),
             )
 
-    def workspace_root_for(self, pipeline_path: Path, preparer: InputWorkspacePreparer) -> Path:
+    def workspace_root_for(self, pipeline_path: Path, preparer) -> Path:
         """The requested workspace root, or the one the preparer derives from the imported pipeline."""
         return self.workspace_root if self.workspace_root is not None else preparer.source_workspace_root(pipeline_path)
 

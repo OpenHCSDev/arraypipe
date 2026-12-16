@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from enum import Enum
 
 from arraypipe.application import Application
@@ -13,7 +12,6 @@ from copy import deepcopy
 from dataclasses import dataclass
 import logging
 import time
-from enum import Enum
 from collections.abc import Iterator, Mapping
 from typing import ClassVar
 
@@ -148,19 +146,3 @@ class RuntimeProfiler:
         RuntimeProfileLogger.log(self.logger, label, seconds, **fields)
 
 
-class RuntimePhaseProfiler(ABC):
-    """Bound phase-timeline profiler recording elapsed durations and enum methods."""
-
-    @abstractmethod
-    def record(self, label: str, started_at: float, **fields: object) -> None:
-        """Record one elapsed phase duration starting from ``started_at``."""
-
-    def record_method(
-        self,
-        label: str,
-        started_at: float,
-        method: Enum,
-        **fields: object,
-    ) -> None:
-        """Record one elapsed phase duration tagged with ``method.value``."""
-        self.record(label, started_at, method=method.value, **fields)

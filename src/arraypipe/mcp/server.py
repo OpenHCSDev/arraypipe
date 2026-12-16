@@ -73,7 +73,7 @@ from arraypipe.mcp.server_tool_helpers import (
 from arraypipe.mcp.viewer_timeout import McpViewerTimeoutPolicy
 from arraypipe.agent.capability_declarations import CapabilityMcpBinder
 from dataclasses import fields as dataclass_fields, replace
-from typing import Annotated, Protocol, Self, get_type_hints
+from typing import Annotated, Self, get_type_hints
 from arraypipe.agent.dto.execution import ExecutionConnectionSpec
 from arraypipe.agent.dto.runtime_bootstrap_dto import HostTransportModeFields
 from arraypipe.agent.dto.viewer_window_control_request import ViewerWindowControlRequest
@@ -85,12 +85,6 @@ from pydantic import Field as PydanticField, WithJsonSchema
 from python_introspect import dataclass_from_mapping
 from zmqruntime.config import TransportMode
 from formbridge.bridge.dto import UiBridgeConnectionRequest
-from formbridge.bridge.service import UiBridgeService
-
-
-class UiBridgeServiceProvider(Protocol):
-    @property
-    def ui_bridge_service(self) -> UiBridgeService: ...
 
 
 def _timeout_parameter_annotation(
@@ -239,7 +233,7 @@ class UiBridgeConnectionToolArgs:
 
     def resolve(
         self,
-        context: UiBridgeServiceProvider,
+        context,
         *,
         timeout_policy: type[McpControlTimeoutPolicy] = McpUiBridgeTimeoutPolicy,
     ) -> UiBridgeConnectionSpec:

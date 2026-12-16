@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, Self
+from typing import TYPE_CHECKING, Self
 
 from objectstate import get_base_type_for_lazy
 
@@ -42,18 +42,6 @@ from arraypipe.dataset_sources.source_metadata_filters import normalize_source_b
 from arraypipe.dataset_sources.source_matching import source_filters_match
 from arraypipe.util.source_path_identity import source_path_posix
 from python_introspect import to_jsonable
-
-
-class _StepInputDependencyLike(Protocol):
-    def uses_pipeline_start_anchors(self) -> bool: ...
-
-
-class _SourceBindingContractLike(Protocol):
-    @property
-    def accepts_implicit_main_flow_input(self) -> bool: ...
-
-    @property
-    def artifact_inputs(self) -> ArtifactSpecCollection: ...
 
 
 @global_pipeline_config(
@@ -419,8 +407,8 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
 
     def compiled_plan_for_contracts(
         self,
-        contracts: Iterable[_SourceBindingContractLike],
-        main_input_dependency: _StepInputDependencyLike,
+        contracts,
+        main_input_dependency,
         available_artifacts: ArtifactSpecCollection,
     ) -> CompiledSourceBindingPlan:
         """Compile only the bindings the step's callables consume."""

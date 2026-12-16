@@ -3,8 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Protocol
+from typing import Any, Mapping
 
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
@@ -24,7 +23,6 @@ from arraypipe.axes.component_group_scope import (
 )
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.array_callable.callable_contract import CallableContract
-from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.array_callable.compiled_function_pattern import CompiledFunctionPattern
 from arraypipe.array_callable.function_pattern_normalization import normalize_function_pattern
 from arraypipe.array_callable.invocation_artifacts import (
@@ -51,24 +49,6 @@ PlannerGroupKey = str | None
 
 
 PathPlannerStepDisplayName = str | int
-
-
-class PathPlannerPathsHost(Protocol):
-    """Path authority surface consumed by path-planning artifact stages."""
-
-    @staticmethod
-    def paths_by_group(
-        base_path: str,
-        group_scope: ComponentGroupScope,
-    ) -> Dict[Optional[str], str]: ...
-
-    def artifact_path(
-        self,
-        name: str,
-        step_index: int,
-        *,
-        execution_scope: FunctionStepExecutionScope,
-    ) -> Path: ...
 
 
 @dataclass(frozen=True)

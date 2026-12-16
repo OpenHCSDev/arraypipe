@@ -3,35 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import ClassVar, Protocol, TypeVar
+from typing import ClassVar, TypeVar
 
 _ReasonT = TypeVar("_ReasonT", covariant=True)
 
-
-class _DisabledReasonFactory(Protocol[_ReasonT]):
-    @classmethod
-    def for_missing_debug_session(
-        cls,
-        action_label: str,
-        *,
-        requirement: str = "an active debug session",
-    ) -> _ReasonT: ...
-
-    @classmethod
-    def for_missing_target(cls) -> _ReasonT: ...
-
-    @classmethod
-    def for_uninitialized_target(cls) -> _ReasonT: ...
-
-    @classmethod
-    def for_uncompiled_target(cls) -> _ReasonT: ...
-
-
-class _PendingExecutionDebugAction(Protocol[_ReasonT]):
-    def availability_disabled_reason(self) -> _ReasonT | None: ...
-
-    @classmethod
-    def answer_enabled_during_pending_execution(cls) -> _ReasonT | None: ...
 
 from arraypipe.execution.execution_state import (
     ExecutionCancelled,
@@ -134,11 +109,11 @@ class DebugSessionProjectionContext:
 
     def active_session_disabled_reason(
         self,
-        reason_cls: type[_DisabledReasonFactory[_ReasonT]],
+        reason_cls,
         action_label: str,
         *,
         requirement: str = "an active debug session",
-    ) -> _ReasonT | None:
+    ):
         if self.active_session is not None:
             return None
         return reason_cls.for_missing_debug_session(
@@ -148,8 +123,8 @@ class DebugSessionProjectionContext:
 
     def target_disabled_reason(
         self,
-        reason_cls: type[_DisabledReasonFactory[_ReasonT]],
-    ) -> _ReasonT | None:
+        reason_cls,
+    ):
         if self.target is None:
             return reason_cls.for_missing_target()
         if not self.target.initialized:
@@ -247,8 +222,8 @@ class DebugSessionPhase(KeyedAutoRegistry, registry_key="name"):
     @classmethod
     def disabled_reason_for_action(
         cls,
-        action: _PendingExecutionDebugAction[_ReasonT],
-    ) -> _ReasonT | None:
+        action,
+    ):
         return action.availability_disabled_reason()
 
 
@@ -295,8 +270,8 @@ class PendingExecutionDebugSessionPhase(DebugSessionPhase):
     @classmethod
     def disabled_reason_for_action(
         cls,
-        action: _PendingExecutionDebugAction[_ReasonT],
-    ) -> _ReasonT | None:
+        action,
+    ):
         return action.answer_enabled_during_pending_execution()
 
 

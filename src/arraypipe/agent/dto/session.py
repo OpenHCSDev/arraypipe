@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any
 
 from arraypipe.agent.dto.common import (
     AgentDiagnosticsFields,
@@ -67,13 +67,6 @@ class DatasetTargetsRequest(AgentDataclassCliRequest):
     scope_ids: tuple[str, ...]
 
 
-class _PreparedPipelineSubmitter(Protocol):
-    def submit_prepared_pipeline(self, prepared: object) -> object: ...
-    def submit_prepared_pipeline_with_timeout(
-        self, prepared: object, *, timeout_ms: int
-    ) -> object: ...
-
-
 @dataclass(frozen=True, slots=True)
 class DatasetRunRequest(DatasetTargetsRequest):
     """Datasets to compile and execute in one batch.
@@ -96,7 +89,7 @@ class DatasetRunRequest(DatasetTargetsRequest):
     def __post_init__(self) -> None:
         validate_annotated_dataclass(self)
 
-    def submit_prepared_pipeline(self, client: _PreparedPipelineSubmitter, prepared: object) -> object:
+    def submit_prepared_pipeline(self, client, prepared: object) -> object:
         """Submit ``prepared`` with this request's timeout, or the client default."""
         if self.submit_timeout_ms is None:
             return client.submit_prepared_pipeline(prepared)

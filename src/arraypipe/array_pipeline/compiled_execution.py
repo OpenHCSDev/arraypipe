@@ -12,7 +12,6 @@ from arraypipe.config.pipeline_config import (
 )
 from arraypipe.context.processing_context import CompiledContext
 from arraypipe.pipeline.worker_start_policy import (
-    WorkerStartDecision,
     WorkerStartDecisionFields,
     WorkerStartExecutionFacts,
     resolve_worker_start_context,
@@ -55,14 +54,6 @@ class CompiledWorkerStartPlan(WorkerStartDecisionFields):
         import multiprocessing
 
         return multiprocessing.get_context(self.resolved.value)
-
-    def as_decision(self) -> WorkerStartDecision:
-        return WorkerStartDecision(
-            requested=self.requested,
-            resolved=self.resolved,
-            reason=self.reason,
-            context=self.multiprocessing_context(),
-        )
 
 
 @dataclass(frozen=True)

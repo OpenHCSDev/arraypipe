@@ -227,23 +227,6 @@ class ViewerComponentNameMetadata(ComponentMetadataPresentationABC[ComponentValu
             labels.append(self.compact_label(component, value))
         return labels
 
-    def compact_tuple_label(
-        self,
-        components: Sequence[str],
-        values: Sequence[ComponentValue],
-        *,
-        default: str,
-        context: str,
-    ) -> str:
-        labels = self.compact_tuple_labels(
-            components,
-            values,
-            context=context,
-        )
-        if labels:
-            return " | ".join(labels)
-        return default
-
     def __bool__(self) -> bool:
         return bool(self.store)
 

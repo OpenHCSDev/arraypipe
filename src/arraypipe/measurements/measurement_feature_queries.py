@@ -799,21 +799,6 @@ def normalize_measurement_token(value: object) -> str:
     return normalize_runtime_identifier(value)
 
 
-def ordered_measurement_feature_candidates(
-    feature_name: str,
-    *,
-    dialect: MeasurementDialectLike = (
-        EXECUTING_MEASUREMENT_DIALECT
-    ),
-) -> tuple[str, ...]:
-    """Return schema-safe feature-field aliases from most specific to least specific."""
-    return (
-        resolve_measurement_dialect(dialect)
-        .feature_lookup(feature_name)
-        .field_aliases
-    )
-
-
 def matching_measurement_fields(
     row: Mapping[str, object],
     candidates: Sequence[str],

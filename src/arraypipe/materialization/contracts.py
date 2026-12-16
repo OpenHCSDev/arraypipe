@@ -21,7 +21,6 @@ from arraypipe.materialization.backend_saver import (
     PathHelper,
 )
 from arraypipe.materialization.constants import WriteMode
-from arraypipe.materialization.input_projections import MaterializationInput
 from arraypipe.materialization.options import FileOutputOptions
 from arraypipe.materialization.outputs import (
     MaterializationValue,
@@ -398,10 +397,6 @@ class MaterializationSpec(ArtifactMaterializationPayload):
         """Explicit materialization specs write to configured persistent targets."""
         return True
 
-    def tabular_field_names(self) -> tuple[str, ...]:
-        """Return declared tabular field names from the primary writer first."""
-        return tabular_field_names_from_options(self.outputs, primary=self.primary)
-
     def candidate_paths(self, base_path: str) -> tuple[str, ...]:
         """Return representative declaration-time paths for previews and routing.
 
@@ -426,34 +421,6 @@ class MaterializationSpec(ArtifactMaterializationPayload):
             materialization_emits_variable_component_planes(output_options, data)
             for output_options in self.outputs
         )
-
-    def emitted_source_identities(
-        self,
-        data: MaterializationValue,
-    ) -> tuple[SourceImageIdentity, ...]:
-        """Return source identities for writers that emit projected planes."""
-        for output_options in self.outputs:
-            if not materialization_emits_variable_component_planes(
-                output_options,
-                data,
-            ):
-                continue
-            materialization_input = MaterializationInput.from_source(
-                data,
-                output_options,
-            ).runtime_slice_projected()
-            if len(materialization_input.items) == 1:
-                provenance = materialization_input.items[0].metadata.source_provenance
-                if provenance.source_plane_count > 1:
-                    return tuple(
-                        provenance.for_source_plane(index).scalar_source_identity
-                        for index in range(provenance.source_plane_count)
-                    )
-            return tuple(
-                item.metadata.source_provenance.scalar_source_identity
-                for item in materialization_input.items
-            )
-        return ()
 
     def uses_filename_source_identity(self, data: MaterializationValue) -> bool:
         """Return whether any writer routes stream identity by materialized filename."""

@@ -10,7 +10,6 @@ from typing import ClassVar, cast
 import numpy as np
 from arraypipe.measurements.runtime_measurements import (
     MeasurementRowAxisField,
-    MeasurementRowValueField,
     MeasurementScalarLiteral,
 )
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
@@ -283,23 +282,6 @@ def measurement_row_has_object_identity(
     return measurement_object_label(row, object_id_field=object_id_field) is not None
 
 
-def measurement_row_has_long_form_measurement_fields(
-    row: Mapping[str, object],
-) -> bool:
-    """Return whether a row carries long-form measurement feature/value fields."""
-    if any(
-        field in row for field in MeasurementRowAxisField.feature_name_field_names()
-    ) and any(field in row for field in MeasurementRowValueField.field_names()):
-        return True
-    normalized_fields = frozenset(
-        normalize_runtime_identifier(str(field)) for field in row
-    )
-    return bool(
-        normalized_fields
-        & MeasurementRowAxisField.normalized_feature_name_field_names()
-    ) and bool(normalized_fields & MeasurementRowValueField.normalized_field_names())
-
-
 def measurement_row_declared_field_value(
     row: Mapping[str, object],
     field_name: str,
@@ -315,9 +297,3 @@ def measurement_row_declared_field_value(
     return None if is_structural_missing_measurement_cell(value) else value
 
 
-def measurement_row_semantic_field_names() -> frozenset[str]:
-    """Return fields that identify a payload as a measurement row."""
-    return (
-        frozenset(field.value for field in MeasurementRowAxisField)
-        | MeasurementRowValueField.field_names()
-    )

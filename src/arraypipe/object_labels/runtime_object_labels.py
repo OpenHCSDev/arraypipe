@@ -44,7 +44,6 @@ from collections.abc import (
     Callable,
     Hashable,
     Mapping,
-    MutableMapping,
     Sequence,
 )
 from dataclasses import dataclass, field, replace
@@ -511,39 +510,6 @@ class ObjectLabelValue(ObjectLabelValueProjectionMixin):
             plane_axis=NoPlaneAxis,
         )
 
-    def with_plane_projection(
-        self,
-        plane_indices: Sequence[int],
-    ) -> ObjectLabelValue:
-        """Return the ordered subset of planes selected by component scope."""
-        normalized_indices = tuple(int(index) for index in plane_indices)
-        if not normalized_indices:
-            raise ValueError("Object-label plane projection cannot be empty.")
-        plane_count = self.declared_plane_count()
-        if plane_count is None:
-            raise ValueError("Object-label plane projection requires a plane stack.")
-        invalid_indices = tuple(
-            index for index in normalized_indices if index < 0 or index >= plane_count
-        )
-        if invalid_indices:
-            raise IndexError(
-                "Object-label plane projection indices must be within "
-                f"0..{plane_count - 1}; got {invalid_indices!r}."
-            )
-        if normalized_indices == tuple(range(plane_count)):
-            return self
-        metadata = self.metadata.for_source_planes(
-            normalized_indices
-        )
-        variants = self.variant_data.project_planes(
-            normalized_indices, plane_count=plane_count,
-        )
-        return self.with_variants(
-            variants,
-            domain=self.object_label_domain().project_planes(normalized_indices),
-            source_provenance=metadata.source_provenance,
-        )
-
     def runtime_slice_domain(
         self,
         *,
@@ -556,32 +522,6 @@ class ObjectLabelValue(ObjectLabelValueProjectionMixin):
         if plane_indices is not None:
             return domain.project_planes(plane_indices)
         return domain.project_slice(slice_index, slice_count)
-
-    def apply_source_spatial_coordinate_offset(
-        self,
-        feature_values: MutableMapping[str, np.ndarray],
-        *,
-        x_fields: Sequence[str],
-        y_fields: Sequence[str],
-        local_offset_yx: tuple[int, int] = (0, 0),
-    ) -> None:
-        """Project local object-coordinate feature arrays into source-image XY."""
-        source_origin = self.object_label_source_spatial_domain().origin_yx
-        origin_yx = source_origin if source_origin is not None else (0, 0)
-        offset_y = int(origin_yx[0]) + int(local_offset_yx[0])
-        offset_x = int(origin_yx[1]) + int(local_offset_yx[1])
-        if offset_x:
-            for field in x_fields:
-                if field in feature_values:
-                    feature_values[field] = (
-                        np.asarray(feature_values[field], dtype=float) + offset_x
-                    )
-        if offset_y:
-            for field in y_fields:
-                if field in feature_values:
-                    feature_values[field] = (
-                        np.asarray(feature_values[field], dtype=float) + offset_y
-                    )
 
     def with_source_image_context(
         self, image: runtime_image_values.ImagePayload

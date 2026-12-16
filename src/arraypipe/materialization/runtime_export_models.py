@@ -192,22 +192,6 @@ class RuntimeExportObservation:
             outputs=outputs,
         )
 
-    def for_execution_axis(self, axis_id: str) -> RuntimeExportObservation:
-        """Select files from actual artifact scope or exporter-owned numbering."""
-        scoped_paths = {
-            Path(location.path)
-            for address, locations in self.outputs.materialized_locations_by_address.items()
-            if address.key.scope.axis_id == axis_id
-            for location in locations
-        }
-        numbered = self.outputs.sample_numbers_by_export_path
-        paths = tuple(
-            path
-            for path in self.output_files
-            if (axis_id in numbered[path] if path in numbered else path in scoped_paths)
-        )
-        return type(self).from_output_paths(paths, outputs=self.outputs)
-
     def __post_init__(self) -> None:
         object.__setattr__(self, "table_outputs", tuple(self.table_outputs))
         object.__setattr__(self, "image_outputs", tuple(self.image_outputs))
@@ -221,32 +205,6 @@ class RuntimeExportObservation:
             self,
             "table_row_counts_by_path",
             MappingProxyType(dict(self.table_row_counts_by_path)),
-        )
-
-    def with_runtime_artifact_tables(
-        self,
-        runtime_records_by_axis: Mapping[str, tuple[StoredRuntimeValue, ...]],
-    ) -> RuntimeExportObservation:
-        """Return this observation scoped to table files owned by runtime artifacts."""
-        table_outputs = tuple(
-            dict.fromkeys(
-                path
-                for records in runtime_records_by_axis.values()
-                for record in _table_runtime_records(records)
-                for path in self.matching_table_outputs(record)
-            )
-        )
-        return RuntimeExportObservation(
-            table_outputs=table_outputs,
-            image_outputs=self.image_outputs,
-            table_headers_by_path={
-                path: self.table_headers_by_path[path] for path in table_outputs
-            },
-            table_row_counts_by_path={
-                path: self.table_row_counts_by_path[path] for path in table_outputs
-            },
-            output_files=self.output_files,
-            outputs=self.outputs,
         )
 
     def matching_table_outputs(self, record: StoredRuntimeValue) -> tuple[Path, ...]:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, ClassVar, Mapping, cast
 
-from arraypipe.axes.axis_declarations import AxisFamily, StackAxis
+from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.dataset_sources.source_binding_roles import (
     PrimaryPlaneRole,
@@ -103,54 +103,6 @@ class SourceProjectionSet:
                 if projection.projection_role is SourceArtifactRole
             ),
         )
-
-    def image_export_groups(
-        self,
-        image_set_policy: SourceImageSetIdentityPolicy,
-    ) -> tuple[
-        tuple[SourceArtifactProjection, ...],
-        tuple[tuple[SourceArtifactProjection, ...], ...],
-    ]:
-        """Partition whole exports and ordered stack-plane cohorts from one set.
-
-        Producer, execution scope and all other source coordinates remain
-        distinct. Coordinates alone never declare a pixel axis.
-        """
-        whole_images = []
-        groups: dict[tuple[object, ...], list[SourceArtifactProjection]] = {}
-        for projection in self.artifact_projections:
-            key = projection.image_plane_cohort_key(image_set_policy)
-            if key is None:
-                whole_images.append(projection)
-            else:
-                groups.setdefault(key, []).append(projection)
-        ordered_groups = []
-        for group in groups.values():
-            stack_axis = AxisFamily.active().one(StackAxis)
-            stack_values = tuple(
-                projection.component_value(stack_axis) for projection in group
-            )
-            if any(value is None or not value.isdecimal() for value in stack_values):
-                raise ValueError(
-                    f"Exported {stack_axis.name} planes require integral source "
-                    "coordinates."
-                )
-            ordered = tuple(
-                projection
-                for _, projection in sorted(
-                    zip((int(value) for value in stack_values), group, strict=True),
-                    key=lambda item: item[0],
-                )
-            )
-            first_value = int(ordered[0].component_value(stack_axis))
-            if tuple(
-                int(projection.component_value(stack_axis)) for projection in ordered
-            ) != tuple(range(first_value, first_value + len(ordered))):
-                raise ValueError(
-                    f"Exported {stack_axis.name} planes must be unique and contiguous."
-                )
-            ordered_groups.append(ordered)
-        return tuple(whole_images), tuple(ordered_groups)
 
     @property
     def execution_anchor_projections(self) -> tuple[SourceProjection, ...]:

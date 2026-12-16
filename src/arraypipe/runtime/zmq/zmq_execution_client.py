@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator, Mapping
-from contextlib import AbstractContextManager, contextmanager, nullcontext
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -50,8 +50,6 @@ from zmqruntime.client import EndpointCompatibilityClientABC, EndpointProcess
 from zmqruntime.config import TransportMode
 from zmqruntime.execution import (
     ExecutionClient,
-    ExecutionSubmissionResponse,
-    ExecutionWaitResult,
 )
 from zmqruntime.messages import (
     CancelRequest,
@@ -229,75 +227,6 @@ class ZMQCompiledPipelineRun:
         """Decode output-dataset metadata through its typed summary."""
 
         return ExecutionOutputSummary.from_results_summary(self.results_summary)
-
-
-def run_compiled_pipeline(
-    client: ZMQExecutionClient,
-    submission: PipelineExecutionSubmission,
-    *,
-    phase_context: (
-        Callable[[ZMQPipelineRunPhase], AbstractContextManager[None]] | None
-    ) = None,
-) -> ZMQCompiledPipelineRun:
-    """Compile and execute one ordinary document with an optional phase observer."""
-
-    def phase_scope(phase: ZMQPipelineRunPhase) -> AbstractContextManager[None]:
-        return nullcontext() if phase_context is None else phase_context(phase)
-
-    with phase_scope(ZMQPipelineRunPhase.SUBMIT_COMPILE):
-        request = ZMQExecutionRequestBuilder.from_task(submission)
-        compile_response = ExecutionSubmissionResponse.from_wire(
-            client.submit_prepared_pipeline(request.compile_request())
-        )
-    if not compile_response.accepted:
-        raise RuntimeError(
-            compile_response.require_failure_text("ZMQ compile submission")
-        )
-    compile_artifact_id = compile_response.require_execution_id(
-        "ZMQ compile submission"
-    )
-    with phase_scope(ZMQPipelineRunPhase.WAIT_COMPILE):
-        compile_wait_response = client.wait_for_completion(
-            compile_artifact_id,
-            poll_interval=_COMPILED_PIPELINE_POLL_INTERVAL_SECONDS,
-        )
-    compile_record = ExecutionWaitResult.from_wire(
-        compile_wait_response
-    ).require_completed_execution(
-        "ZMQ compilation failed", expected_execution_id=compile_artifact_id
-    )
-
-    execution_request = request.with_compile_artifact_id(compile_artifact_id)
-    with phase_scope(ZMQPipelineRunPhase.SUBMIT_EXECUTION):
-        execution_response = ExecutionSubmissionResponse.from_wire(
-            client.submit_prepared_pipeline(execution_request)
-        )
-    if not execution_response.accepted:
-        raise RuntimeError(
-            execution_response.require_failure_text("ZMQ execution submission")
-        )
-    execution_id = execution_response.require_execution_id(
-        "ZMQ execution submission"
-    )
-    with phase_scope(ZMQPipelineRunPhase.WAIT_EXECUTION):
-        completion_response = client.wait_for_completion(
-            execution_id,
-            poll_interval=_COMPILED_PIPELINE_POLL_INTERVAL_SECONDS,
-        )
-        completion_observed_at = time.time()
-    execution_record = ExecutionWaitResult.from_wire(
-        completion_response
-    ).require_completed_execution(
-        "ZMQ execution failed", expected_execution_id=execution_id
-    )
-    return ZMQCompiledPipelineRun(
-        compile_artifact_id=compile_artifact_id,
-        execution_id=execution_id,
-        request=execution_request,
-        compile_record=compile_record,
-        execution_record=execution_record,
-        completion_observed_at=completion_observed_at,
-    )
 
 
 class ZMQExecutionClient(

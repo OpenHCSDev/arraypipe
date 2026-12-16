@@ -949,25 +949,3 @@ class ProjectedPlaneLabelScope(ProjectedObjectLabelDomainScope):
         )
 
 
-def dense_object_label_plane_id_domains(
-    labels: Any,
-) -> tuple[tuple[int, ...], ...]:
-    """Return declared object-ID domains for each measurement plane."""
-    payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
-        labels
-    ).object_label_domain()
-    return payload_domain.scope(labels).plane_domains(
-        domain=payload_domain,
-    )
-
-
-def dense_object_label_identity_domains(
-    labels: Any,
-) -> tuple[tuple[int, ...], ...]:
-    """Return object-id domains for object identity rows represented by labels."""
-    payload_domain = ObjectLabelDomainMetadataStrategy.for_value(
-        labels
-    ).object_label_domain()
-    return payload_domain.scope(labels).plane_domains(
-        domain=payload_domain,
-    )

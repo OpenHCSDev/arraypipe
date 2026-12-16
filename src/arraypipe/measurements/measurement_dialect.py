@@ -367,18 +367,6 @@ class MeasurementDialect(
             ),
         )
 
-    def feature_name_has_primary_category(self, feature_name: str) -> bool:
-        """Return whether a raw feature uses an owner-declared primary category."""
-        parts = tuple(
-            part
-            for part in normalize_runtime_identifier(feature_name).split("_")
-            if part
-        )
-        return any(
-            len(parts) > len(prefix) and parts[: len(prefix)] == prefix
-            for prefix in self.primary_category_prefixes()
-        )
-
     def row_qualifier_field_names(self) -> frozenset[str]:
         """Row fields that qualify feature names in this dialect."""
         return self._cached(
@@ -449,17 +437,6 @@ class MeasurementDialect(
         return RuntimeMeasurementFeatureLookup(feature_name, self)
 
     # -- source-qualified features ---------------------------------------------
-
-    def target_family_for_relation_source_family(
-        self,
-        relation_type: type[RuntimeMeasurementFeatureRelation],
-        source_family_name: str,
-    ) -> str | None:
-        """Return the declared target family for one relation source family."""
-        return self.measurement_feature_relation_declarations().target_family_name(
-            relation_type,
-            source_family_name,
-        )
 
     def encode_source_qualified_feature(
         self,

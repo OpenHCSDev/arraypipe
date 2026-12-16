@@ -192,28 +192,6 @@ class PatternDiscoveryEngine:
 
         return grouped_patterns
 
-    def subdivide_patterns_by_components(
-        self, patterns: List[str], components: Sequence[type[Axis]]
-    ) -> Dict[tuple, List[str]]:
-        """Subdivide patterns by multiple component values."""
-        if not components:
-            return {(): patterns}
-
-        subdivided = defaultdict(list)
-        component_declarations = tuple(components)
-        for pattern in patterns:
-            metadata = self.pattern_cache.metadata_for_filename(self.parser, str(pattern))
-            if not metadata:
-                raise ValueError(f"Failed to parse pattern: {pattern}")
-            key = tuple(
-                str(value)
-                for component in component_declarations
-                for value in (metadata.value_for(component),)
-                if value is not None
-            )
-            subdivided[key].append(pattern)
-        return dict(subdivided)
-
     def auto_detect_patterns(
         self,
         folder_path: Union[str, Path],
@@ -233,24 +211,6 @@ class PatternDiscoveryEngine:
         if not files_by_axis:
             return {}
 
-        return self._patterns_for_files_by_axis(
-            files_by_axis,
-            variable_components,
-            group_by,
-        )
-
-    def auto_detect_patterns_from_files(
-        self,
-        image_paths: List[Union[str, Path]],
-        variable_components: Sequence[type[Axis]],
-        group_by: type[GroupingDeclaration] | None = None,
-        partition_values: Sequence[str] | None = None,
-    ) -> Dict[str, Any]:
-        """Detect image patterns from an authoritative file list."""
-
-        files_by_axis = self._filter_images_by_axis(image_paths, partition_values)
-        if not files_by_axis:
-            return {}
         return self._patterns_for_files_by_axis(
             files_by_axis,
             variable_components,

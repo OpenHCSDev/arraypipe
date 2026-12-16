@@ -89,22 +89,12 @@ def missing_memory_type_error(func_name, step_name):
     )
 
 
-def inconsistent_memory_types_error(step_name, func1, func2):
-    return f"Functions in step '{step_name}' have different memory types: {func1} vs {func2}"
-
-
 def invalid_pattern_error(pattern):
     return f"Invalid function pattern: {pattern}"
 
 
 def missing_required_args_error(func_name, step_name, missing_args):
     return f"Function '{func_name}' in step '{step_name}' missing required args: {missing_args}"
-
-
-def complex_pattern_error(step_name):
-    return (
-        f"Step '{step_name}' with special decorators must use simple function pattern"
-    )
 
 
 def missing_external_library_error(

@@ -175,15 +175,6 @@ class VirtualWorkspaceMapping(VirtualWorkspaceMappingSection[SourcePixelRef]):
     def _decode_entry(cls, value: JsonValue) -> SourcePixelRef:
         return SourcePixelRef.from_workspace_mapping(value)
 
-    def require_source_ref(self, virtual_path: str) -> SourcePixelRef:
-        source_ref = self.entries.get(virtual_path)
-        if source_ref is None:
-            raise ValueError(
-                "Workspace metadata is missing a source mapping for "
-                f"{virtual_path!r}."
-            )
-        return source_ref
-
 
 @dataclass(frozen=True)
 class VirtualWorkspaceChannelLabels(VirtualWorkspaceSubdirectorySection[str]):

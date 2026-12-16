@@ -228,10 +228,6 @@ class MeasurementScopeSelection:
             in self.scopes
         )
 
-    def includes_all(self, *scopes: MeasurementScope | str) -> bool:
-        """Return whether this selection includes every supplied semantic scope."""
-        return all((self.includes(scope) for scope in scopes))
-
 
 class RuntimeMeasurementFeatureOwner(MeasurementFeatureOwner):
     """Nominal owner of one runtime measurement feature vocabulary."""
@@ -950,12 +946,6 @@ class MeasurementSubject(MeasurementScopeFields, MeasurementSubjectQueryMixin):
         if self.name is None:
             raise ValueError(f'Object measurement table {table.name!r} has no subject.')
         return self.name
-
-    def for_subject_measurement_table_may_declare_object_name(self, table: MeasurementTable) -> bool:
-        """Handle table.subject presence for _measurement_table_may_declare_object_name."""
-        if self.object_name is not None:
-            return True
-        return any((field.name == MeasurementRowAxisField.OBJECT_NAME.value for field in table.rows.fields))
 
     def for_subject_required_table_subject_name(self, table) -> str:
         """Handle subject presence for _required_table_subject_name."""

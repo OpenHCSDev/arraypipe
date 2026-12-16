@@ -5,7 +5,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from arraypipe.agent.dto.knowledge import KnowledgeBaseDocumentSummary
 from arraypipe.application import Application
 from arraypipe.io.pipeline_import import PipelineDocumentImporter
 
@@ -80,20 +79,6 @@ class KnowledgeBaseSearchQuery:
     @property
     def is_empty(self) -> bool:
         return not self.normalized
-
-    def matches_document(self, document: KnowledgeBaseDocumentSummary) -> bool:
-        if document.matches_query(self.normalized):
-            return True
-        return self.matches_text(
-            " ".join(
-                (
-                    document.document_id,
-                    document.title,
-                    document.summary,
-                    " ".join(document.tags),
-                )
-            )
-        )
 
     def matches_text(self, text: str) -> bool:
         return self.score_text(text)[0] > 0

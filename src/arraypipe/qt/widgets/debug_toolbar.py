@@ -151,14 +151,6 @@ class DebugToolbarWidget(QWidget, DebugActionSignals, metaclass=PyQtWidgetMeta):
             button.setToolTip(tooltip)
             button.setEnabled(model.enabled)
 
-    def command_enabled(self, command_type: type[DebugCommandType]) -> bool:
-        model = self._action_models.get(command_type.name)
-        if model is None:
-            raise ValueError(
-                f"Debug command is not exposed by the toolbar: {command_type}"
-            )
-        return model.enabled
-
     @staticmethod
     def _tooltip_for_model(model: DebugActionRenderModel) -> str:
         if model.disabled_reason is None:

@@ -88,18 +88,6 @@ class ComponentSet:
             tuple(component for component in self.components if component in other)
         )
 
-    def required_last(self, error_message: str) -> type[Axis]:
-        if not self.components:
-            raise ValueError(error_message)
-        return self.components[-1]
-
-    def single_or_none(self, multiple_error_message: str) -> type[Axis] | None:
-        if not self.components:
-            return None
-        if len(self.components) == 1:
-            return self.components[0]
-        raise ValueError(multiple_error_message)
-
     def last(self) -> type[Axis] | None:
         if not self.components:
             return None

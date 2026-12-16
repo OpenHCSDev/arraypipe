@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Self
+from typing import Any
 
 from arraypipe.measurements.runtime_measurements import MeasurementRowAxisField
 
@@ -26,12 +26,6 @@ class ObjectInstanceKey:
             raise ValueError("ObjectInstanceKey.slice_index cannot be negative.")
         object.__setattr__(self, "object_id", object_id)
         object.__setattr__(self, "slice_index", slice_index)
-
-    def required_slice_index(self) -> int:
-        """Admit this object identity for a comparison requiring an explicit plane."""
-        if self.slice_index is None:
-            raise ValueError("Object instance requires an explicit image or slice identity.")
-        return self.slice_index
 
     @classmethod
     def from_measurement_row(
@@ -147,39 +141,6 @@ class ObjectInstanceRelationship:
             slice_count=self.slice_count or 0,
             declared_keys=declared_keys,
         )
-
-    def child_keys_by_parent(
-        self,
-        *,
-        source_object_count: int = 0,
-        declared_source_keys: Iterable[ObjectInstanceKey] = (),
-    ) -> dict[ObjectInstanceKey, tuple[ObjectInstanceKey, ...]]:
-        """Return target identities grouped by source identity."""
-        children: dict[ObjectInstanceKey, list[ObjectInstanceKey]] = {
-            source_key: []
-            for source_key in self.source_domain(
-                source_object_count, declared_keys=declared_source_keys
-            )
-        }
-        for source_key, target_key in zip(
-            self.source_keys, self.target_keys, strict=True
-        ):
-            children.setdefault(source_key, []).append(target_key)
-        return {
-            source_key: tuple(sorted(child_keys, key=lambda key: key.sort_key))
-            for source_key, child_keys in sorted(
-                children.items(),
-                key=lambda item: item[0].sort_key,
-            )
-        }
-
-    def reverse_endpoints(self) -> Self:
-        """Transpose the same directed instance pairs without losing their axes."""
-        return type(self)(self.target_keys, self.source_keys, self.slice_count)
-
-    def parent_key_by_child(self) -> dict[ObjectInstanceKey, ObjectInstanceKey]:
-        """Return source identity for each target identity."""
-        return dict(zip(self.target_keys, self.source_keys, strict=True))
 
     @staticmethod
     def _domain(

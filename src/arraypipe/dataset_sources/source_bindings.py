@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-from abc import ABC
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Annotated, ClassVar, Self
 
@@ -13,9 +12,9 @@ from python_introspect import FieldLabel, RegisteredClassChoices
 
 from arraypipe.artifacts.kinds import ArtifactType, DefaultPrimaryPlaneArtifactType
 from arraypipe.artifacts.specs import ArtifactSpec
-from arraypipe.axes.axis_declarations import Axis, AxisFamily, ColourAxis
+from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.registry import KeyedAutoRegistry
-from arraypipe.dataset_sources import source_matchers
+from arraypipe.dataset_sources import source_matchers  # noqa: F401
 from arraypipe.dataset_sources.source_binding_roles import (
     ImagePlaneSource,
     MatchedSource,
@@ -238,13 +237,6 @@ class SourceAssignmentBase(metaclass=AutoRegisterMeta):
             if selector.component is normalized_component
         )
         return normalized_group_key not in selected_values
-
-    def with_component_identity(self, selector: ComponentSelector) -> Self:
-        """Return this source assignment with one canonical component identity."""
-        return replace(
-            self,
-            component_identity=self.component_identity_with(selector),
-        )
 
 
 @dataclass(frozen=True)

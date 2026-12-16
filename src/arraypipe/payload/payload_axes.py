@@ -307,14 +307,6 @@ class PayloadAxes(MappingJsonable):
             tuple(PositionedAxis(axis.spec, axis.index(ndim)) for axis in self.declared)
         )
 
-    def after_leading_axis_added(self, ndim: int) -> PayloadAxes:
-        """Positions after a new leading axis is stacked onto arrays of rank ``ndim``."""
-        return type(self)(
-            tuple(
-                PositionedAxis(axis.spec, axis.index(ndim) + 1) for axis in self.declared
-            )
-        )
-
     @classmethod
     def common_after_stacking(
         cls, members: Iterable[tuple[PayloadAxes, int]],

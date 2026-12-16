@@ -35,7 +35,6 @@ from arraypipe.payload.runtime_plane_projection import (
     as_runtime_value,
     NoPlaneAxis,
     RuntimePlaneAxis,
-    RuntimePlaneAxisProjector,
     RuntimePlaneAxisValueProjection,
     RuntimePlaneOutputProjection,
     RuntimeSlicePlaneAxis,
@@ -91,7 +90,6 @@ from collections.abc import Mapping
 
 
 
-from typing import ClassVar
 
 
 
@@ -340,14 +338,6 @@ class ImagePayloadAxisFields(ABC):
     @abstractmethod
     def source_spatial_domain(self) -> SourceSpatialDomain: ...
 
-    def require_scalar_source_plane(self) -> None:
-        """Require source metadata for one scalar grayscale image plane."""
-        self.plane_axis.require_unstacked(
-            "Exported source planes require scalar image metadata."
-        )
-        if self.axes.has_values:
-            raise ValueError("Exported Z planes cannot carry declared non-spatial axes.")
-
     def require_leading_plane_axis(self, message: str) -> None:
         """Require axis presence before later ordered projection validation."""
         self.plane_axis.require_leading_data(message)
@@ -486,14 +476,6 @@ class ImagePayloadMetadata(
             and self.axes == other.axes
             and self.source_spatial_domain == other.source_spatial_domain
         )
-
-    def require_source_image_pixels(self, data: Any) -> None:
-        """Validate decoded pixels against declared XY placement and dtype."""
-        self.source_spatial_domain.require_image_window(data.shape)
-        if self.source_dtype is not None and np.dtype(self.source_dtype) != data.dtype:
-            raise ValueError(
-                "Exported image pixels conflict with their declared dtype."
-            )
 
     def singleton_plane_projection(self) -> RuntimePlaneAxisValueProjection | None:
         """Select a declared leading axis only with one exact runtime source plane."""

@@ -178,15 +178,6 @@ class StepBindingsTableEditor(QWidget):
     def bindings(self) -> tuple[NamedSourceBinding, ...]:
         return tuple(self._bindings)
 
-    def cell_position(
-        self,
-        binding_index: int,
-        *path: str,
-    ) -> tuple[int, int]:
-        """Table (row, column) of one binding field."""
-
-        return self.columns.named(*path).index, binding_index
-
     def _append_column(self, binding: NamedSourceBinding) -> None:
         binding_index = self.table.columnCount()
         self.table.insertColumn(binding_index)

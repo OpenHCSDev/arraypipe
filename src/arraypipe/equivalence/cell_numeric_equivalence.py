@@ -104,52 +104,6 @@ def sparse_numeric_counters_equivalent(
     )
 
 
-def absolute_numeric_counters_equivalent(
-    reference: Counter[RuntimeCellSignature],
-    candidate: Counter[RuntimeCellSignature],
-    policy: RuntimeEquivalencePolicy,
-) -> bool:
-    """Return whether absolute finite numeric values are equivalent."""
-    reference_exact, reference_numbers = split_approximate_numeric_signatures(reference)
-    candidate_exact, candidate_numbers = split_approximate_numeric_signatures(candidate)
-    if reference_exact != candidate_exact:
-        return False
-    return finite_numeric_values_equivalent(
-        tuple(abs(value) for value in reference_numbers),
-        tuple(abs(value) for value in candidate_numbers),
-        policy,
-    )
-
-
-def sparse_absolute_numeric_counters_equivalent(
-    reference: Counter[RuntimeCellSignature],
-    candidate: Counter[RuntimeCellSignature],
-    policy: RuntimeEquivalencePolicy,
-    *,
-    abs_tolerance: float,
-    rel_tolerance: float,
-    max_unstable_values: int,
-    max_unstable_fraction: float,
-) -> bool:
-    """Return whether sparse absolute numeric instability is policy-equivalent."""
-    instability = _SparseNumericInstability.from_values(
-        abs_tolerance,
-        rel_tolerance,
-        max_unstable_values,
-        max_unstable_fraction,
-    )
-    reference_exact, reference_numbers = split_approximate_numeric_signatures(reference)
-    candidate_exact, candidate_numbers = split_approximate_numeric_signatures(candidate)
-    if reference_exact != candidate_exact:
-        return False
-    return sparse_numeric_values_equivalent(
-        tuple(abs(value) for value in reference_numbers),
-        tuple(abs(value) for value in candidate_numbers),
-        policy,
-        instability=instability,
-    )
-
-
 def split_approximate_numeric_signatures(
     signatures: Counter[RuntimeCellSignature],
 ) -> tuple[Counter[RuntimeCellSignature], tuple[float, ...]]:

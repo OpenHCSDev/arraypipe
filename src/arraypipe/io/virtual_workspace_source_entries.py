@@ -102,14 +102,6 @@ class VirtualWorkspaceSourceProjectionEntries(
             for record in subdirectory.get(FIELDS.SOURCE_PROJECTION, [])
         }
 
-    def merged_with_subdirectory(
-        self,
-        subdirectory: WorkspaceSubdirectoryPayload,
-    ) -> VirtualWorkspaceSourceProjectionEntries:
-        """Admit current durable records, retaining the actual typed replacements."""
-        records = self._records_by_path(subdirectory)
-        return self._accept_retained_records(records)
-
     def _accept_retained_records(
         self,
         records: Mapping[str, JsonValue],

@@ -840,15 +840,6 @@ class CompiledFunctionInvocation(NormalizedFunctionItem):
             plan for plan in self.artifact_output_plans if plan.ref() in canonical_refs
         )
 
-    def proves_payload_axis(
-        self,
-        requirement: PayloadAxisRequirement,
-    ) -> bool:
-        """Return whether this declaration proves the required payload axis."""
-
-        transition = self.contract.payload_axis_transition
-        return transition is not None and transition.check(requirement).proves
-
     @classmethod
     def from_normalized_item(
         cls,

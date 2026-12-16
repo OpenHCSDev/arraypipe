@@ -159,12 +159,6 @@ class RuntimeMeasurementRowQualifier:
             )
         )
 
-    def render_normalized_row(self, row: Mapping[str, object]) -> str | None:
-        """Render this qualifier from a row keyed by normalized field names."""
-        return self.render_values(
-            tuple(row.get(field_name) for field_name in self.field_names)
-        )
-
     def suffix_token_width(
         self,
         feature_tokens: tuple[str, ...],

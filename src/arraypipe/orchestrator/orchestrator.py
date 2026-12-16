@@ -622,12 +622,6 @@ class PipelineOrchestrator(OrchestratorContextAndCacheMixin):
             )
         return result
 
-    def clear_pipeline_config(self) -> None:
-        """Clear per-orchestrator configuration."""
-        self._pipeline_config = None
-        self.metadata_cache.clear_cache()
-        logger.info(f"Cleared per-orchestrator config for dataset: {self.dataset_root}")
-
     @classmethod
     def registered_at(cls, scope_id: str) -> PipelineOrchestrator | None:
         """Return the registered PipelineOrchestrator for ``scope_id``, if any."""

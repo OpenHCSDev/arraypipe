@@ -293,24 +293,3 @@ def runtime_measurement_value_is_present(value: object) -> bool:
     return runtime_measurement_cell_is_present(value)
 
 
-def measurement_numeric_runtime_value(
-    value: object,
-    policy: RuntimeEquivalencePolicy,
-) -> float | None:
-    numeric_value = runtime_numeric_text_value(str(value))
-    if numeric_value is None:
-        return None
-    if math.isnan(numeric_value):
-        return None
-    if math.isfinite(numeric_value):
-        return float(round(numeric_value, policy.numeric_decimal_places))
-    return numeric_value
-
-
-def cell_signature_numeric_value(value: RuntimeCellSignature) -> float | None:
-    if value.kind is not RuntimeCellValueKind.NUMBER:
-        return None
-    numeric_value = float(value.value)
-    if math.isnan(numeric_value):
-        return None
-    return numeric_value

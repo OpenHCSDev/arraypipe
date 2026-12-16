@@ -143,19 +143,6 @@ class RuntimePlaneStackAxesProjectionSelection(
             )
         return first
 
-    def runtime_planes_carry_source_identity(self) -> bool:
-        states = tuple(
-            plane.carries_source_plane_identity for plane in self.runtime_planes()
-        )
-        if not states:
-            return False
-        if any(state != states[0] for state in states):
-            raise ValueError(
-                "TIFF stack materialization received mixed source-plane "
-                f"runtime metadata states: {states!r}."
-            )
-        return states[0]
-
     def axis_varies(self, axis: str) -> bool:
         component = VariableComponentAxisProjection.component_for_axis(axis)
         values = tuple(

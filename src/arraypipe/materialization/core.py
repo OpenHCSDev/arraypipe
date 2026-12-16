@@ -48,7 +48,6 @@ from arraypipe.materialization.options import (
     _NAMED_PATH_BACKREFERENCE,
     CsvOptions,
     FileBundleOptions,
-    FileOutputOptions,
     ImageFileOptions,
     JsonOptions,
     TabularExtractionOptions,
@@ -133,12 +132,6 @@ def sized_materialization_is_empty(value: Sized) -> bool:
 
 def _tiff_stack_summary_path(paths: PathHelper, options: TiffStackOptions) -> str:
     return paths.related_output_path(options.summary_suffix)
-
-
-def registered_materialization_option_types() -> tuple[type[FileOutputOptions], ...]:
-    """Return writer option declarations from the authoritative writer registry."""
-
-    return tuple(_WRITERS_BY_OPTIONS)
 
 
 def writer_for(

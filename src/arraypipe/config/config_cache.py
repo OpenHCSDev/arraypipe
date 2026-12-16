@@ -159,17 +159,6 @@ def global_pipeline_config_cache() -> ConfigCache[GlobalPipelineConfig]:
     )
 
 
-async def load_cached_global_config() -> GlobalPipelineConfig:
-    cached_config = await global_pipeline_config_cache().load()
-    if cached_config is not None:
-        logger.info("Using cached global configuration")
-        return cached_config
-    logger.info("Using default global configuration")
-    default_config = GlobalPipelineConfig()
-    _establish_global_pipeline_config(default_config)
-    return default_config
-
-
 def load_cached_global_config_sync() -> GlobalPipelineConfig:
     cached_config = load_config_sync(global_pipeline_config_cache_spec())
     if cached_config is not None:

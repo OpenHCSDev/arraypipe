@@ -495,13 +495,6 @@ class WideMeasurementRowAccumulator:
             )
         return result
 
-    def row_mappings_by_subject(self) -> dict[str, tuple[Mapping[str, object], ...]]:
-        """Materialize mappings only for consumers requesting the row boundary."""
-        return {
-            subject: tuple(rows.iter_row_mappings())
-            for subject, rows in self.columnar_rows_by_subject().items()
-        }
-
     def object_subjects(self) -> tuple[str, ...]:
         """Return subjects carrying object-scoped measurement rows."""
         return tuple(self._object_subjects)

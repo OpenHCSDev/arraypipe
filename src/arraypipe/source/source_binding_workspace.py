@@ -58,7 +58,6 @@ from arraypipe.source.source_set_records import (
 )
 from arraypipe.source.source_tile_geometry import SourceTileLayout
 from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
-from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from metaclass_registry import AutoRegisterMeta
 from polystore.virtual_workspace import SourcePixelRef
 
@@ -441,12 +440,6 @@ class SourceBindingWorkspaceProjector:
     def for_root(self, source_root: Path) -> RootedSourceBindingWorkspaceProjector:
         """Bind candidate and workspace projection operations to one source root."""
         return RootedSourceBindingWorkspaceProjector(self, Path(source_root))
-
-    def accept_prepared_projection(
-        self, projection: VirtualWorkspaceSourceProjection
-    ) -> VirtualWorkspaceSourceProjection:
-        """Admit retained sources without rebuilding their paths or provenance."""
-        return projection.filter_by_source_bindings(self.source_bindings)
 
     def projection_set(
         self,

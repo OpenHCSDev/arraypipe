@@ -322,18 +322,6 @@ class RuntimeMeasurementFeatureKeyProjection:
         )
 
 
-def canonical_measurement_feature_name(
-    feature_name: str,
-    policy: RuntimeEquivalencePolicy,
-) -> str:
-    return RuntimeMeasurementFeatureNameProjection.from_feature_name(
-        feature_name,
-        policy,
-        None,
-        (),
-    ).project()[0]
-
-
 def _directional_pair_feature_name_and_source(
     feature_name: str,
     source_name: str,

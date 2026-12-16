@@ -4,6 +4,7 @@ Step Parameter Editor Widget for PySide6 GUI.
 Mirrors the Textual TUI StepParameterEditorWidget with type hint-based form generation.
 Handles FunctionStep parameter editing with nested dataclass support.
 """
+from __future__ import annotations
 
 import dataclasses
 import logging
@@ -53,9 +54,6 @@ from PySide6.QtWidgets import (
 )
 from python_introspect import SignatureAnalyzer
 
-from arraypipe.authoring.function_step_code_document import (
-    FunctionStepCodeDocumentDriver,
-)
 from arraypipe.authoring.session.step_edit import StepEditorStateRequest
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
@@ -63,9 +61,60 @@ from arraypipe.qt.widgets.source_bindings_editor import SourceBindingsEditorWidg
 from arraypipe.source.source_binding_context import SourceBindingContext
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.array_steps.function_step import FunctionStep
+from arraypipe.array_callable.function_step_document import FunctionStepDocument
+from formbridge.services.window_code_document import (
+    PYTHON_MIME_TYPE,
+    WindowCodeDocument,
+)
+from objectstate import patch_lazy_constructors
 
 logger = logging.getLogger(__name__)
 
+
+
+class FunctionStepCodeDocumentDriver(WindowCodeDocumentDriver):
+    """Read and apply a live FunctionStep through its Python document."""
+
+    def __init__(
+        self,
+        *,
+        title: str,
+        current_step: Callable[[], FunctionStep],
+        apply_step: Callable[[FunctionStep], None],
+        before_read: Callable[[], None] | None = None,
+        before_apply: Callable[[], None] | None = None,
+    ) -> None:
+        self._title = title
+        self._current_step = current_step
+        self._apply_step = apply_step
+        self._before_read = before_read
+        self._before_apply = before_apply
+
+    def read_document(self, clean: bool = True) -> WindowCodeDocument:
+        if self._before_read is not None:
+            self._before_read()
+        document = FunctionStepDocument.from_value(self._current_step())
+        return WindowCodeDocument(
+            title=self._title,
+            source=document.render(
+                clean_mode=clean,
+            ),
+            mime_type=PYTHON_MIME_TYPE,
+            declaration_type=FunctionStep,
+        )
+
+    def validate_source(self, source: str) -> None:
+        self._step_from_source(source)
+
+    def apply_source(self, source: str) -> None:
+        if self._before_apply is not None:
+            self._before_apply()
+        self._apply_step(self._step_from_source(source))
+
+    @staticmethod
+    def _step_from_source(source: str) -> FunctionStep:
+        with patch_lazy_constructors():
+            return FunctionStepDocument.from_validated_source(source).step
 
 class StepParameterEditorWidget(ScrollableFormMixin, QWidget):
     """

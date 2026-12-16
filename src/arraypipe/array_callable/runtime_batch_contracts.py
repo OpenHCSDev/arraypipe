@@ -11,6 +11,7 @@ from arraypipe.callable.callable_declarations import KeywordRuntimeParameter
 from arraypipe.array_callable.runtime_adapters import RuntimeImageExecutionContext
 from arraypipe.callable.runtime_batch_executors import runtime_callable_defaults
 from arraypipe.context.processing_context import ExecutingContext
+from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 
 
 
@@ -20,13 +21,19 @@ class OptionalKeywordRuntimeParameter(KeywordRuntimeParameter):
 
     parameter_default = None
 
-    def __init__(self, *, parameter_name: object, annotation_type: object) -> None:
-        self.parameter_name = parameter_name
-        self.annotation_type = annotation_type
+
+class SliceIndexRuntimeParameter(OptionalKeywordRuntimeParameter):
+    """Runtime-supplied pure-2D plane index parameter."""
+
+    parameter_name = "slice_index"
+    annotation_type = int | None
 
 
+class RuntimePlaneAxisValueProjectionParameter(OptionalKeywordRuntimeParameter):
+    """Runtime-supplied exact image plane-axis projection."""
 
-
+    parameter_name = "runtime_plane_projection"
+    annotation_type = RuntimePlaneAxisValueProjection | None
 
 
 @dataclass(frozen=True, kw_only=True)

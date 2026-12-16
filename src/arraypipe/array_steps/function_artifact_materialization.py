@@ -28,7 +28,7 @@ from arraypipe.materialization.core import (
     materialization_outputs,
     prepare_materialization,
 )
-from arraypipe.materialization.materialization_authorities import BackendKwargsAuthority
+from arraypipe.materialization.materialization_authorities import normalize_backend_kwargs
 from arraypipe.materialization.outputs import (
     MaterializationValue,
     Output,
@@ -161,7 +161,7 @@ class ArtifactMaterializationTargetPlan(ABC, metaclass=AutoRegisterMeta):
             )
             batch = replace(batch, context=replace(
                 batch.context,
-                backend_kwargs=BackendKwargsAuthority.normalize(self.backend_kwargs(
+                backend_kwargs=normalize_backend_kwargs(self.backend_kwargs(
                     materialization=materialization,
                     outputs=batch.outputs,
                     persistent_backend_kwargs=persistent_backend_kwargs,

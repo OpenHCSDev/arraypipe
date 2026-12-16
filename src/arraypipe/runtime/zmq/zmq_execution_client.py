@@ -6,12 +6,11 @@ import logging
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any
 
 from arraybridge.libraries import ArrayLibrary
 from arraypipe.debug.debug_control_messages import (
@@ -27,7 +26,6 @@ from arraypipe.debug.debug_types import (
     DebugRuntimeInspectionResponse,
     DebugSnapshotReadRequest,
 )
-from arraypipe.execution.execution_state import ExecutionOutputSummary
 from arraypipe.runtime.zmq.application_endpoint import ApplicationImportRootEndpoint
 from arraypipe.runtime.zmq.zmq_execution_submission import (
     PipelineExecutionSubmission,
@@ -55,7 +53,6 @@ from zmqruntime.messages import (
     CancelRequest,
     EndpointLaunch,
     ExecuteRequest,
-    ExecutionRecord,
     PongResponse,
     StatusRequest,
 )
@@ -203,30 +200,6 @@ class ZMQPipelineRunPhase(Enum):
     WAIT_COMPILE = "wait_compile"
     SUBMIT_EXECUTION = "submit_execution"
     WAIT_EXECUTION = "wait_execution"
-
-
-@dataclass(frozen=True)
-class ZMQCompiledPipelineRun:
-    """Completed ordinary pipeline run using a server-retained compile artifact."""
-
-    compile_artifact_id: str
-    execution_id: str
-    request: ZMQExecutionRequestBuilder
-    compile_record: ExecutionRecord
-    execution_record: ExecutionRecord
-    completion_observed_at: float
-
-    @property
-    def results_summary(self) -> Mapping[str, Any]:
-        """Project the completed wait response's ordinary result summary."""
-
-        return dict(self.execution_record.results_summary or {})
-
-    @property
-    def output_dataset(self) -> ExecutionOutputSummary:
-        """Decode output-dataset metadata through its typed summary."""
-
-        return ExecutionOutputSummary.from_results_summary(self.results_summary)
 
 
 class ZMQExecutionClient(

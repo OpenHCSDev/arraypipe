@@ -37,7 +37,8 @@ from arraypipe.runtime.zmq.zmq_compilation import (
     ZMQCompileArtifactRecord,
 )
 from arraypipe.runtime.zmq.zmq_control import (
-    ZMQControlMessageRouter,
+    handle_zmq_control_message,
+    handles_zmq_control_message,
     ZMQControlRequestContext,
 )
 from arraypipe.runtime.zmq.zmq_execution_signature import (
@@ -515,9 +516,9 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
                 cleanup_backend_connections(include_process_resources=True)
 
     def handle_control_message(self, message):
-        if ZMQControlMessageRouter.handles(message):
+        if handles_zmq_control_message(message):
             self._cleanup_compiled_artifacts()
-            return ZMQControlMessageRouter.handle(message, self.control_request_context())
+            return handle_zmq_control_message(message, self.control_request_context())
         return super().handle_control_message(message)
 
     def _set_compile_status(

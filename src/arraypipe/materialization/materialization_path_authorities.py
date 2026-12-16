@@ -91,25 +91,24 @@ class MaterializationCandidatePathAuthority:
         return (paths.primary_output_path(),)
 
 
-class TiffStackCandidatePathAuthority:
+def tiff_stack_candidate_paths(
+    options: FileOutputOptions, base_path: str
+) -> tuple[str, ...]:
     """Candidate paths emitted by TIFF stack materialization."""
-
-    @staticmethod
-    def paths(options: FileOutputOptions, base_path: str) -> tuple[str, ...]:
-        if not isinstance(options, TiffStackOptions):
-            raise TypeError(
-                "TiffStackCandidatePathAuthority requires TiffStackOptions, "
-                f"got {options.__class__.__name__}."
-            )
-        paths = PathHelper(base_path, options)
-        return (
-            paths.patterned_output_path(
-                options.slice_pattern,
-                index=0,
-                preserve_single_source_output=True,
-            ),
-            paths.related_output_path(options.summary_suffix),
+    if not isinstance(options, TiffStackOptions):
+        raise TypeError(
+            "tiff_stack_candidate_paths requires TiffStackOptions, "
+            f"got {options.__class__.__name__}."
         )
+    paths = PathHelper(base_path, options)
+    return (
+        paths.patterned_output_path(
+            options.slice_pattern,
+            index=0,
+            preserve_single_source_output=True,
+        ),
+        paths.related_output_path(options.summary_suffix),
+    )
 
 
 class OverwritePathPolicy(WriteModePathPolicy):
@@ -187,22 +186,21 @@ def _format_image_sequence_index(template: str, sequence_index: int) -> str:
     return template.format(index=sequence_index)
 
 
-class ImageFileCandidatePathAuthority:
+def image_file_candidate_paths(
+    options: FileOutputOptions, base_path: str
+) -> tuple[str, ...]:
     """Project image-file options to their compile-time backend-routing path."""
-
-    @staticmethod
-    def paths(options: FileOutputOptions, base_path: str) -> tuple[str, ...]:
-        if not isinstance(options, ImageFileOptions):
-            raise TypeError(
-                "ImageFileCandidatePathAuthority requires ImageFileOptions."
-            )
-        template = options.relative_path_template
-        if template is not None:
-            candidate = _relative_materialization_output_path(
-                base_path,
-                _image_template_candidate_path(template),
-            )
-        else:
-            candidate = PathHelper(base_path, options).primary_output_path()
-        ImageFileFormat.require_path(candidate)
-        return (candidate,)
+    if not isinstance(options, ImageFileOptions):
+        raise TypeError(
+            "image_file_candidate_paths requires ImageFileOptions."
+        )
+    template = options.relative_path_template
+    if template is not None:
+        candidate = _relative_materialization_output_path(
+            base_path,
+            _image_template_candidate_path(template),
+        )
+    else:
+        candidate = PathHelper(base_path, options).primary_output_path()
+    ImageFileFormat.require_path(candidate)
+    return (candidate,)

@@ -503,7 +503,7 @@ def build_tabular_rows(
             continue
 
         if options.row_field:
-            array_data = FieldValueAuthority.value(item, options.row_field)
+            array_data = _resolve_row_field_value(item, options.row_field)
             rows.extend(
                 expanded_tabular_rows(array_data, base_row, options.row_columns)
             )
@@ -513,15 +513,14 @@ def build_tabular_rows(
     return rows
 
 
-class FieldValueAuthority:
+def _resolve_row_field_value(
+    item: MaterializationValue, field_name: str
+) -> MaterializationValue:
     """Resolve declared row fields through the shared materialization extractor."""
-
-    @staticmethod
-    def value(item: MaterializationValue, field_name: str) -> MaterializationValue:
-        field_values = tabular_row_from_payload(item, (field_name,))
-        if field_name in field_values:
-            return field_values[field_name]
-        return SourceSegmentAuthority.resolve(item, field_name)
+    field_values = tabular_row_from_payload(item, (field_name,))
+    if field_name in field_values:
+        return field_values[field_name]
+    return SourceSegmentAuthority.resolve(item, field_name)
 
 
 @dataclass(frozen=True)

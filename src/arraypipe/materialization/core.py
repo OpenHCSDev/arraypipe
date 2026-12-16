@@ -24,21 +24,21 @@ from arraypipe.materialization.input_projections import (
     MaterializationInputItem,
 )
 from arraypipe.materialization.materialization_authorities import (
-    AllowedBackendsAuthority,
     BackendKwargsAbsent,
-    BackendKwargsAuthority,
     BackendKwargsInput,
-    BackendSequenceAuthority,
     MaterializationBatch,
+    normalize_backend_kwargs,
+    normalize_backend_sequence,
     single_file_writer,
-    TextPayloadAuthority,
     TiffArrayValue,
+    validate_allowed_backends,
+    validate_text_payload,
 )
 from arraypipe.materialization.materialization_path_authorities import (
-    ImageFileCandidatePathAuthority,
+    image_file_candidate_paths,
     MaterializationCandidatePathAuthority,
     PrimaryPathAuthority,
-    TiffStackCandidatePathAuthority,
+    tiff_stack_candidate_paths,
     _format_image_sequence_index,
     _normalized_relative_materialization_path,
     _relative_materialization_output_path,
@@ -363,7 +363,7 @@ def _direct_csv_object_rows(
     first_row = rows[0]
     if isinstance(first_row, Mapping):
         return None
-    if not CsvObjectRowAuthority.accepts(first_row):
+    if not is_dataclass(first_row):
         return None
     return data, tuple(options.fields)
 
@@ -375,30 +375,14 @@ def _render_csv_object_rows(
     ordered_fieldnames = tuple(fieldnames)
     return _render_csv_table(
         ordered_fieldnames,
-        (CsvObjectRowAuthority.values(row, ordered_fieldnames) for row in rows),
+        (
+            tuple(
+                tabular_row_from_payload(row, ordered_fieldnames).get(fieldname)
+                for fieldname in ordered_fieldnames
+            )
+            for row in rows
+        ),
     )
-
-
-class CsvObjectRowAuthority:
-    """Read declared fields from object rows without structural probing at write time."""
-
-    @staticmethod
-    def accepts(row: MaterializationValue) -> bool:
-        return is_dataclass(row)
-
-    @staticmethod
-    def values(row: MaterializationValue, fieldnames: Sequence[str]) -> tuple:
-        fields = tabular_row_from_payload(row, fieldnames)
-        return tuple(
-            CsvObjectRowAuthority.field_value(fields, fieldname)
-            for fieldname in fieldnames
-        )
-
-    @staticmethod
-    def field_value(fields: Mapping, fieldname: str) -> MaterializationValue:
-        if fieldname in fields:
-            return fields[fieldname]
-        return None
 
 
 
@@ -629,7 +613,7 @@ register_single_file_writer(JsonOptions, render=_render_json)
 register_single_file_writer(
     TextOptions,
     render=lambda payload, _options: payload,
-    validate_payload=TextPayloadAuthority.validate,
+    validate_payload=validate_text_payload,
 )
 
 
@@ -699,7 +683,7 @@ def image_file_uses_filename_source_identity(
 
 @writer_for(
     ImageFileOptions,
-    candidate_paths=ImageFileCandidatePathAuthority.paths,
+    candidate_paths=image_file_candidate_paths,
     emits_variable_component_planes=image_file_emits_variable_component_planes,
     uses_filename_source_identity=image_file_uses_filename_source_identity,
 )
@@ -854,7 +838,7 @@ def tiff_stack_uses_filename_source_identity(
 
 @writer_for(
     TiffStackOptions,
-    candidate_paths=TiffStackCandidatePathAuthority.paths,
+    candidate_paths=tiff_stack_candidate_paths,
     emits_variable_component_planes=tiff_stack_emits_variable_component_planes,
     uses_filename_source_identity=tiff_stack_uses_filename_source_identity,
 )
@@ -976,9 +960,9 @@ def prepare_materialization(
 ) -> MaterializationBatch:
     """Prepare one exact batch for saving and immediate publication."""
 
-    normalized_backends = BackendSequenceAuthority.normalize(backends)
-    AllowedBackendsAuthority.validate(spec, normalized_backends)
-    effective_backend_kwargs = BackendKwargsAuthority.normalize(backend_kwargs)
+    normalized_backends = normalize_backend_sequence(backends)
+    validate_allowed_backends(spec, normalized_backends)
+    effective_backend_kwargs = normalize_backend_kwargs(backend_kwargs)
 
     ctx = MaterializationContext.for_spec(
         spec,

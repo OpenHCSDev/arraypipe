@@ -138,65 +138,54 @@ class DatasetInspectionParseCoverage:
         return self.ratio * 100.0
 
 
-class DatasetInspectionStatusPolicy:
-    """Derive status and confidence from inspection evidence."""
-
-    def status(
-        self,
-        *,
-        errors: tuple[AgentError, ...],
-        warnings: tuple[AgentWarning, ...],
-    ) -> DatasetInspectionStatus:
-        if errors:
-            return DatasetInspectionStatus.ERROR
-        if warnings:
-            return DatasetInspectionStatus.PARTIAL
-        return DatasetInspectionStatus.OK
-
-    def confidence(
-        self,
-        *,
-        errors: tuple[AgentError, ...],
-        image_file_count: int,
-        parse_coverage: DatasetInspectionParseCoverage,
-    ) -> DatasetInspectionConfidence:
-        if errors:
-            return DatasetInspectionConfidence.NONE
-        if not image_file_count:
-            return DatasetInspectionConfidence.LOW
-        if parse_coverage.parsed_file_count <= 0:
-            return DatasetInspectionConfidence.LOW
-        if parse_coverage.is_low:
-            return DatasetInspectionConfidence.LOW
-        if parse_coverage.ratio < 1.0:
-            return DatasetInspectionConfidence.MEDIUM
-        return DatasetInspectionConfidence.HIGH
+def derive_inspection_status(
+    *,
+    errors: tuple[AgentError, ...],
+    warnings: tuple[AgentWarning, ...],
+) -> DatasetInspectionStatus:
+    """Derive inspection status from collected errors and warnings."""
+    if errors:
+        return DatasetInspectionStatus.ERROR
+    if warnings:
+        return DatasetInspectionStatus.PARTIAL
+    return DatasetInspectionStatus.OK
 
 
-class DatasetInspectionWorkspacePreparationPolicy:
+def derive_inspection_confidence(
+    *,
+    errors: tuple[AgentError, ...],
+    image_file_count: int,
+    parse_coverage: DatasetInspectionParseCoverage,
+) -> DatasetInspectionConfidence:
+    """Derive inspection confidence from errors, image count, and parse coverage."""
+    if errors:
+        return DatasetInspectionConfidence.NONE
+    if not image_file_count:
+        return DatasetInspectionConfidence.LOW
+    if parse_coverage.parsed_file_count <= 0 or parse_coverage.is_low:
+        return DatasetInspectionConfidence.LOW
+    if parse_coverage.ratio < 1.0:
+        return DatasetInspectionConfidence.MEDIUM
+    return DatasetInspectionConfidence.HIGH
+
+
+def workspace_preparation_for_source(
+    source_format: str,
+) -> DatasetInspectionWorkspacePreparation:
     """Describe mutating workspace preparation without performing it."""
-
-    def for_source(
-        self,
-        source_format: str,
-    ) -> DatasetInspectionWorkspacePreparation:
-
-        if (
-            source_format
-            == PreparedWorkspaceSource.require_registered_source().source_name
-        ):
-            return DatasetInspectionWorkspacePreparation(
-                read_only_inspection=True,
-                required_before_execution=False,
-                operation=DatasetWorkspacePreparationOperation.NONE,
-                reason=DatasetInspectionText.PREPARED_WORKSPACE_REASON,
-            )
+    if source_format == PreparedWorkspaceSource.require_registered_source().source_name:
         return DatasetInspectionWorkspacePreparation(
             read_only_inspection=True,
-            required_before_execution=True,
-            operation=DatasetWorkspacePreparationOperation.INITIALIZE_WORKSPACE,
-            reason=DatasetInspectionText.RAW_WORKSPACE_PREPARATION_REASON,
+            required_before_execution=False,
+            operation=DatasetWorkspacePreparationOperation.NONE,
+            reason=DatasetInspectionText.PREPARED_WORKSPACE_REASON,
         )
+    return DatasetInspectionWorkspacePreparation(
+        read_only_inspection=True,
+        required_before_execution=True,
+        operation=DatasetWorkspacePreparationOperation.INITIALIZE_WORKSPACE,
+        reason=DatasetInspectionText.RAW_WORKSPACE_PREPARATION_REASON,
+    )
 
 
 class DatasetInspectionPathPlanningConfigProvider:

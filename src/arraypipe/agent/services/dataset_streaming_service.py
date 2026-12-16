@@ -25,7 +25,7 @@ from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjectionBuilder,
 )
 
-from arraypipe.agent.services.dataset_inspection_filename_parser import DatasetInspectionFileQueryProjection
+from arraypipe.agent.services.dataset_inspection_filename_parser import project_file_query_record
 from arraypipe.agent.services.dataset_inspection_policies import DatasetInspectionContext
 
 import json
@@ -112,7 +112,7 @@ class StreamableDatasetFileRecords:
 
     def summaries(self):
         return tuple(
-            DatasetInspectionFileQueryProjection.record(
+            project_file_query_record(
                 record,
                 include_preview=False,
                 max_preview_lines=0,

@@ -45,12 +45,18 @@ class SourceProjectedImageOutput(
         return kind.contextualize_projected_image(source, self, target, plane_projection)
 
 
-class SourcePlaneSelectionImageOutput(SourceProjectedImageOutput):
-    """A projection that retains an exact ordered subset of source planes."""
 
-    @abstractmethod
+
+@dataclass(frozen=True)
+class SelectedPlaneImageOutput(SourceProjectedImageOutput):
+    """A cropped array retaining an explicit ordered subset of source planes."""
+
+    data: RuntimeArrayData
+    source_indices: tuple[int, ...]
+
     def selected_source_plane_indices(self) -> tuple[int, ...]:
-        """Return the exact ordered source planes represented by this result."""
+        """Provide this declaration's exact source-selection proof."""
+        return self.source_indices
 
     def __post_init__(self) -> None:
         indices = self.selected_source_plane_indices()
@@ -90,15 +96,3 @@ class SourcePlaneSelectionImageOutput(SourceProjectedImageOutput):
         if len(indices) == 1:
             return metadata.for_leading_source_plane(0).payload_with(self.data[0])
         return metadata.payload_with(self.data, None)
-
-
-@dataclass(frozen=True)
-class SelectedPlaneImageOutput(SourcePlaneSelectionImageOutput):
-    """A cropped array retaining an explicit ordered subset of source planes."""
-
-    data: RuntimeArrayData
-    source_indices: tuple[int, ...]
-
-    def selected_source_plane_indices(self) -> tuple[int, ...]:
-        """Provide this declaration's exact source-selection proof."""
-        return self.source_indices

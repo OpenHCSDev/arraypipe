@@ -243,13 +243,14 @@ class AbstractStep(abc.ABC):
             "AbstractStep.process() must be implemented by subclasses"
         )
 
-    def handle_admit_artifact_graphs(self, FuncStepContractValidator):
+    def handle_admit_artifact_graphs(self, normalize_group_by):
         """Dispatch behavior for _admit_artifact_graphs."""
+        del normalize_group_by
         return Ungrouped
 
-    def normalized_group_by(self, validator) -> type[GroupingDeclaration]:
+    def normalized_group_by(self, normalize_group_by) -> type[GroupingDeclaration]:
         """Return pattern-aware grouping semantics for compiled execution."""
-        del validator
+        del normalize_group_by
         return self.processing_config.group_by
 
     def with_normalized_function_pattern(self):
@@ -302,10 +303,10 @@ class AbstractStep(abc.ABC):
         step_index: int,
         pipeline_context,
         dataset_scope_started: bool,
-        validator,
+        validate_function_step,
     ) -> bool:
         """Validate this step's function contract and return updated dataset-scope state."""
-        del step_index, pipeline_context, validator
+        del step_index, pipeline_context, validate_function_step
         return dataset_scope_started
 
     def advance_component_scopes(self, scopes, execution_scope, compiled_pattern):

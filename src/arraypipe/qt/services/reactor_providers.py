@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
+from arraypipe.authoring.code_document_normalization import CodeDocumentNormalizationStrategy
+from arraypipe.axes.axis_declarations import Axis, GroupingDeclaration
 from formbridge.core.log_utils import LogFileInfo
-from formbridge.protocols.codegen_provider import register_codegen_provider
+from formbridge.protocols.codegen_provider import (
+    CodegenProviderABC,
+    register_codegen_provider,
+)
 from formbridge.protocols.component_selection import (
+    ComponentSelectionProviderABC,
     FunctionSelectionProviderABC,
     register_component_selection_provider,
     register_function_selection_provider,
@@ -22,8 +29,13 @@ from formbridge.protocols.log_providers import (
     register_server_scan_provider,
 )
 from formbridge.protocols.preview_formatter import register_preview_formatter
+from formbridge.utils.preview_formatters import (
+    check_enabled_field,
+    resolve_preview_label,
+)
 from formbridge.services.service_registry import ServiceRegistry
 from formbridge.services.zmq_server_scan_service import ZMQServerScanService
+from pycodify import Assignment, generate_python_source
 from pyqt_reactive.dialogs.group_by_selector_dialog import GroupBySelectorDialog
 from zmqruntime.execution.logs import ExecutionWorkerLogObservation
 
@@ -31,12 +43,7 @@ from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
 )
 from arraypipe.application import Application
-from arraypipe.authoring.codegen_provider import ArraypipeCodegenProvider
-from arraypipe.authoring.component_selection import (
-    OrchestratorComponentSelectionProvider,
-)
 from arraypipe.config.pipeline_config import get_all_streaming_ports
-from arraypipe.config.preview_formatters import format_partition_filter_config
 from arraypipe.config.streaming_config_base import PartitionFilterConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
@@ -47,6 +54,119 @@ from arraypipe.runtime.log_files import (
     discover_logs,
     get_current_log_file_path,
 )
+
+
+def format_partition_filter_config(
+    config: PartitionFilterConfig,
+    _config_attr: str,
+) -> str | None:
+    """Project one partition-filter declaration into its compact preview text."""
+    if not check_enabled_field(config):
+        return None
+
+    label = resolve_preview_label(config)
+    if label is None:
+        raise TypeError(f"{type(config).__name__} has no preview-label declaration")
+
+    partition_filter = config.partition_filter
+    if partition_filter is None:
+        return config.unfiltered_preview_label(label.label)
+
+    if isinstance(partition_filter, list):
+        item_display = str(len(partition_filter))
+    else:
+        item_display = str(partition_filter)
+
+    return f"{label.label}{config.partition_filter_mode.preview_prefix}{item_display}"
+
+
+class OrchestratorComponentSelectionProvider(ComponentSelectionProviderABC):
+    """Discover grouping values and display names from the host orchestrator."""
+
+    @abstractmethod
+    def _get_current_orchestrator(self) -> PipelineOrchestrator | None:
+        """Return the host's initialized orchestrator, or None when unavailable."""
+
+    def is_grouped(self, group_by: type[GroupingDeclaration]) -> bool:
+        return bool(group_by.grouping_axes())
+
+    def grouping_label(self, group_by: type[GroupingDeclaration]) -> str:
+        return group_by.name.replace("_", " ").title()
+
+    def grouping_overlaps_variable_components(
+        self,
+        group_by: type[GroupingDeclaration],
+        variable_components: Iterable[type[Axis]],
+    ) -> bool:
+        variable = tuple(variable_components)
+        return any(axis in variable for axis in group_by.grouping_axes())
+
+    @staticmethod
+    def _grouping_axis(group_by: type[GroupingDeclaration]) -> type[Axis]:
+        (axis,) = group_by.grouping_axes()
+        return axis
+
+    def has_components_available(self, group_by: type[GroupingDeclaration]) -> bool:
+        """Check if components are available without fetching them all."""
+        orchestrator = self._get_current_orchestrator()
+        if orchestrator is None:
+            return False
+        return bool(orchestrator.get_component_keys(self._grouping_axis(group_by)))
+
+    def get_component_keys(self, group_by: type[GroupingDeclaration]) -> list[str]:
+        orchestrator = self._get_current_orchestrator()
+        if orchestrator is None:
+            raise RuntimeError(
+                "Component selection requires an initialized orchestrator."
+            )
+        return orchestrator.get_component_keys(self._grouping_axis(group_by))
+
+    def get_component_display_name(
+        self, group_by: type[GroupingDeclaration], component_key: str
+    ) -> str | None:
+        orchestrator = self._get_current_orchestrator()
+        if orchestrator is None:
+            return None
+        return orchestrator.metadata_cache.get_component_metadata(
+            self._grouping_axis(group_by), component_key
+        )
+
+
+DeclarationT = TypeVar("DeclarationT")
+
+
+class ArraypipeCodegenProvider(CodegenProviderABC):
+    """Render values with pycodify and normalize through their document codecs."""
+
+    def render_assignment(
+        self,
+        value: object,
+        *,
+        assignment_name: str,
+        header: str,
+        clean_mode: bool,
+    ) -> str:
+        return generate_python_source(
+            Assignment(assignment_name, value),
+            header=header,
+            clean_mode=clean_mode,
+        )
+
+    def normalize_source(
+        self,
+        source: str,
+        *,
+        declaration_type: type[DeclarationT],
+        clean_mode: bool,
+    ) -> str:
+
+        return CodeDocumentNormalizationStrategy.for_declaration_type(
+            declaration_type
+        ).normalize_source(
+            source,
+            declaration_type=declaration_type,
+            clean_mode=clean_mode,
+        )
 
 
 @dataclass

@@ -40,7 +40,7 @@ from arraypipe.array_pipeline.step_plan_components import (
 )
 from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.pipeline.compile_validators import PipelineCompileValidator
-from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import validate_pipeline
 from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
 from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerExecutionGroups
@@ -693,7 +693,7 @@ class PipelineCompiler:
         session = self.session
         context = session.context
 
-        FuncStepContractValidator.validate_pipeline(
+        validate_pipeline(
             steps=session.pipeline.steps,
             pipeline_context=context,  # Pass context so validator can access step plans for memory type overrides
         )

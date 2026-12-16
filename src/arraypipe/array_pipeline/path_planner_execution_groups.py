@@ -35,7 +35,7 @@ from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.array_pipeline.artifact_declarations import ArtifactProducer
 from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
 from arraypipe.array_pipeline.compilation_session import CompilationSession
-from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import normalized_group_by
 from arraypipe.dataset_sources.source_binding_declarations import (
     SourceBindingDeclarationsMixin,
     source_binding_group_keys_for_group_by,
@@ -543,7 +543,7 @@ class PathPlannerExecutionGroups:
     def normalized_group_by(step: AbstractStep) -> type[GroupingDeclaration]:
         """Use the same group_by normalization as compiled execution plans."""
 
-        return step.normalized_group_by(FuncStepContractValidator)
+        return step.normalized_group_by(normalized_group_by)
 
 
 @dataclass(frozen=True)

@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from typing import Sequence
 
 from arraypipe.registry import NominalTypeKeyedRegistry
-from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
+from arraypipe.source.source_binding_candidate_matcher import (
+    candidate_represents_complete_source_set,
+    execution_anchor_bindings,
+    selector_bindings,
+    source_binding_matches,
+)
 from arraypipe.dataset_sources.source_binding_plans import (
     PairByMetadata,
     PairByOrder,
@@ -237,7 +242,7 @@ class SourceBoundAnchorPatternPolicy(
     def _selector_bindings(
         bindings: Sequence[NamedSourceBinding],
     ) -> tuple[NamedSourceBinding, ...]:
-        return SourceBindingCandidateMatcher.selector_bindings(bindings)
+        return selector_bindings(bindings)
 
     @staticmethod
     def _anchor_bindings(
@@ -245,7 +250,7 @@ class SourceBoundAnchorPatternPolicy(
         *,
         source_context: SourcePatternResolutionContext,
     ) -> tuple[NamedSourceBinding, ...]:
-        return SourceBindingCandidateMatcher.execution_anchor_bindings(
+        return execution_anchor_bindings(
             bindings,
             source_context=source_context,
         )
@@ -257,7 +262,7 @@ class SourceBoundAnchorPatternPolicy(
         binding: NamedSourceBinding,
         source_context: SourcePatternResolutionContext,
     ) -> bool:
-        return SourceBindingCandidateMatcher.matches(
+        return source_binding_matches(
             pattern,
             binding=binding,
             source_context=source_context,
@@ -290,7 +295,7 @@ class MatchedImageSetAnchorPatternPolicy(SourceBoundAnchorPatternPolicy):
         complete_source_set_anchors = tuple(
             pattern
             for pattern in compatible
-            if SourceBindingCandidateMatcher.candidate_represents_complete_source_set(
+            if candidate_represents_complete_source_set(
                 pattern,
                 bindings=anchor_bindings,
                 source_context=source_context,

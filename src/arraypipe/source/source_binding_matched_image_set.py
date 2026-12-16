@@ -6,7 +6,11 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Mapping, Sequence
 
-from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
+from arraypipe.source.source_binding_candidate_matcher import (
+    compatible_source_candidates,
+    selector_bindings as resolve_selector_bindings,
+    source_binding_matches,
+)
 from arraypipe.dataset_sources.source_binding_plans import SourceSetPairing
 from arraypipe.dataset_sources.source_binding_roles import MatchedSource
 from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
@@ -140,7 +144,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         source_universe: Sequence[SourceCandidatePath],
     ) -> tuple[SourceCandidatePath, ...]:
         """Return source files for every alias in each selected image-set anchor."""
-        selector_bindings = SourceBindingCandidateMatcher.selector_bindings(
+        selector_bindings = resolve_selector_bindings(
             self.matched_bindings
         )
         resolution_bindings = (
@@ -160,7 +164,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
                 return selected
             if not resolution_bindings:
                 # No alias selects files: the candidate matcher keeps every anchor.
-                return SourceBindingCandidateMatcher.compatible_candidates(
+                return compatible_source_candidates(
                     anchors, bindings=(), source_context=self,
                 )
             return tuple(
@@ -198,7 +202,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
                 )
             )
         if not expanded:
-            return SourceBindingCandidateMatcher.compatible_candidates(
+            return compatible_source_candidates(
                 anchors,
                 bindings=resolution_bindings,
                 source_context=self,
@@ -224,7 +228,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
                 "Exact source-binding membership requires addressable runtime "
                 "provenance."
             )
-        candidates = SourceBindingCandidateMatcher.compatible_candidates(
+        candidates = compatible_source_candidates(
             source_universe,
             bindings=(binding,),
             source_context=self,
@@ -262,7 +266,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         source_universe: Sequence[SourceCandidatePath],
         compatible_source_candidates: Sequence[SourceCandidatePath] | None = None,
     ) -> tuple[SourceCandidatePath, ...]:
-        compatible_anchors = SourceBindingCandidateMatcher.compatible_candidates(
+        compatible_anchors = compatible_source_candidates(
             anchors,
             bindings=(binding,),
             source_context=self,
@@ -277,7 +281,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         )
         if compatible_source_candidates is None:
             compatible_source_candidates = (
-                SourceBindingCandidateMatcher.compatible_candidates(
+                compatible_source_candidates(
                     source_universe,
                     bindings=(binding,),
                     source_context=self,
@@ -373,7 +377,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
             matches = tuple(
                 candidate
                 for candidate in candidates
-                if SourceBindingCandidateMatcher.matches(
+                if source_binding_matches(
                     candidate,
                     binding=binding,
                     source_context=self,
@@ -393,7 +397,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         matches = tuple(
             binding
             for binding in selector_bindings
-            if SourceBindingCandidateMatcher.matches(
+            if source_binding_matches(
                 candidate,
                 binding=binding,
                 source_context=self,
@@ -415,7 +419,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         binding: NamedSourceBinding,
         anchor_values: Mapping[int, str],
     ) -> bool:
-        if not SourceBindingCandidateMatcher.matches(
+        if not source_binding_matches(
             candidate,
             binding=binding,
             source_context=self,

@@ -9,7 +9,6 @@ import inspect
 from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from types import ModuleType
 from typing import TypeVar
 
 from arraypipe.array_callable.callable_contract import CallableContract
@@ -19,7 +18,6 @@ from arraypipe.callable.callable_declarations import (
     CallableReferenceBase,
     RegistryFunctionReferenceContract,
     importable_function as declared_importable_function,
-    importable_submodule as declared_importable_submodule,
 )
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.array_callable.registry_service import RegistryService
@@ -129,7 +127,7 @@ class ImportableFunctionReference(ModuleExportFunctionSource, FunctionReference)
     """Reference whose callable identity is owned by a Python module export."""
 
     def resolve(self) -> Callable:
-        resolved = FunctionReferenceTransportAuthority.importable_function(
+        resolved = declared_importable_function(
             self.original_module,
             self.function_name,
         )
@@ -185,170 +183,129 @@ class ModuleExportRegistryFunctionReference(
     """Direct source import with registry-owned transport and wrapper identity."""
 
 
-class FunctionReferenceTransportAuthority:
-    """Converts pipeline callables into picklable registry references."""
-
-    @classmethod
-    def function_reference(cls, func: Callable) -> FunctionReference:
-        """Convert a callable to a picklable FunctionReference."""
-        lookup = RegistryService.for_callable(func)
-        resolved_reference = lookup.resolved_reference()
-        if resolved_reference is not None:
-            # Resolution retains nominal identity, including for raw references.
-            # Compiler metadata belongs to the decorated callable, not whichever
-            # reference happened to populate the runtime cache first.
-            return dataclasses.replace(
-                resolved_reference, declaration=cls.callable_declaration(func)
-            )
-
-        registry_match = lookup.declared_metadata()
-        if registry_match is not None:
-            return cls._registry_reference(
-                registry_match,
-                declaration=cls.callable_declaration(registry_match[1].func),
-            )
-
-        original_func = inspect.unwrap(func)
-        imported = cls.importable_function(
-            original_func.__module__,
-            original_func.__name__,
-        )
-        if imported is func:
-            return cls._python_reference(
-                func,
-                declaration=cls.callable_declaration(func),
-            )
-
-        registry_match = lookup.metadata()
-        if registry_match is not None:
-            return cls._registry_reference(
-                registry_match,
-                declaration=cls.callable_declaration(registry_match[1].func),
-            )
-
-        raise RuntimeError(
-            f"Function {original_func.__name__} "
-            f"(module: {original_func.__module__}) not found in registry or "
-            "importable module attribute - cannot create reference"
-        )
-
-    @classmethod
-    def callable_declaration(cls, func: Callable) -> CallableDeclaration:
-        """Return the transport declaration of ``func``."""
-
-        return cls.with_raw_function_reference(
-            CallableContract.from_callable(func).declaration
-        )
-
-    @classmethod
-    def with_raw_function_reference(cls, declaration: DeclarationT) -> DeclarationT:
-        """Carry a raw processing callable as its transport reference."""
-        raw_processing_function = declaration.raw_processing_function
-        if not callable(raw_processing_function):
-            return declaration
+def function_reference(func: Callable) -> FunctionReference:
+    """Convert a callable to a picklable FunctionReference."""
+    lookup = RegistryService.for_callable(func)
+    resolved_reference = lookup.resolved_reference()
+    if resolved_reference is not None:
         return dataclasses.replace(
-            declaration,
-            raw_processing_function=cls.raw_processing_function_reference(
-                raw_processing_function
-            ),
+            resolved_reference, declaration=_callable_declaration(func)
         )
 
-    @classmethod
-    def raw_processing_function_reference(cls, func: Callable) -> FunctionReference:
-        """Reference a raw callable through its exact nominal owner.
-
-        An importable declaration remains owned by its Python module. A wrapper
-        displaced from that module namespace is owned by its registered callable.
-        Raw-callable references carry no recursive compiler metadata.
-        """
-        original_func = inspect.unwrap(func)
-        imported = cls.importable_function(
-            original_func.__module__,
-            original_func.__name__,
-        )
-        empty_declaration = CallableDeclaration()
-        if imported is func:
-            return cls._python_reference(func, declaration=empty_declaration)
-
-        registry_match = RegistryService.for_callable(func).metadata()
-        if registry_match is not None:
-            return cls._registry_reference(
-                registry_match,
-                declaration=empty_declaration,
-            )
-
-        raise RuntimeError(
-            f"Raw processing function {original_func.__name__} "
-            f"(module: {original_func.__module__}) has no importable or "
-            "registered nominal owner."
+    registry_match = lookup.declared_metadata()
+    if registry_match is not None:
+        return _registry_reference(
+            registry_match,
+            declaration=_callable_declaration(registry_match[1].func),
         )
 
-    @staticmethod
-    def _registry_reference(
-        registry_match: tuple[str, FunctionMetadata],
-        *,
-        declaration: CallableDeclaration,
-    ) -> FunctionReference:
-        """Build one reference to a registry-owned callable."""
-        composite_key, function_metadata = registry_match
-        declaration = declaration.for_declaration_registry_reference(function_metadata)
-        identity = function_metadata.import_identity
-        exported = FunctionReferenceTransportAuthority.importable_function(
-            identity.module_name, identity.function_name,
-        )
-        reference_type = (
-            ModuleExportRegistryFunctionReference
-            if exported is function_metadata.func
-            else RegistryFunctionReference
-        )
-        return reference_type(
-            import_identity=identity,
-            composite_key=composite_key,
-            declaration=declaration,
-            declaration_revision=FunctionReferenceTransportAuthority.declaration_revision(
-                function_metadata.func
-            ),
+    original_func = inspect.unwrap(func)
+    imported = declared_importable_function(
+        original_func.__module__,
+        original_func.__name__,
+    )
+    if imported is func:
+        return _python_reference(func, declaration=_callable_declaration(func))
+
+    registry_match = lookup.metadata()
+    if registry_match is not None:
+        return _registry_reference(
+            registry_match,
+            declaration=_callable_declaration(registry_match[1].func),
         )
 
-    @staticmethod
-    def _python_reference(
-        func: Callable,
-        *,
-        declaration: CallableDeclaration,
-    ) -> FunctionReference:
-        """Build one reference to an importable Python callable."""
-        original_func = inspect.unwrap(func)
-        return ImportableFunctionReference(
-            import_identity=CallableImportIdentity.from_callable(original_func),
-            composite_key=(
-                f"python:{original_func.__module__}:{original_func.__name__}"
-            ),
-            declaration=declaration,
-            declaration_revision=FunctionReferenceTransportAuthority.declaration_revision(
-                func
-            ),
+    raise RuntimeError(
+        f"Function {original_func.__name__} "
+        f"(module: {original_func.__module__}) not found in registry or "
+        "importable module attribute - cannot create reference"
+    )
+
+
+def _callable_declaration(func: Callable) -> CallableDeclaration:
+    return with_raw_function_reference(
+        CallableContract.from_callable(func).declaration
+    )
+
+
+def with_raw_function_reference(declaration: DeclarationT) -> DeclarationT:
+    """Carry a raw processing callable as its transport reference."""
+    raw_processing_function = declaration.raw_processing_function
+    if not callable(raw_processing_function):
+        return declaration
+    return dataclasses.replace(
+        declaration,
+        raw_processing_function=_raw_processing_function_reference(
+            raw_processing_function
+        ),
+    )
+
+
+def _raw_processing_function_reference(func: Callable) -> FunctionReference:
+    original_func = inspect.unwrap(func)
+    imported = declared_importable_function(
+        original_func.__module__,
+        original_func.__name__,
+    )
+    empty_declaration = CallableDeclaration()
+    if imported is func:
+        return _python_reference(func, declaration=empty_declaration)
+
+    registry_match = RegistryService.for_callable(func).metadata()
+    if registry_match is not None:
+        return _registry_reference(registry_match, declaration=empty_declaration)
+
+    raise RuntimeError(
+        f"Raw processing function {original_func.__name__} "
+        f"(module: {original_func.__module__}) has no importable or "
+        "registered nominal owner."
+    )
+
+
+def _registry_reference(
+    registry_match: tuple[str, FunctionMetadata],
+    *,
+    declaration: CallableDeclaration,
+) -> FunctionReference:
+    composite_key, function_metadata = registry_match
+    declaration = declaration.for_declaration_registry_reference(function_metadata)
+    identity = function_metadata.import_identity
+    exported = declared_importable_function(
+        identity.module_name, identity.function_name,
+    )
+    reference_type = (
+        ModuleExportRegistryFunctionReference
+        if exported is function_metadata.func
+        else RegistryFunctionReference
+    )
+    return reference_type(
+        import_identity=identity,
+        composite_key=composite_key,
+        declaration=declaration,
+        declaration_revision=_declaration_revision(function_metadata.func),
+    )
+
+
+def _python_reference(
+    func: Callable,
+    *,
+    declaration: CallableDeclaration,
+) -> FunctionReference:
+    original_func = inspect.unwrap(func)
+    return ImportableFunctionReference(
+        import_identity=CallableImportIdentity.from_callable(original_func),
+        composite_key=f"python:{original_func.__module__}:{original_func.__name__}",
+        declaration=declaration,
+        declaration_revision=_declaration_revision(func),
+    )
+
+
+def _declaration_revision(func: Callable) -> str | None:
+    revision = vars(func).get(FunctionContractAttribute.declaration_revision)
+    if revision is None:
+        return None
+    if not isinstance(revision, str) or not revision:
+        raise TypeError(
+            f"{func.__module__}.{func.__name__} declares an invalid source "
+            "revision proof."
         )
-
-    @staticmethod
-    def declaration_revision(func: Callable) -> str | None:
-        """Return the optional declaration-owned source proof for ``func``."""
-
-        revision = vars(func).get(FunctionContractAttribute.declaration_revision)
-        if revision is None:
-            return None
-        if not isinstance(revision, str) or not revision:
-            raise TypeError(
-                f"{func.__module__}.{func.__name__} declares an invalid source "
-                "revision proof."
-            )
-        return revision
-
-    @staticmethod
-    def importable_function(module_name: str, function_name: str) -> Callable | None:
-        """Return a top-level importable function by explicit module namespace."""
-        return declared_importable_function(module_name, function_name)
-
-    @staticmethod
-    def importable_submodule(module_name: str, function_name: str) -> ModuleType | None:
-        """Return a same-named function submodule when the package exposes one."""
-        return declared_importable_submodule(module_name, function_name)
+    return revision

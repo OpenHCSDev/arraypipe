@@ -4,7 +4,10 @@ from typing import Mapping
 
 from arraypipe.artifacts.kinds import SpecialArtifactType
 from arraypipe.context.processing_context import CompiledContext
-from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import (
+    validate_compiled_step_plan,
+    validate_dataset_callable_contracts,
+)
 
 
 
@@ -97,7 +100,7 @@ def _validate_dataset_step_plan(step_plan: CompiledStepPlan) -> None:
         raise ValueError(
             f"Dataset-scoped step {step_plan.step_name!r} must use one default group."
         )
-    FuncStepContractValidator.validate_compiled_step_plan(step_plan)
+    validate_compiled_step_plan(step_plan)
     for invocation in pattern.default_group.invocations:
         _validate_dataset_invocation(invocation, step_plan)
 
@@ -107,7 +110,7 @@ def _validate_dataset_invocation(
     step_plan: CompiledStepPlan,
 ) -> None:
     contract = invocation.contract
-    FuncStepContractValidator.validate_dataset_callable_contracts(
+    validate_dataset_callable_contracts(
         (contract,),
         step_plan.step_name,
     )

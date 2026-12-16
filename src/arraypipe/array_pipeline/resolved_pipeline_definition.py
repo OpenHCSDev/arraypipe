@@ -20,7 +20,10 @@ from arraypipe.array_pipeline.artifact_planning import (
     extract_artifact_declarations,
 )
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
-from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import (
+    normalized_group_by,
+    validate_grouped_pattern_keys,
+)
 from arraypipe.steps.abstract import AbstractStep
 
 
@@ -62,7 +65,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         context = ArtifactDeclarationStepContext.empty()
         for index, step in enumerate(self.steps):
             group_by = (
-                step.handle_admit_artifact_graphs(FuncStepContractValidator)
+                step.handle_admit_artifact_graphs(normalized_group_by)
             )
             context = replace(
                 context, step_name=step.name, step_index=index
@@ -155,7 +158,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         for index, (graph, context) in enumerate(
             zip(self.artifact_graphs, self.artifact_contexts)
         ):
-            FuncStepContractValidator.validate_grouped_pattern_keys(
+            validate_grouped_pattern_keys(
                 graph.pattern,
                 context.group_by,
                 context.step_name or "",

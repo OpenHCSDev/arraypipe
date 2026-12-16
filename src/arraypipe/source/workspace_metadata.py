@@ -739,11 +739,6 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         return (self,), cached_workspace_handler
 
 
-class WorkspaceMetadataBackedSource:
-    """Shared WorkspaceMetadataHandler declaration for workspace-backed dataset sources."""
-
-    metadata_handler: WorkspaceMetadataHandler
-    metadata_handler_class = WorkspaceMetadataHandler
 
 
 _WORKSPACE_METADATA_REQUIRED_FIELDS = (

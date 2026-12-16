@@ -168,11 +168,11 @@ class FunctionStep(AbstractStep):
             _function_spec_declaration(next_func),
         )
 
-    def handle_admit_artifact_graphs(self, FuncStepContractValidator):
-        return FuncStepContractValidator.normalized_group_by(self.processing_config.group_by, self.processing_config.variable_components, self.name, self.func)
+    def handle_admit_artifact_graphs(self, normalize_group_by):
+        return normalize_group_by(self.processing_config.group_by, self.processing_config.variable_components, self.name, self.func)
 
-    def normalized_group_by(self, validator):
-        return validator.normalized_group_by(
+    def normalized_group_by(self, normalize_group_by):
+        return normalize_group_by(
             self.processing_config.group_by,
             self.processing_config.variable_components,
             self.name,
@@ -244,9 +244,9 @@ class FunctionStep(AbstractStep):
         step_index: int,
         pipeline_context,
         dataset_scope_started: bool,
-        validator,
+        validate_function_step,
     ) -> bool:
-        return validator._validate_function_step_in_pipeline(
+        return validate_function_step(
             self, step_index, pipeline_context, dataset_scope_started
         )
 

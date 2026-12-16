@@ -19,7 +19,9 @@ from typing import Callable
 
 from arraypipe.application import Application
 from arraypipe.array_callable.application_function_registry import ApplicationFunctionRegistry
-from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
+from arraypipe.array_pipeline.funcstep_contract_validator import (
+    validate_dataset_callable_contracts,
+)
 from arraypipe.util.stated_types import require_stated_parameter_types
 
 
@@ -202,7 +204,7 @@ def validate_function(func: Callable) -> ValidationResult:
             raise ValueError(f"Function {func.__name__!r} is not an admitted {Application.active().display_name} declaration.")
         require_stated_parameter_types(func)
         if contract.execution_scope.spans_dataset:
-            FuncStepContractValidator.validate_dataset_callable_contracts(
+            validate_dataset_callable_contracts(
                 (contract,), func.__name__,
             )
         else:

@@ -18,10 +18,7 @@ from typing import (
 )
 
 from arraypipe.dataset_sources.interfaces import MetadataHandler
-from arraypipe.source.workspace_metadata import (
-    WorkspaceMetadataBackedSource,
-    WorkspaceMetadataHandler,
-)
+from arraypipe.source.workspace_metadata import WorkspaceMetadataHandler
 from arraypipe.source.workspace_metadata_generator import WorkspaceMetadataGenerator
 from arraypipe.io.virtual_workspace_metadata import AtomicMetadataWriter
 from arraypipe.dataset_sources.workspace_metadata_config import get_metadata_path
@@ -65,11 +62,7 @@ from arraypipe.source.source_projection_set import (
 from arraypipe.context.processing_context import ExecutingContext
 
 
-class WorkspaceDatasetSource(
-    WorkspaceMetadataBackedSource,
-    PreparedWorkspaceSource,
-    DatasetSource,
-):
+class WorkspaceDatasetSource(PreparedWorkspaceSource, DatasetSource):
     """
     DatasetSource for OpenHCS pre-processed format.
 
@@ -79,6 +72,8 @@ class WorkspaceDatasetSource(
     """
 
     # Class attributes for automatic registration
+    metadata_handler: WorkspaceMetadataHandler
+    metadata_handler_class = WorkspaceMetadataHandler
     source_name = "openhcsdata"
 
     @classmethod

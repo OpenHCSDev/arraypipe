@@ -81,12 +81,6 @@ class RuntimeExecutionAxisScopeOpsMixin(ABC):
             return None
         return str(self.component.name)
 
-    def require_component_name(self) -> str:
-        component_name = self.component_name
-        if component_name is None:
-            raise ValueError("Runtime component-axis scope has no component.")
-        return component_name
-
     @property
     def value_text(self) -> str | None:
         if self.value is None:

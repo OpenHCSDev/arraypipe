@@ -3,12 +3,7 @@ from __future__ import annotations
 import sys
 import time
 from collections.abc import Callable
-from typing import ClassVar, Protocol
-
-
-class _CompileCacheMetricsReader(Protocol):
-    def metrics(self) -> object: ...
-    def since(self, seen: object) -> str: ...
+from typing import ClassVar
 
 
 class _NoOpCompileCacheMetricsReader:
@@ -23,7 +18,7 @@ class _NoOpCompileCacheMetricsReader:
 _NO_OP_READER = _NoOpCompileCacheMetricsReader()
 
 
-def _default_compile_cache_factory() -> _CompileCacheMetricsReader:
+def _default_compile_cache_factory() -> _NoOpCompileCacheMetricsReader:
     return _NO_OP_READER
 
 
@@ -31,14 +26,14 @@ class StartupPhaseTimer:
     """Uniform `[<label>-startup]` wall-clock phase timer shared across training runs."""
 
     _process: ClassVar[StartupPhaseTimer | None] = None
-    _compile_cache_factory: ClassVar[Callable[[], _CompileCacheMetricsReader]] = (
+    _compile_cache_factory: ClassVar[Callable[[], _NoOpCompileCacheMetricsReader]] = (
         _default_compile_cache_factory
     )
 
     @classmethod
     def register_compile_cache_factory(
         cls,
-        factory: Callable[[], _CompileCacheMetricsReader],
+        factory: Callable[[], _NoOpCompileCacheMetricsReader],
     ) -> None:
         cls._compile_cache_factory = factory
 

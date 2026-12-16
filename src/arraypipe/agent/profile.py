@@ -29,7 +29,6 @@ class AgentProfile(KeyedAutoRegistry, registry_key="application"):
     source_package_names: ClassVar[tuple[str, ...]] = ("arraypipe",)
     mcp_server_profile_module: ClassVar[str | None] = None
     authoring_context_modules: ClassVar[tuple[str, ...]] = (
-        "arraypipe.agent.authoring_contexts",
         "arraypipe.agent.services.default_authoring_sections",
     )
     """Modules declaring authoring contexts and sections loaded in order."""

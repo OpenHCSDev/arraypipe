@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import ClassVar, Protocol, TypeVar, cast
+from typing import ClassVar, TypeVar, cast
 
 
 from arraypipe.agent.dto.authoring import AuthoringContextRequest
@@ -18,12 +18,6 @@ PresentationValue = TypeVar("PresentationValue")
 
 
 _OutlineNodeT = TypeVar("_OutlineNodeT")
-
-
-class _OutlineRootFinder(Protocol[_OutlineNodeT]):
-    node: _OutlineNodeT
-
-    def first_with_class(self, class_name: str) -> _OutlineNodeT | None: ...
 
 
 class WidgetTreeOutputFormat(KeyedAutoRegistry, registry_key="name"):
@@ -260,8 +254,8 @@ class WidgetTreeRenderOptions(McpDevOutputRenderOptions):
 
     def resolve_outline_root(
         self,
-        root_outline: _OutlineRootFinder[_OutlineNodeT],
-    ) -> tuple[_OutlineNodeT | None, str | None]:
+        root_outline,
+    ):
         """Select the requested outline root node, or return a missing-class notice."""
         if self.outline_root_class is None:
             return root_outline.node, None

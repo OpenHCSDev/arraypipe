@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import inspect
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, Mapping, Protocol, get_args
+from typing import Any, Mapping, get_args
 
 from arraybridge import MemoryType
 from python_introspect import (
@@ -41,16 +41,6 @@ from arraypipe.payload.runtime_plane_projection import owned_runtime_value
 from arraypipe.util.vfs_protocol import DatasetPathDeclaration
 from arraypipe.pipeline.annotation_checks import special_input_parameter_accepts_sequence
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
-
-
-class _DeclaredPathResolverLike(Protocol):
-    def resolve(
-        self,
-        value: str | Path,
-        declaration: DatasetPathDeclaration,
-        *,
-        owner: str,
-    ) -> object: ...
 
 
 def _resolve_declared_callable(func: Any) -> Callable[..., object]:
@@ -248,7 +238,7 @@ class CallableContractRuntimeMixin(
     def resolve_declared_paths(
         self,
         kwargs: Mapping[str, object],
-        resolver: _DeclaredPathResolverLike,
+        resolver,
     ) -> dict[str, object]:
         """Resolve only explicitly declared public path arguments."""
         resolved = dict(kwargs)

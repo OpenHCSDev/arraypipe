@@ -30,59 +30,52 @@ def json_member(bag: JsonObject, name: str) -> JsonValue:
     return bag[name] if name in bag else None
 
 
-class DatasetFileRecordPresentation:
-    """Shared presentation of inventory file records and their stat metadata."""
+_RECORD_MODIFIED_KEY = "modified"
+_RECORD_SIZE_KEY = "size"
 
-    MODIFIED: ClassVar[str] = "modified"
-    SIZE: ClassVar[str] = "size"
 
-    @classmethod
-    def modified(cls, record: FileRecord) -> str | None:
-        modified = json_member(record.metadata, cls.MODIFIED)
-        return None if modified is None else McpDevOutputRenderer.text(modified)
+def record_modified(record: FileRecord) -> str | None:
+    modified = json_member(record.metadata, _RECORD_MODIFIED_KEY)
+    return None if modified is None else McpDevOutputRenderer.text(modified)
 
-    @classmethod
-    def metadata_suffix(cls, record: FileRecord) -> str:
-        parts = [
-            f"{name}={McpDevOutputRenderer.text(value)}"
-            for name in (cls.MODIFIED, cls.SIZE)
-            if (value := json_member(record.metadata, name)) is not None
-        ]
-        return " " + " ".join(parts) if parts else ""
 
-    @classmethod
-    def modified_summary_line(
-        cls, label: str, records: Sequence[FileRecord]
-    ) -> str | None:
-        modified_values = tuple(
-            modified for record in records if (modified := cls.modified(record))
-        )
-        if not modified_values:
-            return None
-        distinct_values = tuple(sorted(set(modified_values)))
-        latest, earliest = distinct_values[-1], distinct_values[0]
-        if len(distinct_values) == 1:
-            return f"{label}: {latest}"
-        older_record_count = sum(1 for value in modified_values if value != latest)
-        return (
-            f"{label}: mixed latest={latest} earliest={earliest} "
-            f"distinct={len(distinct_values)} older_records={older_record_count}"
-        )
+def record_metadata_suffix(record: FileRecord) -> str:
+    parts = [
+        f"{name}={McpDevOutputRenderer.text(value)}"
+        for name in (_RECORD_MODIFIED_KEY, _RECORD_SIZE_KEY)
+        if (value := json_member(record.metadata, name)) is not None
+    ]
+    return " " + " ".join(parts) if parts else ""
 
-    @classmethod
-    def query_record_lines(
-        cls, records: Sequence[DatasetFileQueryRecordSummary]
-    ) -> list[str]:
-        lines: list[str] = []
-        for record in records:
-            lines.extend(
-                record.render_query_lines(
-                    suffix=cls.metadata_suffix(record),
-                    format_text=McpDevOutputRenderer.text,
-                    preview_lines=ResultPreviewPresentation.lines,
-                )
+
+def modified_summary_line(label: str, records: Sequence[FileRecord]) -> str | None:
+    modified_values = tuple(
+        modified for record in records if (modified := record_modified(record))
+    )
+    if not modified_values:
+        return None
+    distinct_values = tuple(sorted(set(modified_values)))
+    latest, earliest = distinct_values[-1], distinct_values[0]
+    if len(distinct_values) == 1:
+        return f"{label}: {latest}"
+    older_record_count = sum(1 for value in modified_values if value != latest)
+    return (
+        f"{label}: mixed latest={latest} earliest={earliest} "
+        f"distinct={len(distinct_values)} older_records={older_record_count}"
+    )
+
+
+def query_record_lines(records: Sequence[DatasetFileQueryRecordSummary]) -> list[str]:
+    lines: list[str] = []
+    for record in records:
+        lines.extend(
+            record.render_query_lines(
+                suffix=record_metadata_suffix(record),
+                format_text=McpDevOutputRenderer.text,
+                preview_lines=ResultPreviewPresentation.lines,
             )
-        return lines
+        )
+    return lines
 
 
 @dataclass(frozen=True, slots=True)

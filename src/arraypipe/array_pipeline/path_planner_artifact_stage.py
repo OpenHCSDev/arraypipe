@@ -26,7 +26,7 @@ from arraypipe.dataset_sources.source_binding_plans import (
 )
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.artifacts.plans import ArtifactInputPlan
-from arraypipe.array_pipeline.artifact_planning import ArtifactOutputMaterializationPlanner
+from arraypipe.array_pipeline.artifact_planning import materialization_for_artifact
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.artifacts.plans import ArtifactSpecRef
 from arraypipe.axes.axis_declarations import Axis
@@ -370,7 +370,7 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
                 path=str(path),
                 artifact_type=spec.artifact_type,
                 materialization=(
-                    ArtifactOutputMaterializationPlanner.materialization_for(
+                    materialization_for_artifact(
                         spec,
                         self.planner.future_artifact_inputs[sid],
                     )

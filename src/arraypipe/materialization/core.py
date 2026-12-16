@@ -31,7 +31,7 @@ from arraypipe.materialization.materialization_authorities import (
     BackendKwargsInput,
     BackendSequenceAuthority,
     MaterializationBatch,
-    SingleFileWriterAuthority,
+    single_file_writer,
     TextPayloadAuthority,
     TiffArrayValue,
 )
@@ -309,7 +309,7 @@ def register_single_file_writer(
     primary_path: PrimaryPathSelector | None = None,
 ) -> None:
     writer_for(options_type, primary_path=primary_path)(
-        SingleFileWriterAuthority.writer(render, validate_payload=validate_payload)
+        single_file_writer(render, validate_payload=validate_payload)
     )
 
 

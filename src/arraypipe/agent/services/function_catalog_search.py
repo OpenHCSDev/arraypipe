@@ -99,52 +99,22 @@ class CompactSignature(SignatureView):
         return f"{display_name}({parameter_names}, ...)"
 
 
-class AgentFunctionSearchPolicy:
-    """Search-only text policy for agent function catalog ranking."""
+_SEARCH_STOP_WORDS = frozenset(
+    {
+        "a", "an", "and", "are", "can", "could", "do", "does", "for", "have",
+        "how", "i", "in", "is", "maybe", "my", "of", "or", "please", "the",
+        "to", "use", "using", "want", "what", "with",
+    }
+)
 
-    stop_words = frozenset(
-        {
-            "a",
-            "an",
-            "and",
-            "are",
-            "can",
-            "could",
-            "do",
-            "does",
-            "for",
-            "have",
-            "how",
-            "i",
-            "in",
-            "is",
-            "maybe",
-            "my",
-            "of",
-            "or",
-            "please",
-            "the",
-            "to",
-            "use",
-            "using",
-            "want",
-            "what",
-            "with",
-        }
-    )
 
-    @classmethod
-    def accepts_token(cls, token: str) -> bool:
-        return token not in cls.stop_words
-
-    @classmethod
-    def token_variants(cls, token: str) -> tuple[str, ...]:
-        variants = [token]
-        if len(token) > 4 and token.endswith("ies"):
-            variants.append(f"{token[:-3]}y")
-        if len(token) > 3 and token.endswith("s"):
-            variants.append(token[:-1])
-        return tuple(dict.fromkeys(variants))
+def _search_token_variants(token: str) -> tuple[str, ...]:
+    variants = [token]
+    if len(token) > 4 and token.endswith("ies"):
+        variants.append(f"{token[:-3]}y")
+    if len(token) > 3 and token.endswith("s"):
+        variants.append(token[:-1])
+    return tuple(dict.fromkeys(variants))
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,7 +136,7 @@ class CatalogFilterText:
         tokens = []
         seen = set()
         for token in text.split():
-            if not AgentFunctionSearchPolicy.accepts_token(token) or token in seen:
+            if token in _SEARCH_STOP_WORDS or token in seen:
                 continue
             tokens.append(token)
             seen.add(token)
@@ -260,7 +230,7 @@ class CatalogFilterText:
 
     @staticmethod
     def _token_variants(token: str) -> tuple[str, ...]:
-        return AgentFunctionSearchPolicy.token_variants(token)
+        return _search_token_variants(token)
 
 
 @dataclass(frozen=True, slots=True)

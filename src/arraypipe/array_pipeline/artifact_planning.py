@@ -70,31 +70,26 @@ class AutomaticArtifactOutputMaterializationStrategy(
     materializes_consumed_outputs: ClassVar[bool] = False
 
 
-class ArtifactOutputMaterializationPlanner:
-    """Promote terminal outputs to explicit nominal materialization contracts."""
-
-    @staticmethod
-    def materialization_for(
-        spec: ArtifactSpec,
-        future_input_refs: Iterable[ArtifactSpecRef],
-    ) -> ArtifactMaterializationPayload | None:
-        """Preserve explicit contracts and materialize unconsumed nominal outputs."""
-
-        if spec.materialization is not None:
-            return spec.materialization
-        strategy = AutomaticArtifactOutputMaterializationStrategy.for_context(
-            spec.artifact_type,
-            required=False,
-        )
-        if strategy is None:
-            return None
-        input_ref = spec.ref().for_plan_type(ArtifactInputPlan)
-        if (
-            input_ref in frozenset(future_input_refs)
-            and not strategy.materializes_consumed_outputs()
-        ):
-            return None
-        return strategy.materialization()
+def materialization_for_artifact(
+    spec: ArtifactSpec,
+    future_input_refs: Iterable[ArtifactSpecRef],
+) -> ArtifactMaterializationPayload | None:
+    """Preserve explicit contracts and materialize unconsumed nominal outputs."""
+    if spec.materialization is not None:
+        return spec.materialization
+    strategy = AutomaticArtifactOutputMaterializationStrategy.for_context(
+        spec.artifact_type,
+        required=False,
+    )
+    if strategy is None:
+        return None
+    input_ref = spec.ref().for_plan_type(ArtifactInputPlan)
+    if (
+        input_ref in frozenset(future_input_refs)
+        and not strategy.materializes_consumed_outputs()
+    ):
+        return None
+    return strategy.materialization()
 
 
 def artifact_producers_for_outputs(

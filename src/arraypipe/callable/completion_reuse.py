@@ -70,7 +70,7 @@ class CompletionIdentity:
             for axis_id in sorted(self.inputs[parameter]):
                 hasher.update(axis_id.encode())
                 for payload in self.inputs[parameter][axis_id]:
-                    PayloadDigest.update(hasher, payload)
+                    _update_payload_digest(hasher, payload)
 
 
 class IdentityNeutralField:
@@ -141,57 +141,47 @@ class ArgumentDigest:
             return None
 
 
-class PayloadDigest:
-    """Content digest of one payload: a file reference digests the file's bytes.
+def _update_digest_file(hasher, path: Path) -> None:
+    with path.open("rb") as stream:
+        hashlib.file_digest(stream, lambda: hasher)
 
-    A file reference whose file is gone digests as missing, so a result that
-    named it no longer matches the digest recorded when it existed. A tuple,
-    list or mapping digests each member the same way, so a stage returning
-    several files (a checkpoint and its receipt) covers every file's bytes.
-    """
 
-    @staticmethod
-    def _update_file(hasher, path: Path) -> None:
-        with path.open("rb") as stream:
-            hashlib.file_digest(stream, lambda: hasher)
+def _update_digest_path(hasher, path: Path) -> None:
+    hasher.update(str(path).encode())
+    if not path.exists():
+        hasher.update(b"\0missing")
+        return
+    if path.is_dir():
+        for child in sorted(path.rglob("*")):
+            if child.is_file():
+                hasher.update(str(child.relative_to(path)).encode())
+                _update_digest_file(hasher, child)
+        return
+    _update_digest_file(hasher, path)
 
-    @staticmethod
-    def of(payload: object) -> str:
-        hasher = hashlib.sha256()
-        PayloadDigest.update(hasher, payload)
-        return hasher.hexdigest()
 
-    @staticmethod
-    def update(hasher, payload: object) -> None:
-        if isinstance(payload, Path):
-            PayloadDigest._update_path(hasher, payload)
-            return
-        if isinstance(payload, (tuple, list)):
-            hasher.update(f"{type(payload).__qualname__}[{len(payload)}]".encode())
-            for member in payload:
-                PayloadDigest.update(hasher, member)
-            return
-        if isinstance(payload, Mapping):
-            hasher.update(f"{type(payload).__qualname__}[{len(payload)}]".encode())
-            for key in sorted(payload, key=repr):
-                hasher.update(pickle.dumps(key))
-                PayloadDigest.update(hasher, payload[key])
-            return
-        hasher.update(pickle.dumps(payload))
+def _update_payload_digest(hasher, payload: object) -> None:
+    if isinstance(payload, Path):
+        _update_digest_path(hasher, payload)
+        return
+    if isinstance(payload, (tuple, list)):
+        hasher.update(f"{type(payload).__qualname__}[{len(payload)}]".encode())
+        for member in payload:
+            _update_payload_digest(hasher, member)
+        return
+    if isinstance(payload, Mapping):
+        hasher.update(f"{type(payload).__qualname__}[{len(payload)}]".encode())
+        for key in sorted(payload, key=repr):
+            hasher.update(pickle.dumps(key))
+            _update_payload_digest(hasher, payload[key])
+        return
+    hasher.update(pickle.dumps(payload))
 
-    @staticmethod
-    def _update_path(hasher, path: Path) -> None:
-        hasher.update(str(path).encode())
-        if not path.exists():
-            hasher.update(b"\0missing")
-            return
-        if path.is_dir():
-            for child in sorted(path.rglob("*")):
-                if child.is_file():
-                    hasher.update(str(child.relative_to(path)).encode())
-                    PayloadDigest._update_file(hasher, child)
-            return
-        PayloadDigest._update_file(hasher, path)
+
+def _payload_digest(payload: object) -> str:
+    hasher = hashlib.sha256()
+    _update_payload_digest(hasher, payload)
+    return hasher.hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,11 +193,11 @@ class RecordedCompletion:
 
     @classmethod
     def of(cls, result: object) -> RecordedCompletion:
-        return cls(result=result, result_digest=PayloadDigest.of(result))
+        return cls(result=result, result_digest=_payload_digest(result))
 
     def holds(self) -> bool:
         """Whether the result's files are still the ones recorded: none deleted or rewritten."""
-        return PayloadDigest.of(self.result) == self.result_digest
+        return _payload_digest(self.result) == self.result_digest
 
 
 class CompletionReuse(ABC):

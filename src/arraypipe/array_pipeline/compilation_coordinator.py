@@ -19,7 +19,7 @@ from arraypipe.axes.axis_filter import (
     StepAxisFilterResolution,
     StepAxisFilterSet,
 )
-from arraypipe.array_callable.function_step_transport import PipelineFunctionReferences
+from arraypipe.array_callable.function_step_transport import reference_pipeline_in_place
 from arraypipe.config.pipeline_config import (
     CompilationDebugConfig,
     GlobalPipelineConfig,
@@ -160,7 +160,7 @@ def _compiler_pipeline_scope_id(
 
 def _refresh_function_objects_in_steps(pipeline_definition: List[AbstractStep]) -> None:
     """Refresh all function objects in pipeline steps for picklable transport."""
-    PipelineFunctionReferences.reference_pipeline_in_place(pipeline_definition)
+    reference_pipeline_in_place(pipeline_definition)
 
 
 def _empty_compiled_bundle(

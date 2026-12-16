@@ -12,7 +12,8 @@ from arraypipe.dataset_sources.source import DatasetSource
 from arraypipe.payload.runtime_image_loading import ImagePayloadSourceMetadataContext
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.runtime.viewer.viewer_streaming_lifecycle import (
-    StreamingSourceFilenameAuthority,
+    source_filename_candidates_for_image,
+    source_filename_candidates_for_roi,
 )
 from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.source.source_workspace_projection import (
@@ -163,7 +164,7 @@ class ViewerStreamingSourcePaths:
     ) -> dict[str, ViewerWireMapping]:
         if source_projection is None:
             return self.component_metadata_by_path(
-                StreamingSourceFilenameAuthority.source_filename_candidates_for_image,
+                source_filename_candidates_for_image,
                 "image",
             )
         metadata_by_path = {
@@ -182,7 +183,7 @@ class ViewerStreamingSourcePaths:
         if missing_paths:
             metadata_by_path.update(
                 self.streaming_source.for_paths(missing_paths).component_metadata_by_path(
-                    StreamingSourceFilenameAuthority.source_filename_candidates_for_image,
+                    source_filename_candidates_for_image,
                     "image",
                 )
             )
@@ -215,6 +216,6 @@ class ViewerStreamingSourcePaths:
 
     def roi_component_metadata_by_path(self) -> dict[str, ViewerWireMapping]:
         return self.component_metadata_by_path(
-            StreamingSourceFilenameAuthority.source_filename_candidates_for_roi,
+            source_filename_candidates_for_roi,
             "ROI artifact",
         )

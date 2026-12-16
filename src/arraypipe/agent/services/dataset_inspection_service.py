@@ -48,7 +48,7 @@ from arraypipe.agent.dto.dataset_inspection import DatasetFileQueryResult
 from arraypipe.source.image_inventory import DatasetImageInventory
 from arraypipe.agent.dto.dataset_inspection import DatasetImageSampleRequest
 from arraypipe.agent.dto.dataset_inspection import DatasetImageSampleResult
-from arraypipe.source.image_sampler import DatasetImageSampler
+from arraypipe.source.image_sampler import dataset_image_sample_from_storage
 from arraypipe.agent.services.dataset_inspection_core import DatasetInspectionCoreService
 from arraypipe.agent.services.dataset_inspection_filename_parser import (
     parse_dataset_filenames,
@@ -714,7 +714,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             inventory = inspector.file_inventory(parser, ImageFileSelection)
             record = inventory.image_inventory.require_record(request.image_path)
             source_path = self._path_policy.assert_readable(record.source_path)
-            sample = DatasetImageSampler.from_storage_sample(
+            sample = dataset_image_sample_from_storage(
                 record,
                 record.sample(
                     filemanager,

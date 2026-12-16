@@ -102,18 +102,12 @@ def _betaincc(a: float, b: float, x: float) -> float:
 
 
 @dataclass(frozen=True, kw_only=True)
-class BrierScoreEceFields:
-    """Shared brier_score and ece declarations."""
-
-    brier_score: float
-    ece: float
-
-
-@dataclass(frozen=True, kw_only=True)
-class CalibrationMetricsFields(BrierScoreEceFields):
+class CalibrationMetricsFields:
     """Shared proper-scoring calibration receipt fields (`samples`, `brier_score`, `ece`,
     `mean_confidence`, `confident_wrong_surprise`) inherited once by every calibration receipt."""
 
+    brier_score: float
+    ece: float
     samples: int
     mean_confidence: float
     confident_wrong_surprise: float

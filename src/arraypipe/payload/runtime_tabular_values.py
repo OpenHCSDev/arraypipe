@@ -192,14 +192,6 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         return owner.object_identity_for_label_payload(label_payload)
 
 
-class FieldsColumnarRows(ColumnarRows):
-    """Shared fields override beneath ColumnarRows."""
-
-    @property
-    def fields(self) -> tuple[FieldSpec, ...]:
-        return self._fields
-
-
 class StoredColumnsMixin:
     """Expose a private ``_columns`` mapping through the ``columns`` property."""
 
@@ -208,17 +200,17 @@ class StoredColumnsMixin:
         return self._columns
 
 
-class FieldsStoredColumnsRows(StoredColumnsMixin, FieldsColumnarRows):
-    """Columnar rows backed by private ``_columns`` and ``_fields`` attributes."""
-
-
 @dataclass(slots=True)
-class FilteredColumnarRows(FieldsStoredColumnsRows):
+class FilteredColumnarRows(StoredColumnsMixin, ColumnarRows):
     """Columnar rows filtered by one boolean row mask."""
 
     _fields: tuple[FieldSpec, ...]
     _columns: Mapping[str, Sequence[object]]
     object_row_identity: MeasurementObjectRowIdentity | None = None
+
+    @property
+    def fields(self) -> tuple[FieldSpec, ...]:
+        return self._fields
 
     def __post_init__(self) -> None:
         self.validate_fields()

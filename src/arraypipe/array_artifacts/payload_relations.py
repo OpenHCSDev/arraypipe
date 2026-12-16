@@ -94,17 +94,6 @@ class ObjectArtifactSubjectBinding:
         }
 
 
-class MeasurementSubjectArtifactSpecRelation(ArtifactSpecRelation):
-    """Shared measurement_subject override beneath ArtifactSpecRelation."""
-
-    source_artifact_type = ImageArtifactType
-    target_artifact_type = MeasurementsArtifactType
-
-    def measurement_subject(self) -> MeasurementSubject:
-
-        return MeasurementSubject(MeasurementScope.SAMPLE, self.source.name)
-
-
 class InputImageArtifactSourceContextRelation(ArtifactSourceContextSourceRelation):
     """Input relation sourced from an image artifact."""
 
@@ -256,10 +245,15 @@ class ObjectArtifactMemberSubjectRelation(ArtifactSpecRelation):
         return super().dependency_refs()
 
 
-class ImageMeasurementSubjectRelation(MeasurementSubjectArtifactSpecRelation):
+class ImageMeasurementSubjectRelation(ArtifactSpecRelation):
     """Image-scoped measurements are owned by one image artifact."""
 
     relation_key: ClassVar[str] = "image_measurement_subject"
+    source_artifact_type = ImageArtifactType
+    target_artifact_type = MeasurementsArtifactType
+
+    def measurement_subject(self) -> MeasurementSubject:
+        return MeasurementSubject(MeasurementScope.SAMPLE, self.source.name)
 
 
 @dataclass(frozen=True)

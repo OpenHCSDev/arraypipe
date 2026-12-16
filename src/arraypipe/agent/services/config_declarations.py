@@ -79,23 +79,18 @@ class PipelineAgentConfigDeclaration(AgentConfigDeclaration):
     aliases = ("pipeline",)
 
 
-class AnswerDraftableAgentConfigDeclaration(AgentConfigDeclaration):
-    """Shared answer_draftable override beneath AgentConfigDeclaration."""
-
-    draftable = False
-
-    @classmethod
-    def answer_draftable(cls) -> tuple[type[AgentConfigDeclaration], ...]:
-        return ()
-
-
-class FunctionStepAgentConfigDeclaration(AnswerDraftableAgentConfigDeclaration):
+class FunctionStepAgentConfigDeclaration(AgentConfigDeclaration):
     """Project step config keys directly from the FunctionStep base signature."""
 
+    draftable = False
     config_name = FunctionStep.__name__
     config_type = FunctionStep
     aliases = ("step", "function_step")
     authoring_path = "FunctionStepAddRequest.step_config_overrides"
+
+    @classmethod
+    def answer_draftable(cls) -> tuple[type[AgentConfigDeclaration], ...]:
+        return ()
 
     @classmethod
     def reflected_fields(cls) -> tuple[ConfigFieldSchema, ...]:

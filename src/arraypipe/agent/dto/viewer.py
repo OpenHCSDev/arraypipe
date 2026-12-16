@@ -349,8 +349,22 @@ class ViewerWindowLayerState(
             )
 
 
-class ViewerWindowSnapshotErrorResultMixin(ViewerWindowErrorResultFactory):
-    """Error constructor for viewer snapshot result DTOs."""
+@dataclass(frozen=True, slots=True)
+class ViewerWindowSnapshotResult(
+    WindowSnapshotCaptureSpec,
+    ViewerWindowErrorResultFactory,
+    AgentResultEnvelope,
+    ExecutionConnectionFields,
+):
+    registry_key: ClassVar[str] = "snapshot"
+
+    captured: bool
+    observation: WindowVisualObservation | None = None
+    resource: AgentResourceRef | None = None
+    viewer: ViewerWindowDescriptor | None = None
+    width: int | None = None
+    height: int | None = None
+    response: JsonObject = field(default_factory=dict)
 
     @classmethod
     def from_error_context(
@@ -381,24 +395,6 @@ class ViewerWindowSnapshotErrorResultMixin(ViewerWindowErrorResultFactory):
                 observation=observation,
             )
         )
-
-
-@dataclass(frozen=True, slots=True)
-class ViewerWindowSnapshotResult(
-    WindowSnapshotCaptureSpec,
-    ViewerWindowSnapshotErrorResultMixin,
-    AgentResultEnvelope,
-    ExecutionConnectionFields,
-):
-    registry_key: ClassVar[str] = "snapshot"
-
-    captured: bool
-    observation: WindowVisualObservation | None = None
-    resource: AgentResourceRef | None = None
-    viewer: ViewerWindowDescriptor | None = None
-    width: int | None = None
-    height: int | None = None
-    response: JsonObject = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

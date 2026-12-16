@@ -19,7 +19,6 @@ from typing import ClassVar, TypeGuard
 
 from arraypipe.util.jsonable import JsonableTypeMeta
 from arraypipe.util.process_declaration import ProcessDeclaration
-from metaclass_registry import AutoRegisterMeta
 
 
 class AxisDeclarationMeta(JsonableTypeMeta):
@@ -759,25 +758,6 @@ class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
 # ---------------------------------------------------------------------------
 
 
-class AxisRoleKeyedStrategyMixin(metaclass=AutoRegisterMeta):
-    """Strategy family whose leaves each implement one axis role.
-
-    The class that declares ``__registry__ = {}`` beneath this mixin is the
-    family root. Each leaf declares ``implements_role``; an axis selects the
-    one leaf whose role it carries.
-    """
-
-    __registry_key__ = "implements_role"
-    __skip_if_no_key__ = True
-
-    implements_role: ClassVar[type[AxisRole] | None] = None
-    __registry__: ClassVar[dict[type[AxisRole], type]]
-
-    @classmethod
-    def role_strategy_types(cls) -> tuple[type, ...]:
-        return tuple(cls.__registry__.values())
-
-
 def _declared_roles(axes: tuple[type[Axis], ...]) -> tuple[type[AxisRole], ...]:
     roles: list[type[AxisRole]] = []
     for axis in axes:
@@ -800,7 +780,6 @@ __all__ = [
     "AxisFamily",
     "AxisFamilyNotActive",
     "AxisRole",
-    "AxisRoleKeyedStrategyMixin",
     "AxisValueKind",
     "Cardinality",
     "ColourAxis",

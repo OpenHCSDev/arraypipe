@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar, Mapping, Sequence, TypeAlias
 
+from metaclass_registry import AutoRegisterMeta
 from arraypipe.axes.axis_declarations import (
     AxisFamily,
     AxisRole,
-    AxisRoleKeyedStrategyMixin,
     ColourAxis,
     StackAxis,
     TileAxis,
@@ -94,9 +94,13 @@ class ZarrBatchItemIdentity:
         )
 
 
-class ZarrComponentAxisProjection(AxisRoleKeyedStrategyMixin, ABC):
+class ZarrComponentAxisProjection(ABC, metaclass=AutoRegisterMeta):
     """Project the axis carrying one role into its NGFF axis."""
 
+    __registry_key__ = "implements_role"
+    __skip_if_no_key__ = True
+
+    implements_role: ClassVar[type[AxisRole] | None] = None
     __registry__: ClassVar[dict[type[AxisRole], type[ZarrComponentAxisProjection]]] = {}
     axis_order: ClassVar[int]
     axis_name: ClassVar[str]
@@ -108,7 +112,7 @@ class ZarrComponentAxisProjection(AxisRoleKeyedStrategyMixin, ABC):
         """Return declared storage axes in NGFF-valid order."""
 
         return tuple(
-            sorted(cls.role_strategy_types(), key=lambda item: item.axis_order)
+            sorted(cls.__registry__.values(), key=lambda item: item.axis_order)
         )
 
     @classmethod

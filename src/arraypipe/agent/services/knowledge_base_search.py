@@ -83,8 +83,31 @@ class KnowledgeBaseSearchQuery:
     def matches_text(self, text: str) -> bool:
         return self.score_text(text)[0] > 0
 
+    def _matched_terms(self, normalized_text: str) -> tuple[str, ...]:
+        if self.normalized in normalized_text:
+            return self.terms
+        if not self.terms:
+            return ()
+        return tuple(
+            term
+            for term in self.terms
+            if any(
+                variant in normalized_text for variant in self._term_variants(term)
+            )
+        )
+
     def score_text(self, text: str) -> tuple[int, tuple[str, ...]]:
-        return _KnowledgeBaseTextMatch(self, text).score()
+        normalized_text = text.casefold()
+        exact_match = bool(self.normalized and self.normalized in normalized_text)
+        matched_terms = self._matched_terms(normalized_text)
+        if exact_match:
+            return 1_000 + len(matched_terms), matched_terms
+        if not matched_terms:
+            return 0, ()
+        score = len(matched_terms) * 10
+        if len(matched_terms) == len(self.terms):
+            score += 250
+        return score, matched_terms
 
     @staticmethod
     def _term_variants(term: str) -> tuple[str, ...]:
@@ -123,43 +146,6 @@ class KnowledgeBaseSearchQuery:
             if stripped:
                 return stripped[:240]
         return ""
-
-
-@dataclass(frozen=True, slots=True)
-class _KnowledgeBaseTextMatch:
-    """Bind one candidate text block to a KnowledgeBaseSearchQuery for scoring."""
-
-    query: KnowledgeBaseSearchQuery
-    text: str
-
-    def matched_terms(self, normalized_text: str) -> tuple[str, ...]:
-        if self.query.normalized in normalized_text:
-            return self.query.terms
-        if not self.query.terms:
-            return ()
-        return tuple(
-            term
-            for term in self.query.terms
-            if any(
-                variant in normalized_text
-                for variant in self.query._term_variants(term)
-            )
-        )
-
-    def score(self) -> tuple[int, tuple[str, ...]]:
-        normalized_text = self.text.casefold()
-        exact_match = bool(
-            self.query.normalized and self.query.normalized in normalized_text
-        )
-        matched_terms = self.matched_terms(normalized_text)
-        if exact_match:
-            return 1_000 + len(matched_terms), matched_terms
-        if not matched_terms:
-            return 0, ()
-        score = len(matched_terms) * 10
-        if len(matched_terms) == len(self.query.terms):
-            score += 250
-        return score, matched_terms
 
 
 _RST_UNDERLINE_LEVELS = {

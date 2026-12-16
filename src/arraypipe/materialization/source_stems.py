@@ -23,28 +23,6 @@ from metaclass_registry.strategies import (
 
 
 
-@dataclass(frozen=True, slots=True)
-class _SourceComponentMetadataValues:
-    """Bind one SourceComponentMetadata mapping for extension and field extraction."""
-
-    metadata: SourceComponentMetadata
-
-    def required_extension(self) -> str:
-        if "extension" not in self.metadata:
-            raise ValueError(
-                "Component-addressed output paths require source component metadata "
-                "to include an extension."
-            )
-        return str(self.metadata["extension"])
-
-    def component_values(self) -> dict[str, MaterializationValue]:
-        return {
-            str(key): value
-            for key, value in self.metadata.items()
-            if str(key) != "extension"
-        }
-
-
 @dataclass(frozen=True)
 class SourceComponentMetadataStemAuthority:
     """Construct source stems from component metadata through the filename parser."""
@@ -52,12 +30,21 @@ class SourceComponentMetadataStemAuthority:
     parser: FilenameParser
 
     def stem(self, metadata: SourceComponentMetadata) -> str:
-        entry = _SourceComponentMetadataValues(metadata)
+        if "extension" not in metadata:
+            raise ValueError(
+                "Component-addressed output paths require source component metadata "
+                "to include an extension."
+            )
+        component_values: dict[str, MaterializationValue] = {
+            str(key): value
+            for key, value in metadata.items()
+            if str(key) != "extension"
+        }
         return Path(
             self.parser.construct_filename(
                 self.parser.bind_component_values(
-                    entry.component_values(),
-                    extension=entry.required_extension(),
+                    component_values,
+                    extension=str(metadata["extension"]),
                 )
             )
         ).stem

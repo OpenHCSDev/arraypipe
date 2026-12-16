@@ -259,92 +259,6 @@ def _save_artifact_value(
 _NOOP_DEBUG_EVENT_SINK = NoOpDebugEventSink()
 
 
-@dataclass(frozen=True, slots=True)
-class _InvocationCallKwargs:
-    """Mutable callable-invocation kwargs bound to one FunctionCoreExecutor."""
-
-    executor: FunctionCoreExecutor
-    final_kwargs: dict[str, RuntimeCallableArgument]
-
-    def load_artifact_inputs(
-        self,
-        source_payload: RuntimePayload,
-    ) -> dict[ArtifactSpecRef, RuntimePayload]:
-        if not self.executor.should_load_artifact_inputs():
-            return {}
-        logger.info(
-            "Artifact inputs for %s: %s",
-            self.executor.invocation.contract.function_name,
-            self.executor.artifact_inputs,
-        )
-        loaded_artifact_payloads: dict[ArtifactSpecRef, RuntimePayload] = {}
-        parameter_values: dict[str, list[RuntimeValue]] = {}
-        for input_plan in self.executor.artifact_inputs.values():
-            parameter_name = input_plan.spec.parameter_name
-            if not input_plan.requires_callable_binding():
-                continue
-            if parameter_name is None:
-                raise ValueError(
-                    f"Compiled invocation {self.executor.invocation.key!r} runtime-loaded input "
-                    f"edge {input_plan.key!r} has no callable parameter."
-                )
-            artifact_ref = input_plan.spec.ref()
-            projected_values = cast(
-                tuple[RuntimeValue, ...],
-                input_plan.load_projected_values(
-                    self.executor,
-                    source_payload,
-                    make_runtime_value=lambda spec, payload: RuntimeValue.from_spec(
-                        spec,
-                        payload,
-                        execution_scope=self.executor.group_data.axis_scope,
-                    ),
-                ),
-            )
-            loaded_value = RuntimeValue.compose(projected_values)
-            loaded_artifact_payloads[artifact_ref] = loaded_value
-            parameter_values.setdefault(parameter_name, []).extend(projected_values)
-        for parameter_name, bound_values in parameter_values.items():
-            self.final_kwargs[parameter_name] = RuntimeValue.compose(
-                tuple(bound_values)
-            )
-        return loaded_artifact_payloads
-
-    def bind_runtime_owned_parameters(self) -> None:
-        context_parameter_name = (
-            self.executor.invocation.contract.runtime_context_parameter
-        )
-        if context_parameter_name is not None:
-            self.final_kwargs[context_parameter_name] = (
-                self.executor.group_data.context
-            )
-
-    def bind_runtime_adapter(self, source_payload: RuntimePayload) -> None:
-        runtime_adapter = self.executor.invocation.contract.runtime_adapter
-        if runtime_adapter is None:
-            return
-        adapter_parameter = self.executor.invocation.adapter_parameter_name
-        if not adapter_parameter:
-            raise ValueError(
-                f"Runtime adapter for {self.executor.invocation.contract.function_name!r} "
-                "has no adapter parameter name."
-            )
-        adapter_started_at = time.perf_counter()
-        self.final_kwargs[adapter_parameter] = cast(
-            RuntimeCallableArgument,
-            runtime_adapter.factory(
-                self.executor.runtime_adapter_request(source_payload)
-            ),
-        )
-        RuntimeProfileLogger.log(
-            logger,
-            "runtime_adapter_factory",
-            time.perf_counter() - adapter_started_at,
-            function=self.executor.invocation.contract.function_name,
-            adapter=adapter_parameter,
-        )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
     """Execute one scoped callable invocation and route declared artifact I/O."""
@@ -616,6 +530,76 @@ class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
             exception=exception,
         )
 
+    def _load_artifact_inputs(
+        self,
+        source_payload: RuntimePayload,
+        final_kwargs: dict[str, RuntimeCallableArgument],
+    ) -> dict[ArtifactSpecRef, RuntimePayload]:
+        if not self.should_load_artifact_inputs():
+            return {}
+        logger.info(
+            "Artifact inputs for %s: %s",
+            self.invocation.contract.function_name,
+            self.artifact_inputs,
+        )
+        loaded_artifact_payloads: dict[ArtifactSpecRef, RuntimePayload] = {}
+        parameter_values: dict[str, list[RuntimeValue]] = {}
+        for input_plan in self.artifact_inputs.values():
+            parameter_name = input_plan.spec.parameter_name
+            if not input_plan.requires_callable_binding():
+                continue
+            if parameter_name is None:
+                raise ValueError(
+                    f"Compiled invocation {self.invocation.key!r} runtime-loaded input "
+                    f"edge {input_plan.key!r} has no callable parameter."
+                )
+            artifact_ref = input_plan.spec.ref()
+            projected_values = cast(
+                tuple[RuntimeValue, ...],
+                input_plan.load_projected_values(
+                    self,
+                    source_payload,
+                    make_runtime_value=lambda spec, payload: RuntimeValue.from_spec(
+                        spec,
+                        payload,
+                        execution_scope=self.group_data.axis_scope,
+                    ),
+                ),
+            )
+            loaded_value = RuntimeValue.compose(projected_values)
+            loaded_artifact_payloads[artifact_ref] = loaded_value
+            parameter_values.setdefault(parameter_name, []).extend(projected_values)
+        for parameter_name, bound_values in parameter_values.items():
+            final_kwargs[parameter_name] = RuntimeValue.compose(tuple(bound_values))
+        return loaded_artifact_payloads
+
+    def _bind_runtime_adapter(
+        self,
+        source_payload: RuntimePayload,
+        final_kwargs: dict[str, RuntimeCallableArgument],
+    ) -> None:
+        runtime_adapter = self.invocation.contract.runtime_adapter
+        if runtime_adapter is None:
+            return
+        adapter_parameter = self.invocation.adapter_parameter_name
+        if not adapter_parameter:
+            raise ValueError(
+                f"Runtime adapter for {self.invocation.contract.function_name!r} "
+                "has no adapter parameter name."
+            )
+        adapter_started_at = time.perf_counter()
+        final_kwargs[adapter_parameter] = cast(
+            RuntimeCallableArgument,
+            runtime_adapter.factory(self.runtime_adapter_request(source_payload)),
+        )
+        RuntimeProfileLogger.log(
+            logger,
+            "runtime_adapter_factory",
+            time.perf_counter() - adapter_started_at,
+            function=self.invocation.contract.function_name,
+            adapter=adapter_parameter,
+        )
+
     def execute(
         self,
         *,
@@ -632,16 +616,20 @@ class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
             RuntimeCallableArgument,
             self.invocation.main_flow_call_argument(source_payload),
         )
-        call_kwargs = _InvocationCallKwargs(
-            executor=self,
-            final_kwargs=dict(self.invocation.runtime_kwargs),
+        final_kwargs: dict[str, RuntimeCallableArgument] = dict(
+            self.invocation.runtime_kwargs
         )
-        loaded_artifact_payloads = call_kwargs.load_artifact_inputs(source_payload)
-        call_kwargs.bind_runtime_owned_parameters()
-        call_kwargs.bind_runtime_adapter(source_payload)
+        loaded_artifact_payloads = self._load_artifact_inputs(
+            source_payload,
+            final_kwargs,
+        )
+        context_parameter_name = self.invocation.contract.runtime_context_parameter
+        if context_parameter_name is not None:
+            final_kwargs[context_parameter_name] = self.group_data.context
+        self._bind_runtime_adapter(source_payload, final_kwargs)
         raw_output = self.invoke(
             main_data_arg,
-            call_kwargs.final_kwargs,
+            final_kwargs,
             loaded_artifact_payloads=loaded_artifact_payloads,
             debug_sink=debug_sink,
         )

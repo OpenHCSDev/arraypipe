@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import inspect
-from abc import ABC, abstractmethod
+from abc import ABC
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import Enum
@@ -123,23 +123,6 @@ class RuntimePure2DSliceBatchRequest(
         )
 
 
-class RuntimeBatchExecutor(ABC, metaclass=AutoRegisterMeta):
-    """Nominal callable object for reusable runtime batch execution policies."""
-
-    __registry_key__ = "executor_name"
-    __skip_if_no_key__ = True
-    executor_name: ClassVar[str | None] = None
-
-    @abstractmethod
-    def __call__(
-        self,
-        request: RuntimePure2DSliceBatchRequest[
-            RuntimeSliceDataT,
-            RuntimeSliceResultT,
-            RuntimeKwargValueT,
-        ],
-    ) -> list[RuntimeSliceResultT]:
-        """Execute one runtime batch domain."""
 
 
 @dataclass(frozen=True)
@@ -178,8 +161,12 @@ class RuntimeBatchCallableFamily:
         return MappingProxyType(batch_executors)
 
 
-class Pure2DSliceBatchExecutor(RuntimeBatchExecutor):
+class Pure2DSliceBatchExecutor(ABC, metaclass=AutoRegisterMeta):
     """Base contract for equivalent pure-2D slice batch execution."""
+
+    __registry_key__ = "executor_name"
+    __skip_if_no_key__ = True
+    executor_name: ClassVar[str | None] = None
 
     @classmethod
     def from_executors(

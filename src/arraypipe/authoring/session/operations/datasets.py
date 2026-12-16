@@ -35,16 +35,6 @@ from arraypipe.authoring.session.operations import (
 )
 
 
-class PromptedOperation(SessionOperation):
-    """A renderer asks its user for this operation's request (a dialog)."""
-
-    def handle_dispatch(self, owner):
-        del owner
-        return self.session.renderer.prompt(type(self))
-
-    def handle_request_for(self, owner) -> object | None:
-        del owner
-        return self.session.renderer.prompt(type(self))
 
 
 class RequestForSelectionSessionOperation(SessionOperation):
@@ -150,7 +140,7 @@ class DatasetWorkflowOperation(SessionOperation):
         )
 
 
-class AddDatasets(PromptedOperation, HeadlessOperation):
+class AddDatasets(HeadlessOperation):
     operation_id = "add_datasets"
     label = "Add"
     tooltip = "Add dataset directories"
@@ -180,6 +170,14 @@ class AddDatasets(PromptedOperation, HeadlessOperation):
         return self.completed(
             self.session.add_dataset_roots(request.roots, request.execution_root),
         )
+
+    def handle_dispatch(self, owner):
+        del owner
+        return self.session.renderer.prompt(type(self))
+
+    def handle_request_for(self, owner) -> object | None:
+        del owner
+        return self.session.renderer.prompt(type(self))
 
 
 class DeleteDatasets(IdleTargetsOperation, HeadlessOperation):

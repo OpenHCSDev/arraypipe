@@ -685,8 +685,10 @@ class UiSessionEventsCapability(ProgressAcknowledgedCapability, UiBridgeCapabili
     )
 
 
-class UiSelectedDatasetCapability(UiBridgeCapability):
-    """Capability that uses the current dataset-manager selection as its dataset."""
+
+
+class UiSelectedDatasetReadCapability(UiBridgeCapability):
+    """Read-only selected-dataset capability guarded by the UI bridge auth token and path policy."""
 
     exposition = UiBridgeCapability.exposition.refine(
         workflow_group=CapabilityWorkflowGroup.UI_SELECTED_DATASET,
@@ -694,10 +696,6 @@ class UiSelectedDatasetCapability(UiBridgeCapability):
         target_context=CapabilityTargetContext.UI_SELECTED_DATASET,
         role=CapabilityRole.MODE_VARIANT,
     )
-
-
-class UiSelectedDatasetReadCapability(UiSelectedDatasetCapability):
-    """Read-only selected-dataset capability guarded by the UI bridge auth token and path policy."""
 
     service = "selected_dataset"
     runtime_requirements = ("running_ui_bridge",)

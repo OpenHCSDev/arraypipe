@@ -207,17 +207,9 @@ class RecordingDebugEventSink(DebugEventSink):
         self.events.append(event)
 
 
-class InvocationStrategyDebugEventSink(DebugEventSink):
-    """Debug event sink delegating invocation control to an invocation strategy."""
-
-    def should_skip_invocation(self, cursor: DebugCursor) -> bool:
-        return self.invocation_strategy.should_skip_invocation(cursor)
-
-    def should_stop_after_invocation(self, event: DebugEvent) -> bool:
-        return self.invocation_strategy.should_stop_after_invocation(event)
 
 
-class ProgressDebugEventSink(InvocationStrategyDebugEventSink):
+class ProgressDebugEventSink(DebugEventSink):
     """Debug sink that emits lightweight ProgressEvent records."""
 
     sink_kind = "progress"
@@ -266,6 +258,12 @@ class ProgressDebugEventSink(InvocationStrategyDebugEventSink):
 
     def record(self, event: DebugEvent) -> None:
         self._emit_progress_event(event)
+
+    def should_skip_invocation(self, cursor: DebugCursor) -> bool:
+        return self.invocation_strategy.should_skip_invocation(cursor)
+
+    def should_stop_after_invocation(self, event: DebugEvent) -> bool:
+        return self.invocation_strategy.should_stop_after_invocation(event)
 
 
 class LocalSnapshotProgressDebugEventSink(ProgressDebugEventSink):

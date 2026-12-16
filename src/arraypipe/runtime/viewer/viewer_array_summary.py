@@ -11,7 +11,7 @@ from arraypipe.runtime.viewer.viewer_protocol import (
     ViewerProjectionRecord,
 )
 from pydantic import StrictInt
-from python_introspect import JsonObject, JsonScalar
+from python_introspect import JsonScalar
 
 
 
@@ -51,24 +51,6 @@ class ViewerShapeCoordinateBounds(ViewerProjectionRecord):
     coordinate_count: StrictInt
 
 
-@dataclass(frozen=True, kw_only=True)
-class ViewerShapeStatistics(ViewerProjectionRecord):
-    item_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-    shape_payload_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-    missing_source_spatial_shape_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-    shape_coordinate_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-    shape_out_of_source_bounds_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-    shape_coordinate_bounds_yx: ViewerShapeCoordinateBounds | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-
-    def returned_member_count(self, returned_count: int) -> int:
-        return (returned_count if self.shape_payload_count is VIEWER_FIELD_ABSENT
-                else self.shape_payload_count)
-
-    def wire_overrides(self) -> JsonObject:
-        overrides = super().wire_overrides()
-        if self.shape_coordinate_bounds_yx is not VIEWER_FIELD_ABSENT:
-            overrides["shape_coordinate_bounds_yx"] = self.shape_coordinate_bounds_yx.to_wire_mapping()
-        return overrides
 
 
 

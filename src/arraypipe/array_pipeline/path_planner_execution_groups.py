@@ -28,13 +28,10 @@ from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.array_callable.compiled_function_pattern import CompiledFunctionPattern
 from arraypipe.array_callable.function_pattern_normalization import normalize_function_pattern
 from arraypipe.array_callable.invocation_artifacts import (
-    ArtifactDeclarationStepContext,
     pipeline_input_artifacts,
 )
-from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.array_pipeline.artifact_declarations import ArtifactProducer
 from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
-from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.array_pipeline.funcstep_contract_validator import normalized_group_by
 from arraypipe.dataset_sources.source_binding_declarations import (
     SourceBindingDeclarationsMixin,
@@ -72,52 +69,6 @@ class PathPlannerPathsHost(Protocol):
         *,
         execution_scope: FunctionStepExecutionScope,
     ) -> Path: ...
-
-
-class PathPlannerHost(Protocol):
-    """Shared planner state accessed by path-planning stage helpers."""
-
-    session: CompilationSession
-    ctx: Any
-    plans: dict[int, CompiledStepPlan]
-    declared: dict[ArtifactSpecRef, ArtifactOutputPlan]
-    orchestrator: Any
-    future_artifact_inputs: Any
-    artifact_context: ArtifactDeclarationStepContext
-    execution_groups: PathPlannerExecutionGroups
-
-    @property
-    def paths(self) -> PathPlannerPathsHost: ...
-
-    def declared_producer_for(
-        self,
-        ref: ArtifactSpecRef,
-    ) -> ArtifactOutputPlan | None: ...
-
-    def declared_producer_group_scope(
-        self,
-        ref: ArtifactSpecRef,
-    ) -> ComponentGroupScope | None: ...
-
-    def declared_producer_relation_scope(
-        self,
-        ref: ArtifactSpecRef,
-        component: type[Axis],
-    ) -> ComponentGroupScope | None: ...
-
-    def has_bound_or_main_flow_source(
-        self,
-        ref: ArtifactSpecRef,
-        source_bindings: SourceBindingDeclarationsMixin,
-    ) -> bool: ...
-
-    def can_resolve_metadata_artifact(self, artifact_name: str) -> bool: ...
-
-    def available_artifact_producer_scope(
-        self,
-        spec: Any,
-        component: type[Axis] | None,
-    ) -> ComponentGroupScope | None: ...
 
 
 @dataclass(frozen=True)
@@ -227,7 +178,7 @@ class ArtifactPlanMaps:
 class PathPlannerExecutionGroups:
     """Execution-group discovery stage for path planning."""
 
-    planner: PathPlannerHost
+    planner: Any
 
     def context_producer_scope(
         self,
@@ -550,7 +501,7 @@ class PathPlannerExecutionGroups:
 class PathPlannerMetadataArtifactInjection:
     """Shared provider selection and invocation-owned metadata injection."""
 
-    planner: PathPlannerHost
+    planner: Any
 
     def metadata_artifact_available(self, artifact_name: str) -> bool:
         """Derive availability from the original source handler owner."""

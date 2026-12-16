@@ -34,8 +34,8 @@ from arraypipe.agent.dto.functions import (
 )
 from arraypipe.agent.exceptions import AgentFacingErrorMixin
 from arraypipe.agent.path_policy import AgentPathPolicy
+from arraypipe.agent.services.function_catalog_service_base import FunctionCatalogServiceABC
 from arraypipe.agent.services.endpoint_function_catalog_state import (
-    EndpointFunctionCatalogServiceABC,
     EndpointFunctionUnavailableError,
     FunctionCatalogClientFactory,
     FunctionCatalogClientSession,
@@ -58,7 +58,7 @@ from arraypipe.config.zmq_config import CheckoutZMQConfig
 logger = logging.getLogger(__name__)
 
 
-class ZMQFunctionCatalogService(EndpointFunctionCatalogServiceABC):
+class ZMQFunctionCatalogService(FunctionCatalogServiceABC):
     """Use one execution endpoint as the authoring callable-catalog authority."""
 
     def __init__(

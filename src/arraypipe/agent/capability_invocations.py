@@ -78,7 +78,7 @@ class AgentResourceServiceInvocation(
     __slots__ = ()
 
 
-class AgentScalarInputMixin(AgentCapabilityInvocation):
+class AgentScalarServiceInvocation(AgentServiceInvocation):
     """One string declared by the capability's ``AgentScalarInputContract``."""
 
     __slots__ = ()
@@ -125,10 +125,6 @@ class AgentScalarInputMixin(AgentCapabilityInvocation):
         }
 
 
-class AgentScalarServiceInvocation(AgentScalarInputMixin, AgentServiceInvocation):
-    __slots__ = ()
-
-
 class AgentDataclassRequestServiceInvocation(
     AgentDataclassInputMixin,
     AgentServiceInvocation,
@@ -136,7 +132,7 @@ class AgentDataclassRequestServiceInvocation(
     __slots__ = ()
 
 
-class AgentConfigPatchInputMixin(AgentCapabilityInvocation):
+class AgentConfigPatchServiceInvocation(AgentServiceInvocation):
     """``ConfigPatch`` input with its values supplied as one JSON object."""
 
     __slots__ = ()
@@ -176,13 +172,6 @@ class AgentCompactActionsProjectionMixin(AgentCapabilityInvocation):
         return super().invoke(declaration, binder, arguments).as_jsonable(
             compact_actions=bool(arguments["compact_actions"]),
         )
-
-
-class AgentConfigPatchServiceInvocation(
-    AgentConfigPatchInputMixin,
-    AgentServiceInvocation,
-):
-    __slots__ = ()
 
 
 @dataclass(frozen=True, slots=True)

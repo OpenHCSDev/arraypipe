@@ -121,23 +121,6 @@ class ViewerWindowValidationRequest(
         return self.expected_layer_count is None or state.layer_count == self.expected_layer_count
 
 
-class ViewerWindowValidationErrorResultMixin:
-    """Error constructor for viewer validation result DTOs."""
-
-    @classmethod
-    def from_error_context(
-        cls: type[Self],
-        context: ViewerWindowValidationErrorContext,
-    ) -> Self:
-        return cls(
-            schema_version=SCHEMA_VERSION,
-            connection=context.connection,
-            valid=False,
-            errors=(context.error,),
-            validation_policy=context.validation_policy,
-        )
-
-
 @dataclass(frozen=True, kw_only=True)
 class ViewerWindowValidationCounters:
     """Shared validation counters for per-layer and whole-window summaries."""
@@ -179,7 +162,6 @@ class ViewerWindowLayerValidationTotals(ViewerWindowValidationCounters):
 class ViewerWindowValidationSummaryResult(
     ExpectedLayerCountRequiredAxisLabelsMixin,
     ViewerWindowObservedLayersMixin,
-    ViewerWindowValidationErrorResultMixin,
     ViewerWindowLayerValidationTotals,
     AgentResultEnvelope,
     ExecutionConnectionFields,
@@ -191,6 +173,19 @@ class ViewerWindowValidationSummaryResult(
     )
     layer_summaries: tuple[ViewerWindowLayerValidationSummary, ...] = ()
     state: ViewerWindowStateResult | None = None
+
+    @classmethod
+    def from_error_context(
+        cls: type[Self],
+        context: ViewerWindowValidationErrorContext,
+    ) -> Self:
+        return cls(
+            schema_version=SCHEMA_VERSION,
+            connection=context.connection,
+            valid=False,
+            errors=(context.error,),
+            validation_policy=context.validation_policy,
+        )
 
     def for_viewer_payload_run_installed_demo(self):
         """Handle viewer_payload presence for run_installed_demo."""

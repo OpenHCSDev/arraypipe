@@ -22,9 +22,6 @@ from arraypipe.agent.services.dataset_streaming_service import DatasetStreamingS
 from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
 )
-from arraypipe.agent.services.endpoint_function_catalog_state import (
-    EndpointFunctionCatalogServiceABC,
-)
 from arraypipe.agent.services.function_catalog_service_base import (
     FunctionCatalogServiceABC,
 )
@@ -685,7 +682,7 @@ class AgentContext:
         return self.session_transport_config
 
     @cached_property
-    def endpoint_function_catalog(self) -> EndpointFunctionCatalogServiceABC:
+    def endpoint_function_catalog(self) -> ZMQFunctionCatalogService:
         """The function catalog of the execution server at ``execution_endpoint()``."""
 
         endpoint = self.execution_endpoint()

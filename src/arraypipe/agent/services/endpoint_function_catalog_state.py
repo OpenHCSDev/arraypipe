@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from arraypipe.agent.services.function_catalog_service_base import FunctionCatalogServiceABC
 from arraypipe.application import Application
 import threading
 from abc import ABC, abstractmethod
@@ -9,12 +8,9 @@ from concurrent.futures import Future
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
 from arraypipe.agent.dto.functions import (
     FunctionCatalogEntry,
     FunctionCatalogPage,
-    FunctionCatalogPreparationHandle,
-    FunctionCatalogPreparationState,
 )
 from arraypipe.runtime.zmq.function_catalog_client import FunctionCatalogExecutionClient
 from zmqruntime import OperationCancellation
@@ -171,25 +167,3 @@ class FunctionCatalogPreparation:
         self.cancellation.cancel()
         if self.thread is not threading.current_thread():
             self.thread.join()
-
-
-class EndpointFunctionCatalogServiceABC(FunctionCatalogServiceABC):
-    """Endpoint catalog with responsive access to its native preparation owner."""
-
-    @abstractmethod
-    def start_catalog_preparation(
-        self, connection: ExecutionConnectionSpec
-    ) -> FunctionCatalogPreparationState:
-        """Start/coalesce the selected endpoint's existing preparation future."""
-
-    @abstractmethod
-    def catalog_preparation_status(
-        self, handle: FunctionCatalogPreparationHandle
-    ) -> FunctionCatalogPreparationState:
-        """Observe the exact native incarnation without starting or waiting."""
-
-    @abstractmethod
-    def cancel_catalog_preparation(
-        self, handle: FunctionCatalogPreparationHandle
-    ) -> FunctionCatalogPreparationState:
-        """Signal the exact native preparation owner without joining its child."""

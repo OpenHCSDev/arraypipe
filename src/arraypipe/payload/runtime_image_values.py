@@ -102,219 +102,6 @@ OBJECT_LABEL_SOURCE_SPATIAL_VALUE_NAME = "Object-label"
 MetadataValueT = TypeVar("MetadataValueT")
 
 
-@dataclass
-class ImagePayloadIntensityFields(ABC):
-    """Current pixel intensity semantics, independent of provenance and placement.
-
-    The composed metadata owner supplies payload construction and field
-    replacement; this capability owns scale/quantization and
-    their numerical interpretation. Dataclass fields remain the single stored
-    declarations the metadata codecs read.
-    """
-
-    intensity_scale: float | None = None
-    source_dtype: str | None = None
-    unit_interval_intensity: ImageUnitIntervalIntensityMetadata | None = None
-    source_plane_intensity_scales: tuple[float | None, ...] = ()
-    source_plane_dtypes: tuple[str | None, ...] = ()
-
-    @abstractmethod
-    def replace_fields(self, **changes: Any) -> ImagePayloadMetadata: ...
-
-    @abstractmethod
-    def payload_with(self, data: Any, mask: Any | None = None) -> Any: ...
-
-    @property
-    @abstractmethod
-    def has_leading_intensity_axis(self) -> bool: ...
-
-    @abstractmethod
-    def require_leading_intensity_axis(self) -> None:
-        """Require the declared plane layout before applying per-plane scales."""
-
-    @property
-    def has_normalized_intensity(self) -> bool:
-        """Current pixels have left the raw acquisition-code domain."""
-        return self.unit_interval_intensity is not None
-
-    @property
-    def unit_interval_intensity_scale(self) -> int | None:
-        """Return the authored scalar unit-interval quantization proof."""
-        if self.unit_interval_intensity is None:
-            return None
-        return self.unit_interval_intensity.scale
-
-    @property
-    def source_plane_unit_interval_intensity_scales(self) -> tuple[int | None, ...]:
-        """Return authored per-plane unit-interval quantization proofs."""
-        if self.unit_interval_intensity is None:
-            return ()
-        return self.unit_interval_intensity.source_plane_scales
-
-    def intensity_scale_for_source_plane(self, plane_index: int) -> float | None:
-        """Return the best available intensity scale for one source plane."""
-        plane_scale = _tuple_value(self.source_plane_intensity_scales, plane_index)
-        return self.intensity_scale if plane_scale is None else plane_scale
-
-    def unit_interval_intensity_scale_for_source_plane(self, plane_index: int) -> int | None:
-        """Return the scale proving current pixels are exact integer/scale values."""
-        if self.unit_interval_intensity is None:
-            return None
-        return self.unit_interval_intensity.scale_for_source_plane(plane_index)
-
-    def project_intensity_proof(self, plane_index: int) -> ImageUnitIntervalIntensityMetadata | None:
-        """Select a plane's unit-interval intensity proof."""
-        if self.unit_interval_intensity is None:
-            return None
-        return self.unit_interval_intensity.for_source_plane(plane_index)
-
-    def without_source_plane_intensity_proof(self) -> ImageUnitIntervalIntensityMetadata | None:
-        """Retain only the whole-image unit-interval intensity proof."""
-        if self.unit_interval_intensity is None:
-            return None
-        return self.unit_interval_intensity.without_source_planes()
-
-    def common_unit_interval_intensity_scale(self) -> int | None:
-        """Return the common unit-interval quantization proof for this payload."""
-        if self.source_plane_unit_interval_intensity_scales:
-            present = tuple(
-                scale
-                for plane_index in range(len(self.source_plane_unit_interval_intensity_scales))
-                for scale in (self.unit_interval_intensity_scale_for_source_plane(plane_index),)
-            )
-            if any(scale is None for scale in present):
-                return None
-            first = present[0]
-            if all(scale == first for scale in present):
-                return first
-            return None
-        return self.unit_interval_intensity_scale
-
-    def with_unit_interval_intensity_scale(self, scale: int | None) -> ImagePayloadMetadata:
-        """Return metadata with the current unit-interval pixel proof updated."""
-        return self.replace_fields(
-            unit_interval_intensity=ImageUnitIntervalIntensityMetadata(scale=scale)
-        )
-
-    def without_unit_interval_intensity_scale(self) -> ImagePayloadMetadata:
-        """Invalidate quantization without changing the current intensity domain."""
-        if self.unit_interval_intensity is None:
-            return self
-        return self.replace_fields(
-            unit_interval_intensity=(
-                ImageUnitIntervalIntensityMetadata() if self.has_normalized_intensity
-                else None
-            )
-        )
-
-    def with_current_intensity_from(
-        self, source: ImagePayloadIntensityFields, *, plane_index: int | None = None,
-    ) -> ImagePayloadMetadata:
-        """Retarget acquisition context onto an independently owned pixel buffer."""
-        return self.replace_fields(
-            unit_interval_intensity=(
-                source.unit_interval_intensity if plane_index is None
-                else source.project_intensity_proof(plane_index)
-            )
-        )
-
-    @staticmethod
-    def normalization_dtype(source_dtype: Any, dtype: Any) -> np.dtype | None:
-        """Return the target dtype of a real-valued intensity conversion, or None."""
-        target_dtype = np.dtype(np.float32 if dtype is None else dtype)
-        if not (
-            np.issubdtype(source_dtype, np.number)
-            or np.issubdtype(source_dtype, np.bool_)
-        ) or np.issubdtype(source_dtype, np.complexfloating):
-            return None
-        return target_dtype
-
-    def normalize_intensity_payload(
-        self, payload: Any, *, dtype: Any = None, channel_index: int = 0,
-    ) -> Any:
-        """Normalize the declared current domain, independently of storage dtype."""
-        array = payload.data
-        memory_type = MemoryType(detect_memory_type(array))
-        target_dtype = self.normalization_dtype(
-            memory_type.library.dtype_name(array.dtype), dtype,
-        )
-        if target_dtype is None:
-            return payload
-        if self.has_normalized_intensity:
-            return self.payload_with(
-                memory_type.library.astype(array, target_dtype), payload.mask,
-            )
-        if self.has_leading_intensity_axis and self.source_plane_intensity_scales:
-            if len(self.source_plane_intensity_scales) != len(array):
-                raise ValueError(
-                    "Image intensity scales must match the declared leading plane axis."
-                )
-            self.require_leading_intensity_axis()
-            source_dtype = np.dtype(memory_type.library.dtype_name(array.dtype))
-            scale_proofs = tuple(
-                self.normalization_scale(source_dtype, index)
-                for index in range(len(array))
-            )
-            metadata = self.replace_fields(
-                unit_interval_intensity=ImageUnitIntervalIntensityMetadata(
-                    source_plane_scales=tuple(proof for _, proof in scale_proofs),
-                ),
-            )
-            return metadata.payload_with(
-                memory_type.library.normalize_planes(
-                    array, target_dtype, tuple(scale for scale, _ in scale_proofs),
-                ),
-                payload.mask,
-            )
-        normalized, proof_scale = self.normalized_intensity_array(
-            array, target_dtype=target_dtype, channel_index=channel_index,
-        )
-        return self.with_unit_interval_intensity_scale(proof_scale).payload_with(
-            normalized, payload.mask,
-        )
-
-    def normalization_scale(
-        self, source_dtype: np.dtype, channel_index: int,
-    ) -> tuple[float | None, int | None]:
-        """Return the current-domain divisor and its integer acquisition proof."""
-        scale = self.intensity_scale_for_source_plane(channel_index)
-        if scale is None:
-            # A promoted float uses its declared source scale, never a range guess.
-            scale = image_intensity_scale_for_dtype(source_dtype)
-        if scale is None:
-            return None, None
-        if not np.isfinite(scale) or scale <= 0:
-            raise ValueError("Source intensity scale must be finite and positive.")
-        proof_scale = (
-            int(scale)
-            if np.issubdtype(source_dtype, np.integer) and float(scale).is_integer()
-            else None
-        )
-        return scale, proof_scale
-
-    def normalized_intensity_array(
-        self, array: Any, *, target_dtype: np.dtype, channel_index: int,
-    ) -> tuple[Any, int | None]:
-        """Apply one numerical recipe without projecting image source identity."""
-        memory_type = MemoryType(detect_memory_type(array))
-        source_dtype = np.dtype(memory_type.library.dtype_name(array.dtype))
-        scale, proof_scale = self.normalization_scale(source_dtype, channel_index)
-        normalized = memory_type.library.astype(array, target_dtype)
-        if scale is not None:
-            normalized = normalized / float(scale)
-        return normalized, proof_scale
-
-    @classmethod
-    def intensity_coherent_payloads(cls, payloads: Sequence[Any]) -> tuple[Any, ...]:
-        """Reconcile raw/normalized members before a dense buffer erases dtype."""
-        metadata = tuple(payload.metadata for payload in payloads)
-        normalized = tuple(record.has_normalized_intensity for record in metadata)
-        if not any(normalized) or all(normalized):
-            return tuple(payloads)
-        return tuple(
-            record.normalize_intensity_payload(payload)
-            for record, payload in zip(metadata, payloads, strict=True)
-        )
 
 
 
@@ -323,11 +110,16 @@ class ImagePayloadIntensityFields(ABC):
 class ImagePayloadMetadata(
     SourceImageProvenanceFields,
     SourceSpatialDomainFields,
-    ImagePayloadIntensityFields,
     SourceVoxelSpacingFields,
     PlaneMetadata,
 ):
     """Generic source-image metadata that should travel with runtime pixels."""
+
+    intensity_scale: float | None = None
+    source_dtype: str | None = None
+    unit_interval_intensity: ImageUnitIntervalIntensityMetadata | None = None
+    source_plane_intensity_scales: tuple[float | None, ...] = ()
+    source_plane_dtypes: tuple[str | None, ...] = ()
 
     physical_border_edges_yx: PhysicalBorderEdgesYX = None
     mask_defines_border: bool | None = None
@@ -1051,7 +843,7 @@ class ImagePayloadMetadata(
     ) -> dict[str, Any]:
         return {
             field_info.name: getattr(self, field_info.name) or getattr(source, field_info.name)
-            for field_info in fields(ImagePayloadIntensityFields)
+            for field_info in fields
         }
 
     def with_missing_intensity_from(
@@ -1269,6 +1061,190 @@ class ImagePayloadMetadata(
             "Leading intensity normalization requires a declared plane axis."
         )
         self.axes.after_leading_axis_removed()
+
+    @property
+    def has_normalized_intensity(self) -> bool:
+        """Current pixels have left the raw acquisition-code domain."""
+        return self.unit_interval_intensity is not None
+
+    @property
+    def unit_interval_intensity_scale(self) -> int | None:
+        """Return the authored scalar unit-interval quantization proof."""
+        if self.unit_interval_intensity is None:
+            return None
+        return self.unit_interval_intensity.scale
+
+    @property
+    def source_plane_unit_interval_intensity_scales(self) -> tuple[int | None, ...]:
+        """Return authored per-plane unit-interval quantization proofs."""
+        if self.unit_interval_intensity is None:
+            return ()
+        return self.unit_interval_intensity.source_plane_scales
+
+    def intensity_scale_for_source_plane(self, plane_index: int) -> float | None:
+        """Return the best available intensity scale for one source plane."""
+        plane_scale = _tuple_value(self.source_plane_intensity_scales, plane_index)
+        return self.intensity_scale if plane_scale is None else plane_scale
+
+    def unit_interval_intensity_scale_for_source_plane(self, plane_index: int) -> int | None:
+        """Return the scale proving current pixels are exact integer/scale values."""
+        if self.unit_interval_intensity is None:
+            return None
+        return self.unit_interval_intensity.scale_for_source_plane(plane_index)
+
+    def project_intensity_proof(self, plane_index: int) -> ImageUnitIntervalIntensityMetadata | None:
+        """Select a plane's unit-interval intensity proof."""
+        if self.unit_interval_intensity is None:
+            return None
+        return self.unit_interval_intensity.for_source_plane(plane_index)
+
+    def without_source_plane_intensity_proof(self) -> ImageUnitIntervalIntensityMetadata | None:
+        """Retain only the whole-image unit-interval intensity proof."""
+        if self.unit_interval_intensity is None:
+            return None
+        return self.unit_interval_intensity.without_source_planes()
+
+    def common_unit_interval_intensity_scale(self) -> int | None:
+        """Return the common unit-interval quantization proof for this payload."""
+        if self.source_plane_unit_interval_intensity_scales:
+            present = tuple(
+                scale
+                for plane_index in range(len(self.source_plane_unit_interval_intensity_scales))
+                for scale in (self.unit_interval_intensity_scale_for_source_plane(plane_index),)
+            )
+            if any(scale is None for scale in present):
+                return None
+            first = present[0]
+            if all(scale == first for scale in present):
+                return first
+            return None
+        return self.unit_interval_intensity_scale
+
+    def with_unit_interval_intensity_scale(self, scale: int | None) -> ImagePayloadMetadata:
+        """Return metadata with the current unit-interval pixel proof updated."""
+        return self.replace_fields(
+            unit_interval_intensity=ImageUnitIntervalIntensityMetadata(scale=scale)
+        )
+
+    def without_unit_interval_intensity_scale(self) -> ImagePayloadMetadata:
+        """Invalidate quantization without changing the current intensity domain."""
+        if self.unit_interval_intensity is None:
+            return self
+        return self.replace_fields(
+            unit_interval_intensity=(
+                ImageUnitIntervalIntensityMetadata() if self.has_normalized_intensity
+                else None
+            )
+        )
+
+    def with_current_intensity_from(
+        self, source: ImagePayloadMetadata, *, plane_index: int | None = None,
+    ) -> ImagePayloadMetadata:
+        """Retarget acquisition context onto an independently owned pixel buffer."""
+        return self.replace_fields(
+            unit_interval_intensity=(
+                source.unit_interval_intensity if plane_index is None
+                else source.project_intensity_proof(plane_index)
+            )
+        )
+
+    @staticmethod
+    def normalization_dtype(source_dtype: Any, dtype: Any) -> np.dtype | None:
+        """Return the target dtype of a real-valued intensity conversion, or None."""
+        target_dtype = np.dtype(np.float32 if dtype is None else dtype)
+        if not (
+            np.issubdtype(source_dtype, np.number)
+            or np.issubdtype(source_dtype, np.bool_)
+        ) or np.issubdtype(source_dtype, np.complexfloating):
+            return None
+        return target_dtype
+
+    def normalize_intensity_payload(
+        self, payload: Any, *, dtype: Any = None, channel_index: int = 0,
+    ) -> Any:
+        """Normalize the declared current domain, independently of storage dtype."""
+        array = payload.data
+        memory_type = MemoryType(detect_memory_type(array))
+        target_dtype = self.normalization_dtype(
+            memory_type.library.dtype_name(array.dtype), dtype,
+        )
+        if target_dtype is None:
+            return payload
+        if self.has_normalized_intensity:
+            return self.payload_with(
+                memory_type.library.astype(array, target_dtype), payload.mask,
+            )
+        if self.has_leading_intensity_axis and self.source_plane_intensity_scales:
+            if len(self.source_plane_intensity_scales) != len(array):
+                raise ValueError(
+                    "Image intensity scales must match the declared leading plane axis."
+                )
+            self.require_leading_intensity_axis()
+            source_dtype = np.dtype(memory_type.library.dtype_name(array.dtype))
+            scale_proofs = tuple(
+                self.normalization_scale(source_dtype, index)
+                for index in range(len(array))
+            )
+            metadata = self.replace_fields(
+                unit_interval_intensity=ImageUnitIntervalIntensityMetadata(
+                    source_plane_scales=tuple(proof for _, proof in scale_proofs),
+                ),
+            )
+            return metadata.payload_with(
+                memory_type.library.normalize_planes(
+                    array, target_dtype, tuple(scale for scale, _ in scale_proofs),
+                ),
+                payload.mask,
+            )
+        normalized, proof_scale = self.normalized_intensity_array(
+            array, target_dtype=target_dtype, channel_index=channel_index,
+        )
+        return self.with_unit_interval_intensity_scale(proof_scale).payload_with(
+            normalized, payload.mask,
+        )
+
+    def normalization_scale(
+        self, source_dtype: np.dtype, channel_index: int,
+    ) -> tuple[float | None, int | None]:
+        """Return the current-domain divisor and its integer acquisition proof."""
+        scale = self.intensity_scale_for_source_plane(channel_index)
+        if scale is None:
+            # A promoted float uses its declared source scale, never a range guess.
+            scale = image_intensity_scale_for_dtype(source_dtype)
+        if scale is None:
+            return None, None
+        if not np.isfinite(scale) or scale <= 0:
+            raise ValueError("Source intensity scale must be finite and positive.")
+        proof_scale = (
+            int(scale)
+            if np.issubdtype(source_dtype, np.integer) and float(scale).is_integer()
+            else None
+        )
+        return scale, proof_scale
+
+    def normalized_intensity_array(
+        self, array: Any, *, target_dtype: np.dtype, channel_index: int,
+    ) -> tuple[Any, int | None]:
+        """Apply one numerical recipe without projecting image source identity."""
+        memory_type = MemoryType(detect_memory_type(array))
+        source_dtype = np.dtype(memory_type.library.dtype_name(array.dtype))
+        scale, proof_scale = self.normalization_scale(source_dtype, channel_index)
+        normalized = memory_type.library.astype(array, target_dtype)
+        if scale is not None:
+            normalized = normalized / float(scale)
+        return normalized, proof_scale
+
+    @classmethod
+    def intensity_coherent_payloads(cls, payloads: Sequence[Any]) -> tuple[Any, ...]:
+        """Reconcile raw/normalized members before a dense buffer erases dtype."""
+        metadata = tuple(payload.metadata for payload in payloads)
+        normalized = tuple(record.has_normalized_intensity for record in metadata)
+        if not any(normalized) or all(normalized):
+            return tuple(payloads)
+        return tuple(
+            record.normalize_intensity_payload(payload)
+            for record, payload in zip(metadata, payloads, strict=True)
+        )
 
 
 RuntimeSliceProjectableValue.register_default_image_metadata(ImagePayloadMetadata)

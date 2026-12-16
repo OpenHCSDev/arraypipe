@@ -397,21 +397,13 @@ class RuntimeMeasurementFeatureKey(
         return None
 
 
-@dataclass(frozen=True, kw_only=True)
-class EquivalencePolicySourceNameFields:
-    """Shared equivalence policy and optional source-name fields."""
-
-    __slots__ = ()
-
-    policy: RuntimeEquivalencePolicy
-    source_name: str | None
-
-
 @dataclass(frozen=True)
-class RuntimeMeasurementFeatureKeySourceContext(EquivalencePolicySourceNameFields):
+class RuntimeMeasurementFeatureKeySourceContext:
     """Source context for deriving a runtime measurement feature key."""
 
     field_name: str
     subject: RuntimeMeasurementSubjectKey
     qualifiers: tuple[str, ...]
     known_source_names: tuple[str, ...]
+    policy: RuntimeEquivalencePolicy = field(kw_only=True)
+    source_name: str | None = field(kw_only=True)

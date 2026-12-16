@@ -66,35 +66,19 @@ from arraypipe.authoring.session.operations import HeadlessOperation, SessionOpe
 from arraypipe.authoring.session.views import DatasetListView, PipelineStepsView
 
 
-class NonExpertCapabilitySurfaceMixin(LocalCapabilitySurfaceProfile):
-    """Exclude declarations intentionally marked expert-only or fallback."""
-
-    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
-        return (
-            capability.exposition.visibility is not CapabilityVisibility.EXPERT
-            and capability.exposition.role
-            not in (CapabilityRole.EXPERT, CapabilityRole.FALLBACK)
-            and super().includes(capability)
-        )
-
-
-class WorkflowGroupCapabilitySurfaceMixin(NonExpertCapabilitySurfaceMixin):
-    """Restrict a surface to authoritative workflow-group declarations."""
+class WorkflowGroupCapabilitySurfaceMixin(LocalCapabilitySurfaceProfile):
+    """Restrict a surface to non-expert authoritative workflow-group declarations."""
 
     workflow_groups: ClassVar[frozenset[CapabilityWorkflowGroup]]
 
     def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
         return (
             capability.exposition.workflow_group in self.workflow_groups
+            and capability.exposition.visibility is not CapabilityVisibility.EXPERT
+            and capability.exposition.role
+            not in (CapabilityRole.EXPERT, CapabilityRole.FALLBACK)
             and super().includes(capability)
         )
-
-
-class SelfContainedCapabilitySurfaceMixin(LocalCapabilitySurfaceProfile):
-    """Exclude capabilities requiring a separately running external runtime."""
-
-    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
-        return not capability.runtime_requirements and super().includes(capability)
 
 
 class DesktopLocalCapabilitySurfaceProfile(WorkflowGroupCapabilitySurfaceMixin):
@@ -130,10 +114,7 @@ class AuthoringLocalCapabilitySurfaceProfile(WorkflowGroupCapabilitySurfaceMixin
     )
 
 
-class CoreLocalCapabilitySurfaceProfile(
-    SelfContainedCapabilitySurfaceMixin,
-    WorkflowGroupCapabilitySurfaceMixin,
-):
+class CoreLocalCapabilitySurfaceProfile(WorkflowGroupCapabilitySurfaceMixin):
     name: ClassVar[str] = "core"
     title = "Core local workflow surface"
     workflow_groups = frozenset(
@@ -143,6 +124,9 @@ class CoreLocalCapabilitySurfaceProfile(
             CapabilityWorkflowGroup.HEADLESS_EXECUTION,
         )
     )
+
+    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
+        return not capability.runtime_requirements and super().includes(capability)
 
 
 class DiscoveryCapability(AgentCapabilityDeclaration):

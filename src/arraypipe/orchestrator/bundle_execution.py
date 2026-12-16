@@ -45,7 +45,6 @@ from arraypipe.orchestrator.execution_result import (
     OmitRuntimeRecords,
     RuntimeExecutionObservation,
 )
-from arraypipe.orchestrator.worker_execution import WorkerExecutorFactory
 from arraypipe.orchestrator.worker_lanes import WorkerLaneExecutionPlan
 from arraypipe.progress.types import (
     ProgressExecutionContext,
@@ -57,6 +56,162 @@ from arraypipe.progress.types import (
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.array_steps.metadata_targets import WorkspaceMetadataTarget
 from arraypipe.util.post_execute import PostExecuteHook
+from arraypipe.application import Application
+import concurrent.futures
+import multiprocessing
+import os
+from typing import Any
+from arraypipe.execution.native_threading import configure_native_thread_count
+from arraypipe.execution.cancellation import ExecutionCancellationSignal
+from arraypipe.orchestrator.fork_worker_lane_runners import (
+    ForkInheritedWorkerLaneRunner,
+    PreparedForkWorkerLaneRunner,
+)
+from arraypipe.orchestrator.worker_executor_resources import (
+    ForkInheritedWorkerExecutorResources,
+    InlineWorkerExecutorResources,
+    PreparedForkWorkerExecutorResources,
+    ProcessWorkerExecutorResources,
+    ThreadedWorkerExecutorResources,
+)
+from arraypipe.orchestrator.worker_lane_execution import _configure_worker_logging
+from arraypipe.orchestrator.worker_lane_runners import WorkerExecutorResources
+from arraypipe.util.process_environment import ProcessEnvironment
+
+
+logger = logging.getLogger(__name__)
+
+
+class WorkerExecutorFactory:
+    """Create the worker resources matching the effective runtime config."""
+
+    def __init__(
+        self,
+        *,
+        log_file_base: str | None,
+        progress_queue: ProgressQueue,
+        cancellation: ExecutionCancellationSignal,
+    ) -> None:
+        self._log_file_base = log_file_base
+        self._progress_queue = progress_queue
+        self._cancellation = cancellation
+
+    def create(
+        self,
+        *,
+        runtime_environment: CompiledRuntimeEnvironmentPlan,
+        actual_max_workers: int,
+        prepared_worker_runner: PreparedForkWorkerLaneRunner | None = None,
+    ) -> WorkerExecutorResources:
+        multiprocessing_context = multiprocessing.get_context(
+            runtime_environment.multiprocessing_start_method.value
+        )
+        if actual_max_workers == 1:
+            configure_native_thread_count(1)
+            return InlineWorkerExecutorResources(
+                multiprocessing_context=multiprocessing_context,
+                use_multiprocessing=not runtime_environment.use_threading,
+                cancellation=self._cancellation,
+            )
+        if (
+            not runtime_environment.use_threading
+            and runtime_environment.multiprocessing_start_method.uses_fork
+        ):
+            if prepared_worker_runner is not None:
+                return PreparedForkWorkerExecutorResources(
+                    multiprocessing_context=multiprocessing_context,
+                    use_multiprocessing=True,
+                    _runner=prepared_worker_runner,
+                    cancellation=self._cancellation,
+                    log_file_base=self._log_file_base,
+                    progress_queue=self._progress_queue,
+                )
+            return ForkInheritedWorkerExecutorResources(
+                multiprocessing_context=multiprocessing_context,
+                use_multiprocessing=True,
+                _runner=ForkInheritedWorkerLaneRunner(multiprocessing_context),
+            )
+        if runtime_environment.use_threading:
+            executor = concurrent.futures.ThreadPoolExecutor(
+                max_workers=actual_max_workers
+            )
+            return ThreadedWorkerExecutorResources(
+                multiprocessing_context=multiprocessing_context,
+                use_multiprocessing=False,
+                _executor=executor,
+                cancellation=self._cancellation,
+            )
+        executor = self._process_pool_executor(
+            multiprocessing_context,
+            actual_max_workers,
+        )
+        return ProcessWorkerExecutorResources(
+            multiprocessing_context=multiprocessing_context,
+            use_multiprocessing=True,
+            _executor=executor,
+            cancellation=None,
+        )
+
+    def _process_pool_executor(
+        self,
+        multiprocessing_context: Any,
+        actual_max_workers: int,
+    ) -> concurrent.futures.ProcessPoolExecutor:
+        return concurrent.futures.ProcessPoolExecutor(
+            max_workers=actual_max_workers,
+            mp_context=multiprocessing_context,
+            initializer=_configure_worker_process,
+            initargs=(self._progress_queue, self._log_file_base),
+        )
+
+
+def _configure_worker_process_runtime(
+    progress_queue: ProgressQueue | None = None,
+) -> int:
+    """Prepare process-local signals, thread caps, and progress transport."""
+
+    WorkerExecutorResources.initialize_process_signals()
+
+    log_level_variable = Application.active().environment_variable("LOG_LEVEL")
+    worker_log_level_name = os.environ.get(log_level_variable, "INFO").upper()
+    worker_log_levels = logging.getLevelNamesMapping()
+    if worker_log_level_name not in worker_log_levels:
+        raise ValueError(f"Unknown {log_level_variable}: {worker_log_level_name!r}")
+    worker_log_level = worker_log_levels[worker_log_level_name]
+    if not isinstance(worker_log_level, int):
+        raise ValueError(f"Unknown {log_level_variable}: {worker_log_level_name!r}")
+
+    if not ProcessEnvironment.cpu_only_mode():
+        os.environ.pop(Application.active().environment_variable("SUBPROCESS_NO_GPU"), None)
+        os.environ.pop("POLYSTORE_SUBPROCESS_NO_GPU", None)
+    ProcessEnvironment.project_dependency_import_policy()
+
+    configure_native_thread_count(1)
+
+    if progress_queue is not None:
+        set_progress_queue(progress_queue)
+    return worker_log_level
+
+
+def _configure_worker_process(
+    progress_queue: ProgressQueue | None = None,
+    log_file_base: str | None = None,
+) -> None:
+    """Prepare process-local registries, logging, and progress transport."""
+
+    worker_log_level = _configure_worker_process_runtime(progress_queue)
+    if log_file_base is None:
+        logging.basicConfig(level=worker_log_level)
+    else:
+        _configure_worker_logging(log_file_base)
+    logging.getLogger().setLevel(worker_log_level)
+    logging.getLogger(Application.active().name).setLevel(worker_log_level)
+
+
+# =============================================================================
+# Worker protocol: the commands a parent sends and the replies a worker answers
+# =============================================================================
+
 
 
 

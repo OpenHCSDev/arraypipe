@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from dataclasses import replace
 
 import zmq
@@ -49,8 +48,8 @@ class RuntimeServerWrongKindError(ValueError):
         )
 
 
-class RuntimeServerGatewayABC(ABC):
-    """Transport boundary for querying the active application's runtime servers."""
+class ZMQRuntimeServerGateway:
+    """Runtime server gateway backed by the existing ZMQ execution client."""
 
     kind_hint = FromActiveApplication(
         lambda application: (
@@ -59,77 +58,6 @@ class RuntimeServerGatewayABC(ABC):
             "bridge ports should be queried with UI bridge tools."
         )
     )
-
-    @abstractmethod
-    def server_info(
-        self,
-        connection: ExecutionConnectionSpec,
-        *,
-        timeout_ms: int,
-    ) -> PongResponse:
-        raise NotImplementedError
-
-    @abstractmethod
-    def execution_status(
-        self,
-        connection: ExecutionConnectionSpec,
-        execution_id: str | None = None,
-        *,
-        timeout_ms: int,
-    ) -> JsonObject:
-        raise NotImplementedError
-
-    def runtime_debug_inspection(
-        self,
-        connection: ExecutionConnectionSpec,
-        debug_session_id: str,
-        *,
-        timeout_ms: int,
-    ) -> DebugViewModel:
-        """Return the exact paused-worker runtime view when supported."""
-        raise NotImplementedError
-
-    @abstractmethod
-    def send_debug_command(
-        self,
-        connection: ExecutionConnectionSpec,
-        debug_session_id: str,
-        command_type: str,
-        *,
-        timeout_ms: int,
-    ) -> DebugPausedWorkerStatus:
-        """Send one debug-worker command and return the resulting status."""
-        raise NotImplementedError
-
-    @abstractmethod
-    def export_debug_artifact(
-        self,
-        connection: ExecutionConnectionSpec,
-        debug_session_id: str,
-        artifact_ref: str,
-        export_root: str,
-        snapshot_store_ref: str | None,
-        snapshot_store_backend: str | None,
-        *,
-        timeout_ms: int,
-    ) -> str:
-        """Export one paused debug worker's artifact and return its ref."""
-        raise NotImplementedError
-
-    @abstractmethod
-    def scan(
-        self,
-        *,
-        host: str,
-        ports: tuple[int, ...],
-        transport_mode: TransportMode | None,
-        timeout_ms: int,
-    ) -> tuple[PongResponse, ...]:
-        raise NotImplementedError
-
-
-class ZMQRuntimeServerGateway(RuntimeServerGatewayABC):
-    """Runtime server gateway backed by the existing ZMQ execution client."""
 
     def __init__(
         self,

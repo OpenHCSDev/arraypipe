@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,7 +68,7 @@ class CompileInspectionInput:
     progress_queue: AgentProgressQueue
 
 
-class CompileInspectionGatewayABC(ABC):
+class InProcessCompileInspectionGateway:
     def compile(self, request: CompileInspectionInput) -> CompileInspectionResult:
         """Publish the authoritative lifetime of any inspection compiler hook."""
         EndpointStartupStatus(
@@ -89,12 +88,6 @@ class CompileInspectionGatewayABC(ABC):
         ).publish()
         return result
 
-    @abstractmethod
-    def _compile(self, request: CompileInspectionInput) -> CompileInspectionResult:
-        raise NotImplementedError
-
-
-class InProcessCompileInspectionGateway(CompileInspectionGatewayABC):
     def _compile(self, request: CompileInspectionInput) -> CompileInspectionResult:
         set_global_config(
             GlobalPipelineConfig,
@@ -157,7 +150,7 @@ class ArtifactPlanInspectionService:
         path_policy: AgentPathPolicy,
         config_service: ConfigService,
         projection_service: ArtifactPlanProjectionService,
-        compile_inspection_gateway: CompileInspectionGatewayABC | None = None,
+        compile_inspection_gateway: InProcessCompileInspectionGateway | None = None,
     ) -> None:
         self._path_policy = path_policy
         self._config_service = config_service

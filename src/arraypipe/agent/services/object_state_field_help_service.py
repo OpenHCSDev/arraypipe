@@ -40,22 +40,13 @@ from formbridge.bridge.service import UiBridgeListObjectStateScopesOperation, Ui
 
 
 @dataclass(frozen=True, slots=True)
-class ObjectStateFieldHelpInferencePolicy:
-    """Bounds for resolving a field path to one ObjectState scope."""
-
-    field_query_scan_limit: int = 1_000
-    candidate_display_limit: int = 8
-
-
-@dataclass(frozen=True, slots=True)
 class ObjectStateFieldHelpService:
     """Describe ObjectState fields through path types and Python introspection."""
 
     ui_bridge_service: UiBridgeService
     function_catalog_service: FunctionCatalogServiceABC | None = None
-    inference_policy: ObjectStateFieldHelpInferencePolicy = (
-        ObjectStateFieldHelpInferencePolicy()
-    )
+    field_query_scan_limit: int = 1_000
+    candidate_display_limit: int = 8
 
     def describe_query(
         self,
@@ -221,7 +212,7 @@ class ObjectStateFieldHelpService:
             query.field_path,
             connection,
             include_field_descriptions=False,
-            field_limit=self.inference_policy.field_query_scan_limit,
+            field_limit=self.field_query_scan_limit,
             field_offset=0,
         )
         if catalog.errors:
@@ -259,7 +250,7 @@ class ObjectStateFieldHelpService:
             )
 
         visible_candidates = candidate_scope_ids[
-            : self.inference_policy.candidate_display_limit
+            : self.candidate_display_limit
         ]
         more_count = len(candidate_scope_ids) - len(visible_candidates)
         candidate_text = ", ".join(repr(scope_id) for scope_id in visible_candidates)

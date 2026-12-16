@@ -23,33 +23,6 @@ from formbridge.pattern_metadata import PatternScopeToken
 
 
 @dataclass(frozen=True)
-class RuntimeCallableKwargPolicy:
-    """Classify FunctionStep item kwargs before runtime invocation."""
-
-    enableable_type: type[Enableable] = Enableable
-    scope_token_type: type[PatternScopeToken] = PatternScopeToken
-
-    def invocation_items(
-        self,
-        kwargs: RuntimeKwargMap,
-    ) -> RuntimeKwargItems:
-        """Return kwargs that are passed to the user callable."""
-        return tuple(
-            (key, value)
-            for key, value in kwargs.items()
-            if not self._is_control_key(key)
-        )
-
-    def _is_control_key(self, key: object) -> bool:
-        return self.enableable_type.is_parameter_key(
-            key
-        ) or self.scope_token_type.is_key(key)
-
-
-RUNTIME_CALLABLE_KWARG_POLICY = RuntimeCallableKwargPolicy()
-
-
-@dataclass(frozen=True)
 class NormalizedFunctionGroup:
     """Compiler-normalized callable chain for one pattern group."""
 
@@ -72,7 +45,7 @@ class NormalizedFunctionGroup:
         for leaf in chain:
             func, kwargs = AuthoredFunctionPattern.split_leaf(leaf)
             kwargs = {} if kwargs is None else kwargs
-            if RUNTIME_CALLABLE_KWARG_POLICY.enableable_type.disabled_in(kwargs):
+            if Enableable.disabled_in(kwargs):
                 continue
             contract = CallableProjection.from_callable(func).declared_contract()
             normalized_items.append(
@@ -213,10 +186,14 @@ def normalize_prepared_function_pattern(
     for _, chain in AuthoredFunctionPattern.groups(pattern):
         for leaf in chain:
             func, kwargs = AuthoredFunctionPattern.split_leaf(leaf)
-            if not RUNTIME_CALLABLE_KWARG_POLICY.enableable_type.disabled_in(kwargs or {}):
+            if not Enableable.disabled_in(kwargs or {}):
                 CallablePreparation.from_callable(func).prepared_callable()
     return normalize_function_pattern(pattern)
 
 
 def _freeze_runtime_kwargs(kwargs: RuntimeKwargMap) -> RuntimeKwargItems:
-    return RUNTIME_CALLABLE_KWARG_POLICY.invocation_items(kwargs)
+    return tuple(
+        (key, value)
+        for key, value in kwargs.items()
+        if not (Enableable.is_parameter_key(key) or PatternScopeToken.is_key(key))
+    )

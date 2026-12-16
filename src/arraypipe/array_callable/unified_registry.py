@@ -188,25 +188,6 @@ class FunctionMetadata:
         return self.registry.library_name
 
 
-@dataclass(frozen=True)
-class _RegistryCacheFile:
-    cache_version: str | None = None
-    library_version: str = "unknown"
-    discovery_signature: str | None = None
-    timestamp: float = 0.0
-    functions: dict[str, dict[str, Any]] = field(default_factory=dict)
-
-    @classmethod
-    def from_mapping(cls, cache_data: dict[str, Any]) -> _RegistryCacheFile:
-        return cls(
-            cache_version=cache_data.get("cache_version"),
-            library_version=cache_data.get("library_version", "unknown"),
-            discovery_signature=cache_data.get("discovery_signature"),
-            timestamp=cache_data.get("timestamp", 0),
-            functions=cache_data.get("functions", {}),
-        )
-
-
 class ApplicationLibraryDiscovery(LazyDiscoveryDict):
     """Discovers the active application's function-library package, named when first read.
 
@@ -725,15 +706,14 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
         if "functions" not in cache_data:
             return None
 
-        _decoded_cache_data = _RegistryCacheFile.from_mapping(cache_data)
-        if _decoded_cache_data.cache_version != self.CACHE_FORMAT_VERSION:
+        if cache_data.get("cache_version") != self.CACHE_FORMAT_VERSION:
             logger.info(
                 "%s function cache format changed - cache invalid",
                 self.library_name,
             )
             return None
 
-        cached_version = _decoded_cache_data.library_version
+        cached_version = cache_data.get("library_version", "unknown")
         current_version = self.library_version
         if cached_version != current_version:
             logger.info(
@@ -741,24 +721,25 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
             )
             return None
 
-        cached_signature = _decoded_cache_data.discovery_signature
+        cached_signature = cache_data.get("discovery_signature")
         current_signature = self.get_discovery_signature()
         if cached_signature != current_signature:
             logger.info(f"{self.library_name} discovery inputs changed - cache invalid")
             return None
 
-        cache_timestamp = _decoded_cache_data.timestamp
+        cache_timestamp = cache_data.get("timestamp", 0)
         cache_age_days = (time.time() - cache_timestamp) / (24 * 3600)
         if cache_age_days > 7:
             logger.debug(f"Cache is {cache_age_days:.1f} days old - rebuilding")
             return None
 
+        cached_functions = cache_data.get("functions", {})
         logger.debug(
-            f"📂 LOAD FROM CACHE: Loading {len(_decoded_cache_data.functions)} functions for {self.library_name}"
+            f"📂 LOAD FROM CACHE: Loading {len(cached_functions)} functions for {self.library_name}"
         )
 
         functions = {}
-        for func_name, cached_data in _decoded_cache_data.functions.items():
+        for func_name, cached_data in cached_functions.items():
             original_name = cached_data.get("original_name", func_name)
             try:
                 func = self._get_function_by_name(

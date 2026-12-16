@@ -20,7 +20,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, ClassVar
+from typing import ClassVar
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,12 +45,12 @@ class CompletionIdentity:
         hasher.update(inspect.getsource(declared).encode())
         # A closure's behaviour includes what it captured (a class-declared stage's step
         # captures its stage class), so the captured values join the identity.
-        arg_digest = ArgumentDigest(hasher)
         for name, value in sorted(inspect.getclosurevars(declared).nonlocals.items()):
             hasher.update(name.encode())
-            arg_digest.update(value)
+            _update_argument_value(hasher, value)
+            _update_argument_declarations(hasher, value)
         for name in sorted(self.arguments):
-            arg_digest.update_declarations(self.arguments[name])
+            _update_argument_declarations(hasher, self.arguments[name])
         return hasher.hexdigest()
 
     def data_digest(self) -> str:
@@ -61,10 +61,9 @@ class CompletionIdentity:
 
     def _update_data(self, hasher) -> None:
         hasher.update(self.declaration.encode())
-        arg_digest = ArgumentDigest(hasher)
         for name in sorted(self.arguments):
             hasher.update(name.encode())
-            arg_digest.update_value(self.arguments[name])
+            _update_argument_value(hasher, self.arguments[name])
         for parameter in sorted(self.inputs):
             hasher.update(parameter.encode())
             for axis_id in sorted(self.inputs[parameter]):
@@ -86,59 +85,34 @@ class IdentityNeutralField:
     metadata: ClassVar[Mapping[str, bool]] = MappingProxyType({key: True})
 
 
-@dataclass(frozen=True, slots=True)
-class ArgumentDigest:
-    """Digest of one argument: its pickled value and the declarations that give it behaviour.
+def _identity_value(argument: object) -> object:
+    if isinstance(argument, type) or not dataclasses.is_dataclass(argument):
+        return argument
+    return (
+        f"{type(argument).__module__}.{type(argument).__qualname__}",
+        tuple(
+            (field.name, getattr(argument, field.name))
+            for field in dataclasses.fields(argument)
+            if not field.metadata.get(IdentityNeutralField.key)
+        ),
+    )
 
-    A pickled class or instance names its class by import path only, so a step
-    that receives a declaration (a stage class, a policy object) would otherwise
-    reuse a result recorded before that declaration's code changed. The source of
-    every class in the argument's MRO that has source joins the digest. A
-    dataclass instance digests its fields, leaving out those declared
-    :class:`IdentityNeutralField`.
-    """
 
-    hasher: Any
+def _update_argument_value(hasher, argument: object) -> None:
+    hasher.update(pickle.dumps(_identity_value(argument)))
 
-    def update(self, argument: object) -> None:
-        self.update_value(argument)
-        self.update_declarations(argument)
 
-    def update_value(self, argument: object) -> None:
-        self.hasher.update(pickle.dumps(self._identity_value(argument)))
-
-    def update_declarations(self, argument: object) -> None:
-        declaration = argument if isinstance(argument, type) else type(argument)
-        for klass in declaration.__mro__:
-            source = self._declaration_source(klass)
-            if source is not None:
-                self.hasher.update(f"{klass.__module__}.{klass.__qualname__}".encode())
-                self.hasher.update(source.encode())
-
-    @staticmethod
-    def _identity_value(argument: object) -> object:
-        if isinstance(argument, type) or not dataclasses.is_dataclass(argument):
-            return argument
-        return (
-            f"{type(argument).__module__}.{type(argument).__qualname__}",
-            tuple(
-                (field.name, getattr(argument, field.name))
-                for field in dataclasses.fields(argument)
-                if not field.metadata.get(IdentityNeutralField.key)
-            ),
-        )
-
-    @staticmethod
-    def _declaration_source(klass: type) -> str | None:
-        """A class's source, or None for classes declared without Python source (builtins, extensions)."""
-        if klass.__module__ == "builtins":
-            return None
-        if inspect.getsourcefile(klass) is None:
-            return None
+def _update_argument_declarations(hasher, argument: object) -> None:
+    declaration = argument if isinstance(argument, type) else type(argument)
+    for klass in declaration.__mro__:
+        if klass.__module__ == "builtins" or inspect.getsourcefile(klass) is None:
+            continue
         try:
-            return inspect.getsource(klass)
+            source = inspect.getsource(klass)
         except OSError:
-            return None
+            continue
+        hasher.update(f"{klass.__module__}.{klass.__qualname__}".encode())
+        hasher.update(source.encode())
 
 
 def _update_digest_file(hasher, path: Path) -> None:

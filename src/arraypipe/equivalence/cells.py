@@ -13,13 +13,64 @@ from enum import Enum
 from functools import lru_cache
 from types import MappingProxyType
 
-from arraypipe.equivalence.arrays import (
-    canonical_scalar,
-    semantic_array_payload,
-    semantic_array_shape,
-)
+import numpy as np
+from arraybridge import MemoryType, convert_memory, detect_memory_type
+from arraybridge.devices import HOST
 from arraypipe.equivalence.policy import RuntimeEquivalencePolicy
 from metaclass_registry import AutoRegisterMeta
+
+
+def array_memory_type(value: object) -> str | None:
+    """Return the ArrayBridge memory type for an array payload, if known."""
+    try:
+        return detect_memory_type(value)
+    except ValueError:
+        return None
+
+
+def canonical_numpy_array(value: object) -> np.ndarray | None:
+    """Convert an ArrayBridge-supported array to canonical CPU NumPy."""
+    source_type = array_memory_type(value)
+    if source_type is None:
+        return None
+    array = (
+        value
+        if source_type == MemoryType.NUMPY.value
+        else convert_memory(value, source_type, MemoryType.NUMPY.value, HOST)
+    )
+    return np.ascontiguousarray(array)
+
+
+def canonical_scalar(value: object) -> object:
+    """Return the Python scalar for backend scalar values."""
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
+
+
+def semantic_array_payload(
+    value: object,
+) -> tuple[str, str, tuple[int, ...], str] | None:
+    """Return a backend-independent exact payload for array content."""
+    array = canonical_numpy_array(value)
+    if array is None:
+        return None
+    digest = hashlib.sha256()
+    digest.update(memoryview(array).cast("B"))
+    return (
+        "array",
+        str(array.dtype),
+        tuple(int(axis) for axis in array.shape),
+        digest.hexdigest(),
+    )
+
+
+def semantic_array_shape(value: object) -> tuple[int, ...] | None:
+    """Return backend-independent array shape without hashing content."""
+    array = canonical_numpy_array(value)
+    if array is None:
+        return None
+    return tuple(int(axis) for axis in array.shape)
 
 
 _NAN_NAN_NAN_ROSTER: tuple[str, ...] = ('nan', '+nan', '-nan')

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, fields, make_dataclass, replace
 from enum import Enum
 from functools import lru_cache
@@ -28,8 +29,7 @@ from zmqruntime.config import (
 )
 from zmqruntime.transport import get_default_transport_mode
 
-from arraypipe.agent.ui_bridge_environment import UIConfigCacheEnvironment
-from arraypipe.application import Application
+from arraypipe.application import Application, FromActiveApplication
 from arraypipe.config.config_cache import (
     ConfigCacheSpec,
     load_config_sync,
@@ -38,6 +38,40 @@ from arraypipe.config.config_cache import (
 from arraypipe.config.config_document import project_config_dataclass_field
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.zmq_config import CheckoutZMQConfig
+
+class UIConfigCacheEnvironment:
+    """Own the optional process-local UI configuration persistence boundary."""
+
+    cache_file_path_key = FromActiveApplication(
+        lambda app: app.ui_config_cache_file_variable()
+    )
+
+    @classmethod
+    def child_process_environment_keys(cls) -> tuple[str, ...]:
+        """Preserve the same configuration authority in child processes."""
+
+        return (cls.cache_file_path_key,)
+
+    @classmethod
+    def cache_file_path(
+        cls,
+        environment: Mapping[str, str] | None = None,
+    ) -> Path | None:
+        """Resolve an explicitly isolated cache file, when one is declared."""
+
+        key = cls.cache_file_path_key
+        values = os.environ if environment is None else environment
+        raw_path = values.get(key)
+        if raw_path is None:
+            return None
+        normalized = raw_path.strip()
+        if not normalized:
+            raise ValueError(f"{key} cannot be empty.")
+        cache_file = Path(normalized).expanduser()
+        if not cache_file.is_absolute():
+            raise ValueError(f"{key} must be an absolute path.")
+        return cache_file.resolve(strict=False)
+
 
 logger = logging.getLogger(__name__)
 

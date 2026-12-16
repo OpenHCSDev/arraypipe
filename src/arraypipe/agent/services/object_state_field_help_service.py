@@ -32,11 +32,9 @@ from formbridge.bridge.dto import (
     UiObjectStateFieldHelpQuery,
     UiObjectStateFieldHelpRequest,
     UiObjectStateFieldHelpResult,
-    UiObjectStateFieldListOptions,
     UiObjectStateFieldSummary,
     UiObjectStateScopeListRequest,
     UiObjectStateScopeSummary,
-    UiObjectStateScopeVisibility,
 )
 from formbridge.bridge.service import UiBridgeListObjectStateScopesOperation, UiBridgeService
 
@@ -94,16 +92,14 @@ class ObjectStateFieldHelpService:
     ):
         return self.ui_bridge_service.invoke(
             UiBridgeListObjectStateScopesOperation,
-            UiObjectStateScopeListRequest.from_visibility_options(
-                UiObjectStateScopeVisibility(include_system_scopes=True),
-                UiObjectStateFieldListOptions(
-                    include_fields=True,
-                    include_field_values=include_field_values,
-                    include_field_descriptions=include_field_descriptions,
-                    field_limit=field_limit,
-                    field_offset=field_offset,
-                    field_paths=(field_path,),
-                ),
+            UiObjectStateScopeListRequest(
+                include_system_scopes=True,
+                include_fields=True,
+                include_field_values=include_field_values,
+                include_field_descriptions=include_field_descriptions,
+                field_limit=field_limit,
+                field_offset=field_offset,
+                field_paths=(field_path,),
             ),
             connection,
         )

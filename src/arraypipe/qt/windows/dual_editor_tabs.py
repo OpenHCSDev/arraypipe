@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from enum import Enum
 from functools import cache
+from typing import Self
 
+from formbridge.services.tab_identity import TabLabelDeclarationMixin
 from objectstate.context_manager import config_context
 from objectstate.object_state import ObjectStateRegistry
 from pyqt_reactive.widgets.function_list_editor import FunctionListEditorWidget
@@ -18,12 +21,29 @@ from arraypipe.execution.session_events import (
     DebugSnapshotAvailable,
     RuntimeArtifactAvailable,
 )
-from arraypipe.qt.ui_tab_identities import DualEditorTab
 from arraypipe.qt.widgets.artifact_plan_view import ArtifactPlanViewWidget
 from arraypipe.qt.widgets.step_parameter_editor import StepParameterEditorWidget
 from arraypipe.qt.windows.dual_editor_session import StepEditorTab
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.array_steps.function_step import FunctionSpec, FunctionStep
+
+
+class DualEditorTab(TabLabelDeclarationMixin, str, Enum):
+    """Step-editor tab labels, importable without Qt (gallery catalog, agent UI bridge).
+
+    The tabs themselves are the ``StepEditorTab`` classes in
+    ``arraypipe.qt.windows.dual_editor_tabs``; each takes its label from here.
+    """
+
+    def __new__(cls, value: str, label: str) -> Self:
+        member = str.__new__(cls, value)
+        member._value_ = value
+        member.label = label
+        return member
+
+    STEP_SETTINGS = ("step_settings", "Step Settings")
+    FUNCTION_PATTERN = ("function_pattern", "Function Pattern")
+    ARTIFACTS = ("artifacts", "Artifacts")
 
 
 @cache

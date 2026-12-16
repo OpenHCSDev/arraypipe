@@ -25,7 +25,6 @@ from pyqt_reactive.widgets.editable_table import (
 from pyqt_reactive.widgets.sectioned_dataclass_editor import (
     EditorSection,
     ReadOnlyTableSection,
-    RowTableSection,
     SectionedDataclassEditor,
     TupleFieldSection,
     TupleSummarySection,
@@ -154,7 +153,7 @@ def shown_pipeline_and_step_configs(
 
 
 @dataclass(frozen=True, kw_only=True)
-class PairingRowsSection(RowTableSection):
+class PairingRowsSection(TupleFieldSection):
     """The pairing field shown as one row per shared key."""
 
     def rows_of(self, field_value: object) -> tuple[SourceSetPairingRow, ...]:

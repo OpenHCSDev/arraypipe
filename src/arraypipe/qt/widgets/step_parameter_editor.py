@@ -34,10 +34,7 @@ from pyqt_reactive.widgets.shared import (
 from pyqt_reactive.widgets.shared.config_hierarchy_tree import (
     ConfigHierarchyTreeHelper,
 )
-from pyqt_reactive.widgets.shared.detachable_action_bar import (
-    DetachableActionBar,
-    DetachableActionBarHost,
-)
+from pyqt_reactive.widgets.shared.detachable_action_bar import DetachableActionBar
 from pyqt_reactive.widgets.shared.scope_style_applier import (
     apply_scope_color_scheme_to_widget_tree,
 )
@@ -70,7 +67,7 @@ from arraypipe.array_steps.function_step import FunctionStep
 logger = logging.getLogger(__name__)
 
 
-class StepParameterEditorWidget(ScrollableFormMixin, DetachableActionBarHost, QWidget):
+class StepParameterEditorWidget(ScrollableFormMixin, QWidget):
     """
     Step parameter editor using dynamic form generation.
 
@@ -82,6 +79,12 @@ class StepParameterEditorWidget(ScrollableFormMixin, DetachableActionBarHost, QW
 
     # Signals
     step_parameter_changed = Signal()
+
+    def get_action_buttons(self) -> QWidget | None:
+        """Return externally renderable actions when this widget owns no header."""
+        return self._action_buttons_container.external_widget(
+            render_header=self._render_header
+        )
 
     def showEvent(self, event):
         """Override showEvent to apply initial enabled styling when widget becomes visible."""

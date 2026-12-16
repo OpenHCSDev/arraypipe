@@ -16,8 +16,11 @@ from types import ModuleType
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
+from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
 from arraypipe.dataset_sources.discovery import discover_domain_registries
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
+from arraypipe.debug.debug_execution_policies import DebugExecutionPolicy
+from arraypipe.debug.debug_runtime import DebugExecutionConfig
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
 from arraypipe.execution.cancellation import ExecutionCancelledError
 from arraypipe.orchestrator.fork_worker_lane_runners import PreparedForkWorkerLaneRunner
@@ -39,9 +42,9 @@ from arraypipe.runtime.zmq.zmq_control import (
 )
 from arraypipe.runtime.zmq.zmq_execution_signature import (
     ExecutionConfigBundle,
+    ZMQExecutionIdentity,
     ZMQExecutionRequestPayload,
 )
-from arraypipe.runtime.zmq.zmq_orchestrator_environment import ZMQOrchestratorEnvironmentRequest
 from arraypipe.runtime.zmq.zmq_progress import (
     ZMQCompilerProgressQueue,
     ZMQProgressEmitter,
@@ -53,7 +56,11 @@ from arraypipe.runtime.zmq.zmq_server_hooks import (
 from arraypipe.runtime.zmq.zmq_worker_execution import ZMQWorkerExecutionRequest
 from arraypipe.array_steps.function_step import FunctionStep
 from polystore import cleanup_backend_connections
-from polystore.base import ensure_storage_registry
+from polystore.base import (
+    ensure_storage_registry,
+    reset_memory_backend,
+    storage_registry,
+)
 from zmqruntime.config import TransportMode
 from zmqruntime.execution import ExecutionServer
 from zmqruntime.messages import (
@@ -69,6 +76,43 @@ from objectstate import set_global_config
 from objectstate.object_state import ObjectState
 from objectstate.object_state_registry import ObjectStateRegistry
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
+
+@dataclass(frozen=True, slots=True)
+class ZMQOrchestratorEnvironment:
+    """Prepared execution environment for one ZMQ orchestrator run."""
+
+    debug_execution_policy: DebugExecutionPolicy
+    debug_execution_config: DebugExecutionConfig | None
+    dataset_root: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ZMQOrchestratorEnvironmentRequest(ZMQExecutionIdentity):
+    """Inputs needed to prepare the worker execution environment."""
+
+    execution_id: str
+    debug_execution_config: DebugExecutionConfig | None
+
+    def prepare(self) -> ZMQOrchestratorEnvironment:
+
+        reset_memory_backend()
+
+        debug_execution_policy = DebugExecutionPolicy.from_config(
+            self.debug_execution_config
+        )
+
+        return ZMQOrchestratorEnvironment(
+            debug_execution_policy=debug_execution_policy,
+            debug_execution_config=self.debug_execution_config,
+            dataset_root=self.prepared_dataset_root(storage_registry),
+        )
+
+    def prepared_dataset_root(self, storage_registry) -> str:
+        dataset_root = self.requested_dataset_root
+        return DatasetRootRule.for_dataset(dataset_root).prepare_storage(
+            dataset_root, storage_registry
+        )
+
 
 logger = logging.getLogger(__name__)
 

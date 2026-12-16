@@ -11,6 +11,8 @@ import logging
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence
 
+from arraybridge import MemoryType
+from arraypipe.util.process_environment import ProcessEnvironment
 from objectstate import get_base_type_for_lazy
 from polystore.constants import Backend
 from polystore.metadata_writer import get_subdirectory_name
@@ -22,7 +24,6 @@ from arraypipe.array_callable.function_pattern_syntax import (
 )
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.config.streaming_config_base import StreamingConfig
-from arraypipe.constants import READ_BACKEND, WRITE_BACKEND
 from arraypipe.context.processing_context import (
     CompiledContext,
     CompilingContext,
@@ -31,6 +32,7 @@ from arraypipe.context.processing_context import (
 from arraypipe.source.workspace_metadata import WorkspaceMetadataHandler
 from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.array_pipeline.step_plan_components import (
+    FrameworkDeviceAssignment,
     InputConversionPlan,
     RuntimeArtifactMaterializationPlan,
     SequentialRuntimeFilter,
@@ -38,7 +40,6 @@ from arraypipe.array_pipeline.step_plan_components import (
 )
 from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.pipeline.compile_validators import PipelineCompileValidator
-from arraypipe.array_pipeline.framework_device_assignment import assign_framework_devices
 from arraypipe.array_pipeline.funcstep_contract_validator import FuncStepContractValidator
 from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
 from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
@@ -47,6 +48,119 @@ from arraypipe.array_pipeline.payload_axis_validation import PayloadAxisRequirem
 from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.steps.abstract import AbstractStep
+
+
+DEFAULT_BACKEND = Backend.MEMORY
+
+
+REQUIRES_DISK_READ = "requires_disk_read"
+
+
+REQUIRES_DISK_WRITE = "requires_disk_write"
+
+
+FORCE_DISK_WRITE = "force_disk_write"
+
+
+READ_BACKEND = "read_backend"
+
+
+WRITE_BACKEND = "write_backend"
+
+
+@dataclass(frozen=True, slots=True)
+class FrameworkDeviceResolver:
+    """Resolve declared GPU frameworks to available local device identifiers."""
+
+    preferred_device_id: int = 0
+
+    def resolve(
+        self,
+        memory_types: frozenset[MemoryType],
+    ) -> FrameworkDeviceAssignment:
+        """Resolve every requested declaration without conflating namespaces."""
+
+        if not memory_types:
+            return FrameworkDeviceAssignment()
+        if ProcessEnvironment.gpu_imports_disabled():
+            raise ValueError(
+                "GPU execution was requested while GPU imports are disabled for "
+                "this process."
+            )
+
+        assignments: dict[MemoryType, int] = {}
+        missing_packages: list[str] = []
+        unavailable_devices: list[str] = []
+        for memory_type in sorted(memory_types, key=lambda item: item.value):
+            framework = memory_type.library.import_if_installed()
+            if framework is None:
+                missing_packages.append(memory_type.library.import_name)
+                continue
+            available = tuple(
+                device.index for device in memory_type.library.accelerator_devices()
+            )
+            if not available:
+                unavailable_devices.append(memory_type.library.display_name)
+                continue
+            assignments[memory_type] = (
+                self.preferred_device_id
+                if self.preferred_device_id in available
+                else available[0]
+            )
+
+        if missing_packages:
+            raise ValueError(
+                "Required GPU framework packages are not installed: "
+                f"{', '.join(missing_packages)}."
+            )
+        if unavailable_devices:
+            raise ValueError(
+                "No GPU device is available through: "
+                f"{', '.join(unavailable_devices)}."
+            )
+        return FrameworkDeviceAssignment.from_mapping(assignments)
+
+
+def resolve_framework_devices(
+    memory_types: frozenset[MemoryType],
+) -> FrameworkDeviceAssignment:
+    """Resolve one pipeline's declaration-derived GPU footprint."""
+
+    return FrameworkDeviceResolver().resolve(memory_types)
+
+
+def assign_framework_devices(
+    step_plans: dict[int, CompiledStepPlan],
+) -> None:
+    """Assign the pipeline footprint and project exact bindings to each step."""
+
+    required_memory_types = frozenset(
+        memory_type
+        for step_plan in step_plans.values()
+        for memory_type in step_plan.gpu_memory_types
+    )
+    pipeline_assignment = resolve_framework_devices(required_memory_types)
+    for step_plan in step_plans.values():
+        step_plan.device_assignment = pipeline_assignment.select(
+            step_plan.gpu_memory_types
+        )
+        pattern = step_plan.compiled_function_pattern
+        if pattern is not None:
+            step_plan.compiled_function_pattern = replace(
+                pattern,
+                groups=tuple(
+                    replace(
+                        group,
+                        invocations=tuple(
+                            invocation.with_device_assignment(
+                                step_plan.device_assignment
+                            )
+                            for invocation in group.invocations
+                        ),
+                    )
+                    for group in pattern.groups
+                ),
+            )
 
 
 logger = logging.getLogger(__name__)

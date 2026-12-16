@@ -34,7 +34,6 @@ from arraypipe.measurements.measurement_feature_relations import (
     RuntimeMeasurementFeatureRelationDeclarationCollection,
     RuntimeMeasurementRowIdentityContract,
 )
-from arraypipe.measurements.measurement_dialect_declarations import FeatureParts, _unique_parts
 from arraypipe.measurements.measurement_row_qualifiers import (
     DEFAULT_MEASUREMENT_ROW_QUALIFIER_SEQUENCES,
 )
@@ -45,8 +44,33 @@ from arraypipe.measurements.measurement_declarations import (
 from arraypipe.measurements.measurement_row_qualifiers import DEFAULT_MEASUREMENT_ROW_QUALIFIERS
 from types import MappingProxyType
 from arraypipe.measurements.measurement_row_qualifiers import RuntimeMeasurementRowQualifier
-from arraypipe.measurements.measurement_dialect_declarations import _normalized_feature_families
-from arraypipe.measurements.measurement_dialect_declarations import _parts
+
+
+FeatureParts = tuple[str, ...]
+
+
+def _parts(prefix: Iterable[str]) -> FeatureParts:
+    return tuple(part for part in prefix if part)
+
+
+def _unique_parts(prefixes: Iterable[Iterable[str]]) -> tuple[FeatureParts, ...]:
+    return tuple(dict.fromkeys(_parts(prefix) for prefix in prefixes))
+
+
+def _normalized_feature_families(
+    families: Iterable[Iterable[str]],
+) -> tuple[FeatureParts, ...]:
+    return tuple(
+        dict.fromkeys(
+            tuple(
+                part
+                for part in normalize_runtime_identifier("_".join(family)).split("_")
+                if part
+            )
+            for family in families
+            if tuple(family)
+        )
+    )
 
 
 @dataclass(frozen=True, kw_only=True)

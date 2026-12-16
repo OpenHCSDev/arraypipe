@@ -6,11 +6,30 @@ from pathlib import Path
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
-from arraypipe.session.dataset_status import DatasetStatusPresenter
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.session import Session
 
 from arraypipe.agent.dto.session import OutputRelation
+
+
+class DatasetStatusPresenter:
+    """Render deterministic dataset status text from non-runtime orchestrator flags."""
+
+    @classmethod
+    def pending_status_prefix(
+        cls,
+        *,
+        is_init_pending: bool,
+        is_compile_pending: bool,
+        is_execution_active: bool,
+    ) -> str | None:
+        if is_execution_active:
+            return "⏳ Pending"
+        if is_init_pending:
+            return "⏳ Init"
+        if is_compile_pending:
+            return "⏳ Compile"
+        return None
 
 
 def output_relations(

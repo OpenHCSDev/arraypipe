@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Protocol, Self
 
 from objectstate import get_base_type_for_lazy
 
@@ -34,9 +34,7 @@ from arraypipe.dataset_sources.source_binding_declarations import SourceBindingD
 from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
 from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
 from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
-from arraypipe.dataset_sources.source_bindings_resolution import _SourceBindingContractLike
 from arraypipe.dataset_sources.source_binding_plans import _SourceBindingPlanBase
-from arraypipe.dataset_sources.source_bindings_resolution import _StepInputDependencyLike
 from dataclasses import field
 import hashlib
 import json
@@ -44,6 +42,18 @@ from arraypipe.dataset_sources.source_metadata_filters import normalize_source_b
 from arraypipe.dataset_sources.source_matching import source_filters_match
 from arraypipe.util.source_path_identity import source_path_posix
 from python_introspect import to_jsonable
+
+
+class _StepInputDependencyLike(Protocol):
+    def uses_pipeline_start_anchors(self) -> bool: ...
+
+
+class _SourceBindingContractLike(Protocol):
+    @property
+    def accepts_implicit_main_flow_input(self) -> bool: ...
+
+    @property
+    def artifact_inputs(self) -> ArtifactSpecCollection: ...
 
 
 @global_pipeline_config(

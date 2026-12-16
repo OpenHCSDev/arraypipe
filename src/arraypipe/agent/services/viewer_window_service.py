@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import pickle
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TypeVar
 
+import zmq
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.viewer import ViewerWindowStateRequest
 from arraypipe.agent.dto.viewer_measurement_dto import (
@@ -36,11 +38,6 @@ from arraypipe.agent.dto.viewer_validation_dto import (
 from arraypipe.agent.services.viewer_response_payload import (
     ViewerControlResponsePayload,
     ViewerResponsePayload,
-)
-from arraypipe.agent.services.viewer_window_response_decoding import (
-    _VIEWER_BOUNDARY_ERRORS,
-    _VIEWER_GATEWAY_ERRORS,
-    _VIEWER_RESPONSE_ERRORS,
 )
 from arraypipe.agent.services.viewer_window_validation import ViewerWindowValidationAuthority
 from arraypipe.runtime.viewer.viewer_payload_summary import (
@@ -91,6 +88,30 @@ from arraypipe.agent.dto.viewer import ViewerWindowLayerVisibilityRecord
 from arraypipe.agent.dto.viewer import ViewerWindowPayloadRecord
 from formbridge.services.window_snapshot import WindowSnapshotCaptureSpec
 from formbridge.services.window_snapshot import WindowVisualObservation
+
+_VIEWER_GATEWAY_ERRORS: tuple[type[Exception], ...] = (
+    zmq.ZMQError,
+    OSError,
+    TimeoutError,
+    RuntimeError,
+    ValueError,
+    pickle.PickleError,
+)
+
+
+_VIEWER_RESPONSE_ERRORS: tuple[type[Exception], ...] = (
+    KeyError,
+    TypeError,
+    ValueError,
+    RuntimeError,
+)
+
+
+_VIEWER_BOUNDARY_ERRORS: tuple[type[Exception], ...] = (
+    *_VIEWER_GATEWAY_ERRORS,
+    *_VIEWER_RESPONSE_ERRORS,
+)
+
 
 MeasurementRequestT = TypeVar(
     "MeasurementRequestT",

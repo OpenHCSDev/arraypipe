@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator, Sequence
+
 import arraypipe.array_steps.function_execution  # noqa: F401  # registers FunctionStepExecutor
 
 
@@ -19,8 +21,12 @@ from arraypipe.callable.completion_reuse import CompletionIdentity
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
 from arraypipe.array_callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
+from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.context.step_execution_observation import StepExecutionObservation
-from arraypipe.array_pipeline.compiled_step_plan import StepIndexNameFields
+from arraypipe.array_pipeline.compiled_step_plan import (
+    CompiledStepPlan,
+    StepIndexNameFields,
+)
 from arraypipe.orchestrator.bundle_dataset_validation import validate_dataset_scoped_contexts
 from arraypipe.orchestrator.bundle_execution_results import (
     _dataset_artifact_batch,
@@ -33,8 +39,6 @@ from arraypipe.execution.bundle_visualizer_lifecycle import (
     ProgressQueueObserverFields,
     _emit_execution_progress,
 )
-from arraypipe.orchestrator.dataset_step_observer import DatasetStepObserver
-from arraypipe.execution.dataset_step_schedule import DatasetStepSchedule
 from arraypipe.execution.execution_control import ExecutionControlRequest
 from arraypipe.orchestrator.execution_result import (
     ExecutionControlRequested,
@@ -61,6 +65,68 @@ from polystore.constants import Backend
 
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.orchestrator.worker_lane_runners import WorkerExecutorResources
+
+
+class DatasetStepSchedule(ExecutionScopedValue):
+    """Run each declared operation once unless the invocation supplies a schedule.
+
+    A specialized schedule can repeat compiled operations while their executing
+    context retains its live resources. Every yielded operation still enters a
+    fresh step scope and passes through the existing completion, observation and
+    failure boundaries. Mutable runtime state is not a recorded input: callers
+    using it must declare the appropriate non-reusing completion policy.
+    """
+
+    def step_indexes(self, declared_indexes: Sequence[int]) -> Iterator[int]:
+        yield from declared_indexes
+
+
+class DatasetStepObserver(ExecutionScopedValue):
+    """Observe dataset-scoped step lifecycle transitions inside one execution.
+
+    The default implementation is a no-op so domains that do not attach a custom
+    observer pay zero overhead. Domains attach a specialized subclass on
+    ``ExecutingContext`` inside ``BundleExecutionRequest.create_execution_context``
+    instead of smuggling execution hooks through step keyword arguments.
+    """
+
+    def before_step(
+        self,
+        step_index: int,
+        step_plan: CompiledStepPlan,
+        context: ExecutingContext,
+    ) -> None:
+        """Run immediately before a dataset-scoped step executes."""
+        del step_index, step_plan, context
+
+    def after_step(
+        self,
+        step_index: int,
+        step_plan: CompiledStepPlan,
+        context: ExecutingContext,
+    ) -> None:
+        """Run after a dataset-scoped step completes and records its outputs."""
+        del step_index, step_plan, context
+
+    def on_control_request(
+        self,
+        step_index: int,
+        step_plan: CompiledStepPlan,
+        context: ExecutingContext,
+        request: ExecutionControlRequest,
+    ) -> None:
+        """Run when a dataset-scoped step requests execution control transfer."""
+        del step_index, step_plan, context, request
+
+    def on_step_failed(
+        self,
+        step_index: int,
+        step_plan: CompiledStepPlan,
+        context: ExecutingContext,
+        error: BaseException,
+    ) -> None:
+        """Run when a dataset-scoped step raises an unhandled failure."""
+        del step_index, step_plan, context, error
 
 
 def execute_dataset_scoped_steps(

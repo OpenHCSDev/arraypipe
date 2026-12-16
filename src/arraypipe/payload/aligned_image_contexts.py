@@ -236,22 +236,6 @@ class ImagePayloadStackContext(ImagePayloadStackComposition):
         return self.metadata_mode
 
 
-class _CollectionProjection:
-    """Derived collection view projecting one attribute from an owned collection."""
-
-    __slots__ = ("_collection", "_project", "_container")
-
-    def __init__(self, collection, project, container=tuple):
-        self._collection = collection
-        self._project = project
-        self._container = container
-
-    def __get__(self, instance, owner=None):
-        if instance is None:
-            return self
-        return self._container(self._project(item) for item in self._collection(instance))
-
-
 @dataclass(slots=True)
 class ImagePayloadBundleContext(ImagePayloadStackContext):
     """Compose same-slice image bundle data, masks, and metadata together."""
@@ -284,9 +268,13 @@ class ImagePayloadBundleContext(ImagePayloadStackContext):
     def source_metadata(self) -> tuple[ImagePayloadMetadata, ...]:
         return self.composition_source_metadata()
 
-    data_payloads = _CollectionProjection(lambda owner: owner.payloads, lambda item: item.data)
+    @property
+    def data_payloads(self) -> tuple[Any, ...]:
+        return tuple(item.data for item in self.payloads)
 
-    masks = _CollectionProjection(lambda owner: owner.payloads, lambda item: item.mask)
+    @property
+    def masks(self) -> tuple[Any, ...]:
+        return tuple(item.mask for item in self.payloads)
 
     @property
     def present_masks(self) -> tuple[RuntimeArrayData, ...]:

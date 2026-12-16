@@ -234,17 +234,6 @@ def runtime_measurement_cell_signature(
     return runtime_cell_signature(str(value), policy)
 
 
-@dataclass(frozen=True, slots=True)
-class RuntimeMeasurementCellSignatureProjection:
-    """Project runtime measurement payloads into comparison cell signatures."""
-
-    value: object
-    policy: RuntimeEquivalencePolicy
-
-    def signature(self) -> RuntimeCellSignature:
-        return runtime_measurement_cell_signature(self.value, self.policy)
-
-
 def runtime_measurement_cell_is_present(value: object) -> bool:
     """Return presence semantics for one runtime measurement cell payload."""
     value = canonical_scalar(value)

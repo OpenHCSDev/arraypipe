@@ -236,20 +236,6 @@ class ViewerControlPingMode(Enum):
         member.require_ready = require_ready
         return member
 
-    def policy(self) -> ViewerControlPingPolicy:
-        return ViewerControlPingPolicy(
-            timeout_ms=self.timeout_ms,
-            require_ready=self.require_ready,
-        )
-
-
-@dataclass(frozen=True, slots=True)
-class ViewerControlPingPolicy:
-    """Timeout/readiness coordinates for one control ping mode."""
-
-    timeout_ms: int
-    require_ready: bool
-
 
 @dataclass(frozen=True, slots=True)
 class ViewerControlPingRequest:
@@ -266,11 +252,10 @@ class ViewerControlPingRequest:
         mode: ViewerControlPingMode,
         endpoint: ViewerRuntimeEndpoint,
     ) -> ViewerControlPingRequest:
-        policy = mode.policy()
         return cls(
             endpoint=endpoint,
-            timeout_ms=policy.timeout_ms,
-            require_ready=policy.require_ready,
+            timeout_ms=mode.timeout_ms,
+            require_ready=mode.require_ready,
         )
 
 

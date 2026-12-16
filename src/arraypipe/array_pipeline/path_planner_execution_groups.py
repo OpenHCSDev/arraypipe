@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Mapping, Optional, Protocol
 
@@ -497,31 +497,3 @@ class PathPlannerExecutionGroups:
         return step.normalized_group_by(normalized_group_by)
 
 
-@dataclass(frozen=True)
-class PathPlannerMetadataArtifactInjection:
-    """Shared provider selection and invocation-owned metadata injection."""
-
-    planner: Any
-
-    def metadata_artifact_available(self, artifact_name: str) -> bool:
-        """Derive availability from the original source handler owner."""
-        return self.planner.ctx.source_handler.can_resolve_metadata_artifact(
-            artifact_name
-        )
-
-    def inject_metadata(self, graph: ArtifactGraph) -> ArtifactGraph:
-        """Inject values once; compiled metadata edges reference these kwargs."""
-        pattern = graph.pattern
-        if pattern is None:
-            return graph
-        for spec in graph.inputs.values():
-            if (
-                spec.ref().for_plan_type(ArtifactOutputPlan) not in self.planner.declared
-                and self.metadata_artifact_available(spec.name)
-            ):
-                value = self.planner.ctx.source_handler.resolve_metadata_artifact(
-                    spec.name,
-                    self.planner.ctx.dataset_root,
-                )
-                pattern = pattern.with_artifact_input_values({spec.name: value})
-        return replace(graph, pattern=pattern)

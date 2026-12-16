@@ -22,12 +22,19 @@ from arraypipe.execution.session_events import (
     ExecutionStateChanged,
     SessionEventObserver,
 )
-from arraypipe.qt.session_rendering import SessionOperationButtons
 from arraypipe.qt.windows.help_window import HelpWindow
+from arraypipe.qt.widgets.shared.services.qt_widget_edit_commit import commit_focused_widget_edits
+from arraypipe.session.session import Session
+from arraypipe.agent.dto.session import SessionOperationResult
+from arraypipe.authoring.session.operations import SessionOperation
+from arraypipe.authoring.session.views import SessionView
 
 
-class SingleRowActionManagerMixin(SessionOperationButtons, SessionEventObserver):
+class SingleRowActionManagerMixin(SessionEventObserver):
     """Manager widgets whose button bar is rendered as one row."""
+
+    SESSION_VIEW: ClassVar[type[SessionView]]
+    session: Session
 
     BUTTON_GRID_COLUMNS = 0
     ACTION_REGISTRY: ClassVar[dict[str, object]] = {}
@@ -100,3 +107,41 @@ class SingleRowActionManagerMixin(SessionOperationButtons, SessionEventObserver)
             document_id=document_id,
             section_id=cls.HELP_KNOWLEDGE_SECTION_ID,
         )
+
+    def __init_subclass__(cls, **kwargs) -> None:
+        super().__init_subclass__(**kwargs)
+        if "SESSION_VIEW" in cls.__dict__:
+            cls.BUTTON_CONFIGS = [
+                (operation.label, operation.operation_id, operation.tooltip)
+                for operation in cls.SESSION_VIEW.operations
+            ]
+
+    def selection_scope_ids(self) -> tuple[str, ...]:
+        """Scope ids the view's operations act on for the current selection."""
+
+        raise NotImplementedError
+
+    def request_for(self, operation: SessionOperation) -> object | None:
+        return operation.handle_request_for(self)
+
+    def handle_button_action(self, operation_id: str) -> None:
+        commit_focused_widget_edits()
+        operation = SessionOperation.named(operation_id)(self.session).resolved()
+        request = self.request_for(operation)
+        if request is None:
+            return
+        self.report_result(operation.invoke(request))
+
+    def report_result(self, result: SessionOperationResult) -> None:
+        for error in result.errors:
+            self.status_message.emit(error.message)
+
+    def update_button_states(self) -> None:
+        selection = self.selection_scope_ids()
+        for slot in self.SESSION_VIEW.operations:
+            operation = slot(self.session).resolved()
+            button = self.buttons[slot.operation_id]
+            request = operation.request_for_selection(selection)
+            button.setEnabled(operation.available(request) is None)
+            button.setText(operation.button_label())
+            button.setToolTip(operation.tooltip)

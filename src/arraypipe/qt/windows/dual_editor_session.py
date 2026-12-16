@@ -13,13 +13,18 @@ from pyqt_reactive.windows.tabbed_editor_window import (
     SaveRefused,
 )
 
-from arraypipe.authoring.session.step_edit import StepEditState
 from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.execution.session_events import SessionEventObserver
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.source.source_binding_context import SourceBindingContext
 from arraypipe.array_steps.function_step import FunctionStep
 from arraypipe.array_pipeline.artifact_inspection import CompiledArtifactInspection
+import copy
+from dataclasses import field
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.session.step_scopes import build_step_scope_id
+from arraypipe.array_steps.function_step import FunctionSpec
+from objectstate import ObjectState, ObjectStateEditSession
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +50,14 @@ class StepEditorTab(SessionEventObserver, EditorTab):
 
 
 @dataclass(eq=False)
-class StepEdit(StepEditState, EditedObject):
+class StepEdit(EditedObject):
     """One ``FunctionStep`` of a dataset's pipeline while it is being edited."""
+
+    pipeline_step: FunctionStep
+    dataset_scope: str
+    step: FunctionStep = field(init=False)
+    _scope_id: str = field(init=False)
+    _state: ObjectState = field(init=False)
 
     tab_family: ClassVar[type[EditorTab]] = StepEditorTab
 
@@ -88,3 +99,41 @@ class StepEdit(StepEditState, EditedObject):
         self.pipeline_step = saved
         self.on_save(saved)
         return saved
+
+    def __post_init__(self) -> None:
+        self.step = copy.deepcopy(self.pipeline_step)
+        self._scope_id = build_step_scope_id(self.dataset_scope, self.step)
+        self._state = StepEditorStateRequest(self._scope_id).resolve()
+
+    @property
+    def scope_id(self) -> str:
+        return self._scope_id
+
+    @property
+    def state(self) -> ObjectState:
+        return self._state
+
+    def object_session(self) -> ObjectStateEditSession[FunctionStep]:
+        """The ObjectState edit boundary for this step."""
+        return ObjectStateEditSession(
+            state_provider=lambda: self._state,
+            fallback_object=self.step,
+            expected_type=FunctionStep,
+        )
+
+    def function_pattern(self) -> FunctionSpec:
+        """The function pattern the ObjectState currently holds."""
+        return cast(FunctionSpec, self.object_session().parameter_value("func"))
+
+    @staticmethod
+    def normalized_function_pattern(pattern: FunctionSpec) -> FunctionSpec:
+        return cast(
+            FunctionSpec,
+            FunctionStepTransportAuthority.normalize_function_spec(pattern),
+        )
+
+    def apply_function_pattern(self, pattern: FunctionSpec) -> FunctionSpec:
+        """Normalize a function pattern and write it to the ObjectState."""
+        normalized = self.normalized_function_pattern(pattern)
+        self.object_session().update_parameter("func", normalized)
+        return normalized

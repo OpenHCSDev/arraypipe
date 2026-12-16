@@ -6,12 +6,7 @@ from enum import Enum
 from typing import Self, TypeAlias
 
 from arraypipe.axes.viewer_component_coordinates import ViewerComponentMetadataPayload
-from arraypipe.runtime.viewer.viewer_array_summary import (
-    ViewerArrayStatistics,
-    ViewerArrayValueSummary,
-    ViewerShapeStatistics,
-    ViewerSourceSpatialSummary,
-)
+from arraypipe.runtime.viewer.viewer_array_summary import ViewerArrayStatistics, ViewerArrayValueSummary, ViewerShapeStatistics
 from arraypipe.runtime.viewer.viewer_measurement_controls import ViewerScalar
 from arraypipe.runtime.viewer.viewer_protocol import (
     VIEWER_FIELD_ABSENT,
@@ -21,6 +16,8 @@ from arraypipe.runtime.viewer.viewer_protocol import (
 from polystore.streaming_constants import StreamingDataType
 from pydantic import StrictInt
 from python_introspect import JsonObject, JsonValue, to_jsonable
+from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
+from zmqruntime.viewer_protocol import ViewerSourceSpatialDomainPayload
 
 
 ViewerComponentValue: TypeAlias = ViewerScalar | tuple[ViewerScalar, ...]
@@ -47,10 +44,14 @@ class ViewerAggregateComponentSummary(ViewerProjectionRecord):
 
 @dataclass(frozen=True, kw_only=True)
 class ViewerPayloadSummary(
-    ViewerAggregateComponentSummary, ViewerSourceSpatialSummary,
+    ViewerAggregateComponentSummary,
     ViewerShapeStatistics, ViewerArrayStatistics,
 ):
     """One original native summary; no agent-side mirror or raw-map carrier."""
+
+    source_voxel_spacing: SourceVoxelSpacing | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    spatial_origin_yx: tuple[StrictInt, StrictInt] | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    source_spatial_shape_yx: tuple[StrictInt, StrictInt] | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
 
     data_type: str | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
     path: str | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
@@ -82,6 +83,24 @@ class ViewerPayloadSummary(
     def full_image_plane_count(self) -> int:
         self.require_full_image_window()
         return self.shape[0]
+
+    @property
+    def voxel_spacing(self) -> SourceVoxelSpacing:
+        """Retain declared calibration, with unspecified spacing for legacy records."""
+        return self.optional(self.source_voxel_spacing) or SourceVoxelSpacing()
+
+    @property
+    def source_domain(self) -> ViewerSourceSpatialDomainPayload:
+        return ViewerSourceSpatialDomainPayload(
+            origin_yx=self.optional(self.spatial_origin_yx),
+            source_shape_yx=self.optional(self.source_spatial_shape_yx),
+        )
+
+    def require_uncropped_source_shape(self) -> tuple[int, int]:
+        domain = self.source_domain
+        if domain.origin_yx != (0, 0):
+            raise ValueError("Image record requires explicit uncropped pixel placement.")
+        return domain.required_source_shape_yx(source_label="image record")
 
 
 @dataclass(frozen=True, kw_only=True)

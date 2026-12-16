@@ -13,7 +13,7 @@ from python_introspect import EnvironmentVariable
 from zmqruntime.config import NonBlankString, PositiveInteger, SocketPort, TransportMode
 
 from arraypipe.agent.path_policy import (
-    AgentPathLocationAuthority,
+    agent_default_window_snapshot_dir,
     AgentPathPolicy,
 )
 from arraypipe.application import Application, FromActiveApplication
@@ -116,7 +116,7 @@ class ApplicationUiBridgeApplication(UiBridgeApplication):
 
     @classmethod
     def window_snapshot_dir(cls) -> Path:
-        return AgentPathLocationAuthority.default_window_snapshot_dir()
+        return agent_default_window_snapshot_dir()
 
     @classmethod
     def output_path_policy(cls) -> AgentPathPolicy:

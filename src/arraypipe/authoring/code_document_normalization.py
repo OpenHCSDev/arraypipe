@@ -16,7 +16,7 @@ from python_introspect import AnnotatedDataclassValidationMixin
 
 from arraypipe.array_callable.function_step_document import (
     FunctionStepDocument,
-    FunctionStepDocumentCodec,
+    FunctionStepDocument,
 )
 from arraypipe.config.config_document import parse_config_document, render_config_document
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
@@ -86,8 +86,7 @@ class StepDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
         clean_mode: bool,
     ) -> str:
         del declaration_type
-        return FunctionStepDocumentCodec.render(
-            FunctionStepDocumentCodec.from_source(source),
+        return FunctionStepDocument.from_validated_source(source).render(
             clean_mode=clean_mode,
         )
 

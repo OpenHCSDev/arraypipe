@@ -165,43 +165,38 @@ class CompositeInvocationContractProvider:
         return self.require_single_claim(claims, subject="one callable")
 
 
-class PipelineInvocationContractProviderAuthority:
-    """Resolve all registered compile-time invocation-contract providers."""
+def compile_time_parameter_names(contract: CallableContract) -> tuple[str, ...]:
+    """Derive admission from the original provider declarations, not a roster."""
+    return tuple(dict.fromkeys(
+        name
+        for factory in InvocationContractProviderFactory.__registry__.values()
+        for name in factory.compile_time_parameter_names(contract)
+    ))
 
-    @classmethod
-    def compile_time_parameter_names(cls, contract: CallableContract) -> tuple[str, ...]:
-        """Derive admission from the original provider declarations, not a roster."""
-        return tuple(dict.fromkeys(
-            name
-            for factory in InvocationContractProviderFactory.__registry__.values()
-            for name in factory.compile_time_parameter_names(contract)
-        ))
 
-    @classmethod
-    def normalize_authoring_kwargs(
-        cls, contract: CallableContract, kwargs: Mapping[str, object],
-    ) -> dict[str, object]:
-        """Require one declaration owner for an authored invocation projection."""
-        claims = tuple(
-            (factory.__name__, values)
-            for factory in InvocationContractProviderFactory.__registry__.values()
-            for values in (factory.normalize_authoring_kwargs(contract, kwargs),)
-            if values is not None
-        )
-        values = CompositeInvocationContractProvider.require_single_claim(
-            claims, subject="authoring kwargs",
-        )
-        return dict(kwargs if values is None else values)
+def normalize_authoring_kwargs(
+    contract: CallableContract, kwargs: Mapping[str, object],
+) -> dict[str, object]:
+    """Require one declaration owner for an authored invocation projection."""
+    claims = tuple(
+        (factory.__name__, values)
+        for factory in InvocationContractProviderFactory.__registry__.values()
+        for values in (factory.normalize_authoring_kwargs(contract, kwargs),)
+        if values is not None
+    )
+    values = CompositeInvocationContractProvider.require_single_claim(
+        claims, subject="authoring kwargs",
+    )
+    return dict(kwargs if values is None else values)
 
-    @classmethod
-    def provider_for_pipeline(
-        cls,
-        pipeline: ResolvedPipelineDefinition,
-    ) -> InvocationContractProvider:
-        providers: list[InvocationContractProvider] = []
 
-        for provider_factory in InvocationContractProviderFactory.__registry__.values():
-            provider = provider_factory.provider_for_pipeline(pipeline)
-            if provider is not None:
-                providers.append(provider)
-        return CompositeInvocationContractProvider(tuple(providers))
+def provider_for_pipeline(
+    pipeline: ResolvedPipelineDefinition,
+) -> InvocationContractProvider:
+    providers: list[InvocationContractProvider] = []
+
+    for provider_factory in InvocationContractProviderFactory.__registry__.values():
+        provider = provider_factory.provider_for_pipeline(pipeline)
+        if provider is not None:
+            providers.append(provider)
+    return CompositeInvocationContractProvider(tuple(providers))

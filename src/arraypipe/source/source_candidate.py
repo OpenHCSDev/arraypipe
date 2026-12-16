@@ -14,7 +14,7 @@ from arraypipe.payload.runtime_array_values import array_geometry
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.dataset_sources.source_matching import with_source_component_metadata
 from arraypipe.dataset_sources.source_metadata import (
-    SourceAxisProjection,
+    project_bound_source_axis,
     SourceMetadataFields,
     SourceMetadataMapping,
 )
@@ -287,5 +287,5 @@ class SourceCandidate:
         if self.declared_address is not None and (not binding.component_identity):
             address = self.declared_address
         else:
-            address = PlaneAddress(((axis, axis.handle_for_candidate_source_set_projections(partition, projection_index, source_set, self, SourceAxisProjection)) for axis in AxisFamily.active().axes))
+            address = PlaneAddress(((axis, axis.handle_for_candidate_source_set_projections(partition, projection_index, source_set, self, project_bound_source_axis)) for axis in AxisFamily.active().axes))
         return address

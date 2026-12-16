@@ -42,7 +42,7 @@ from arraypipe.array_pipeline.compilation_session import CompilationSession
 from arraypipe.pipeline.compile_validators import PipelineCompileValidator
 from arraypipe.array_pipeline.funcstep_contract_validator import validate_pipeline
 from arraypipe.pipeline.materialization_flag_planner import MaterializationFlagPlanner
-from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
+from arraypipe.array_pipeline.path_planner import prepare_pipeline_paths
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerExecutionGroups
 from arraypipe.array_pipeline.payload_axis_validation import PayloadAxisRequirementValidator
 from arraypipe.array_pipeline.resolved_pipeline_definition import ResolvedPipelineDefinition
@@ -313,7 +313,7 @@ class PipelineCompiler:
         self,
     ) -> None:
         session = self.session
-        PipelinePathPlanner.prepare_pipeline_paths(session)
+        prepare_pipeline_paths(session)
 
     def _supplement_step_plans(self) -> None:
         session = self.session

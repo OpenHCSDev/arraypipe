@@ -268,7 +268,7 @@ class SourceMetadataFields(Mapping[str, SourceMetadataValue]):
         return cls._view(
             metadata,
             component,
-            lambda: SourceAxisProjection.metadata_value(component, metadata),
+            lambda: source_axis_metadata_value(component, metadata),
         )
 
     @classmethod
@@ -660,75 +660,59 @@ def _axis_for_metadata_field(
     return owners[0] if owners else None
 
 
-class SourceAxisProjection:
-    """Project source metadata onto declared axes through their declarations.
+def source_axis_lookup(metadata: SourceMetadataMapping) -> Callable[[str], str | None]:
+    """Alias lookup over one metadata record's scalar fields."""
+    scalar_items = SourceMetadataFields.scalar_items(metadata)
 
-    Each axis declares the metadata aliases that carry it, how it reads them
-    (:meth:`Axis.metadata_value`) and its fallback; this class only supplies
-    the metadata lookup.
-    """
+    def find(alias: str) -> str | None:
+        alias_identity = source_metadata_field_identity(alias)
+        for field_name, value in scalar_items:
+            if (
+                value is not None
+                and source_metadata_field_identity(field_name) == alias_identity
+            ):
+                return str(value)
+        return None
 
-    @staticmethod
-    def lookup(metadata: SourceMetadataMapping) -> Callable[[str], str | None]:
-        """Alias lookup over one metadata record's scalar fields."""
-        scalar_items = SourceMetadataFields.scalar_items(metadata)
+    return find
 
-        def find(alias: str) -> str | None:
-            alias_identity = source_metadata_field_identity(alias)
-            for field_name, value in scalar_items:
-                if (
-                    value is not None
-                    and source_metadata_field_identity(field_name) == alias_identity
-                ):
-                    return str(value)
-            return None
 
-        return find
+def source_axis_metadata_value(
+    axis: type[Axis], metadata: SourceMetadataMapping
+) -> str | None:
+    return axis.metadata_value(source_axis_lookup(metadata))
 
-    @classmethod
-    def metadata_value(
-        cls, axis: type[Axis], metadata: SourceMetadataMapping
-    ) -> str | None:
-        return axis.metadata_value(cls.lookup(metadata))
 
-    @classmethod
-    def project(
-        cls,
-        axis: type[Axis],
-        metadata: SourceMetadataMapping,
-        image_set_index: int,
-    ) -> str:
-        """One value for ``axis``: from metadata, else from its fallback."""
-        value = cls.metadata_value(axis, metadata)
-        if value:
-            return value
-        return axis.metadata_fallback.value(
-            image_set_index=image_set_index,
-            has_value=lambda other: SourceMetadataFields.component_value(
-                metadata, other
-            )
-            is not None,
+def project_source_axis(
+    axis: type[Axis],
+    metadata: SourceMetadataMapping,
+    image_set_index: int,
+) -> str:
+    """One value for ``axis``: from metadata, else from its fallback."""
+    value = source_axis_metadata_value(axis, metadata)
+    if value:
+        return value
+    return axis.metadata_fallback.value(
+        image_set_index=image_set_index,
+        has_value=lambda other: SourceMetadataFields.component_value(
+            metadata, other
         )
+        is not None,
+    )
 
-    @classmethod
-    def project_bound(
-        cls,
-        axis: type[Axis],
-        *,
-        set_metadata: SourceMetadataMapping,
-        set_index: int,
-        candidate_metadata: SourceMetadataMapping,
-        candidate_index: int,
-    ) -> str:
-        """Project one axis of a bound source set.
 
-        Each bound candidate is one colour; colour axes read the candidate and
-        every other axis reads the shared source set.
-        """
-
-        if axis.has_role(ColourAxis):
-            return cls.project(axis, candidate_metadata, candidate_index)
-        return cls.project(axis, set_metadata, set_index)
+def project_bound_source_axis(
+    axis: type[Axis],
+    *,
+    set_metadata: SourceMetadataMapping,
+    set_index: int,
+    candidate_metadata: SourceMetadataMapping,
+    candidate_index: int,
+) -> str:
+    """Project one axis of a bound source set."""
+    if axis.has_role(ColourAxis):
+        return project_source_axis(axis, candidate_metadata, candidate_index)
+    return project_source_axis(axis, set_metadata, set_index)
 
 
 def coerce_source_metadata_scalar(

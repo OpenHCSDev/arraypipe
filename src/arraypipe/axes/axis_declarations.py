@@ -160,7 +160,7 @@ class PartitionAxis(HandleDeclaredRolesAxisRole):
         return owner.axis_id
 
     @classmethod
-    def handle_for_candidate_source_set_projections(cls, partition, projection_index, source_set, owner, SourceAxisProjection):
+    def handle_for_candidate_source_set_projections(cls, partition, projection_index, source_set, owner, project_bound):
         return partition
 
     @classmethod
@@ -522,9 +522,9 @@ class Axis(GroupingDeclaration):
         return None
 
     @classmethod
-    def handle_for_candidate_source_set_projections(cls, partition, projection_index, source_set, owner, SourceAxisProjection):
+    def handle_for_candidate_source_set_projections(cls, partition, projection_index, source_set, owner, project_bound):
         """Dispatch behavior for for_candidate_source_set_projections."""
-        return SourceAxisProjection.project_bound(cls, set_metadata=source_set.metadata, set_index=source_set.index, candidate_metadata=owner.metadata, candidate_index=projection_index)
+        return project_bound(cls, set_metadata=source_set.metadata, set_index=source_set.index, candidate_metadata=owner.metadata, candidate_index=projection_index)
 
     @classmethod
     def single_directory_axis_values(cls, directory_name: str) -> list[str]:

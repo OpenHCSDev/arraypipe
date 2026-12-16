@@ -36,7 +36,7 @@ from arraypipe.dataset_sources.source_matching import (
 from arraypipe.dataset_sources.source_metadata import (
     DECLARED_SOURCE_METADATA_FIELD,
     DeclaredSourceMetadata,
-    SourceAxisProjection,
+    project_source_axis,
     SourceFilterPathMetadata,
     SourceMetadataFields,
     SourceMetadataMapping,
@@ -701,7 +701,7 @@ class SourceBindingWorkspaceProjector:
     def _source_set_partition_value(self, source_set: _SourceSet) -> str:
         fields = self.source_bindings.grouping_metadata_fields
         if not fields:
-            return SourceAxisProjection.project(
+            return project_source_axis(
                 AxisFamily.active().partition_axis(),
                 source_set.metadata,
                 source_set.index,
@@ -770,7 +770,7 @@ class SourceBindingWorkspaceProjector:
                 or PlaneAddress.from_component_values(
                     (
                         component,
-                        SourceAxisProjection.project(
+                        project_source_axis(
                             component,
                             candidate.metadata,
                             index,

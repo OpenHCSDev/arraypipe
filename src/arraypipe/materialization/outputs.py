@@ -460,62 +460,57 @@ def tabular_rows_from_payload(
     return None
 
 
-class TabularRowsAuthority:
+SLICE_INDEX_FIELD = "slice_index"
+
+
+def should_add_slice_index(
+    base_row: Mapping,
+    field_names: Sequence[str] | None,
+) -> bool:
+    return SLICE_INDEX_FIELD not in base_row and (
+        not field_names or SLICE_INDEX_FIELD in field_names
+    )
+
+
+def _tabular_base_row(
+    item: MaterializationValue,
+    index: int,
+    options: TabularExtractionOptions,
+) -> TabularRow:
+    field_names = options.fields
+    base_row = tabular_row_from_payload(item, field_names)
+    if should_add_slice_index(base_row, field_names):
+        base_row[SLICE_INDEX_FIELD] = index
+    return base_row
+
+
+def build_tabular_rows(
+    data: MaterializationValue,
+    options: TabularExtractionOptions,
+) -> TabularRows:
     """Build canonical tabular rows for CSV and JSON materialization."""
+    direct_rows = tabular_rows_from_payload(data, options)
+    if direct_rows is not None:
+        return direct_rows
 
-    SLICE_INDEX_FIELD: ClassVar[str] = "slice_index"
+    rows = TabularRows()
+    for idx, item in enumerate(_materialization_sequence(data)):
+        base_row = _tabular_base_row(item, idx, options)
 
-    @classmethod
-    def build(
-        cls,
-        data: MaterializationValue,
-        options: TabularExtractionOptions,
-    ) -> TabularRows:
-        direct_rows = tabular_rows_from_payload(data, options)
-        if direct_rows is not None:
-            return direct_rows
+        if options.row_unpacker:
+            for exp_row in options.row_unpacker(item):
+                rows.append(TabularRow({**base_row, **exp_row}))
+            continue
 
-        rows = TabularRows()
-        for idx, item in enumerate(_materialization_sequence(data)):
-            base_row = cls.base_row(item, idx, options)
+        if options.row_field:
+            array_data = FieldValueAuthority.value(item, options.row_field)
+            rows.extend(
+                expanded_tabular_rows(array_data, base_row, options.row_columns)
+            )
+            continue
 
-            if options.row_unpacker:
-                for exp_row in options.row_unpacker(item):
-                    rows.append(TabularRow({**base_row, **exp_row}))
-                continue
-
-            if options.row_field:
-                array_data = FieldValueAuthority.value(item, options.row_field)
-                rows.extend(
-                    expanded_tabular_rows(array_data, base_row, options.row_columns)
-                )
-                continue
-
-            rows.append(base_row)
-        return rows
-
-    @classmethod
-    def base_row(
-        cls,
-        item: MaterializationValue,
-        index: int,
-        options: TabularExtractionOptions,
-    ) -> TabularRow:
-        field_names = options.fields
-        base_row = tabular_row_from_payload(item, field_names)
-        if cls.should_add_slice_index(base_row, field_names):
-            base_row[cls.SLICE_INDEX_FIELD] = index
-        return base_row
-
-    @classmethod
-    def should_add_slice_index(
-        cls,
-        base_row: Mapping,
-        field_names: Sequence[str] | None,
-    ) -> bool:
-        return cls.SLICE_INDEX_FIELD not in base_row and (
-            not field_names or cls.SLICE_INDEX_FIELD in field_names
-        )
+        rows.append(base_row)
+    return rows
 
 
 class FieldValueAuthority:

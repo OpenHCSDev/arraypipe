@@ -16,50 +16,35 @@ import arraypipe.array_callable.pycodify_formatters
 class FunctionStepDocument(SourceDocument):
     """Normalized public declaration for one FunctionStep."""
 
-    step: FunctionStep
-
-
-class FunctionStepDocumentCodec:
-    """Validate, parse, and render the FunctionStep Python document."""
-
     HEADER = "# Function Step"
+
+    step: FunctionStep
 
     @classmethod
     def from_value(cls, step: FunctionStep) -> FunctionStepDocument:
         """Build a document from one typed and transport-normalized step."""
-
         cls._require_step(step)
         normalized_step = FunctionStepTransportAuthority.normalize_step(step)
         cls._require_step(normalized_step)
-        return FunctionStepDocument(step=normalized_step)
+        return cls(step=normalized_step)
 
     @classmethod
-    def from_namespace(
+    def from_validated_namespace(
         cls,
         namespace: Mapping[str, object],
     ) -> FunctionStepDocument:
         """Read the public step assignment from an executed namespace."""
-
-        return cls.from_value(FunctionStepDocument.from_namespace(namespace).step)
+        return cls.from_value(cls.from_namespace(namespace).step)
 
     @classmethod
-    def from_source(cls, source: str) -> FunctionStepDocument:
+    def from_validated_source(cls, source: str) -> FunctionStepDocument:
         """Execute Python source and read its FunctionStep assignment."""
+        return cls.from_value(cls.from_source(source).step)
 
-        return cls.from_value(FunctionStepDocument.from_source(source).step)
-
-    @classmethod
-    def render(
-        cls,
-        document: FunctionStepDocument,
-        *,
-        clean_mode: bool = True,
-    ) -> str:
+    def render(self, *, clean_mode: bool = True) -> str:
         """Render a validated FunctionStep document as reviewable Python source."""
-
-
-        return cls.from_value(document.step).to_source(
-            header=cls.HEADER,
+        return self.from_value(self.step).to_source(
+            header=self.HEADER,
             clean_mode=clean_mode,
         )
 

@@ -326,10 +326,11 @@ class PathPlannerPathAuthority:
         filename = (
             f"{name}_step{step_index}.pkl"
             if execution_scope.spans_dataset
-            else PipelinePathPlanner._build_axis_filename(
+            else _cached_axis_filename(
                 self.planner.ctx.axis_id,
                 name,
-                step_index=step_index,
+                "pkl",
+                step_index,
             )
         )
         return self.results_path() / filename
@@ -653,35 +654,22 @@ class PathPlanner:
 # ===== PUBLIC API =====
 
 
-class PipelinePathPlanner:
-    """Public API matching original interface."""
+def prepare_pipeline_paths(session: CompilationSession) -> Dict:
+    """Prepare path plans for an already resolved compilation session."""
+    return PathPlanner(session).plan()
 
-    @staticmethod
-    def prepare_pipeline_paths(
-        session: CompilationSession,
-    ) -> Dict:
-        """Prepare path plans for an already resolved compilation session."""
-        return PathPlanner(session).plan()
 
-    @staticmethod
-    def build_output_dataset_root(
-        dataset_root: Path,
+def build_output_dataset_root(
+    dataset_root: Path,
+    path_config,
+    is_per_step_materialization: bool = False,
+) -> Path:
+    """Build output dataset root from configuration components."""
+    return PathPlannerPathAuthority.build_output_dataset_root(
+        dataset_root,
         path_config,
-        is_per_step_materialization: bool = False,
-    ) -> Path:
-        """Build output dataset root from configuration components."""
-        return PathPlannerPathAuthority.build_output_dataset_root(
-            dataset_root,
-            path_config,
-            is_per_step_materialization=is_per_step_materialization,
-        )
-
-    @staticmethod
-    def _build_axis_filename(
-        axis_id: str, key: str, extension: str = "pkl", *, step_index: int
-    ) -> str:
-        """Build standardized axis-based filename with step index."""
-        return _cached_axis_filename(axis_id, key, extension, step_index)
+        is_per_step_materialization=is_per_step_materialization,
+    )
 
 
 @lru_cache(maxsize=65536)

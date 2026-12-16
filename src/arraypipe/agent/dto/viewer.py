@@ -26,7 +26,7 @@ from arraypipe.agent.dto.viewer_window_control_request import (
     VIEWER_WINDOW_CONTROL_TIMEOUT_MS_DEFAULT,
     ViewerWindowControlRequest,
 )
-from arraypipe.agent.path_policy import AgentPathLocationAuthority
+from arraypipe.agent.path_policy import agent_default_window_snapshot_dir
 from arraypipe.runtime.viewer.viewer_control_options import (
     ViewerNativeDimensions,
     ViewerStateControlOptions,
@@ -135,7 +135,7 @@ class ViewerWindowCloseRequest(ViewerWindowControlRequest):
 class ViewerWindowSnapshotRequest(
     WindowSnapshotCaptureSpec, ViewerWindowControlRequest
 ):
-    output_dir_path: str = str(AgentPathLocationAuthority.default_window_snapshot_dir())
+    output_dir_path: str = str(agent_default_window_snapshot_dir())
     frame_condition: WindowSnapshotFrameCondition = (
         WindowSnapshotFrameCondition.RENDER_COMPLETE
     )

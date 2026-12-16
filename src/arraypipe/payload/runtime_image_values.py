@@ -669,12 +669,92 @@ class ImagePayloadMetadata(
         source_metadata: Sequence[ImagePayloadMetadata] | None = None,
     ) -> ImagePayloadMetadata:
         """Compose metadata for payloads assembled on a new leading axis."""
-        return _ImagePayloadMetadataComposer(
-            payloads=tuple(payloads),
-            mode=mode,
-            source_metadata_override=source_metadata,
-            metadata_type=cls,
-        ).compose()
+        payload_tuple = tuple(payloads)
+        if not payload_tuple:
+            raise ValueError("Image metadata composition payloads cannot be empty.")
+        if source_metadata is None:
+            metadata_by_payload = tuple(payload.metadata for payload in payload_tuple)
+        else:
+            metadata_by_payload = tuple(source_metadata)
+            if len(metadata_by_payload) != len(payload_tuple):
+                raise ValueError(
+                    "Image metadata composition source metadata must match payload count."
+                )
+        if not any(metadata.has_values for metadata in metadata_by_payload):
+            return cls(plane_axis=mode)
+        source_metadata_by_payload = tuple(
+            metadata.plane_axis.composed_source_plane_metadata(metadata)
+            for metadata in metadata_by_payload
+        )
+        source_provenance = mode.compose_provenance(
+            tuple(
+                metadata.source_provenance for metadata in source_metadata_by_payload
+            ),
+            scalar_sources=tuple(
+                metadata.source_provenance for metadata in metadata_by_payload
+            ),
+            preserve_single_topology=(
+                len(source_metadata_by_payload) == 1
+                and mode.keeps_planes_of(source_metadata_by_payload[0].plane_axis)
+            ),
+        )
+        common_source_voxel_spacing = cls._common_metadata_value(
+            metadata.source_voxel_spacing
+            for metadata in metadata_by_payload
+            if metadata.source_voxel_spacing.has_values
+        )
+        if common_source_voxel_spacing is None:
+            common_source_voxel_spacing = SourceVoxelSpacing()
+        unit_interval_intensity = (
+            ImageUnitIntervalIntensityMetadata(
+                source_plane_scales=tuple(
+                    metadata.unit_interval_intensity_scale
+                    for metadata in source_metadata_by_payload
+                )
+            )
+            if any(
+                metadata.for_metadata_composed_unit_interval_intensity()
+                for metadata in source_metadata_by_payload
+            )
+            else None
+        )
+        return cls(
+            source_provenance=source_provenance,
+            source_plane_intensity_scales=tuple(
+                metadata.intensity_scale for metadata in source_metadata_by_payload
+            ),
+            source_plane_dtypes=tuple(
+                metadata.source_dtype for metadata in source_metadata_by_payload
+            ),
+            unit_interval_intensity=unit_interval_intensity,
+            source_spatial_domain=SourceSpatialDomain.common_from_domains(
+                metadata.source_spatial_domain for metadata in metadata_by_payload
+            ),
+            source_voxel_spacing=common_source_voxel_spacing,
+            physical_border_edges_yx=cls._common_metadata_value(
+                metadata.physical_border_edges_yx for metadata in metadata_by_payload
+            ),
+            mask_defines_border=cls._common_metadata_value(
+                metadata.mask_defines_border for metadata in metadata_by_payload
+            ),
+            axes=PayloadAxes.common_after_stacking(
+                (metadata.axes, payload.geometry.ndim)
+                for payload, metadata in zip(
+                    payload_tuple, metadata_by_payload, strict=True
+                )
+            ),
+            plane_axis=mode,
+        )
+
+    @staticmethod
+    def _common_metadata_value(
+        values: Iterable[MetadataValueT | None],
+    ) -> MetadataValueT | None:
+        present = tuple(value for value in values if value is not None)
+        if not present:
+            return None
+        first = present[0]
+        return first if all(value == first for value in present) else None
 
 
     def mask_domain(self, data: Any) -> ImageMaskDomain:
@@ -1068,7 +1148,7 @@ class ImagePayloadMetadata(
         )
 
     def for_metadata_composed_unit_interval_intensity(self) -> bool:
-        """Handle metadata presence for _ImagePayloadMetadataComposer.composed_unit_interval_intensity."""
+        """Handle metadata presence for ImagePayloadMetadata.compose unit-interval intensity."""
         return self.unit_interval_intensity is not None
 
     def parsed_source_path_identity(
@@ -2522,127 +2602,6 @@ def unstack_image_payload_context(
     )
     projector = ImagePayloadSliceProjector(mask=mask, metadata=metadata)
     return projector.payloads_for_slices(slices)
-
-
-@dataclass(slots=True)
-class _ImagePayloadMetadataComposer:
-    """Stateful implementation for composing image metadata on a leading axis."""
-
-    payloads: tuple[ImagePayload, ...]
-    mode: type[RuntimePlaneAxis] = RuntimeSlicePlaneAxis
-    source_metadata_override: Sequence[ImagePayloadMetadata] | None = None
-    metadata_type: type[ImagePayloadMetadata] = ImagePayloadMetadata
-
-    def __post_init__(self) -> None:
-        self.payloads = tuple(self.payloads)
-        if not self.payloads:
-            raise ValueError("Image metadata composition payloads cannot be empty.")
-        if self.source_metadata_override is None:
-            return
-        self.source_metadata_override = tuple(self.source_metadata_override)
-        if len(self.source_metadata_override) != len(self.payloads):
-            raise ValueError(
-                "Image metadata composition source metadata must match payload count."
-            )
-
-    @property
-    def source_metadata(self) -> tuple[ImagePayloadMetadata, ...]:
-        if self.source_metadata_override is None:
-            return tuple(payload.metadata for payload in self.payloads)
-        return tuple(self.source_metadata_override)
-
-    @staticmethod
-    def source_plane_metadata_for_payload(
-        metadata: ImagePayloadMetadata,
-    ) -> ImagePayloadMetadata:
-        """Return metadata for one payload on the newly composed leading axis."""
-        return metadata.plane_axis.composed_source_plane_metadata(metadata)
-
-    def compose(self) -> ImagePayloadMetadata:
-        metadata_by_payload = self.source_metadata
-        if not any(metadata.has_values for metadata in metadata_by_payload):
-            return self.metadata_type(plane_axis=self.mode)
-        source_metadata_by_payload = tuple(
-            self.source_plane_metadata_for_payload(metadata)
-            for metadata in metadata_by_payload
-        )
-        source_provenance = self.mode.compose_provenance(
-            tuple(
-                metadata.source_provenance for metadata in source_metadata_by_payload
-            ),
-            scalar_sources=tuple(
-                metadata.source_provenance for metadata in metadata_by_payload
-            ),
-            preserve_single_topology=(
-                len(source_metadata_by_payload) == 1
-                and self.mode.keeps_planes_of(
-                    source_metadata_by_payload[0].plane_axis
-                )
-            ),
-        )
-        common_source_voxel_spacing = self.common_metadata_value(
-            metadata.source_voxel_spacing
-            for metadata in metadata_by_payload
-            if metadata.source_voxel_spacing.has_values
-        )
-        if common_source_voxel_spacing is None:
-            common_source_voxel_spacing = SourceVoxelSpacing()
-        return self.metadata_type(
-            source_provenance=source_provenance,
-            source_plane_intensity_scales=tuple(
-                metadata.intensity_scale for metadata in source_metadata_by_payload
-            ),
-            source_plane_dtypes=tuple(
-                metadata.source_dtype for metadata in source_metadata_by_payload
-            ),
-            unit_interval_intensity=self.composed_unit_interval_intensity(
-                source_metadata_by_payload
-            ),
-            source_spatial_domain=SourceSpatialDomain.common_from_domains(
-                metadata.source_spatial_domain for metadata in metadata_by_payload
-            ),
-            source_voxel_spacing=common_source_voxel_spacing,
-            physical_border_edges_yx=self.common_metadata_value(
-                metadata.physical_border_edges_yx for metadata in metadata_by_payload
-            ),
-            mask_defines_border=self.common_metadata_value(
-                metadata.mask_defines_border for metadata in metadata_by_payload
-            ),
-            axes=PayloadAxes.common_after_stacking(
-                (metadata.axes, payload.geometry.ndim)
-                for payload, metadata in zip(
-                    self.payloads, metadata_by_payload, strict=True,
-                )
-            ),
-            plane_axis=self.mode,
-        )
-
-    @staticmethod
-    def composed_unit_interval_intensity(
-        metadata_records: Sequence[ImagePayloadMetadata],
-    ) -> ImageUnitIntervalIntensityMetadata | None:
-        """Compose only unit-interval proof state authored by an input payload."""
-
-        if not any(metadata.for_metadata_composed_unit_interval_intensity() for metadata in metadata_records):
-            return None
-        return ImageUnitIntervalIntensityMetadata(
-            source_plane_scales=tuple(
-                metadata.unit_interval_intensity_scale for metadata in metadata_records
-            )
-        )
-
-    @staticmethod
-    def common_metadata_value(
-        values: Iterable[MetadataValueT | None],
-    ) -> MetadataValueT | None:
-        values_tuple = tuple(values)
-        present = tuple(value for value in values_tuple if value is not None)
-        if not present:
-            return None
-        first = present[0]
-        if all(value == first for value in present):
-            return first
-        return None
 
 
 def stack_image_payloads(

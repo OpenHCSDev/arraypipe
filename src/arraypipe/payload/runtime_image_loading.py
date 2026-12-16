@@ -32,32 +32,57 @@ import numpy as np
 
 
 
-@dataclass(frozen=True, slots=True)
-class _LoadedImagePayload:
-    """Bind one loaded ImagePayload to its ImagePayloadSourceMetadataContext."""
+@dataclass(frozen=True)
+class ImagePayloadSourceMetadataContext:
+    """Source-file identity and I/O context for loaded image metadata."""
 
-    context: ImagePayloadSourceMetadataContext
-    image: ImagePayload
+    source_identity: SourceImageIdentity
+    read_backend: str | None = None
+    filemanager: FileManagerLike | None = None
+    source_address: str | None = None
 
-    def colour_axis_position(
-        self,
+    def __post_init__(self) -> None:
+        if (self.read_backend is None) != (self.filemanager is None):
+            raise ValueError(
+                "Image source metadata requires read_backend and filemanager together."
+            )
+
+    @property
+    def source_path(self) -> str:
+        if self.source_identity.path is None:
+            raise ValueError("ImagePayloadSourceMetadataContext requires source path.")
+        return self.source_identity.path
+
+    def payload(self, image: Any) -> ImagePayload:
+        """Keep loader metadata, deriving source facts only for bare pixels."""
+        image = ImagePayload.of(image)
+        metadata = image.metadata
+        if not metadata.has_values:
+            metadata = self.metadata(image)
+        return metadata.payload_with(image.data, image.mask)
+
+    @staticmethod
+    def _colour_axis_position(
+        image: ImagePayload,
         source_metadata: ImageFileSourceMetadata,
     ) -> int | None:
         """Return the colour axis the pixels declare, else the file's own."""
-        position = self.image.metadata.axis_position(ColourAxis)
+        position = image.metadata.axis_position(ColourAxis)
         if position is not None:
-            self.image.metadata.axis_index(ColourAxis, self.image)
+            image.metadata.axis_index(ColourAxis, image)
             return position
-        return source_metadata.pixel_semantics.validated_channel_axis(self.image)
+        return source_metadata.pixel_semantics.validated_channel_axis(image)
 
     def metadata(
         self,
+        image: Any,
         *,
         source_binding: NamedSourceBinding | None = None,
     ) -> ImagePayloadMetadata:
         """Return source-file metadata for pixels loaded through this I/O context."""
-        existing_metadata = self.image.metadata
-        resolved_source_path = self.context.resolved_source_path()
+        image = ImagePayload.of(image)
+        existing_metadata = image.metadata
+        resolved_source_path = self.resolved_source_path()
         source_metadata = (
             ImageFileSourceMetadata()
             if resolved_source_path is None
@@ -65,10 +90,10 @@ class _LoadedImagePayload:
         )
         source_dtype = source_metadata.source_dtype
         source_voxel_spacing = SourceVoxelSpacing.from_source_metadata(
-            self.context.source_identity.component_metadata
+            self.source_identity.component_metadata
         )
-        image_data = self.image.data
-        colour_axis_position = self.colour_axis_position(source_metadata)
+        image_data = image.data
+        colour_axis_position = self._colour_axis_position(image, source_metadata)
         if source_binding is not None:
             colour_axis_position = source_binding.source_channel_axis_for_shape(
                 tuple(int(value) for value in np.shape(image_data)),
@@ -79,8 +104,8 @@ class _LoadedImagePayload:
             axes=colour_axes
         ).spatial_shape_yx(image_data)
         spatial_origin_yx = (0, 0) if source_spatial_shape_yx is not None else None
-        source_identity_path = self.context.source_path
-        source_component_metadata = self.context.source_identity.component_metadata
+        source_identity_path = self.source_path
+        source_component_metadata = self.source_identity.component_metadata
         source_image_provenance_planes = SourceImageProvenancePlanes()
         plane_axis = NoPlaneAxis
         if source_component_metadata is not None:
@@ -102,7 +127,7 @@ class _LoadedImagePayload:
         )
         if source_dtype is None:
             array_metadata = ImagePayloadMetadata.for_array(
-                self.image.data,
+                image.data,
                 source_path=source_identity_path,
             )
             metadata = array_metadata.replace_fields(
@@ -146,47 +171,6 @@ class _LoadedImagePayload:
             # previous payload while merging missing source context.
             metadata.axes = colour_axes
         return metadata
-
-
-@dataclass(frozen=True)
-class ImagePayloadSourceMetadataContext:
-    """Source-file identity and I/O context for loaded image metadata."""
-
-    source_identity: SourceImageIdentity
-    read_backend: str | None = None
-    filemanager: FileManagerLike | None = None
-    source_address: str | None = None
-
-    def __post_init__(self) -> None:
-        if (self.read_backend is None) != (self.filemanager is None):
-            raise ValueError(
-                "Image source metadata requires read_backend and filemanager together."
-            )
-
-    @property
-    def source_path(self) -> str:
-        if self.source_identity.path is None:
-            raise ValueError("ImagePayloadSourceMetadataContext requires source path.")
-        return self.source_identity.path
-
-    def payload(self, image: Any) -> ImagePayload:
-        """Keep loader metadata, deriving source facts only for bare pixels."""
-        image = ImagePayload.of(image)
-        metadata = image.metadata
-        if not metadata.has_values:
-            metadata = self.metadata(image)
-        return metadata.payload_with(image.data, image.mask)
-
-    def metadata(
-        self,
-        image: Any,
-        *,
-        source_binding: NamedSourceBinding | None = None,
-    ) -> ImagePayloadMetadata:
-        """Return source-file metadata for pixels loaded through this I/O context."""
-        return _LoadedImagePayload(self, ImagePayload.of(image)).metadata(
-            source_binding=source_binding
-        )
 
     def resolved_source_path(self) -> Path | None:
         """Resolve this source through the declared I/O backend, when present."""

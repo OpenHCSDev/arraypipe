@@ -108,94 +108,6 @@ class FunctionOutputPathRequest:
         )
 
 
-@dataclass(frozen=True, slots=True)
-class _SourceStackPlaneIdentities:
-    """Multi-plane source-stack identities bound to one identity component set."""
-
-    plane_identities: tuple[FunctionOutputIdentity, ...]
-    identity_component_values: frozenset[str]
-
-    def semantic_component_keys(self) -> tuple[str, ...]:
-        keys = (
-            frozenset(
-                key
-                for identity in self.plane_identities
-                for key in identity.component_values
-            )
-            - self.identity_component_values
-        )
-        ordered_keys = tuple(
-            component.name
-            for component in AxisFamily.active().axes
-            if component.name in keys
-        )
-        extra_keys = tuple(sorted(keys - frozenset(ordered_keys)))
-        return (*ordered_keys, *extra_keys)
-
-    def semantic_component_values(
-        self,
-        *,
-        allow_non_identity_variation: bool = False,
-    ) -> dict[str, FunctionOutputComponentValue]:
-        semantic_component_values: dict[str, FunctionOutputComponentValue] = {}
-        for key in self.semantic_component_keys():
-            values = tuple(
-                identity.component_values.get(key) for identity in self.plane_identities
-            )
-            if any(
-                key not in identity.component_values
-                for identity in self.plane_identities
-            ):
-                raise ValueError(
-                    "FunctionStep output source stack provenance has inconsistent "
-                    f"component coverage for non-stack component {key!r}."
-                )
-            if len(frozenset(values)) != 1:
-                if allow_non_identity_variation:
-                    continue
-                raise ValueError(
-                    "FunctionStep output source stack provenance varies outside "
-                    "identity components. "
-                    f"Component {key!r} has values {values!r}; identity components "
-                    f"are {tuple(sorted(self.identity_component_values))!r}."
-                )
-            semantic_component_values[key] = values[0]
-        return semantic_component_values
-
-    def extension(
-        self,
-        *,
-        fallback_identity_path: str,
-        parser: FilenameParser,
-        identity_cache: FunctionOutputIdentityCache,
-    ) -> str | None:
-        # The input path names the output's file format only when it is an image
-        # file. A step whose input is a non-image artifact (labelled objects read
-        # from their memory key) takes the format of the source planes instead.
-        if ImageFileFormat.is_image_path(fallback_identity_path):
-            fallback_extension = FunctionOutputIdentity._extension_from_path(
-                fallback_identity_path, parser=parser, identity_cache=identity_cache
-            )
-            if fallback_extension is not None:
-                return fallback_extension
-
-        extensions = tuple(
-            _item
-            for identity in self.plane_identities
-            for _item in identity.for_identity_source_stack_extension()
-        )
-        if not extensions:
-            return None
-        extension = extensions[0]
-        if any(candidate != extension for candidate in extensions):
-            raise ValueError(
-                "FunctionStep output source stack provenance has multiple "
-                f"extensions {extensions!r}; identity components are "
-                f"{tuple(sorted(self.identity_component_values))!r}."
-            )
-        return extension
-
-
 @dataclass(frozen=True)
 class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
     """Semantic component identity used for one output filename."""
@@ -624,14 +536,14 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
             )
             for identity_index, source_identity in enumerate(semantic_source_identities)
         )
-        source_stack_identities = _SourceStackPlaneIdentities(
-            plane_identities=plane_identities,
-            identity_component_values=identity_component_values,
-        )
-        semantic_component_values = source_stack_identities.semantic_component_values(
+        semantic_component_values = cls._source_stack_semantic_component_values(
+            plane_identities,
+            identity_component_values,
             allow_non_identity_variation=input_aligned_output,
         )
-        extension = source_stack_identities.extension(
+        extension = cls._source_stack_extension(
+            plane_identities,
+            identity_component_values,
             fallback_identity_path=fallback_identity_path,
             parser=parser,
             identity_cache=identity_cache,
@@ -657,6 +569,87 @@ class FunctionOutputIdentity(FunctionOutputIdentityFormattingBase):
             ),
             filename_component_values=filename_component_values,
         )
+
+    @staticmethod
+    def _source_stack_semantic_component_values(
+        plane_identities: tuple[FunctionOutputIdentity, ...],
+        identity_component_values: frozenset[str],
+        *,
+        allow_non_identity_variation: bool = False,
+    ) -> dict[str, FunctionOutputComponentValue]:
+        keys = (
+            frozenset(
+                key
+                for identity in plane_identities
+                for key in identity.component_values
+            )
+            - identity_component_values
+        )
+        ordered_keys = tuple(
+            component.name
+            for component in AxisFamily.active().axes
+            if component.name in keys
+        )
+        semantic_keys = (*ordered_keys, *sorted(keys - frozenset(ordered_keys)))
+        semantic_component_values: dict[str, FunctionOutputComponentValue] = {}
+        for key in semantic_keys:
+            values = tuple(
+                identity.component_values.get(key) for identity in plane_identities
+            )
+            if any(
+                key not in identity.component_values for identity in plane_identities
+            ):
+                raise ValueError(
+                    "FunctionStep output source stack provenance has inconsistent "
+                    f"component coverage for non-stack component {key!r}."
+                )
+            if len(frozenset(values)) != 1:
+                if allow_non_identity_variation:
+                    continue
+                raise ValueError(
+                    "FunctionStep output source stack provenance varies outside "
+                    "identity components. "
+                    f"Component {key!r} has values {values!r}; identity components "
+                    f"are {tuple(sorted(identity_component_values))!r}."
+                )
+            semantic_component_values[key] = values[0]
+        return semantic_component_values
+
+    @classmethod
+    def _source_stack_extension(
+        cls,
+        plane_identities: tuple[FunctionOutputIdentity, ...],
+        identity_component_values: frozenset[str],
+        *,
+        fallback_identity_path: str,
+        parser: FilenameParser,
+        identity_cache: FunctionOutputIdentityCache,
+    ) -> str | None:
+        # The input path names the output's file format only when it is an image
+        # file. A step whose input is a non-image artifact (labelled objects read
+        # from their memory key) takes the format of the source planes instead.
+        if ImageFileFormat.is_image_path(fallback_identity_path):
+            fallback_extension = cls._extension_from_path(
+                fallback_identity_path, parser=parser, identity_cache=identity_cache
+            )
+            if fallback_extension is not None:
+                return fallback_extension
+
+        extensions = tuple(
+            _item
+            for identity in plane_identities
+            for _item in identity.for_identity_source_stack_extension()
+        )
+        if not extensions:
+            return None
+        extension = extensions[0]
+        if any(candidate != extension for candidate in extensions):
+            raise ValueError(
+                "FunctionStep output source stack provenance has multiple "
+                f"extensions {extensions!r}; identity components are "
+                f"{tuple(sorted(identity_component_values))!r}."
+            )
+        return extension
 
     @classmethod
     def _source_stack_source_identity(

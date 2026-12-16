@@ -150,7 +150,6 @@ from arraypipe.progress.types import ProgressEvent
 from arraypipe.execution.session_events import RuntimeArtifactAvailable
 from arraypipe.session.progress_notifications import RuntimeArtifactAvailableNotification
 from arraypipe.progress.runtime_artifacts import RuntimeArtifactPayloadError
-from arraypipe.progress.debug_projection import RuntimeProjectionBuilder
 from arraypipe.progress.debug_projection import RuntimeProjectionBundle
 from arraypipe.progress.debug_projection import RuntimeProjectionSource
 from formbridge.services.scope_token_service import ScopeTokenService
@@ -169,6 +168,9 @@ from arraypipe.execution.session_events import (
     SessionEvent,
     SessionEventRecord,
 )
+from arraypipe.progress.debug_projection import DebugProjectionSource
+from arraypipe.progress.debug_projection import DebugRuntimeProjectionBuilder
+from arraypipe.progress.execution_runtime_projection import build_execution_runtime_projection
 
 logger = logging.getLogger(__name__)
 
@@ -580,14 +582,8 @@ class Session:
             if ObjectStateRegistry.get_object(scope_id) is None:
                 self.main_thread.call(lambda: self._create_orchestrator(scope))
             orchestrator = self.orchestrator(scope_id)
-            if orchestrator.state.skips_initialization:
-                self.init_pending.discard(scope_id)
-                workspace = orchestrator.input_workspace_preparation_result
-                if workspace is not None:
-                    self.main_thread.call(
-                        partial(self.import_workspace_pipeline, scope_id, workspace)
-                    )
-            else:
+
+            async def run_init() -> None:
                 self.publish(DatasetsChanged())
 
                 def run() -> InputWorkspacePreparationResult | None:
@@ -626,6 +622,10 @@ class Session:
                         self.main_thread.call(
                             lambda: self._reselect(scope_id)
                         )
+
+            await orchestrator.state.initialize_dataset(
+                self, scope_id, scope, orchestrator, run_init
+            )
             done += 1
             self.publish(ProgressAdvanced(done))
 
@@ -1497,6 +1497,17 @@ class Session:
         self.publish(PipelineChanged(scope_id))
         self.publish(DatasetsChanged())
 
+    def adopt_initialized_workspace(
+        self, scope_id: str, orchestrator: PipelineOrchestrator
+    ) -> None:
+        """Finish pending init bookkeeping for an already-initialized dataset."""
+        self.init_pending.discard(scope_id)
+        workspace = orchestrator.input_workspace_preparation_result
+        if workspace is not None:
+            self.main_thread.call(
+                partial(self.import_workspace_pipeline, scope_id, workspace)
+            )
+
     def invalidate_compilation(self, scope_id: str) -> None:
         if scope_id in self.compiled:
             self.clear_compiled(scope_id)
@@ -1504,11 +1515,8 @@ class Session:
             return
         self.clear_execution_tracking(scope_id)
         orchestrator = ObjectStateRegistry.get_object(scope_id)
-        if (
-            orchestrator is not None
-            and orchestrator.state.resets_to_ready_on_invalidation
-        ):
-            self.set_dataset_state(scope_id, OrchestratorReady)
+        if orchestrator is not None:
+            orchestrator.state.on_compilation_invalidated(self, scope_id)
 
     def import_workspace_pipeline(
         self,
@@ -1542,7 +1550,7 @@ class Session:
 
     def _start_progress(self, *, interval_seconds: float) -> None:
         self._progress_interval_seconds = interval_seconds
-        self._projection_builder = RuntimeProjectionBuilder()
+        self._debug_builder = None or DebugRuntimeProjectionBuilder()
         self._progress_dirty = threading.Event()
         self._progress_closed = threading.Event()
         self._registry_subscription = self.progress_tracker.subscribe_mutations(
@@ -1617,7 +1625,7 @@ class Session:
         }
         server_info = self._server_info_poller.get_snapshot_copy()
         debug_context = self.current_debug_context()
-        bundle = self._projection_builder.build(
+        bundle = self.build(
             RuntimeProjectionSource(
                 events_by_execution=events_by_execution,
                 running_executions=(
@@ -2025,3 +2033,30 @@ class Session:
         """
 
         return ""
+
+    def build(
+        self,
+        source: RuntimeProjectionSource,
+    ) -> RuntimeProjectionBundle:
+        events_by_execution = {
+            execution_id: list(events)
+            for execution_id, events in source.events_by_execution.items()
+        }
+        execution_projection = build_execution_runtime_projection(
+            events_by_execution,
+            running_executions=source.running_executions,
+            queued_executions=source.queued_executions,
+        )
+        debug_projection = self._debug_builder.build(
+            DebugProjectionSource(
+                events_by_execution=events_by_execution,
+                runtime_projection=execution_projection,
+                session=source.session,
+                terminal_summary=source.terminal_summary,
+                snapshots=source.snapshots,
+            )
+        )
+        return RuntimeProjectionBundle(
+            execution=execution_projection,
+            debug=debug_projection,
+        )

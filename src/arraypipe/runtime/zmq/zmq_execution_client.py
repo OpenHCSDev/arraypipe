@@ -27,13 +27,7 @@ from arraypipe.debug.debug_types import (
     DebugSnapshotReadRequest,
 )
 from arraypipe.runtime.zmq.application_endpoint import ApplicationImportRootEndpoint
-from arraypipe.runtime.zmq.zmq_execution_submission import (
-    PipelineExecutionSubmission,
-    ZMQClientResponseView,
-    ZMQConfigParamsBoundary,
-    ZMQExecutionRequestBuilder,
-    _pycodify_config_source,
-)
+from arraypipe.runtime.zmq.zmq_execution_submission import PipelineExecutionSubmission, ZMQConfigParamsBoundary, ZMQExecutionRequestBuilder, _pycodify_config_source
 from arraypipe.array_pipeline.artifact_inspection import (
     CompiledArtifactInspection,
     CompiledArtifactInspectionRequest,
@@ -66,6 +60,8 @@ from zmqruntime.transport import TransportEndpoint
 
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
+from collections.abc import Mapping
+from arraypipe.runtime.zmq.zmq_execution_submission import ZMQValue
 
 
 logger = logging.getLogger(__name__)
@@ -397,9 +393,8 @@ class ZMQExecutionClient(
         submission: PipelineExecutionSubmission,
     ):
         response = self.submit_pipeline(submission)
-        response_view = ZMQClientResponseView(response)
-        if response_view.accepted():
-            return self.wait_for_completion(response_view.execution_id())
+        if zmq_client_response_view_accepted(response):
+            return self.wait_for_completion(zmq_client_response_view_execution_id(response))
         return response
 
     def get_status(
@@ -587,3 +582,18 @@ class ZMQExecutionClient(
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.disconnect()
+
+
+def zmq_client_response_view_accepted(response: Mapping[str, ZMQValue]) -> bool:
+    if "status" not in response:
+        return False
+    return response["status"] == "accepted"
+
+
+def zmq_client_response_view_execution_id(response: Mapping[str, ZMQValue]) -> str:
+    if "execution_id" not in response:
+        raise RuntimeError("Accepted execution response missing execution_id")
+    value = response["execution_id"]
+    if value is None:
+        raise RuntimeError("Accepted execution response has null execution_id")
+    return str(value)

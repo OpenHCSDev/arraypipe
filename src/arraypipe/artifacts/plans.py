@@ -531,6 +531,10 @@ class ArtifactPlan(
         """Dispatch behavior for settings_digest_for_plan."""
         return None
 
+    def paths_by_group_copy(self) -> dict[str | None, str]:
+        """Return a mutable copy of group-keyed paths (empty when ungrouped)."""
+        return {} if self.paths_by_group is None else dict(self.paths_by_group)
+
     def path_entries_by_group(self) -> tuple[JsonObject, ...]:
         """Return group-keyed path summaries for inspection."""
         if self.paths_by_group is None:

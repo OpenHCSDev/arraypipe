@@ -11,7 +11,7 @@ from arraypipe.axes.viewer_component_coordinates import (
     ComponentMap,
     ComponentValue,
     ComponentWireValue,
-    ViewerComponentValueParser,
+    parse,
 )
 from arraypipe.axes.viewer_component_metadata import ViewerComponentMetadataNormalizer
 from arraypipe.axes.viewer_component_ordering import ViewerComponentValueOrdering
@@ -169,7 +169,7 @@ class ViewerComponentValueDomainPayload:
                     tuple(
                         normalizer.normalize_value(
                             component_name,
-                            ViewerComponentValueParser.parse(
+                            parse(
                                 value,
                                 context=f"{context} component {component!r}",
                             ),

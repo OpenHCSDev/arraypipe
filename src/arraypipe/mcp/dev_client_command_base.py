@@ -42,9 +42,9 @@ from arraypipe.mcp.dev_client_cli_models import (
     add_viewer_port_argument,
 )
 from arraypipe.mcp.dev_client_cli_options import (
-    McpToolArguments,
     ui_tool_arguments,
     viewer_connection_arguments,
+    from_payload,
 )
 from arraypipe.mcp.dev_client_cli_parsers import add_request_factory_option
 from arraypipe.mcp.dev_client_wire_models import mcp_tool_timeout_seconds
@@ -188,7 +188,7 @@ class McpDevCliProjection(CapabilityCliProjection):
             )
         except (TypeError, ValueError) as exc:
             raise McpDevCliUsageError(str(exc)) from exc
-        return McpToolArguments.from_payload(request.as_tool_arguments())
+        return from_payload(request.as_tool_arguments())
 
 
 McpDevCliProjection._active_projection = McpDevCliProjection

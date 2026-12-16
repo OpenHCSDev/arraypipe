@@ -30,20 +30,18 @@ class ResultFilePreviewReader(ABC):
 
 
 
-class ResultFileOpener(ABC):
-    """What a file browser can do with a result file."""
-
-    @abstractmethod
-    def open_in_default_app(self, file_path: Path) -> None:
-        """Hand the file to the desktop's default application."""
 
 
-class RoiStreamOpener(ResultFileOpener):
+class RoiStreamOpener(ABC):
     """A result-file opener that can also send ROIs to enabled viewers."""
 
     @abstractmethod
     def stream_rois(self, file_path: Path) -> None:
         """Send the file's ROIs to the enabled viewers."""
+
+    @abstractmethod
+    def open_in_default_app(self, file_path: Path) -> None:
+        """Hand the file to the desktop's default application."""
 
 
 class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
@@ -83,7 +81,7 @@ class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
         return None
 
     @classmethod
-    def open_with(cls, opener: ResultFileOpener, file_path: Path) -> None:
+    def open_with(cls, opener: RoiStreamOpener, file_path: Path) -> None:
         """Open the file the way this kind is opened."""
         opener.open_in_default_app(file_path)
 

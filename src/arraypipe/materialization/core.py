@@ -26,12 +26,12 @@ from arraypipe.materialization.input_projections import (
 from arraypipe.materialization.materialization_authorities import BackendKwargsAbsent, BackendKwargsInput, MaterializationBatch, normalize_backend_kwargs, normalize_backend_sequence, single_file_writer, validate_allowed_backends, validate_text_payload
 from arraypipe.materialization.materialization_path_authorities import (
     image_file_candidate_paths,
-    MaterializationCandidatePathAuthority,
     PrimaryPathAuthority,
     tiff_stack_candidate_paths,
     _format_image_sequence_index,
     _normalized_relative_materialization_path,
     _relative_materialization_output_path,
+    single_output,
 )
 from arraypipe.materialization.options import (
     _NAMED_PATH_BACKREFERENCE,
@@ -112,14 +112,10 @@ def _tiff_stack_slice_path(
     )
 
 
-class TiffStackSlicePayloadAuthority:
-    """Own how TIFF stack materialization expands payloads into saved slices."""
-
-    @staticmethod
-    def slices(
-        materialization_input: MaterializationInput,
-    ) -> tuple[MaterializationValue, ...]:
-        return materialization_input.slices()
+def tiff_stack_slice_payload_authority_slices(
+    materialization_input: MaterializationInput,
+) -> tuple[MaterializationValue, ...]:
+    return materialization_input.slices()
 
 
 @dataclass(frozen=True)
@@ -447,7 +443,7 @@ def writer_for(
         selected_candidate_paths = candidate_paths
         if selected_candidate_paths is None:
             selected_candidate_paths = (
-                MaterializationCandidatePathAuthority.single_output
+                single_output
             )
         _WRITERS_BY_OPTIONS[options_type] = WriterSpec(
             options_type=options_type,
@@ -815,7 +811,7 @@ def tiff_stack_emits_variable_component_planes(
     input_source = MaterializationInput.from_source(data, options)
     materialization_input = input_source.unprojected()
     metadata_input = input_source.runtime_slice_projected()
-    slices = TiffStackSlicePayloadAuthority.slices(materialization_input)
+    slices = tiff_stack_slice_payload_authority_slices(materialization_input)
     return len(slices) > 1 and len(metadata_input.items) == len(slices)
 
 
@@ -847,7 +843,7 @@ def _write_tiff_stack(
         summary_path = _tiff_stack_summary_path(paths, options)
         return [TextOutput(path=summary_path, content=options.empty_summary)]
 
-    slices = TiffStackSlicePayloadAuthority.slices(materialization_input)
+    slices = tiff_stack_slice_payload_authority_slices(materialization_input)
 
     slice_metadata = _TIFF_STACK_SLICE_METADATA.metadata_for_slices(
         metadata_input,

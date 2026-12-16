@@ -65,8 +65,11 @@ class TypedViewerResponseField(Generic[OptionalViewerFieldT]):
                 )
         return values
 
+    def _is_missing(self) -> bool:
+        return self.field.field_name not in self.field.payload
+
     def optional_tuple(self) -> tuple[OptionalViewerFieldT, ...]:
-        if self.field.field_name not in self.field.payload:
+        if self._is_missing():
             return ()
         return self.required_tuple()
 
@@ -74,7 +77,7 @@ class TypedViewerResponseField(Generic[OptionalViewerFieldT]):
         self,
         expected_description: str,
     ) -> OptionalViewerFieldT:
-        if self.field.field_name not in self.field.payload:
+        if self._is_missing():
             raise KeyError(
                 f"Viewer response missing required field {self.field.field_name!r}."
             )
@@ -94,7 +97,7 @@ class TypedViewerResponseField(Generic[OptionalViewerFieldT]):
         *,
         default: OptionalViewerFieldT | None = None,
     ) -> OptionalViewerFieldT | None:
-        if self.field.field_name not in self.field.payload:
+        if self._is_missing():
             return default
         value = self.field.payload[self.field.field_name]
         if value is None:

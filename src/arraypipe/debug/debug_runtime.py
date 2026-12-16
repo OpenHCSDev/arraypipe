@@ -229,10 +229,7 @@ class AfterInvocationDebugBoundary(ReportsOutputArtifactsDebugBoundary):
                 owner._state = RunningDebugWorker
                 return
             owner._state = PausedDebugWorker
-            while owner._state.waits_at_boundary:
-                owner._condition.wait()
-            if owner._state is StoppedDebugWorker:
-                raise RuntimeError("Persistent debug worker was stopped.")
+            owner._state.await_boundary(owner)
 
 
 class ExceptionDebugBoundary(ReportsOutputArtifactsDebugBoundary):
@@ -306,7 +303,7 @@ class PersistentPausedWorkerReplay(DebugReplayMode):
     def pause_controller_for(
         cls, debug_session_id: str
     ) -> DebugPausedWorkerController | None:
-        return DebugPausedWorkerRegistry.controller_for(debug_session_id)
+        return controller_for(debug_session_id)
 
     @classmethod
     def adjusted_worker_count(cls, configured: int) -> int:
@@ -314,7 +311,7 @@ class PersistentPausedWorkerReplay(DebugReplayMode):
 
     @classmethod
     def cleanup_paused_worker(cls, debug_session_id: str) -> None:
-        DebugPausedWorkerRegistry.remove(debug_session_id)
+        remove(debug_session_id)
 
     @classmethod
     def adjusted_runtime_environment(
@@ -484,27 +481,23 @@ class DebugPausedWorkerController:
         event.event_type.handle_wait_at_boundary(self, event)
 
 
-class DebugPausedWorkerRegistry:
-    """Process-local registry for persistent debug worker controllers."""
+_controllers: dict[str, DebugPausedWorkerController] = {}
 
-    _controllers: ClassVar[dict[str, DebugPausedWorkerController]] = {}
-    _lock: ClassVar[threading.Lock] = threading.Lock()
+_lock: threading.Lock = threading.Lock()
 
-    @classmethod
-    def controller_for(cls, debug_session_id: str) -> DebugPausedWorkerController:
-        with cls._lock:
-            controller = cls._controllers.get(debug_session_id)
-            if controller is None:
-                controller = DebugPausedWorkerController(
-                    debug_session_id=debug_session_id
-                )
-                cls._controllers[debug_session_id] = controller
-            return controller
+def controller_for(debug_session_id: str) -> DebugPausedWorkerController:
+    with _lock:
+        controller = _controllers.get(debug_session_id)
+        if controller is None:
+            controller = DebugPausedWorkerController(
+                debug_session_id=debug_session_id
+            )
+            _controllers[debug_session_id] = controller
+        return controller
 
-    @classmethod
-    def remove(cls, debug_session_id: str) -> None:
-        with cls._lock:
-            cls._controllers.pop(debug_session_id, None)
+def remove(debug_session_id: str) -> None:
+    with _lock:
+        _controllers.pop(debug_session_id, None)
 
 
 @dataclass(frozen=True, kw_only=True)

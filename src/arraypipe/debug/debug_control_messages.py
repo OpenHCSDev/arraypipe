@@ -1,10 +1,7 @@
 from __future__ import annotations
 
 
-import json
-import shutil
 from dataclasses import dataclass
-from pathlib import Path
 from typing import ClassVar
 
 from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
@@ -14,7 +11,6 @@ from arraypipe.debug.debug_types import (
     DebugSessionRequest,
     SnapshotStoreRefSnapshotStoreBackendMixin,
 )
-from arraypipe.util.vfs_protocol import FileManagerLike
 from zmqruntime.messages import TypedWireMessage
 
 
@@ -47,58 +43,6 @@ class DebugArtifactExportRequest(
         )
 
 
-@dataclass(frozen=True)
-class DebugArtifactExportPlan:
-    """Filesystem export plan executed in the worker/server namespace."""
-
-    artifact_ref: DebugArtifactRef
-    export_root: Path
-    filemanager: FileManagerLike | None = None
-
-    @property
-    def source_path(self) -> Path:
-        return Path(self.artifact_ref.preview_ref or self.artifact_ref.storage_ref)
-
-    @property
-    def destination_path(self) -> Path:
-        suffix = self.source_path.suffix
-        return self.export_root / f"{self.artifact_ref.name}{suffix}"
-
-    def export(self) -> Path:
-        if (
-            self.artifact_ref.storage_backend is not None
-            and self.filemanager is not None
-        ):
-            return self._export_vfs_payload()
-        source_path = self.source_path
-        if not source_path.exists():
-            raise FileNotFoundError(
-                f"Debug artifact source does not exist: {source_path}"
-            )
-        self.export_root.mkdir(parents=True, exist_ok=True)
-        destination_path = self.destination_path
-        if source_path.is_dir():
-            shutil.copytree(source_path, destination_path, dirs_exist_ok=True)
-        else:
-            shutil.copy2(source_path, destination_path)
-        return destination_path
-
-    def _export_vfs_payload(self) -> Path:
-        self.export_root.mkdir(parents=True, exist_ok=True)
-        destination_path = self.destination_path
-        payload = self.filemanager.load(
-            self.artifact_ref.storage_ref,
-            self.artifact_ref.storage_backend,
-        )
-        if isinstance(payload, bytes):
-            destination_path.write_bytes(payload)
-        elif isinstance(payload, str):
-            destination_path.write_text(payload, encoding="utf-8")
-        else:
-            destination_path.write_text(
-                json.dumps(payload, default=repr), encoding="utf-8"
-            )
-        return destination_path
 
 
 @dataclass(frozen=True)

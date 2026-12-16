@@ -14,7 +14,8 @@ from arraypipe.execution.manager_execution_state import ManagerExecutionState
 from arraypipe.qt.widgets.shared.services.debug_session_projection import (
     DebugActionRenderModel,
     DebugSessionPanelText,
-    DebugToolbarActionProjector,
+    declarations,
+    render_models,
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
@@ -40,7 +41,7 @@ class DebugToolbarWidget(QWidget, DebugActionSignals, metaclass=PyQtWidgetMeta):
             payload_schema="arraypipe.ui.pipeline_debug_session_state.v1",
             related_action_ids=tuple(
                 declaration.action_id()
-                for declaration in DebugToolbarActionProjector.declarations()
+                for declaration in declarations()
             ),
         ),
     )
@@ -76,7 +77,7 @@ class DebugToolbarWidget(QWidget, DebugActionSignals, metaclass=PyQtWidgetMeta):
             session=None,
             manager_execution_state=ManagerExecutionState.IDLE,
         )
-        initial_models = DebugToolbarActionProjector.render_models(initial_context)
+        initial_models = render_models(initial_context)
         layout.addWidget(self.phase_label)
         layout.addWidget(self.cursor_label)
         self.panels: dict[type[DebugToolbarPlacement], ButtonPanel] = {
@@ -135,7 +136,7 @@ class DebugToolbarWidget(QWidget, DebugActionSignals, metaclass=PyQtWidgetMeta):
         panel_text = DebugSessionPanelText.from_context(context)
         self.phase_label.setText(panel_text.title)
         self.cursor_label.setText(panel_text.detail)
-        self.set_action_models(DebugToolbarActionProjector.render_models(context))
+        self.set_action_models(render_models(context))
 
     def set_action_models(
         self,

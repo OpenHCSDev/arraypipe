@@ -44,7 +44,6 @@ from arraypipe.qt.config import ProgressUIConfig
 from collections.abc import Sequence
 from pathlib import Path
 from formbridge.services.zmq_server_info import ExecutionServerInfo
-from pyqt_reactive.widgets.shared import TreeStateAdapter
 from arraypipe.progress.runtime_tree_nodes import (
     RuntimeTreeNode,
     RuntimeTreeProjection,
@@ -85,77 +84,6 @@ def summarize_execution_server(
     return ExecutionServerSummary(status_text=status_text, info_text=info_text)
 
 
-class ServerRowPresenter:
-    """Type-dispatched server row rendering and child population."""
-
-    def __init__(
-        self,
-        *,
-        create_tree_item: Callable[
-            [str, str, str, BaseServerInfo],
-            QTreeWidgetItem,
-        ],
-        update_execution_server_item: Callable[
-            [QTreeWidgetItem, ExecutionServerInfo],
-            None,
-        ],
-        log_warning: Callable[..., None],
-    ) -> None:
-        self._create_tree_item = create_tree_item
-        self._update_execution_server_item = update_execution_server_item
-        self._log_warning = log_warning
-
-    @singledispatchmethod
-    def render_server(self, info: BaseServerInfo, status_icon: str) -> QTreeWidgetItem:
-        raise NotImplementedError(f"No render for {type(info).__name__}")
-
-    @render_server.register
-    def _(self, info: ExecutionServerInfo, status_icon: str) -> QTreeWidgetItem:
-        server_text = f"Port {info.port} - Execution Server"
-        if not info.ready:
-            return self._create_tree_item(server_text, "🚀 Starting", "", info)
-        info_text = f"{len(info.workers)} active workers" if info.workers else ""
-        return self._create_tree_item(server_text, "✅ Idle", info_text, info)
-
-    @render_server.register
-    def _(self, info: ViewerServerInfo, status_icon: str) -> QTreeWidgetItem:
-        kind_name = info.viewer_name.title()
-        display_text = f"Port {info.port} - {kind_name} Viewer"
-        info_text = ""
-        if info.memory_mb is not None:
-            info_text = f"Mem: {info.memory_mb:.0f}MB"
-            if info.cpu_percent is not None:
-                info_text += f" | CPU: {info.cpu_percent:.1f}%"
-        return self._create_tree_item(display_text, status_icon, info_text, info)
-
-    @render_server.register
-    def _(self, info: GenericServerInfo, status_icon: str) -> QTreeWidgetItem:
-        return self._create_tree_item(
-            f"Port {info.port} - {info.server_name}", status_icon, "", info
-        )
-
-    @singledispatchmethod
-    def populate_server_children(
-        self, info: BaseServerInfo, server_item: QTreeWidgetItem
-    ) -> bool:
-        self._log_warning(
-            "_populate_server_children: No handler for type %s, using default (no children)",
-            type(info).__name__,
-        )
-        return False
-
-    @populate_server_children.register
-    def _(self, info: ExecutionServerInfo, server_item: QTreeWidgetItem) -> bool:
-        self._update_execution_server_item(server_item, info)
-        return server_item.childCount() > 0
-
-    @populate_server_children.register
-    def _(self, info: ViewerServerInfo, server_item: QTreeWidgetItem) -> bool:
-        return False
-
-    @populate_server_children.register
-    def _(self, info: GenericServerInfo, server_item: QTreeWidgetItem) -> bool:
-        return False
 
 
 
@@ -221,113 +149,13 @@ __all__ = (
 logger = logging.getLogger(__name__)
 
 
-class ExecutionProgressProjection:
-    """Build the shared execution projection from tracker and server snapshots."""
-
-    def __init__(
-        self,
-        *,
-        builder: ProgressTreeBuilder,
-    ) -> None:
-        self._builder = builder
-
-    @staticmethod
-    def subject_name(subject_id: str, exec_id: str | None = None) -> str:
-        dataset_leaf = Path(subject_id).name
-        if exec_id:
-            return f"{dataset_leaf} ({exec_id[:8]})"
-        return dataset_leaf
-
-    def build_runtime_tree(
-        self,
-        executions: dict[str, list[ProgressEvent]],
-        server_info: ExecutionServerInfo,
-    ) -> RuntimeTreeProjection:
-        return self._builder.build_projection(
-            executions=executions,
-            running_executions=server_info.running_execution_entries,
-            queued_executions=server_info.queued_execution_entries,
-            get_subject_name=self.subject_name,
-        )
+def _execution_subject_name(subject_id: str, exec_id: str | None = None) -> str:
+    dataset_leaf = Path(subject_id).name
+    if exec_id:
+        return f"{dataset_leaf} ({exec_id[:8]})"
+    return dataset_leaf
 
 
-class ExecutionServerProgressRenderer:
-    """Render execution progress into an execution-server tree row."""
-
-    def __init__(
-        self,
-        *,
-        tracker,
-        projection: ExecutionProgressProjection,
-        tree_sync_adapter: TreeSyncAdapter,
-        tree_state_adapter: TreeStateAdapter,
-        tree_builder: ProgressTreeBuilder,
-    ) -> None:
-        self._tracker = tracker
-        self._projection = projection
-        self._tree_sync_adapter = tree_sync_adapter
-        self._tree_state_adapter = tree_state_adapter
-        self._tree_builder = tree_builder
-
-    def update_execution_server_item(
-        self,
-        server_item: QTreeWidgetItem,
-        server_info: ExecutionServerInfo,
-    ) -> None:
-        try:
-            executions = {
-                execution_id: self._tracker.get_events(execution_id)
-                for execution_id in self._tracker.get_execution_ids()
-            }
-            logger.debug(
-                "_update_exec_server: tracker has %d executions, progress events: %s",
-                len(executions),
-                list(executions.keys()),
-            )
-
-            tree_projection = self._projection.build_runtime_tree(
-                executions,
-                server_info,
-            )
-            nodes = list(tree_projection.roots)
-            summary = summarize_execution_server(tree_projection.runtime)
-            logger.debug(
-                "SUMMARY: status=%s, info=%s", summary.status_text, summary.info_text
-            )
-            server_item.setText(1, summary.status_text)
-            server_item.setText(2, summary.info_text)
-            self._sync_progress_children(server_item, nodes)
-        except Exception:
-            logger.exception("Error updating execution server item")
-
-    def _sync_progress_children(
-        self,
-        server_item: QTreeWidgetItem,
-        nodes: Sequence[RuntimeTreeNode],
-    ) -> None:
-        """Sync typed nodes while preserving explicit expansion choices."""
-
-        previous_children = tuple(
-            server_item.child(index) for index in range(server_item.childCount())
-        )
-        previous_expansion = self._tree_state_adapter.capture_subtree_expansion_state(
-            previous_children
-        )
-
-        self._tree_sync_adapter.sync_children(
-            server_item,
-            self._tree_builder.node_converter.to_tree_nodes(nodes),
-        )
-        current_children = tuple(
-            server_item.child(index) for index in range(server_item.childCount())
-        )
-        self._tree_state_adapter.restore_subtree_expansion_state(
-            current_children,
-            previous_expansion,
-            default_expanded=True,
-        )
-        if not previous_children and current_children:
-            server_item.setExpanded(True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -437,21 +265,7 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
         self._tree_sync_adapter = TreeSyncAdapter()
 
         self._progress_tree_builder = ProgressTreeBuilder()
-        self._progress_projection = ExecutionProgressProjection(
-            builder=self._progress_tree_builder,
-        )
-        self._progress_renderer = ExecutionServerProgressRenderer(
-            tracker=self._progress_tracker,
-            projection=self._progress_projection,
-            tree_sync_adapter=self._tree_sync_adapter,
-            tree_state_adapter=self._tree_state_adapter,
-            tree_builder=self._progress_tree_builder,
-        )
-        self._server_row_presenter = ServerRowPresenter(
-            create_tree_item=self._create_tree_item,
-            update_execution_server_item=self._progress_renderer.update_execution_server_item,
-            log_warning=logger.warning,
-        )
+        self._log_warning = logger.warning
 
         self._schedule_orphan_viewer_sweep()
 
@@ -615,7 +429,7 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
         """Sync a server item - update existing or create new."""
         existing_item = self._find_existing_server_item(server_info.port)
         status_icon = "✅" if server_info.ready else "🚀"
-        rendered_item = self._server_row_presenter.render_server(
+        rendered_item = self._server_row_presenter_render_server(
             server_info, status_icon
         )
 
@@ -626,7 +440,7 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
                     existing_item.setText(1, rendered_item.text(1))
                     existing_item.setText(2, rendered_item.text(2))
             existing_item.setData(0, Qt.ItemDataRole.UserRole, server_info)
-            self._server_row_presenter.populate_server_children(
+            self._server_row_presenter_populate_server_children(
                 server_info, existing_item
             )
             return
@@ -636,7 +450,7 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
 
         rendered_item.setData(0, Qt.ItemDataRole.UserRole, server_info)
         self.server_tree.addTopLevelItem(rendered_item)
-        self._server_row_presenter.populate_server_children(server_info, rendered_item)
+        self._server_row_presenter_populate_server_children(server_info, rendered_item)
 
     def render_endpoint_snapshot(
         self,
@@ -701,7 +515,7 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
                     item.data(0, Qt.ItemDataRole.UserRole)
                 )
                 if execution_info is not None:
-                    self._progress_renderer.update_execution_server_item(
+                    self._progress_renderer_update_execution_server_item(
                         item, execution_info
                     )
         except Exception:
@@ -719,3 +533,117 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
         if self._lifecycle_state.is_cleaning_up():
             return
         self.render_endpoint_snapshot(self._endpoint_snapshot)
+
+    def _progress_renderer_update_execution_server_item(
+        self,
+        server_item: QTreeWidgetItem,
+        server_info: ExecutionServerInfo,
+    ) -> None:
+        try:
+            executions = {
+                execution_id: self._progress_tracker.get_events(execution_id)
+                for execution_id in self._progress_tracker.get_execution_ids()
+            }
+            logger.debug(
+                "_update_exec_server: tracker has %d executions, progress events: %s",
+                len(executions),
+                list(executions.keys()),
+            )
+
+            tree_projection = self._progress_tree_builder.build_projection(
+                executions=executions,
+                running_executions=server_info.running_execution_entries,
+                queued_executions=server_info.queued_execution_entries,
+                get_subject_name=_execution_subject_name,
+            )
+            nodes = list(tree_projection.roots)
+            summary = summarize_execution_server(tree_projection.runtime)
+            logger.debug(
+                "SUMMARY: status=%s, info=%s", summary.status_text, summary.info_text
+            )
+            server_item.setText(1, summary.status_text)
+            server_item.setText(2, summary.info_text)
+            self._progress_renderer_sync_progress_children(server_item, nodes)
+        except Exception:
+            logger.exception("Error updating execution server item")
+
+    def _progress_renderer_sync_progress_children(
+        self,
+        server_item: QTreeWidgetItem,
+        nodes: Sequence[RuntimeTreeNode],
+    ) -> None:
+        """Sync typed nodes while preserving explicit expansion choices."""
+
+        previous_children = tuple(
+            server_item.child(index) for index in range(server_item.childCount())
+        )
+        previous_expansion = self._tree_state_adapter.capture_subtree_expansion_state(
+            previous_children
+        )
+
+        self._tree_sync_adapter.sync_children(
+            server_item,
+            self._progress_tree_builder.node_converter.to_tree_nodes(nodes),
+        )
+        current_children = tuple(
+            server_item.child(index) for index in range(server_item.childCount())
+        )
+        self._tree_state_adapter.restore_subtree_expansion_state(
+            current_children,
+            previous_expansion,
+            default_expanded=True,
+        )
+        if not previous_children and current_children:
+            server_item.setExpanded(True)
+
+    @singledispatchmethod
+    def _server_row_presenter_render_server(self, info: BaseServerInfo, status_icon: str) -> QTreeWidgetItem:
+        raise NotImplementedError(f"No render for {type(info).__name__}")
+
+    @_server_row_presenter_render_server.register
+    def _render_execution_server(self, info: ExecutionServerInfo, status_icon: str) -> QTreeWidgetItem:
+        server_text = f"Port {info.port} - Execution Server"
+        if not info.ready:
+            return self._create_tree_item(server_text, "🚀 Starting", "", info)
+        info_text = f"{len(info.workers)} active workers" if info.workers else ""
+        return self._create_tree_item(server_text, "✅ Idle", info_text, info)
+
+    @_server_row_presenter_render_server.register
+    def _render_viewer_server(self, info: ViewerServerInfo, status_icon: str) -> QTreeWidgetItem:
+        kind_name = info.viewer_name.title()
+        display_text = f"Port {info.port} - {kind_name} Viewer"
+        info_text = ""
+        if info.memory_mb is not None:
+            info_text = f"Mem: {info.memory_mb:.0f}MB"
+            if info.cpu_percent is not None:
+                info_text += f" | CPU: {info.cpu_percent:.1f}%"
+        return self._create_tree_item(display_text, status_icon, info_text, info)
+
+    @_server_row_presenter_render_server.register
+    def _render_generic_server(self, info: GenericServerInfo, status_icon: str) -> QTreeWidgetItem:
+        return self._create_tree_item(
+            f"Port {info.port} - {info.server_name}", status_icon, "", info
+        )
+
+    @singledispatchmethod
+    def _server_row_presenter_populate_server_children(
+        self, info: BaseServerInfo, server_item: QTreeWidgetItem
+    ) -> bool:
+        self._log_warning(
+            "_populate_server_children: No handler for type %s, using default (no children)",
+            type(info).__name__,
+        )
+        return False
+
+    @_server_row_presenter_populate_server_children.register
+    def _populate_execution_server_children(self, info: ExecutionServerInfo, server_item: QTreeWidgetItem) -> bool:
+        self._progress_renderer_update_execution_server_item(server_item, info)
+        return server_item.childCount() > 0
+
+    @_server_row_presenter_populate_server_children.register
+    def _populate_viewer_server_children(self, info: ViewerServerInfo, server_item: QTreeWidgetItem) -> bool:
+        return False
+
+    @_server_row_presenter_populate_server_children.register
+    def _populate_generic_server_children(self, info: GenericServerInfo, server_item: QTreeWidgetItem) -> bool:
+        return False

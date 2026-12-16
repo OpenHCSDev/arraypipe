@@ -17,21 +17,17 @@ ComponentMap: TypeAlias = dict[str, ComponentValue]
 ComponentAxisValues: TypeAlias = Mapping[str, Sequence[ComponentValue]]
 
 
-class ViewerComponentValueParser:
-    """Parse JSON/wire component values into typed axis component values."""
-
-    @staticmethod
-    def parse(value: ComponentWireValue, *, context: str) -> ComponentValue:
-        if isinstance(value, (str, int, float, bool)) or value is None:
-            return value
-        if isinstance(value, tuple):
-            return value
-        if isinstance(value, Sequence):
-            return tuple(value)
-        raise TypeError(
-            f"{context} component value must be scalar or tuple-like, "
-            f"got {type(value).__name__}"
-        )
+def parse(value: ComponentWireValue, *, context: str) -> ComponentValue:
+    if isinstance(value, (str, int, float, bool)) or value is None:
+        return value
+    if isinstance(value, tuple):
+        return value
+    if isinstance(value, Sequence):
+        return tuple(value)
+    raise TypeError(
+        f"{context} component value must be scalar or tuple-like, "
+        f"got {type(value).__name__}"
+    )
 
 
 class ViewerComponentMetadataPayload:
@@ -45,7 +41,7 @@ class ViewerComponentMetadataPayload:
         context: str,
     ) -> ComponentMap:
         return {
-            str(component): ViewerComponentValueParser.parse(value, context=context)
+            str(component): parse(value, context=context)
             for component, value in payload.items()
         }
 

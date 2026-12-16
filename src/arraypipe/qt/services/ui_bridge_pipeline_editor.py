@@ -49,7 +49,9 @@ from arraypipe.authoring.ui_identities import (
 from arraypipe.qt.widgets.debug_toolbar import DebugToolbarWidget
 from arraypipe.qt.widgets.shared.services.debug_session_projection import (
     DebugActionRenderModel,
-    DebugToolbarActionProjector,
+    debug_toolbar_action_projector_target_scope_ids,
+    declarations,
+    render_models,
 )
 from arraypipe.agent.dto.ui_bridge import (
     UiDebugActionState,
@@ -192,7 +194,7 @@ class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
         )
 
     def _models(self) -> tuple[DebugActionRenderModel, ...]:
-        return DebugToolbarActionProjector.render_models(
+        return render_models(
             self._manager.debug_session_context()
         )
 
@@ -301,7 +303,7 @@ class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
         )
 
     def _target_scope_ids(self) -> tuple[str, ...]:
-        return DebugToolbarActionProjector.target_scope_ids(
+        return debug_toolbar_action_projector_target_scope_ids(
             self._manager.debug_session_context()
         )
 
@@ -483,7 +485,7 @@ class PipelineDebugToolbarActionProvider(UiActionProviderABC):
     def action_ids(self) -> tuple[str, ...]:
         return tuple(
             declaration.action_id()
-            for declaration in DebugToolbarActionProjector.declarations()
+            for declaration in declarations()
         )
 
     def summary(self, action_id: str) -> UiActionSummary:
@@ -544,7 +546,7 @@ class PipelineDebugToolbarActionProvider(UiActionProviderABC):
         )
 
     def _models(self) -> tuple[DebugActionRenderModel, ...]:
-        return DebugToolbarActionProjector.render_models(
+        return render_models(
             self._manager.debug_session_context()
         )
 

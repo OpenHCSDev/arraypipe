@@ -22,7 +22,7 @@ from arraypipe.agent.dto.functions import (
     FunctionSearchRequest,
 )
 from arraypipe.mcp.dev_client_cli_models import PositionalOptionAlias
-from arraypipe.mcp.dev_client_cli_options import McpToolArguments
+from arraypipe.mcp.dev_client_cli_options import from_payload
 from arraypipe.mcp.dev_client_cli_parsers import add_request_factory_option
 from arraypipe.mcp.dev_client_wire_models import (
     DEFAULT_REGISTRY_DISCOVERY_TIMEOUT_SECONDS,
@@ -58,7 +58,7 @@ class AuthoringContextCommandSpec(SingleToolCommandSpec):
             value_name="kind",
             option_name="--kind/--topic",
         ).resolve()
-        return McpToolArguments.from_payload(
+        return from_payload(
             to_jsonable(
                 AuthoringContextRequest(
                     kind=kind,
@@ -99,7 +99,7 @@ class FunctionsCommandSpec(SingleToolCommandSpec):
             value_name="query",
             option_name="--query",
         ).resolve()
-        return McpToolArguments.from_payload(
+        return from_payload(
             to_jsonable(
                 FunctionSearchRequest(
                     query=query,
@@ -129,7 +129,7 @@ class FunctionCommandSpec(SingleToolCommandSpec):
         self,
         args: argparse.Namespace,
     ) -> dict[str, JsonValue]:
-        return McpToolArguments.from_payload(
+        return from_payload(
             to_jsonable(
                 FunctionDetailRequest(
                     function_id=args.function_id,
@@ -195,7 +195,7 @@ class RegisterCustomFunctionCommandSpec(SingleToolCommandSpec):
             }
         )
         connection.require_port("Custom function registration")
-        return McpToolArguments.from_payload(
+        return from_payload(
             {
                 "source_code": source_code,
                 "persist": not args.no_persist,

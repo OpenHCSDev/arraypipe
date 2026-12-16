@@ -9,7 +9,6 @@ from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
-    ClassVar,
     NoReturn,
     Self,
     TypeAlias,
@@ -317,15 +316,11 @@ class SourceMetadataFields(Mapping[str, SourceMetadataValue]):
             for component, values in domains.items()
         }
 
-    is_owned_metadata: ClassVar[bool] = False
-
-    @classmethod
-    def readonly_snapshot(cls, metadata: SourceMetadataMapping) -> SourceMetadataMapping:
-        """Preserve the old mapping snapshot while retaining an owned record's lifetime."""
-        return cls._owned(metadata)._readonly_snapshot()
-
     def _readonly_snapshot(self) -> SourceMetadataMapping:
         return MappingProxyType(dict(self))
+
+    def _preserves_owned_common_snapshot(self) -> bool:
+        return False
 
     @classmethod
     def composition_snapshot(cls, metadata: SourceMetadataMapping) -> SourceMetadataMapping:
@@ -350,6 +345,11 @@ class SourceMetadataFields(Mapping[str, SourceMetadataValue]):
         return dict(self) if fields is None else fields
 
     @classmethod
+    def readonly_snapshot(cls, metadata: SourceMetadataMapping) -> SourceMetadataMapping:
+        """Preserve the old mapping snapshot while retaining an owned record's lifetime."""
+        return cls._owned(metadata)._readonly_snapshot()
+
+    @classmethod
     def derived_common_snapshot(
         cls,
         metadata_items: Sequence[SourceMetadataMapping],
@@ -357,7 +357,7 @@ class SourceMetadataFields(Mapping[str, SourceMetadataValue]):
     ) -> SourceMetadataMapping:
         """Derive a read-only common snapshot preserving owned lifetime when every input is owned."""
         if metadata_items and all(
-            cls._owned(item).is_owned_metadata for item in metadata_items
+            cls._owned(item)._preserves_owned_common_snapshot() for item in metadata_items
         ):
             return cls.readonly_snapshot(cls.derived_mapping(metadata_items[0], values))
         return MappingProxyType(dict(values))

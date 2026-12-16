@@ -10,7 +10,6 @@ from types import MappingProxyType
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
-from arraypipe.payload.runtime_tabular_values import TablePayloadShape
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.context.step_execution_observation import StepExecutionObservation
 from arraypipe.materialization.contracts import MaterializationSpec
@@ -225,16 +224,6 @@ def _output_specs_with_options(
             isinstance(options, options_type)
             for options in spec.materialization.outputs
         )
-    )
-
-
-def _table_runtime_records(
-    records: tuple[StoredRuntimeValue, ...],
-) -> tuple[StoredRuntimeValue, ...]:
-    return tuple(
-        record
-        for record in records
-        if record.key.artifact_type.payload_shape is TablePayloadShape
     )
 
 

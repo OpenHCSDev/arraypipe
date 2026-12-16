@@ -291,12 +291,15 @@ class RegisteredCallableLookup:
                 None,
             )
 
+    def _matches_declared(self, metadata: FunctionMetadata, declared: Callable) -> bool:
+        return inspect.unwrap(metadata.func) is declared
+
     def _metadata_from_declared_owner(self) -> FunctionMetadata | None:
         """Project one callable from a registry's declaration-local authority."""
         declared = inspect.unwrap(self.func)
         for registry_type in LibraryRegistryBase.declared_registry_types():
             metadata = registry_type.metadata_for_declared_callable(self.func)
-            if metadata is not None and inspect.unwrap(metadata.func) is declared:
+            if metadata is not None and self._matches_declared(metadata, declared):
                 return metadata
         return None
 
@@ -311,7 +314,7 @@ class RegisteredCallableLookup:
         cached_metadata = RegistryService._metadata_cache
         if cached_metadata is not None:
             for composite_key, metadata in cached_metadata.items():
-                if inspect.unwrap(metadata.func) is declared:
+                if self._matches_declared(metadata, declared):
                     return composite_key, metadata
 
         local_metadata = self._metadata_from_declared_owner()
@@ -326,7 +329,7 @@ class RegisteredCallableLookup:
             return local
         declared = inspect.unwrap(self.func)
         for composite_key, metadata in RegistryService.get_all_functions_with_metadata().items():
-            if inspect.unwrap(metadata.func) is declared:
+            if self._matches_declared(metadata, declared):
                 return composite_key, metadata
         return None
 
@@ -338,7 +341,7 @@ class RegisteredCallableLookup:
         cached_metadata = RegistryService._metadata_cache
         if cached_metadata is not None:
             for metadata in cached_metadata.values():
-                if inspect.unwrap(metadata.func) is declared:
+                if self._matches_declared(metadata, declared):
                     return metadata.func
 
         local_metadata = self._metadata_from_declared_owner()

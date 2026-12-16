@@ -21,9 +21,7 @@ class OrchestratorState(PrefixedNamedState, registry_key="name"):
     """
 
     has_completed_initialization: ClassVar[bool] = True
-    skips_initialization: ClassVar[bool] = False
     allows_execution: ClassVar[bool] = False
-    resets_to_ready_on_invalidation: ClassVar[bool] = True
     counts_as_initialized_ready: ClassVar[bool] = False
     counts_as_init_failed: ClassVar[bool] = False
 
@@ -32,18 +30,48 @@ class OrchestratorState(PrefixedNamedState, registry_key="name"):
         """Dispatch behavior for _get_current_orchestrator."""
         return orchestrator
 
+    @classmethod
+    def require_created(cls, message: str) -> None:
+        """Fail loud unless this state is the initial pre-init created state."""
+        raise RuntimeError(message)
 
-class UninitializedOrchestratorState(OrchestratorState):
+    @classmethod
+    def on_compilation_invalidated(cls, session, scope_id: str) -> None:
+        """Reset an already-compiled/executed dataset back to ready on invalidation."""
+        session.set_dataset_state(scope_id, OrchestratorReady)
+
+    @classmethod
+    async def initialize_dataset(cls, session, scope_id: str, scope, orchestrator, run_init) -> None:
+        """Initialize this dataset in the session when not already initialized."""
+        await run_init()
+
+
+class NoResetOnInvalidationState(OrchestratorState):
+    """Orchestrator state that does not reset back to ready on invalidation."""
+
+    @classmethod
+    def on_compilation_invalidated(cls, session, scope_id: str) -> None:
+        del session, scope_id
+
+
+class SkipsInitOrchestratorState(OrchestratorState):
+    """Initialized orchestrator state that skips re-initialization."""
+
+    @classmethod
+    async def initialize_dataset(cls, session, scope_id: str, scope, orchestrator, run_init) -> None:
+        del scope, run_init
+        session.adopt_initialized_workspace(scope_id, orchestrator)
+
+
+class UninitializedOrchestratorState(NoResetOnInvalidationState):
     """Orchestrator state before initialization has succeeded."""
 
     has_completed_initialization = False
-    resets_to_ready_on_invalidation = False
 
 
-class ExecutableOrchestratorState(OrchestratorState):
+class ExecutableOrchestratorState(SkipsInitOrchestratorState):
     """Initialized orchestrator state that may skip initialization and execute."""
 
-    skips_initialization = True
     allows_execution = True
 
 
@@ -57,13 +85,15 @@ class OrchestratorCreated(UninitializedOrchestratorState):
     def initialized_orchestrator(cls, orchestrator):
         return None
 
+    @classmethod
+    def require_created(cls, message: str) -> None:
+        del message
 
-class OrchestratorReady(OrchestratorState):
+
+class OrchestratorReady(SkipsInitOrchestratorState, NoResetOnInvalidationState):
     """Initialized and ready for compilation."""
 
     name = "ready"
-    skips_initialization = True
-    resets_to_ready_on_invalidation = False
     counts_as_initialized_ready = True
     status_prefix = "✓ Init"
 

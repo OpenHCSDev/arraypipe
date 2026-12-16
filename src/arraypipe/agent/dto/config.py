@@ -54,6 +54,15 @@ class DefaultReprRequiredMixin:
     required: bool
     enum_values: tuple[str, ...] = ()
 
+    @property
+    def default_fact(self) -> str:
+        """Render the human-readable default-value fact for documentation."""
+        if self.required:
+            return "Default: required"
+        if self.default_repr is None:
+            return "Default: ``None``"
+        return f"Default: ``{self.default_repr}``"
+
 
 @dataclass(frozen=True, kw_only=True)
 class ConfigDescribedTypeFields:

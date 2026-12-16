@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from formbridge.contracts import AgentError, AgentWarning
+from python_introspect import project_dataclass
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.dto.dataset_inspection import (
@@ -899,7 +900,9 @@ class DatasetInspectionService:
                 limit=request.limit,
             )
         )
-        return DatasetFileQueryResult(
+        return project_dataclass(
+            DatasetFileQueryResult,
+            query_result,
             schema_version=SCHEMA_VERSION,
             dataset_path=str(dataset_path),
             result_directory=(
@@ -909,11 +912,7 @@ class DatasetInspectionService:
             detected_source_format=detected_source_format,
             handler_class=handler_class,
             parser_class=parser_class,
-            total_count=query_result.total_count,
             returned_count=len(query_result.records),
-            offset=query_result.offset,
-            limit=query_result.limit,
-            truncated_count=query_result.truncated_count,
             records=tuple(
                 project_file_query_record(
                     record,
@@ -1055,7 +1054,9 @@ class DatasetInspectionService:
                 dataset_path=dataset_path,
             )
 
-        return DatasetImageSampleResult(
+        return project_dataclass(
+            DatasetImageSampleResult,
+            sample,
             schema_version=SCHEMA_VERSION,
             dataset_path=str(dataset_path),
             requested_image_path=request.image_path,
@@ -1063,22 +1064,7 @@ class DatasetInspectionService:
             full_virtual_path=record.full_virtual_path,
             source_path=str(source_path),
             source_metadata=dict(record.metadata),
-            shape=sample.shape,
-            resolution_shape=sample.resolution_shape,
-            dtype=sample.dtype,
-            minimum=sample.minimum,
-            maximum=sample.maximum,
-            mean=sample.mean,
             requested_resolution_index=request.resolution_index,
-            selected_resolution_index=sample.selected_resolution_index,
-            resolution_count=sample.resolution_count,
-            downsample_yx=sample.downsample_yx,
-            statistics_scope=sample.statistics_scope,
-            sample_origin_yx=sample.sample_origin_yx,
-            sample_shape=sample.sample_shape,
-            sample_included=sample.sample_included,
-            sample_values=sample.sample_values,
-            sample_omitted_reason=sample.sample_omitted_reason,
             warnings=tuple(warnings),
         )
 

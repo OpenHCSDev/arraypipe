@@ -115,6 +115,14 @@ class CompiledStepPlan(StepIndexNameFields):
     chainbreaker: bool = False
     error: str | None = None
 
+    def ensure_input_conversion(
+        self,
+        factory,
+    ) -> None:
+        """Populate input_conversion from ``factory`` when not yet set."""
+        if self.input_conversion is None:
+            self.input_conversion = factory()
+
     @classmethod
     def for_step(
         cls,

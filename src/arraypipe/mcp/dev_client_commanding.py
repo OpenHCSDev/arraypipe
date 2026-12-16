@@ -25,18 +25,23 @@ from arraypipe.mcp.dev_client_cli_models import (
     add_viewer_connection_options,
     add_viewer_port_argument,
 )
-from arraypipe.mcp.dev_client_cli_options import (
-    McpToolArguments,
-    ui_request_tool_arguments,
-)
+from arraypipe.mcp.dev_client_cli_options import ui_request_tool_arguments, from_payload
 from arraypipe.mcp.dev_client_models import McpDevToolListResponse
-from arraypipe.mcp.dev_client_rendering import ToolListRenderer
 from arraypipe.mcp.dev_client_sessions import McpDevStdioSession
 from arraypipe.mcp.dev_client_socket_sessions import list_mcp_session_tools
 from arraypipe.mcp.dev_client_wire_models import (
     McpDevClientPhase,
     McpDevServerSpec,
 )
+from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
+from typing import Any
+from arraypipe.agent.capability_exposition import CapabilityWorkflowGroup
+from arraypipe.mcp.dev_client_render_options import CatalogRenderOptions
+from arraypipe.mcp.dev_client_rendering import McpDevOutputRenderer
+from arraypipe.mcp.dev_client_rendering import diagnostic_lines
+from arraypipe.agent.capabilities import get_agent_capability
+from dataclasses import replace
+from python_introspect import to_jsonable
 
 
 class StdinSourceCommandSpec(McpDevCommandSpec):
@@ -115,14 +120,13 @@ class ToolsCommandSpec(SessionOnlyCommandSpec):
         )
 
     def render_result(self, response, args: argparse.Namespace) -> str:
-        renderer = ToolListRenderer(response)
         if args.json:
             return json.dumps(
-                renderer.project_response(contains=args.contains, limit=args.limit),
+                tool_list_renderer_project_response(response, contains=args.contains, limit=args.limit),
                 indent=2,
                 sort_keys=True,
             )
-        return renderer.render(
+        return tool_list_renderer_render(response, 
             contains=args.contains,
             limit=args.limit,
             grouped=not args.flat,
@@ -142,7 +146,7 @@ class RequestCommandSpec(SingleToolCommandSpec):
         request: AgentCliRequest,
     ) -> dict[str, JsonValue]:
         del args
-        return McpToolArguments.from_payload(request.as_tool_arguments())
+        return from_payload(request.as_tool_arguments())
 
     def tool_arguments(self, args: argparse.Namespace) -> dict[str, JsonValue]:
         return self.tool_arguments_for_request(args, self.build_request(args))
@@ -206,3 +210,87 @@ class UiBridgeCommandSpec(McpDevCommandSpec):
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
         add_ui_connection_options(parser)
+
+
+def tool_list_renderer_selected_tools(response: Any, *, contains: str | None, limit: int):
+    return CatalogRenderOptions(contains=contains, limit=limit).select(
+        response.tools,
+        lambda tool: f"{tool.name} {tool.description or ''}",
+    )
+
+
+def tool_list_renderer_project_response(response: Any, *, contains: str | None, limit: int):
+    """The JSON view keeps full metadata for the selected tools only."""
+    matched, visible = tool_list_renderer_selected_tools(response, contains=contains, limit=limit)
+    projected = to_jsonable(replace(response, tools=visible))
+    if not isinstance(projected, dict):
+        raise TypeError(
+            f"Expected serialized tool list response mapping; received {type(projected).__name__}."
+        )
+    projected.update(
+        {
+            "matched_tool_count": len(matched),
+            "returned_tool_count": len(visible),
+            "truncated_tool_count": len(matched) - len(visible),
+            "filter": {"contains": contains, "limit": max(limit, 0)},
+        }
+    )
+    return projected
+
+
+def tool_list_renderer_render(response: Any, *, contains: str | None = None, limit: int = 80, grouped: bool = True) -> str:
+    if response.errors:
+        return "\n".join(("Tools: failed", *diagnostic_lines(response.errors)))
+    tools, visible_tools = tool_list_renderer_selected_tools(response, contains=contains, limit=limit)
+    lines = [
+        f"Tools: matched={len(tools)} total={response.tool_count} "
+        f"shown={len(visible_tools)}"
+    ]
+    if contains:
+        lines.append(f"Filter: contains={contains}")
+    if visible_tools:
+        lines.append("Tool names:")
+        lines.extend(
+            _tool_list_renderer_grouped_tool_lines(visible_tools)
+            if grouped
+            else _tool_list_renderer_tool_lines(visible_tools)
+        )
+    if len(visible_tools) < len(tools):
+        lines.append(f"...<truncated {len(tools) - len(visible_tools)} tools>")
+    return "\n".join(lines)
+
+
+def _tool_list_renderer_tool_lines(tools) -> list[str]:
+    return [
+        f"- {tool.name}: {McpDevOutputRenderer.text(tool.description)}"
+        for tool in tools
+    ]
+
+
+def _tool_list_renderer_grouped_tool_lines(tools) -> list[str]:
+    entries = tuple((tool, _tool_list_renderer_capability_for_tool(tool.name)) for tool in tools)
+    lines: list[str] = []
+    for workflow_group in CapabilityWorkflowGroup:
+        group_tools = tuple(
+            tool
+            for tool, capability in entries
+            if capability is not None
+            and capability.exposition.workflow_group is workflow_group
+        )
+        if group_tools:
+            lines.append(f"[{workflow_group.title}]")
+            lines.extend(_tool_list_renderer_tool_lines(group_tools))
+    ungrouped_tools = tuple(
+        tool for tool, capability in entries if capability is None
+    )
+    if ungrouped_tools:
+        lines.append("[Ungrouped]")
+        lines.extend(_tool_list_renderer_tool_lines(ungrouped_tools))
+    return lines
+
+
+def _tool_list_renderer_capability_for_tool(tool_name: str) -> type[AgentCapabilityDeclaration] | None:
+    try:
+        return get_agent_capability(tool_name)
+    except KeyError:
+        return None

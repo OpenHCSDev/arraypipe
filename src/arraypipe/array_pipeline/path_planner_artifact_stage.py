@@ -475,9 +475,7 @@ class PathPlannerArtifactStage:
                 f"'{producer_name}' provides {producer.sidecar_role!r}."
             )
         producer_scope = producer.group_scope
-        producer_paths_by_group = (
-            {} if producer.paths_by_group is None else dict(producer.paths_by_group)
-        )
+        producer_paths_by_group = producer.paths_by_group_copy()
         producer_group = producer_scope.single_key()
         input_path = (
             producer_paths_by_group.get(producer_group, producer.path)

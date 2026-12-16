@@ -25,32 +25,64 @@ from arraypipe.qt.widgets.pipeline_editor import PipelineEditorWidget
 from arraypipe.qt.widgets.shared.zmq_server_manager import ZMQServerManagerWidget
 
 
-class ManagedChildCleanupWindow(QDialog):
-    """Close a composed child through its declared cleanup lifecycle."""
+class ManagedFloatingWindow(QDialog):
+    """Non-modal floating window wrapping one composed child widget."""
 
+    window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]]
+    default_size: ClassVar[tuple[int, int]] = (600, 400)
     widget: QWidget
+
+    def __init__(self, main_window, service_adapter):
+        super().__init__(main_window)
+        self.main_window = main_window
+        self.service_adapter = service_adapter
+        self.setWindowTitle(self.window_identity.require_title())
+        self.setModal(False)
+        self.resize(*self.default_size)
+
+        layout = QVBoxLayout(self)
+        self.widget = self._build_widget()
+        layout.addWidget(self.widget)
+        self._after_widget_mounted()
+
+    def _build_widget(self) -> QWidget:
+        raise NotImplementedError
+
+    def _after_widget_mounted(self) -> None:
+        pass
+
+
+class ManagedChildCleanupWindow(ManagedFloatingWindow):
+    """Close a composed child through its declared cleanup lifecycle."""
 
     def closeEvent(self, event) -> None:
         self.widget.cleanup()
         super().closeEvent(event)
 
 
+class UiConfigListeningWindow(ManagedChildCleanupWindow):
+    """Floating window that subscribes to main-window UI config updates."""
+
+    def _after_widget_mounted(self) -> None:
+        self.main_window.ui_config_changed.connect(self._apply_ui_config)
+        self._after_ui_config_connected()
+
+    def _apply_ui_config(self, config) -> None:
+        raise NotImplementedError
+
+    def _after_ui_config_connected(self) -> None:
+        pass
+
+
 class DatasetManagerWindow(ManagedChildCleanupWindow):
     """A floating dataset list rendering the main window's session."""
 
+    window_identity = DatasetListWidgetIdentity
+    default_size = (600, 400)
     manager_widget_class: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
 
-    def __init__(self, main_window, service_adapter):
-        super().__init__(main_window)
-        self.main_window = main_window
-        self.service_adapter = service_adapter
-        self.setWindowTitle(DatasetListWidgetIdentity.require_title())
-        self.setModal(False)
-        self.resize(600, 400)
-
-        layout = QVBoxLayout(self)
-        self.widget = self._build_manager_widget(main_window, service_adapter)
-        layout.addWidget(self.widget)
+    def _build_widget(self) -> QWidget:
+        return self._build_manager_widget(self.main_window, self.service_adapter)
 
     def _build_manager_widget(self, main_window, service_adapter) -> QWidget:
         return self.manager_widget_class(
@@ -61,77 +93,59 @@ class DatasetManagerWindow(ManagedChildCleanupWindow):
         )
 
 
-class PipelineEditorWindow(QDialog):
+class PipelineEditorWindow(ManagedFloatingWindow):
     """A floating pipeline editor rendering the main window's session."""
 
-    def __init__(self, main_window, service_adapter):
-        super().__init__(main_window)
-        self.main_window = main_window
-        self.service_adapter = service_adapter
-        self.setWindowTitle(PipelineEditorWidgetIdentity.require_title())
-        self.setModal(False)
-        self.resize(800, 600)
+    window_identity = PipelineEditorWidgetIdentity
+    default_size = (800, 600)
 
-        layout = QVBoxLayout(self)
-        self.widget = PipelineEditorWidget(
+    def _build_widget(self) -> QWidget:
+        return PipelineEditorWidget(
             self.service_adapter,
-            main_window.session,
+            self.main_window.session,
             self.service_adapter.get_current_color_scheme(),
         )
-        layout.addWidget(self.widget)
 
 
 class LogViewerWindowWrapper(ManagedChildCleanupWindow):
     """A floating log viewer wrapping pyqt-reactive's LogViewerWindow."""
 
-    def __init__(self, main_window, service_adapter):
-        super().__init__(main_window)
-        self.main_window = main_window
-        self.service_adapter = service_adapter
-        self.setWindowTitle(LogViewerWindowIdentity.require_title())
-        self.setModal(False)
-        self.resize(900, 700)
+    window_identity = LogViewerWindowIdentity
+    default_size = (900, 700)
 
-        layout = QVBoxLayout(self)
-        self.widget = LogViewerWindow(
+    def _build_widget(self) -> QWidget:
+        return LogViewerWindow(
             self.main_window.file_manager,
             self.service_adapter,
         )
-        layout.addWidget(self.widget)
 
     def switch_to_log(self, log_file_path: Path) -> None:
         """Display one server log through the wrapped log-viewer owner."""
         self.widget.switch_to_log(log_file_path)
 
 
-class ZMQServerManagerWindow(ManagedChildCleanupWindow):
+class ZMQServerManagerWindow(UiConfigListeningWindow):
     """A floating ZMQ server manager bound to the main window's UI config."""
 
+    window_identity = ZmqServerManagerWindowIdentity
+    default_size = (600, 400)
     window_widget_title: ClassVar[str | None] = None
 
-    def __init__(self, main_window, service_adapter):
-        super().__init__(main_window)
-        self.main_window = main_window
-        self.service_adapter = service_adapter
-        self.setWindowTitle(ZmqServerManagerWindowIdentity.require_title())
-        self.setModal(False)
-        self.resize(600, 400)
-
-        layout = QVBoxLayout(self)
+    def _build_widget(self) -> QWidget:
         title = (
             self.window_widget_title
             if self.window_widget_title is not None
             else f"{Application.active().display_name} ZMQ Servers"
         )
-        self.widget = ZMQServerManagerWidget(
+        return ZMQServerManagerWidget(
             ports_to_scan=self.main_window.zmq_server_manager_ports_to_scan(),
             title=title,
             color_scheme=self.service_adapter.get_current_color_scheme(),
             config=self.main_window.runtime_context.ui_config.zmq,
             progress_config=self.main_window.runtime_context.ui_config.progress,
         )
-        self.main_window.ui_config_changed.connect(self._apply_ui_config)
-        layout.addWidget(self.widget)
+
+    def _after_ui_config_connected(self) -> None:
         self.widget.log_file_opened.connect(self.main_window._open_log_file_in_viewer)
 
     def _apply_ui_config(self, config) -> None:
@@ -142,35 +156,29 @@ class ZMQServerManagerWindow(ManagedChildCleanupWindow):
         self.widget.set_progress_config(config.progress)
 
 
-class DatasetBrowserWindow(ManagedChildCleanupWindow):
+class DatasetBrowserWindow(UiConfigListeningWindow):
     """Floating dataset file browser synchronized with the dataset manager."""
 
     window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]] = (
         DatasetBrowserWindowIdentity
     )
+    default_size = (900, 600)
 
-    def __init__(self, main_window, service_adapter):
-        super().__init__(main_window)
-        self.main_window = main_window
-        self.service_adapter = service_adapter
-        self.setWindowTitle(self.window_identity.require_title())
-        self.setModal(False)
-        self.resize(900, 600)
-
-        layout = QVBoxLayout(self)
-        self.widget = DatasetBrowserWidget(
+    def _build_widget(self) -> QWidget:
+        return DatasetBrowserWidget(
             NoDataset(),
             color_scheme=self.service_adapter.get_current_color_scheme(),
             zmq_config=self.main_window.runtime_context.ui_config.zmq,
             progress_config=self.main_window.runtime_context.ui_config.progress,
         )
-        self.main_window.ui_config_changed.connect(
-            lambda config: self.widget.set_ui_config(
-                zmq_config=config.zmq,
-                progress_config=config.progress,
-            )
+
+    def _apply_ui_config(self, config) -> None:
+        self.widget.set_ui_config(
+            zmq_config=config.zmq,
+            progress_config=config.progress,
         )
-        layout.addWidget(self.widget)
+
+    def _after_ui_config_connected(self) -> None:
         self._setup_connections()
 
     def _setup_connections(self) -> None:

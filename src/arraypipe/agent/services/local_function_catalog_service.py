@@ -57,6 +57,7 @@ from arraypipe.array_callable.unified_registry import FunctionMetadata
 import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from enum import Enum
 from typing import ClassVar
 from arraypipe.agent.dto.function_parameter_dto import FunctionParameterSpec
 from arraypipe.agent.dto.functions import (
@@ -64,56 +65,30 @@ from arraypipe.agent.dto.functions import (
 )
 
 
-class CatalogSearchRank(ABC):
+class CatalogSearchRank(Enum):
     """Which catalog text a search matched; lower ``order`` ranks first."""
 
-    order: ClassVar[int]
-    matched: ClassVar[bool] = True
+    order: int
+    matched: bool
 
+    def __new__(cls, order: int, matched: bool = True) -> CatalogSearchRank:
+        obj = object.__new__(cls)
+        obj._value_ = order
+        obj.order = order
+        obj.matched = matched
+        return obj
 
-class AllPass(CatalogSearchRank):
-    order = 0
-
-
-class ExactName(CatalogSearchRank):
-    order = 10
-
-
-class PrefixName(CatalogSearchRank):
-    order = 20
-
-
-class NameContains(CatalogSearchRank):
-    order = 30
-
-
-class IdContains(CatalogSearchRank):
-    order = 40
-
-
-class ImportContains(CatalogSearchRank):
-    order = 50
-
-
-class TagContains(CatalogSearchRank):
-    order = 60
-
-
-class ParameterContains(CatalogSearchRank):
-    order = 70
-
-
-class SummaryContains(CatalogSearchRank):
-    order = 80
-
-
-class DocContains(CatalogSearchRank):
-    order = 90
-
-
-class NoMatch(CatalogSearchRank):
-    order = 1000
-    matched = False
+    ALL_PASS = (0, True)
+    EXACT_NAME = (10, True)
+    PREFIX_NAME = (20, True)
+    NAME_CONTAINS = (30, True)
+    ID_CONTAINS = (40, True)
+    IMPORT_CONTAINS = (50, True)
+    TAG_CONTAINS = (60, True)
+    PARAMETER_CONTAINS = (70, True)
+    SUMMARY_CONTAINS = (80, True)
+    DOC_CONTAINS = (90, True)
+    NO_MATCH = (1000, False)
 
 
 class SignatureView(ABC):
@@ -208,28 +183,28 @@ class CatalogFilterText:
         parameters: tuple[FunctionParameterSpec, ...] = (),
     ) -> CatalogTextMatch:
         if not self.text:
-            return CatalogTextMatch(AllPass, 0)
+            return CatalogTextMatch(CatalogSearchRank.ALL_PASS, 0)
         name_text = _normalized_search_text(entry.name)
         function_id_text = _normalized_search_text(entry.function_id)
         import_path_text = _normalized_search_text(entry.import_path)
         tag_text = _normalized_search_text(" ".join(entry.backend_tags))
         if name_text == self.text:
-            return CatalogTextMatch(ExactName, 10000)
+            return CatalogTextMatch(CatalogSearchRank.EXACT_NAME, 10000)
         if name_text.startswith(self.text):
-            return CatalogTextMatch(PrefixName, 9000)
+            return CatalogTextMatch(CatalogSearchRank.PREFIX_NAME, 9000)
         matches = []
         for rank, value in (
-            (NameContains, name_text),
-            (IdContains, function_id_text),
-            (ImportContains, import_path_text),
-            (TagContains, tag_text),
+            (CatalogSearchRank.NAME_CONTAINS, name_text),
+            (CatalogSearchRank.ID_CONTAINS, function_id_text),
+            (CatalogSearchRank.IMPORT_CONTAINS, import_path_text),
+            (CatalogSearchRank.TAG_CONTAINS, tag_text),
             (
-                ParameterContains,
+                CatalogSearchRank.PARAMETER_CONTAINS,
                 _parameter_search_text(parameters),
             ),
-            (SummaryContains, entry.summary or ""),
+            (CatalogSearchRank.SUMMARY_CONTAINS, entry.summary or ""),
             (
-                DocContains,
+                CatalogSearchRank.DOC_CONTAINS,
                 CallableParameterDocumentation.for_callable(metadata.func).detail_doc(
                     metadata.doc or ""
                 )
@@ -240,7 +215,7 @@ class CatalogFilterText:
             if score:
                 matches.append(CatalogTextMatch(rank, score))
         if not matches:
-            return CatalogTextMatch(NoMatch, 0)
+            return CatalogTextMatch(CatalogSearchRank.NO_MATCH, 0)
         return min(matches, key=lambda match: (-match.score, match.rank.order))
 
     def _text_score(self, candidate_text: str) -> int:
@@ -283,7 +258,7 @@ class CatalogFilterText:
 class CatalogRankedScore:
     """Shared search-match rank and numeric score for catalog matching and ranking."""
 
-    rank: type[CatalogSearchRank]
+    rank: CatalogSearchRank
     score: int
 
 

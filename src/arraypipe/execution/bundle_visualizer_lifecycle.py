@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Dict, Mapping
 
 from arraypipe.context.processing_context import CompiledContext
-from arraypipe.execution.execution_visualizer import ExecutionVisualizerABC
+from arraypipe.runtime.viewer.viewer_lifecycle import ManagedViewerLifecycleMixin
 from arraypipe.execution.viewer_contract_types import (
     ViewerControlResponse,
     ViewerSettleProgress,
@@ -64,10 +64,10 @@ def bootstrap_execution_visualizers(
     compiled_contexts: Dict[str, CompiledContext],
     progress_queue: ProgressQueue,
     progress_context: ProgressExecutionContext,
-) -> list[ExecutionVisualizerABC]:
+) -> list[ManagedViewerLifecycleMixin]:
     """Create and readiness-check streaming visualizers for one execution."""
 
-    visualizers: list[ExecutionVisualizerABC] = []
+    visualizers: list[ManagedViewerLifecycleMixin] = []
     try:
         visualizers.extend(
             iter_required_visualizers(
@@ -98,7 +98,7 @@ def iter_required_visualizers(
     compiled_contexts: Dict[str, CompiledContext],
     progress_queue: ProgressQueue,
     progress_context: ProgressExecutionContext,
-) -> Iterator[ExecutionVisualizerABC]:
+) -> Iterator[ManagedViewerLifecycleMixin]:
     """Create one viewer for each distinct visualizer requirement."""
 
     unique_configs: dict[tuple[str, int], RequiredVisualizer] = {}
@@ -117,7 +117,7 @@ def iter_required_visualizers(
 
 
 def rollback_failed_visualizer_bootstrap(
-    visualizers: list[ExecutionVisualizerABC],
+    visualizers: list[ManagedViewerLifecycleMixin],
 ) -> None:
     """Release every viewer acquired by an incomplete bootstrap transaction."""
 
@@ -163,7 +163,7 @@ def emit_launching_viewer(
 def wait_until_visualizers_ready(
     *,
     orchestrator: PipelineOrchestrator,
-    visualizers: list[ExecutionVisualizerABC],
+    visualizers: list[ManagedViewerLifecycleMixin],
     progress_queue: ProgressQueue,
     progress_context: ProgressExecutionContext,
 ) -> None:
@@ -213,7 +213,7 @@ def wait_until_visualizers_ready(
     raise TimeoutError(message)
 
 
-def clear_viewer_state(visualizers: list[ExecutionVisualizerABC]) -> None:
+def clear_viewer_state(visualizers: list[ManagedViewerLifecycleMixin]) -> None:
     """Clear viewer state before sending a new execution stream."""
 
     for vis in visualizers:
@@ -279,8 +279,8 @@ class ViewerSettlementProgressObserver(ProgressQueueObserverFields):
 
 
 def execution_owned_visualizers(
-    visualizers: list[ExecutionVisualizerABC],
-) -> tuple[ExecutionVisualizerABC, ...]:
+    visualizers: list[ManagedViewerLifecycleMixin],
+) -> tuple[ManagedViewerLifecycleMixin, ...]:
     """Project viewers whose lifetime is owned by this execution session."""
 
     return tuple(
@@ -291,7 +291,7 @@ def execution_owned_visualizers(
 
 
 def settle_viewer_state(
-    visualizers: list[ExecutionVisualizerABC],
+    visualizers: list[ManagedViewerLifecycleMixin],
     *,
     progress_queue: ProgressQueue | None = None,
     progress_context: ProgressExecutionContext | None = None,
@@ -340,7 +340,7 @@ def settle_viewer_state(
     return MappingProxyType(viewer_states)
 
 
-def stop_execution_visualizers(visualizers: list[ExecutionVisualizerABC]) -> None:
+def stop_execution_visualizers(visualizers: list[ManagedViewerLifecycleMixin]) -> None:
     """Stop auto-created non-persistent visualizers after execution."""
 
     for vis in execution_owned_visualizers(visualizers):

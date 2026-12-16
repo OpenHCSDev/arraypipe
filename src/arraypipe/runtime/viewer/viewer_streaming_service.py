@@ -31,12 +31,7 @@ from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.runtime.viewer.viewer_lifecycle import ManagedViewerLifecycleMixin
-from arraypipe.runtime.viewer.viewer_streaming_lifecycle import (
-    ManualImageStreamProjectionIdentity,
-    RoiStreamingRequest,
-    ViewerStreamingContext,
-    ViewerStreamingResult,
-)
+from arraypipe.runtime.viewer.viewer_streaming_lifecycle import RoiStreamingRequest, ViewerStreamingContext, ViewerStreamingResult
 from arraypipe.source.source_image_identity import SourceComponentMetadata
 from arraypipe.source.source_workspace_projection import (
     VirtualWorkspaceSourceProjection,
@@ -65,6 +60,9 @@ from arraypipe.source.source_workspace_projection_cache import (
     DatasetRootFileManagerFields,
     WorkspaceSourceProjections,
 )
+from json import dumps
+from dataclasses import replace
+from hashlib import sha256
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -465,10 +463,7 @@ class StreamingService:
             source_metadata_items=source_metadata_items,
         )
         producer = request.producer or ViewerStreamProducer.from_identity(
-            ManualImageStreamProjectionIdentity(
-                dataset_root=str(self.source.dataset_root),
-                filenames=request.filenames,
-            ).producer_identity()
+            manual_image_stream_projection_identity_producer_identity(str(self.source.dataset_root), request.filenames)
         )
 
         for chunk_idx in range(num_chunks):
@@ -787,3 +782,27 @@ class StreamingService:
             messages=messages,
             completion_message=completion_message,
         )
+
+
+OUTPUT_KEY: str = "selected_images"
+
+
+def manual_image_stream_projection_identity_producer_identity(dataset_root: str, filenames: tuple[str, ...]) -> StreamProducerIdentity:
+    """Return the producer identity for this exact selection."""
+
+    canonical_selection = dumps(
+        {
+            "dataset_root": dataset_root,
+            "filenames": sorted(filenames),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    projection_digest = sha256(canonical_selection.encode("utf-8")).hexdigest()
+    return replace(
+        StreamProducerIdentity.fixed_output(
+            FixedStreamProducerIdentityKind.MANUAL,
+            OUTPUT_KEY,
+        ),
+        projection_key=f"{OUTPUT_KEY}_{projection_digest}",
+    )

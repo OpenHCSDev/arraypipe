@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-import pickle
 from collections.abc import Callable, Mapping
+from typing import cast
 
 import zmq
 from arraypipe.agent.dto.viewer import (
@@ -151,42 +151,17 @@ class ZMQViewerWindowGateway:
         request: ViewerWindowControlRequest,
         message: Mapping[str, object],
     ) -> JsonObject:
-        deadline = request.control_deadline()
-        connection = request.connection
         zmq_config = Application.active().zmq_config
-        control_url = connection.zmq_control_url(zmq_config)
-        context = self._context_factory()
-        socket = context.socket(zmq.REQ)
-        socket.setsockopt(zmq.LINGER, 0)
-        socket.setsockopt(zmq.RCVTIMEO, request.timeout_ms)
-        socket.setsockopt(zmq.SNDTIMEO, request.timeout_ms)
-        poller = zmq.Poller()
-        try:
-            socket.connect(control_url)
-            wire_request = ViewerControlMessageRequest(
-                endpoint=ViewerRuntimeEndpoint(
-                    transport=connection.transport_endpoint(zmq_config),
-                    config=zmq_config,
-                ),
-                message_type=message[ViewerControlResponseField.TYPE.value],
-                payload=message.get(ViewerControlResponseField.PAYLOAD.value),
-                operation_deadline=deadline,
-            )
-            socket.send(pickle.dumps(wire_request.to_wire_mapping()), flags=zmq.DONTWAIT)
-            poller.register(socket, zmq.POLLIN)
-            events = dict(poller.poll(deadline.remaining_milliseconds()))
-            if events.get(socket) != zmq.POLLIN:
-                raise TimeoutError(
-                    "Viewer control request timed out after "
-                    f"{request.timeout_ms}ms waiting for {control_url}."
-                )
-            response = pickle.loads(socket.recv(flags=zmq.DONTWAIT))
-            deadline.remaining_seconds()
-        finally:
-            socket.close(linger=0)
-            context.destroy(linger=0)
-        if not isinstance(response, Mapping):
-            raise TypeError(
-                f"Viewer control response must be a mapping, got {type(response).__name__}."
-            )
-        return dict(response)
+        wire_request = ViewerControlMessageRequest(
+            endpoint=ViewerRuntimeEndpoint(
+                transport=request.connection.transport_endpoint(zmq_config),
+                config=zmq_config,
+            ),
+            message_type=message[ViewerControlResponseField.TYPE.value],
+            payload=message.get(ViewerControlResponseField.PAYLOAD.value),
+            operation_deadline=request.control_deadline(),
+        )
+        return cast(
+            JsonObject,
+            dict(wire_request.send(context_factory=self._context_factory).payload),
+        )

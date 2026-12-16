@@ -11,10 +11,7 @@ from arraypipe.debug.debug_snapshot_stores import (
     DebugSession,
     DebugTerminalSummary,
 )
-from arraypipe.progress.execution_runtime_projection import (
-    ExecutionRuntimeProjection,
-    build_execution_runtime_projection,
-)
+from arraypipe.progress.execution_runtime_projection import ExecutionRuntimeProjection
 from arraypipe.progress.types import ProgressEvent
 from zmqruntime.messages import QueuedExecutionInfo, RunningExecutionInfo
 
@@ -246,42 +243,6 @@ class RuntimeProjectionBundle:
         )
 
 
-class RuntimeProjectionBuilder:
-    """Build all core runtime projections from one progress event snapshot."""
-
-    def __init__(
-        self,
-        *,
-        debug_builder: DebugRuntimeProjectionBuilder | None = None,
-    ) -> None:
-        self._debug_builder = debug_builder or DebugRuntimeProjectionBuilder()
-
-    def build(
-        self,
-        source: RuntimeProjectionSource,
-    ) -> RuntimeProjectionBundle:
-        events_by_execution = {
-            execution_id: list(events)
-            for execution_id, events in source.events_by_execution.items()
-        }
-        execution_projection = build_execution_runtime_projection(
-            events_by_execution,
-            running_executions=source.running_executions,
-            queued_executions=source.queued_executions,
-        )
-        debug_projection = self._debug_builder.build(
-            DebugProjectionSource(
-                events_by_execution=events_by_execution,
-                runtime_projection=execution_projection,
-                session=source.session,
-                terminal_summary=source.terminal_summary,
-                snapshots=source.snapshots,
-            )
-        )
-        return RuntimeProjectionBundle(
-            execution=execution_projection,
-            debug=debug_projection,
-        )
 
 
 def is_debug_projection_export(name: str, value: object) -> bool:

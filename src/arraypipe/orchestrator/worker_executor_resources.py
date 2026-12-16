@@ -6,10 +6,13 @@ import logging
 import pickle
 from dataclasses import dataclass, field
 from multiprocessing.connection import wait as wait_for_worker_connections
-from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence, cast
 
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
+from arraypipe.steps.abstract import AbstractStep
+from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.execution.cancellation import ExecutionCancellationSignal
+from arraypipe.orchestrator.execution_result import ExecutionResult
 from arraypipe.orchestrator.fork_worker_lane_runners import (
     ForkInheritedWorkerLaneRunner,
     PreparedForkWorkerLaneRunner,
@@ -21,14 +24,20 @@ from arraypipe.orchestrator.worker_commands import (
 )
 from arraypipe.orchestrator.worker_lane_axis_execution import _release_runtime_resources
 from arraypipe.orchestrator.worker_lane_execution import ExecuteShippedLane
-from arraypipe.orchestrator.worker_lane_runners import (
-    ContextsSnapshotMixin,
-    InlineWorkerLaneRunner,
-    PooledWorkerLaneRunner,
-    UsesForkInheritedContextsWorkerExecutorResources,
+from arraypipe.orchestrator.worker_lane_runners import ContextsSnapshotMixin, UsesForkInheritedContextsWorkerExecutorResources
+from arraypipe.orchestrator.worker_lanes import (
+    ForkInheritedWorkerExecutionState,
+    WorkerLaneExecutionContext,
+    WorkerLaneExecutionPlan,
 )
-from arraypipe.orchestrator.worker_lanes import ForkInheritedWorkerExecutionState
-from arraypipe.progress.types import ProgressQueue
+from arraypipe.orchestrator.worker_lane_execution import execute_worker_lane
+from arraypipe.progress.types import (
+    AxisErrorProgressPhase,
+    ErrorProgressStatus,
+    ProgressQueue,
+)
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.orchestrator.worker_lane_axis_execution import PIPELINE_PROGRESS_STEP_NAME
 
 
 
@@ -51,7 +60,7 @@ class InlineWorkerExecutorResources(
         worker_lane_execution_plan: WorkerLaneExecutionPlan,
         parent_contexts: Mapping[str, ExecutingContext],
     ) -> Dict[str, ExecutionResult]:
-        lane_results = InlineWorkerLaneRunner(self.cancellation).run(
+        lane_results = inline_worker_lane_runner_run(self.cancellation, 
             pipeline_definition,
             worker_lane_execution_plan,
         )
@@ -181,15 +190,75 @@ class PooledWorkerExecutorResources(UsesForkInheritedContextsWorkerExecutorResou
         worker_lane_execution_plan: WorkerLaneExecutionPlan,
         parent_contexts: Mapping[str, ExecutingContext],
     ) -> Dict[str, ExecutionResult]:
-        return PooledWorkerLaneRunner(
-            self._executor,
-            cancellation=self.cancellation,
-            release_axis_resources=self.use_multiprocessing,
-        ).run(
+        future_to_worker_slot = self._submit_lanes(
+            pipeline_definition,
+            worker_lane_execution_plan,
+        )
+        return self._collect_lane_results(
+            future_to_worker_slot,
             pipeline_definition,
             worker_lane_execution_plan,
             parent_contexts,
         )
+
+    def _submit_lanes(
+        self,
+        pipeline_definition: List[AbstractStep],
+        execution_plan: WorkerLaneExecutionPlan,
+    ) -> Dict[concurrent.futures.Future, str]:
+        pipeline_definition = FunctionStepTransportAuthority.normalize_pipeline(
+            pipeline_definition
+        )
+        future_to_worker_slot: Dict[concurrent.futures.Future, str] = {}
+        for worker_slot, lane_contexts in execution_plan.active_lane_items():
+            try:
+                future = self._executor.submit(
+                    execute_worker_lane,
+                    pipeline_definition,
+                    lane_contexts,
+                    execution_plan.lane_context(worker_slot),
+                    execution_plan.runtime_observation_mode,
+                    self.cancellation,
+                    self.use_multiprocessing,
+                )
+                future_to_worker_slot[future] = worker_slot
+            except Exception as submit_error:
+                logger.error(
+                    f"🔥 ORCHESTRATOR ERROR: Failed to submit lane {worker_slot}: {submit_error}",
+                    exc_info=True,
+                )
+                raise
+        return future_to_worker_slot
+
+    def _collect_lane_results(
+        self,
+        future_to_worker_slot: Mapping[concurrent.futures.Future, str],
+        pipeline_definition: List[AbstractStep],
+        execution_plan: WorkerLaneExecutionPlan,
+        parent_contexts: Mapping[str, ExecutingContext],
+    ) -> Dict[str, ExecutionResult]:
+        execution_results: Dict[str, ExecutionResult] = {}
+        lane_errors: list[Exception] = []
+        for future in concurrent.futures.as_completed(future_to_worker_slot):
+            worker_slot = future_to_worker_slot[future]
+
+            try:
+                lane_results = future.result()
+                execution_results.update(lane_results)
+                for result in lane_results.values():
+                    result.runtime_observation.merge_into(parent_contexts)
+            except Exception as exc:
+                _pooled_worker_lane_runner_emit_lane_error(
+                    exc,
+                    lane_context=execution_plan.lane_context(worker_slot),
+                    pipeline_definition=pipeline_definition,
+                )
+                lane_errors.append(exc)
+        if lane_errors:
+            if self.cancellation is not None:
+                self.cancellation.raise_if_requested("after collecting worker lanes")
+            raise lane_errors[0]
+        return execution_results
 
     def release_parent_runtime_resources(
         self,
@@ -296,7 +365,10 @@ class PreparedForkWorkerExecutorResources(ForkInheritedWorkerExecutorResources):
                 "Prepared workers require an installed execution bundle and cancellation scope."
             )
         self.cancellation.raise_if_requested("before prepared worker checkout")
-        lane_items = list(worker_lane_execution_plan.active_lane_items())
+        lane_items = cast(
+            list[tuple[str, list[tuple[str, list[str]]]]],
+            list(worker_lane_execution_plan.active_lane_items()),
+        )
         self._leased.extend(self._runner.acquire(len(lane_items)))
         submitted: list[WorkerProcess] = []
         for (worker_slot, lane_keys), worker in zip(
@@ -373,3 +445,47 @@ class PreparedForkWorkerExecutorResources(ForkInheritedWorkerExecutorResources):
                 self._runner.release(workers, retire=True)
                 raise
         self._runner.release(workers, retire=retire)
+
+
+def _pooled_worker_lane_runner_emit_lane_error(exc: Exception, *, lane_context: WorkerLaneExecutionContext, pipeline_definition: List[AbstractStep]) -> None:
+    import traceback
+
+    full_traceback = traceback.format_exc()
+    error_msg = (
+        f"Worker lane {lane_context.worker_slot} generated an exception during "
+        f"execution: {exc}"
+    )
+    logger.error(f"🔥 ORCHESTRATOR ERROR: {error_msg}", exc_info=True)
+    logger.error(
+        f"🔥 ORCHESTRATOR FULL TRACEBACK for worker lane "
+        f"{lane_context.worker_slot}:\n{full_traceback}"
+    )
+    lane_context.emit(
+        axis_id=lane_context.owned_partition_values[0],
+        step_name=PIPELINE_PROGRESS_STEP_NAME,
+        phase=AxisErrorProgressPhase,
+        status=ErrorProgressStatus,
+        completed=0,
+        total=len(pipeline_definition),
+        percent=0.0,
+        error=str(exc),
+        traceback=full_traceback,
+    )
+
+
+def inline_worker_lane_runner_run(_cancellation: ExecutionCancellationSignal, pipeline_definition: List[AbstractStep], execution_plan: WorkerLaneExecutionPlan) -> Dict[str, ExecutionResult]:
+    active_lanes = execution_plan.active_lane_items()
+    if len(active_lanes) != 1:
+        raise RuntimeError(
+            "Inline worker lane execution requires exactly one active lane, "
+            f"got {len(active_lanes)}."
+        )
+
+    worker_slot, lane_contexts = active_lanes[0]
+    return execute_worker_lane(
+        pipeline_definition=pipeline_definition,
+        lane_axis_contexts=lane_contexts,
+        lane_context=execution_plan.lane_context(worker_slot),
+        runtime_observation_mode=execution_plan.runtime_observation_mode,
+        cancellation=_cancellation,
+    )

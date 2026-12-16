@@ -6,7 +6,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import ClassVar, NoReturn, Self
+from typing import NoReturn, Self
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.dataset_sources.source_metadata import (
@@ -62,7 +62,8 @@ class SourceMetadataRecord(SourceMetadataFields):
 class OwnedSourceMetadataFields(SourceMetadataFields):
     """Deep field ownership, indexed lookup, bounded views and local transport lifetime."""
 
-    is_owned_metadata: ClassVar[bool] = True
+    def _preserves_owned_common_snapshot(self) -> bool:
+        return True
 
     _field_index: Mapping[str, SourceMetadataValue] = field(
         init=False, repr=False, compare=False

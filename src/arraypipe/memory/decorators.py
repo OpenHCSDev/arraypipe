@@ -46,19 +46,6 @@ class RequestParameterName:
         if not self.value:
             raise ValueError("request_parameter must be a non-empty string.")
 
-@dataclass(frozen=True)
-class RequestPublicFieldSelection:
-    """Validated public request field selection."""
-
-    request_type: type[object]
-    field_names: tuple[str, ...] | None = None
-
-    @property
-    def names(self) -> tuple[str, ...]:
-        if self.field_names is None:
-            return tuple(field.name for field in fields(self.request_type))
-        return tuple(self.field_names)
-
 def callable_request(
     request_type: type[object],
     *,
@@ -72,13 +59,15 @@ def callable_request(
             "callable_request request_type must be a dataclass type, "
             f"got {request_type!r}."
         )
+    resolved_public_fields = (
+        tuple(field.name for field in fields(request_type))
+        if public_fields is None
+        else tuple(public_fields)
+    )
     binding = CallableRequestBinding.from_dataclass(
         request_type=request_type,
         request_parameter=RequestParameterName(request_parameter).value,
-        public_fields=RequestPublicFieldSelection(
-            request_type=request_type,
-            field_names=public_fields,
-        ).names,
+        public_fields=resolved_public_fields,
         public_defaults=_public_defaults_mapping(public_defaults),
     )
 

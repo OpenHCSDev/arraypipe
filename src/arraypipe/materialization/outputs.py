@@ -431,14 +431,10 @@ class Utf8TextOutput(ValidateViewerStreamComponentMetadataOutput):
         return self.content.decode("utf-8")
 
 
-class SourceSegmentAuthority:
-    """Resolve one source selector segment against mappings or named fields."""
-
-    @staticmethod
-    def resolve(value: MaterializationValue, segment: str) -> MaterializationValue:
-        if isinstance(value, dict):
-            return value[segment]
-        return operator.attrgetter(segment)(value)
+def resolve(value: MaterializationValue, segment: str) -> MaterializationValue:
+    if isinstance(value, dict):
+        return value[segment]
+    return operator.attrgetter(segment)(value)
 
 
 def _materialization_sequence(
@@ -520,7 +516,7 @@ def _resolve_row_field_value(
     field_values = tabular_row_from_payload(item, (field_name,))
     if field_name in field_values:
         return field_values[field_name]
-    return SourceSegmentAuthority.resolve(item, field_name)
+    return resolve(item, field_name)
 
 
 @dataclass(frozen=True)

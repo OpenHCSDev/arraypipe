@@ -21,21 +21,15 @@ from arraypipe.mcp.dev_client_cli_models import (
 )
 
 
-class McpToolArguments:
-    """Project typed command payloads to MCP tool argument mappings."""
+def from_payload(payload: JsonValue) -> dict[str, JsonValue]:
+    if not isinstance(payload, dict):
+        raise TypeError("MCP tool arguments must project to a JSON object.")
+    return payload
 
-    @staticmethod
-    def from_payload(payload: JsonValue) -> dict[str, JsonValue]:
-        if not isinstance(payload, dict):
-            raise TypeError("MCP tool arguments must project to a JSON object.")
-        return payload
-
-    @classmethod
-    def from_record(
-        cls,
-        payload: McpToolArgumentRecord,
-    ) -> dict[str, JsonValue]:
-        return cls.from_payload(payload.as_tool_arguments())
+def from_record(
+    payload: McpToolArgumentRecord,
+) -> dict[str, JsonValue]:
+    return from_payload(payload.as_tool_arguments())
 
 
 def viewer_connection_arguments(
@@ -43,7 +37,7 @@ def viewer_connection_arguments(
     *,
     allow_positional_value_after_port_option: bool = False,
 ) -> dict[str, JsonValue]:
-    return McpToolArguments.from_record(
+    return from_record(
         ViewerConnectionArguments.from_args(
             args,
             allow_positional_value_after_port_option=(
@@ -119,7 +113,7 @@ def ui_connection_arguments(
     *,
     timeout_ms: int | None,
 ) -> dict[str, JsonValue]:
-    return McpToolArguments.from_record(
+    return from_record(
         UiConnectionArguments.from_args(args, timeout_ms=timeout_ms)
     )
 
@@ -129,7 +123,7 @@ def ui_tool_arguments(
     *,
     timeout_ms: int | None,
 ) -> dict[str, JsonValue]:
-    return McpToolArguments.from_record(
+    return from_record(
         UiToolArguments(
             connection=UiConnectionArguments.from_args(
                 args,
@@ -147,7 +141,7 @@ def ui_request_tool_arguments(
 ) -> dict[str, JsonValue]:
     """Add a UI connection envelope to request-owned MCP arguments."""
 
-    arguments = McpToolArguments.from_payload(request.as_tool_arguments())
+    arguments = from_payload(request.as_tool_arguments())
     arguments["connection"] = ui_connection_arguments(
         args,
         timeout_ms=timeout_ms,

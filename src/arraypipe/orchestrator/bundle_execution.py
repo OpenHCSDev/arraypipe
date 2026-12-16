@@ -17,7 +17,7 @@ from arraypipe.callable.completion_selection import CompletionSelection, Declare
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.processing_context import CompiledContext, ExecutingContext
 from arraypipe.array_pipeline.compiled_execution import CompiledRuntimeEnvironmentPlan
-from arraypipe.execution.execution_visualizer import ExecutionVisualizerABC
+from arraypipe.runtime.viewer.viewer_lifecycle import ManagedViewerLifecycleMixin
 from arraypipe.execution.orchestrator_states import (
     OrchestratorExecFailed,
     OrchestratorExecuting,
@@ -82,87 +82,64 @@ from arraypipe.util.process_environment import ProcessEnvironment
 logger = logging.getLogger(__name__)
 
 
-class WorkerExecutorFactory:
-    """Create the worker resources matching the effective runtime config."""
-
-    def __init__(
-        self,
-        *,
-        log_file_base: str | None,
-        progress_queue: ProgressQueue,
-        cancellation: ExecutionCancellationSignal,
-    ) -> None:
-        self._log_file_base = log_file_base
-        self._progress_queue = progress_queue
-        self._cancellation = cancellation
-
-    def create(
-        self,
-        *,
-        runtime_environment: CompiledRuntimeEnvironmentPlan,
-        actual_max_workers: int,
-        prepared_worker_runner: PreparedForkWorkerLaneRunner | None = None,
-    ) -> WorkerExecutorResources:
-        multiprocessing_context = multiprocessing.get_context(
-            runtime_environment.multiprocessing_start_method.value
+def worker_executor_factory_create(_log_file_base: str | None, _progress_queue: ProgressQueue, _cancellation: ExecutionCancellationSignal, *, runtime_environment: CompiledRuntimeEnvironmentPlan, actual_max_workers: int, prepared_worker_runner: PreparedForkWorkerLaneRunner | None = None) -> WorkerExecutorResources:
+    multiprocessing_context = multiprocessing.get_context(
+        runtime_environment.multiprocessing_start_method.value
+    )
+    if actual_max_workers == 1:
+        configure_native_thread_count(1)
+        return InlineWorkerExecutorResources(
+            multiprocessing_context=multiprocessing_context,
+            use_multiprocessing=not runtime_environment.use_threading,
+            cancellation=_cancellation,
         )
-        if actual_max_workers == 1:
-            configure_native_thread_count(1)
-            return InlineWorkerExecutorResources(
-                multiprocessing_context=multiprocessing_context,
-                use_multiprocessing=not runtime_environment.use_threading,
-                cancellation=self._cancellation,
-            )
-        if (
-            not runtime_environment.use_threading
-            and runtime_environment.multiprocessing_start_method.uses_fork
-        ):
-            if prepared_worker_runner is not None:
-                return PreparedForkWorkerExecutorResources(
-                    multiprocessing_context=multiprocessing_context,
-                    use_multiprocessing=True,
-                    _runner=prepared_worker_runner,
-                    cancellation=self._cancellation,
-                    log_file_base=self._log_file_base,
-                    progress_queue=self._progress_queue,
-                )
-            return ForkInheritedWorkerExecutorResources(
+    if (
+        not runtime_environment.use_threading
+        and runtime_environment.multiprocessing_start_method.uses_fork
+    ):
+        if prepared_worker_runner is not None:
+            return PreparedForkWorkerExecutorResources(
                 multiprocessing_context=multiprocessing_context,
                 use_multiprocessing=True,
-                _runner=ForkInheritedWorkerLaneRunner(multiprocessing_context),
+                _runner=prepared_worker_runner,
+                cancellation=_cancellation,
+                log_file_base=_log_file_base,
+                progress_queue=_progress_queue,
             )
-        if runtime_environment.use_threading:
-            executor = concurrent.futures.ThreadPoolExecutor(
-                max_workers=actual_max_workers
-            )
-            return ThreadedWorkerExecutorResources(
-                multiprocessing_context=multiprocessing_context,
-                use_multiprocessing=False,
-                _executor=executor,
-                cancellation=self._cancellation,
-            )
-        executor = self._process_pool_executor(
-            multiprocessing_context,
-            actual_max_workers,
-        )
-        return ProcessWorkerExecutorResources(
+        return ForkInheritedWorkerExecutorResources(
             multiprocessing_context=multiprocessing_context,
             use_multiprocessing=True,
+            _runner=ForkInheritedWorkerLaneRunner(multiprocessing_context),
+        )
+    if runtime_environment.use_threading:
+        executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=actual_max_workers
+        )
+        return ThreadedWorkerExecutorResources(
+            multiprocessing_context=multiprocessing_context,
+            use_multiprocessing=False,
             _executor=executor,
-            cancellation=None,
+            cancellation=_cancellation,
         )
+    executor = _worker_executor_factory_process_pool_executor(_log_file_base, _progress_queue, 
+        multiprocessing_context,
+        actual_max_workers,
+    )
+    return ProcessWorkerExecutorResources(
+        multiprocessing_context=multiprocessing_context,
+        use_multiprocessing=True,
+        _executor=executor,
+        cancellation=None,
+    )
 
-    def _process_pool_executor(
-        self,
-        multiprocessing_context: Any,
-        actual_max_workers: int,
-    ) -> concurrent.futures.ProcessPoolExecutor:
-        return concurrent.futures.ProcessPoolExecutor(
-            max_workers=actual_max_workers,
-            mp_context=multiprocessing_context,
-            initializer=_configure_worker_process,
-            initargs=(self._progress_queue, self._log_file_base),
-        )
+
+def _worker_executor_factory_process_pool_executor(_log_file_base: str | None, _progress_queue: ProgressQueue, multiprocessing_context: Any, actual_max_workers: int) -> concurrent.futures.ProcessPoolExecutor:
+    return concurrent.futures.ProcessPoolExecutor(
+        max_workers=actual_max_workers,
+        mp_context=multiprocessing_context,
+        initializer=_configure_worker_process,
+        initargs=(_progress_queue, _log_file_base),
+    )
 
 
 def _configure_worker_process_runtime(
@@ -223,7 +200,7 @@ class BundleExecutionControls(BundleRuntimeFields, ProgressExecutionContext):
     """Invocation controls without a separately supplied compiled target."""
 
     max_workers: Optional[int]
-    visualizer: ExecutionVisualizerABC | None
+    visualizer: ManagedViewerLifecycleMixin | None
     log_file_base: Optional[str]
     progress_queue: ProgressQueue
     completion_selection: CompletionSelection = DeclaredCompletions()
@@ -250,7 +227,7 @@ class BundleExecutionRequest(BundleExecutionTargetFields, BundleExecutionControl
         *,
         orchestrator: PipelineOrchestrator,
         validated: ValidatedBundleExecution,
-    ) -> list[ExecutionVisualizerABC]:
+    ) -> list[ManagedViewerLifecycleMixin]:
         if self.visualizer is not None:
             return []
         return bootstrap_execution_visualizers(
@@ -352,11 +329,7 @@ def execute_bundle_request(
                     dataset_runtime_observation = dataset_result.runtime_observation
                     dataset_result.project_dataset_outcome(execution_results)
                 else:
-                    executor_resources = WorkerExecutorFactory(
-                        log_file_base=request.log_file_base,
-                        progress_queue=validated.progress_queue,
-                        cancellation=cancellation,
-                    ).create(
+                    executor_resources = worker_executor_factory_create(request.log_file_base, validated.progress_queue, cancellation, 
                         runtime_environment=validated.runtime_environment,
                         actual_max_workers=validated.actual_max_workers,
                         prepared_worker_runner=request.prepared_worker_runner,

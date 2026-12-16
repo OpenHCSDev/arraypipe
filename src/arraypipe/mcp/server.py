@@ -10,6 +10,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from python_introspect import project_dataclass
 from enum import Enum
 from functools import cached_property, wraps
 from inspect import (
@@ -405,7 +406,9 @@ def _mcp_server_health() -> McpServerHealthResult:
     stale_source_paths = _mcp_server_stale_source_paths()
     recovery = _mcp_server_recovery_status(stale_source_paths)
     missing_packaged_resource_paths = _mcp_server_missing_packaged_resource_paths()
-    return McpServerHealthResult(
+    return project_dataclass(
+        McpServerHealthResult,
+        recovery,
         schema_version=SCHEMA_VERSION,
         status="ok",
         started_at_unix=MCP_SERVER_IMPORTED_AT_UNIX,
@@ -423,18 +426,8 @@ def _mcp_server_health() -> McpServerHealthResult:
         server_source_changed_since_import=bool(stale_source_paths),
         stale_source_paths=tuple(str(source_path) for source_path in stale_source_paths),
         recovery_reason=recovery.reason.name or "",
-        installation_pointer_path=recovery.installation_pointer_path,
-        installation_pointer_changed_since_import=(
-            recovery.installation_pointer_changed_since_import
-        ),
-        installation_pointer_available=recovery.installation_pointer_available,
-        restart_required=recovery.restart_required,
-        restart_command=recovery.restart_command,
-        restart_command_is_stable=recovery.restart_command_is_stable,
         reconnect_required=recovery.restart_required,
-        reconnect_owner=recovery.reconnect_owner,
         retry_after_reconnect=recovery.restart_required,
-        automatic_recovery_on_reconnect=recovery.automatic_recovery_on_reconnect,
         restart_hint=recovery.hint,
     )
 

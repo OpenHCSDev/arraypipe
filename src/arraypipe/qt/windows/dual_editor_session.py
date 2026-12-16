@@ -24,7 +24,7 @@ from dataclasses import field
 from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.session.step_scopes import build_step_scope_id
 from arraypipe.array_steps.function_step import FunctionSpec
-from objectstate import ObjectState, ObjectStateEditSession
+from objectstate import ObjectState, ObjectStateEditSession, ObjectStateRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +103,14 @@ class StepEdit(EditedObject):
     def __post_init__(self) -> None:
         self.step = copy.deepcopy(self.pipeline_step)
         self._scope_id = build_step_scope_id(self.dataset_scope, self.step)
-        self._state = StepEditorStateRequest(self._scope_id).resolve()
+        state = ObjectStateRegistry.get_by_scope(self._scope_id)
+        if state is None:
+            raise RuntimeError(
+                f"ObjectState not found for scope_id={self._scope_id}. "
+                "Register the step's ObjectState before opening an edit session. "
+                f"Registry has: {[s.scope_id for s in ObjectStateRegistry.get_all()]}"
+            )
+        self._state = state
 
     @property
     def scope_id(self) -> str:

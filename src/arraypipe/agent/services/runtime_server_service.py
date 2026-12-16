@@ -37,7 +37,6 @@ from arraypipe.agent.dto.runtime_execution_status_dto import (
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
 from arraypipe.agent.services.runtime_server_gateway import (
     _RUNTIME_GATEWAY_ERRORS,
-    RuntimeServerGatewayABC,
     RuntimeServerWrongKindError,
     ZMQRuntimeServerGateway,
 )
@@ -68,7 +67,7 @@ class RuntimeServerService:
 
     def __init__(
         self,
-        gateway: RuntimeServerGatewayABC | None = None,
+        gateway: ZMQRuntimeServerGateway | None = None,
         config: CheckoutZMQConfig = ACTIVE_APPLICATION_ZMQ_CONFIG,
         path_policy: AgentPathPolicy | None = None,
     ) -> None:

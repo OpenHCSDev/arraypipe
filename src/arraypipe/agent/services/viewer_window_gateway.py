@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pickle
-from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 
 import zmq
@@ -38,59 +37,7 @@ from zmqruntime.client import EndpointShutdownMode, EndpointShutdownResult, ZMQC
 from arraypipe.application import Application
 
 
-class ViewerWindowGatewayABC(ABC):
-    """Transport boundary for interacting with running viewer windows."""
-
-    @abstractmethod
-    def snapshot_window(self, request: ViewerWindowSnapshotRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def window_state(self, request: ViewerWindowStateRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def window_payloads(self, request: ViewerWindowPayloadRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def image_intensity(self, request: ViewerWindowImageIntensityRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def presentation_control(self, request: ViewerWindowPresentationRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def navigate_window(self, request: ViewerWindowNavigationRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def isolate_layers(self, request: ViewerWindowLayerIsolationRequest) -> JsonObject:
-        raise NotImplementedError
-
-    @abstractmethod
-    def close_window(self, request: ViewerWindowCloseRequest) -> EndpointShutdownResult:
-        """Close the exact viewer endpoint and prove process termination."""
-
-    def measure_polyline(
-        self, request: ViewerWindowPolylineMeasurementRequest
-    ) -> JsonObject:
-        raise NotImplementedError
-
-    def measure_region(
-        self, request: ViewerWindowRegionMeasurementRequest
-    ) -> JsonObject:
-        raise NotImplementedError
-
-    def apply_intensity_window(
-        self,
-        request: ViewerWindowIntensityWindowRequest,
-    ) -> JsonObject:
-        raise NotImplementedError
-
-
-class ZMQViewerWindowGateway(ViewerWindowGatewayABC):
+class ZMQViewerWindowGateway:
     """Viewer gateway backed by the existing ZMQ control socket."""
 
     def __init__(

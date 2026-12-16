@@ -6,18 +6,15 @@ import hashlib
 import math
 import pickle
 import re
-from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 from functools import lru_cache
-from types import MappingProxyType
 
 import numpy as np
 from arraybridge import MemoryType, convert_memory, detect_memory_type
 from arraybridge.devices import HOST
 from arraypipe.equivalence.policy import RuntimeEquivalencePolicy
-from metaclass_registry import AutoRegisterMeta
 
 
 def array_memory_type(value: object) -> str | None:
@@ -105,70 +102,6 @@ class RuntimeCellSignature:
         """Rebuild a cell signature from a semantic cache payload."""
         kind, value = payload  # type: ignore[misc]
         return cls(RuntimeCellValueKind(str(kind)), str(value))
-
-
-class RuntimeCellMissingStrategy(ABC, metaclass=AutoRegisterMeta):
-    """Closed RuntimeCellValueKind strategy for missing-value semantics."""
-
-    __registry_key__ = "kind"
-    __skip_if_no_key__ = True
-    kind: RuntimeCellValueKind | None = None
-
-    @classmethod
-    def for_kind(
-        cls,
-        kind: RuntimeCellValueKind,
-    ) -> RuntimeCellMissingStrategy:
-        return _RUNTIME_CELL_MISSING_STRATEGY_BY_KIND[kind]
-
-    @abstractmethod
-    def is_missing(self, value: RuntimeCellSignature) -> bool:
-        """Return whether this cell signature should be treated as missing."""
-
-
-class EmptyRuntimeCellMissingStrategy(RuntimeCellMissingStrategy):
-    kind = RuntimeCellValueKind.EMPTY
-
-    def is_missing(self, value: RuntimeCellSignature) -> bool:
-        return True
-
-
-class NumberRuntimeCellMissingStrategy(RuntimeCellMissingStrategy):
-    kind = RuntimeCellValueKind.NUMBER
-
-    def is_missing(self, value: RuntimeCellSignature) -> bool:
-        try:
-            return math.isnan(float(value.value))
-        except ValueError:
-            return False
-
-
-class TextRuntimeCellMissingStrategy(RuntimeCellMissingStrategy):
-    kind = RuntimeCellValueKind.TEXT
-
-    def is_missing(self, value: RuntimeCellSignature) -> bool:
-        return False
-
-
-_RUNTIME_CELL_MISSING_STRATEGY_BY_KIND = MappingProxyType(
-    {
-        kind: strategy_type()
-        for kind, strategy_type in RuntimeCellMissingStrategy.__registry__.items()
-    }
-)
-if set(_RUNTIME_CELL_MISSING_STRATEGY_BY_KIND) != set(RuntimeCellValueKind):
-    missing_kinds = sorted(
-        set(RuntimeCellValueKind) - set(_RUNTIME_CELL_MISSING_STRATEGY_BY_KIND),
-        key=lambda kind: kind.value,
-    )
-    extra_kinds = sorted(
-        set(_RUNTIME_CELL_MISSING_STRATEGY_BY_KIND) - set(RuntimeCellValueKind),
-        key=lambda kind: kind.value,
-    )
-    raise ValueError(
-        "Runtime cell missing strategies must cover RuntimeCellValueKind exactly: "
-        f"missing={missing_kinds!r}, extra={extra_kinds!r}."
-    )
 
 
 def runtime_cell_signature(

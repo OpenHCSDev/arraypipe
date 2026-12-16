@@ -59,7 +59,7 @@ from arraypipe.agent.path_policy import AgentPathPolicyError
 from zmqruntime.client import EndpointShutdownResult
 from arraypipe.runtime.viewer.viewer_protocol import ViewerLayerIsolationField
 from arraypipe.agent.dto.viewer import ViewerWindowCloseRequest
-from arraypipe.agent.services.viewer_window_gateway import ViewerWindowGatewayABC
+from arraypipe.agent.services.viewer_window_gateway import ZMQViewerWindowGateway
 from arraypipe.agent.dto.viewer_window_requests import ViewerWindowLayerIsolationRequest
 from arraypipe.agent.dto.viewer import ViewerWindowLayerIsolationResult
 from arraypipe.agent.dto.viewer_window_requests import ViewerWindowNavigationRequest
@@ -72,7 +72,6 @@ from arraypipe.agent.dto.viewer_window_requests import ViewerWindowProbeResult
 from arraypipe.agent.dto.viewer import ViewerWindowSnapshotRequest
 from arraypipe.agent.dto.viewer import ViewerWindowSnapshotResult
 from arraypipe.agent.dto.viewer import ViewerWindowStateResult
-from arraypipe.agent.services.viewer_window_gateway import ZMQViewerWindowGateway
 from dataclasses import replace
 from arraypipe.agent.dto.viewer_window_requests import viewer_window_probe_from_state
 from formbridge.contracts import AgentResourceRef
@@ -625,11 +624,11 @@ class ViewerWindowService:
 
     def __init__(
         self,
-        gateway: ViewerWindowGatewayABC | None = None,
+        gateway: ZMQViewerWindowGateway | None = None,
         path_policy: AgentPathPolicy | None = None,
     ) -> None:
         if gateway is None:
-            self._gateway: ViewerWindowGatewayABC = ZMQViewerWindowGateway()
+            self._gateway: ZMQViewerWindowGateway = ZMQViewerWindowGateway()
         else:
             self._gateway = gateway
         self._path_policy = path_policy or AgentPathPolicy.from_environment()

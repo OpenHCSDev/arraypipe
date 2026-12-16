@@ -154,7 +154,7 @@ class QueuedSubjectRuntimeState(
     @classmethod
     def formatted_status_for_subject(cls, subject: SubjectRuntimeProjection) -> str:
         status = super().formatted_status_for_subject(subject)
-        return subject.for_subject_formatted_status_for_subject(status)
+        return subject.with_queue_position_suffix(status)
 
     @classmethod
     def all_leaves_queued(cls, children) -> bool:
@@ -342,6 +342,3 @@ class SubjectRuntimeProjection(SubjectRuntimeIdentity):
             return f"{percent:.1f}% (q#{queue_position})"
         return fallback
 
-    def for_subject_formatted_status_for_subject(self, status) -> str:
-        """Handle subject presence for QueuedSubjectRuntimeState.formatted_status_for_subject."""
-        return self.with_queue_position_suffix(status)

@@ -246,11 +246,6 @@ class ProcessLaunchControlAction(LifecycleControlAction):
             },
         )
 
-    def transport_thread_response(
-        self, server: ViewerServerPort, message: Mapping[str, object]
-    ) -> ControlReply:
-        return self.handle(server, message)
-
 
 class SettleControlAction(LifecycleControlAction):
     message_type = ViewerControlMessageType.SETTLE.value
@@ -310,9 +305,4 @@ class UnknownControlAction:
                 f"{requested!r}."
             ),
         )
-
-    def transport_thread_response(
-        self, server: ViewerServerPort, message: Mapping[str, object]
-    ) -> ControlReply:
-        return self.handle(server, message)
 

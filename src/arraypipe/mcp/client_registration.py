@@ -12,7 +12,6 @@ import json
 from collections.abc import Sequence
 
 from arraypipe.application import Application
-from arraypipe.mcp import client_registration_targets as _client_registration_targets  # noqa: F401
 from arraypipe.mcp.client_registration_models import (
     ClientRegistrationEnvironment,
     ClientRegistrationReport,

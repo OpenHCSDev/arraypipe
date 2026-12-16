@@ -10,7 +10,6 @@ from arraypipe.source.source_binding_payload import apply_loaded_payload
 from arraypipe.dataset_sources.source import SourceBindingsDeclaration
 
 from arraypipe.axes.axis_declarations import AxisFamily, GridAddressed
-from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 from arraypipe.io.virtual_workspace_metadata_schema import (
     VirtualWorkspaceMapping,
     WorkspaceMetadataPayload,
@@ -180,11 +179,12 @@ class VirtualWorkspaceLookupView:
         """Carry one nominal source projection into runtime payload provenance."""
         source_projection = self.require_source_projection()
         source_metadata = self.source_metadata()
-        return VirtualWorkspaceImagePayloadProjection(
+        return _project_virtual_workspace_payload(
+            payload,
             source_metadata=source_metadata,
             source_alias=source_projection.source_alias,
             persisted_metadata=source_projection.image_metadata,
-        ).apply(payload)
+        )
 
     def project_unbound_payload(self, payload: RuntimeArrayData) -> RuntimeArrayData:
         """Carry workspace source metadata without requiring a step binding."""
@@ -198,13 +198,14 @@ class VirtualWorkspaceLookupView:
                 SOURCE_BINDING_ALIAS_METADATA_FIELD,
             )
         )
-        return VirtualWorkspaceImagePayloadProjection(
+        return _project_virtual_workspace_payload(
+            payload,
             source_metadata=source_metadata,
             source_alias=source_alias,
             persisted_metadata=(
                 None if source_projection is None else source_projection.image_metadata
             ),
-        ).apply(payload)
+        )
 
     def source_metadata(self) -> SourceMetadataMapping | None:
         """Return source metadata represented by this virtual workspace path."""
@@ -698,63 +699,51 @@ class VirtualWorkspaceSourceProjection:
             return full_virtual_path
 
 
-@dataclass(frozen=True)
-class VirtualWorkspaceImagePayloadProjection:
-    """Join persisted semantics to loaded native headers for one workspace image."""
-
-    source_metadata: SourceMetadataMapping | None = None
-    source_alias: str | None = None
-    persisted_metadata: ImagePayloadMetadata | None = None
-
-    def metadata(self, loaded: ImagePayloadMetadata) -> ImagePayloadMetadata:
-        """Preserve semantic omissions, but not an empty header's lost identity."""
-        if self.persisted_metadata is None:
-            return loaded
-        metadata = self.persisted_metadata.with_source_spatial_context_from(
-            loaded
-        ).with_missing_intensity_from(loaded)
+def _project_virtual_workspace_payload(
+    payload: RuntimeArrayData,
+    *,
+    source_metadata: SourceMetadataMapping | None = None,
+    source_alias: str | None = None,
+    persisted_metadata: ImagePayloadMetadata | None = None,
+) -> RuntimeArrayData:
+    """Join persisted semantics, component metadata, and source aliases onto one payload."""
+    if source_metadata is not None:
+        source_metadata = SourceMetadataFields.with_fields(
+            source_metadata, {}, without=(SOURCE_BINDING_ALIAS_METADATA_FIELD,)
+        )
+    payload = ImagePayload.of(payload)
+    current_metadata = payload.metadata
+    if persisted_metadata is None:
+        metadata = current_metadata
+    else:
+        metadata = persisted_metadata.with_source_spatial_context_from(
+            current_metadata
+        ).with_missing_intensity_from(current_metadata)
         provenance = metadata.source_provenance
         if not (
             provenance.source_identity.addressable
             or provenance.source_image_provenance_planes.has_values
         ):
-            metadata = metadata.with_source_context_from(loaded)
-        return metadata
-
-    def apply(self, payload: RuntimeArrayData) -> RuntimeArrayData:
-        """Apply declared component metadata and source aliases to one payload."""
-        source_metadata = self.source_metadata
-        if source_metadata is not None:
-            source_metadata = SourceMetadataFields.with_fields(
-                source_metadata, {}, without=(SOURCE_BINDING_ALIAS_METADATA_FIELD,)
-            )
-        payload = ImagePayload.of(payload)
-        current_metadata = payload.metadata
-        metadata = self.metadata(current_metadata)
-        spatial_shape_yx = current_metadata.spatial_shape_yx(payload.data)
-        resolved_spatial_domain = (
-            metadata.source_spatial_domain.with_missing_from(
-                current_metadata.source_spatial_domain
-            )
-            if spatial_shape_yx is None
-            else metadata.source_spatial_domain.with_native_image_context(
-                current_metadata.source_spatial_domain,
-                image_shape_yx=spatial_shape_yx,
-            )
+            metadata = metadata.with_source_context_from(current_metadata)
+    spatial_shape_yx = current_metadata.spatial_shape_yx(payload.data)
+    resolved_spatial_domain = (
+        metadata.source_spatial_domain.with_missing_from(
+            current_metadata.source_spatial_domain
         )
-        metadata = metadata.replace_fields(
-            source_spatial_domain=resolved_spatial_domain
+        if spatial_shape_yx is None
+        else metadata.source_spatial_domain.with_native_image_context(
+            current_metadata.source_spatial_domain,
+            image_shape_yx=spatial_shape_yx,
         )
-        if source_metadata is not None and self.persisted_metadata is None:
-            metadata = metadata.with_source_component_metadata(source_metadata)
-        if self.source_alias is not None:
-            metadata = metadata.with_source_provenance(
-                metadata.source_provenance.with_source_image_names((self.source_alias,))
-            )
-        return metadata.payload_with(
-            payload.data,
-            payload.mask,
+    )
+    metadata = metadata.replace_fields(source_spatial_domain=resolved_spatial_domain)
+    if source_metadata is not None and persisted_metadata is None:
+        metadata = metadata.with_source_component_metadata(source_metadata)
+    if source_alias is not None:
+        metadata = metadata.with_source_provenance(
+            metadata.source_provenance.with_source_image_names((source_alias,))
         )
+    return metadata.payload_with(payload.data, payload.mask)
 
 
 @lru_cache(maxsize=8192)

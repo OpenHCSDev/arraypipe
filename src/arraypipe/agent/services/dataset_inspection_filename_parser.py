@@ -1,12 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
-from arraypipe.components.parser_metaprogramming import (
-    FilenameParseResult,
-    FilenameParseValue,
-)
 from arraypipe.dataset_sources.filename_parser import FilenameParserCapability
 
 from arraypipe.agent.dto.dataset_inspection import DatasetFileQueryRecordSummary
@@ -75,41 +71,18 @@ def _project_file_query_preview(
     return DatasetInspectionResultFilePreview.from_preview(preview)
 
 
-@dataclass(slots=True)
-class DatasetInspectionMutableParsedComponents:
-    """Mutable accumulator before parsed component values are frozen."""
-
-    values: dict[type[Axis], set[str]] = field(
-        default_factory=lambda: {component: set() for component in AxisFamily.active().axes}
-    )
-
-    def add_parsed_filename_values(self, parsed: FilenameParseResult) -> None:
-        for component in AxisFamily.active().axes:
-            self._add_optional(
-                self.values[component],
-                parsed.value_for(component),
+def _freeze_parsed_components(
+    values: dict[type[Axis], set[str]],
+) -> DatasetInspectionComponentCollection:
+    return DatasetInspectionComponentCollection(
+        tuple(
+            DatasetInspectionComponentEntrySet.parsed(
+                component,
+                tuple(sorted(values[component], key=component_sort_key)),
             )
-
-    @staticmethod
-    def _add_optional(target: set[str], value: FilenameParseValue) -> None:
-        if value is not None:
-            target.add(str(value))
-
-    def freeze(self) -> DatasetInspectionComponentCollection:
-        return DatasetInspectionComponentCollection(
-            tuple(
-                DatasetInspectionComponentEntrySet.parsed(
-                    component,
-                    tuple(
-                        sorted(
-                            self.values[component],
-                            key=component_sort_key,
-                        )
-                    ),
-                )
-                for component in AxisFamily.active().axes
-            )
+            for component in AxisFamily.active().axes
         )
+    )
 
 
 @dataclass(frozen=True)
@@ -126,7 +99,9 @@ def skipped_parsed_files(image_files: tuple[str, ...]) -> DatasetInspectionParse
         summary=DatasetInspectionParseSummary(
             skipped_file_count=len(image_files),
         ),
-        components=DatasetInspectionMutableParsedComponents().freeze(),
+        components=_freeze_parsed_components(
+            {component: set() for component in AxisFamily.active().axes}
+        ),
     )
 
 
@@ -137,7 +112,9 @@ def parse_dataset_filenames(
     bounds: DatasetInspectionBounds,
 ) -> DatasetInspectionParsedFileSet:
     """Parse bounded image filenames through the selected source filename parser."""
-    parsed_components = DatasetInspectionMutableParsedComponents()
+    parsed_values: dict[type[Axis], set[str]] = {
+        component: set() for component in AxisFamily.active().axes
+    }
     parse_limit = min(len(image_files), bounds.max_files_to_parse)
     failures: list[DatasetInspectionParseFailure] = []
     parsed_count = 0
@@ -162,7 +139,10 @@ def parse_dataset_filenames(
                 failures.append(DatasetInspectionParseFailure(filename=filename, reason="not parsed"))
             continue
         parsed_count += 1
-        parsed_components.add_parsed_filename_values(parsed)
+        for component in AxisFamily.active().axes:
+            val = parsed.value_for(component)
+            if val is not None:
+                parsed_values[component].add(str(val))
 
     return DatasetInspectionParsedFileSet(
         summary=DatasetInspectionParseSummary(
@@ -173,5 +153,5 @@ def parse_dataset_filenames(
             failure_samples=tuple(failures),
             truncated_failure_count=max(0, failed_count - len(failures)),
         ),
-        components=parsed_components.freeze(),
+        components=_freeze_parsed_components(parsed_values),
     )

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from math import prod
 from pathlib import Path
 from typing import ClassVar
@@ -24,7 +23,6 @@ from arraypipe.mcp.dev_client_rendering import McpDevOutputRenderer
 
 from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetInspectionComponentSummary,
-    DatasetInspectionComponentValue,
     DatasetInspectionHandlerCandidate,
     DatasetInspectionImageRecordSummary,
     DatasetInspectionIssueCode,
@@ -203,7 +201,7 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
                 for candidate in payload.format_specific_handler_candidates
             )
         if payload.components:
-            lines.extend(_DatasetInspectionComponentsRenderer(payload.components).lines())
+            lines.extend(_render_dataset_inspection_components(payload.components))
         if payload.source_diagnostics:
             lines.append(f"Source diagnostics: {len(payload.source_diagnostics)}")
             lines.extend(
@@ -280,71 +278,48 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
             return records[0]
         return max(modified_records, key=lambda item: item[:2])[2]
 
-@dataclass(frozen=True, slots=True)
-class _DatasetInspectionComponentsRenderer:
-    """Compact component and axis-summary rendering bound to one component list."""
-
-    components: Sequence[DatasetInspectionComponentSummary]
-
-    @staticmethod
-    def _component_value_text(value: DatasetInspectionComponentValue) -> str:
-        return value.key if value.label is None else f"{value.key} ({value.label})"
-
-    @staticmethod
-    def _summary_axis_names() -> tuple[str, ...]:
-        """Partition axis first, then the variable axes in declaration order."""
-        family = AxisFamily.active()
-        return (
-            family.partition_axis().name,
-            *(axis.name for axis in family.variable_axes()),
+def _render_dataset_inspection_components(
+    components: Sequence[DatasetInspectionComponentSummary],
+) -> list[str]:
+    """Render compact component and axis-summary lines for a component list."""
+    family = AxisFamily.active()
+    summary_axis_names = (
+        family.partition_axis().name,
+        *(axis.name for axis in family.variable_axes()),
+    )
+    counts = {component.component: component.count for component in components}
+    sizes = " ".join(
+        f"{name}={counts[name] if name in counts else '<unknown>'}"
+        for name in summary_axis_names
+    )
+    profile = ",".join(
+        (
+            f"unknown-{axis.name}"
+            if axis.name not in counts
+            else f"multi-{axis.name}"
+            if counts[axis.name] > 1
+            else f"single-{axis.name}"
         )
-
-    def component_lines(self) -> list[str]:
-        return [
-            f"- {component.component}: count={component.count} "
-            f"source={component.source.value} "
-            "values="
-            f"{', '.join(self._component_value_text(value) for value in component.values) or '<none>'} "
-            f"truncated={component.truncated_value_count}"
-            for component in self.components
-        ]
-
-    def axis_summary_line(self) -> str:
-        counts = {component.component: component.count for component in self.components}
-        sizes = " ".join(
-            f"{name}={counts[name] if name in counts else '<unknown>'}"
-            for name in self._summary_axis_names()
-        )
-        profile = ",".join(
-            (
-                f"unknown-{axis.name}"
-                if axis.name not in counts
-                else f"multi-{axis.name}"
-                if counts[axis.name] > 1
-                else f"single-{axis.name}"
-            )
-            for axis in AxisFamily.active().variable_axes()
-        )
-        return f"Axis sizes: {sizes} profile={profile}"
-
-    def metadata_sources_line(self) -> str:
-        sources = {
-            component.component: component.source.value for component in self.components
-        }
-        ordered_parts = [
-            f"{name}={sources[name]}"
-            for name in self._summary_axis_names()
-            if name in sources
-        ]
-        return f"Metadata sources: {', '.join(ordered_parts) or '<none>'}"
-
-    def lines(self) -> list[str]:
-        return [
-            self.axis_summary_line(),
-            self.metadata_sources_line(),
-            "Components:",
-            *self.component_lines(),
-        ]
+        for axis in family.variable_axes()
+    )
+    sources = {component.component: component.source.value for component in components}
+    ordered_sources = [
+        f"{name}={sources[name]}" for name in summary_axis_names if name in sources
+    ]
+    component_lines = [
+        f"- {component.component}: count={component.count} "
+        f"source={component.source.value} "
+        "values="
+        f"{', '.join(v.key if v.label is None else f'{v.key} ({v.label})' for v in component.values) or '<none>'} "
+        f"truncated={component.truncated_value_count}"
+        for component in components
+    ]
+    return [
+        f"Axis sizes: {sizes} profile={profile}",
+        f"Metadata sources: {', '.join(ordered_sources) or '<none>'}",
+        "Components:",
+        *component_lines,
+    ]
 
 
 class DatasetFileQueryRenderer(McpDevOutputRenderer):

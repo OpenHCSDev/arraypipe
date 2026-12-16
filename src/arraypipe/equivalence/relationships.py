@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from dataclasses import dataclass
 from typing import ClassVar
 
@@ -24,67 +24,6 @@ class RelationshipAggregateFeatureContext(MeasurementFeatureDialectFields):
 
     source_name: str
     target_name: str
-
-
-@dataclass(frozen=True)
-class RelationshipAggregateFeatureKeyProjection:
-    """Parsed relationship aggregate measurement key."""
-
-    feature: RuntimeMeasurementFeatureKey
-    dialect: MeasurementDialect
-
-    def resolution(self) -> RelationshipAggregateFeatureResolution:
-        aggregate_identity = RuntimeAggregateFeatureIdentity.from_parts(
-            tuple(part for part in self.feature.feature_name.split("_") if part),
-            self.dialect,
-        )
-        if aggregate_identity is None:
-            return UnresolvedRelationshipAggregateFeature()
-        context = RelationshipAggregateFeatureContext(
-            source_name=self.feature.subject.name or "",
-            target_name=aggregate_identity.object_name,
-            feature_name=aggregate_identity.feature_name,
-            dialect=self.dialect,
-        )
-        semantics = RelationshipAggregateFeatureSemantics.for_context(
-            context,
-            required=False,
-        )
-        if semantics is None:
-            return UnresolvedRelationshipAggregateFeature(context=context)
-        return ResolvedRelationshipAggregateFeature(context=context, semantics=semantics)
-
-    def aggregate_child_feature_name(self) -> str | None:
-        return self.resolution().aggregate_child_feature_name()
-
-
-class RelationshipAggregateFeatureResolution(ABC):
-    """Relationship aggregate feature context with its owning semantics."""
-
-    @abstractmethod
-    def aggregate_child_feature_name(self) -> str | None:
-        """Return the child feature name when resolved, else ``None``."""
-
-
-@dataclass(frozen=True)
-class UnresolvedRelationshipAggregateFeature(RelationshipAggregateFeatureResolution):
-    """Aggregate feature key lacking owning relationship semantics."""
-
-    context: RelationshipAggregateFeatureContext | None = None
-
-    def aggregate_child_feature_name(self) -> str | None:
-        return None
-
-
-@dataclass(frozen=True)
-class ResolvedRelationshipAggregateFeature(RelationshipAggregateFeatureResolution):
-    """Resolved aggregate feature context paired with its owning semantics."""
-
-    context: RelationshipAggregateFeatureContext
-    semantics: RelationshipAggregateFeatureSemantics
-
-    def aggregate_child_feature_name(self) -> str | None:
-        return self.semantics.aggregate_child_feature_name(self.context)
 
 
 class RelationshipAggregateFeatureSemantics(MostDerivedContextStrategyMixin[RelationshipAggregateFeatureContext]):
@@ -142,11 +81,22 @@ class RelationshipAggregateFeatureSemantics(MostDerivedContextStrategyMixin[Rela
         dialect: MeasurementDialect,
     ) -> str | None:
         """Return child feature represented by a relationship aggregate key."""
-        del cls
-        return RelationshipAggregateFeatureKeyProjection(
-            feature,
+        aggregate_identity = RuntimeAggregateFeatureIdentity.from_parts(
+            tuple(part for part in feature.feature_name.split("_") if part),
             dialect,
-        ).aggregate_child_feature_name()
+        )
+        if aggregate_identity is None:
+            return None
+        context = RelationshipAggregateFeatureContext(
+            source_name=feature.subject.name or "",
+            target_name=aggregate_identity.object_name,
+            feature_name=aggregate_identity.feature_name,
+            dialect=dialect,
+        )
+        semantics = cls.for_context(context, required=False)
+        if semantics is None:
+            return None
+        return semantics.aggregate_child_feature_name(context)
 
 
 class GenericRelationshipAggregateFeatureSemantics(

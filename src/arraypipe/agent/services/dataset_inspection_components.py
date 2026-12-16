@@ -6,7 +6,6 @@ from pathlib import Path
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.dataset_sources.interfaces import MetadataHandler
-from arraypipe.dataset_sources.metadata_component_values import MetadataComponentValueSet
 
 from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetInspectionBounds,
@@ -127,23 +126,11 @@ class DatasetInspectionComponentMetadataAccess:
         metadata_handler: MetadataHandler,
         dataset_path: Path,
     ) -> DatasetInspectionComponentCollection:
-        return DatasetInspectionMetadataComponentProjection.from_value_set(
-            metadata_handler.at(dataset_path).component_value_set()
-        )
-
-
-class DatasetInspectionMetadataComponentProjection:
-    """Project the dataset metadata value set into inspection component entries."""
-
-    @staticmethod
-    def from_value_set(
-        component_values: MetadataComponentValueSet,
-    ) -> DatasetInspectionComponentCollection:
+        component_values = metadata_handler.at(dataset_path).component_value_set()
         return DatasetInspectionComponentCollection(
             tuple(
                 DatasetInspectionComponentEntrySet.metadata(component, values)
-                if (values := component_values._component_values[component])
-                is not None
+                if (values := component_values._component_values[component]) is not None
                 else DatasetInspectionComponentEntrySet.empty(component)
                 for component in AxisFamily.active().axes
             )

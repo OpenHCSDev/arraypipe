@@ -141,31 +141,6 @@ class CompiledArtifactInspectionRequest(TypedWireMessage):
 
 
 @dataclass(frozen=True)
-class _ArtifactInspectionControlPayload:
-    status: str | None = None
-    error: str | None = None
-    inspection: CompiledArtifactInspection | None = None
-
-    @classmethod
-    def from_mapping(cls, payload: Mapping[str, Any]) -> _ArtifactInspectionControlPayload:
-        return cls(
-            status=payload.get("status"),
-            error=payload.get("error"),
-            inspection=payload.get("inspection"),
-        )
-
-    def require_ok(self, raw_payload: Mapping[str, Any]) -> CompiledArtifactInspection:
-        if self.status != "ok":
-            raise RuntimeError(str(self.error or raw_payload))
-        if not isinstance(self.inspection, CompiledArtifactInspection):
-            raise TypeError(
-                "Compiled artifact inspection response requires "
-                f"CompiledArtifactInspection, got {type(self.inspection).__name__}."
-            )
-        return self.inspection
-
-
-@dataclass(frozen=True)
 class CompiledArtifactInspectionResponse:
     """Control response carrying the compiler-owned inspection projection."""
 
@@ -179,5 +154,12 @@ class CompiledArtifactInspectionResponse:
         cls,
         payload: Mapping[str, Any],
     ) -> CompiledArtifactInspectionResponse:
-        decoded = _ArtifactInspectionControlPayload.from_mapping(payload)
-        return cls(inspection=decoded.require_ok(payload))
+        if payload.get("status") != "ok":
+            raise RuntimeError(str(payload.get("error") or payload))
+        inspection = payload.get("inspection")
+        if not isinstance(inspection, CompiledArtifactInspection):
+            raise TypeError(
+                "Compiled artifact inspection response requires "
+                f"CompiledArtifactInspection, got {type(inspection).__name__}."
+            )
+        return cls(inspection=inspection)

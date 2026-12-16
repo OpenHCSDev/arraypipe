@@ -91,11 +91,24 @@ class ViewerProcessPlatform(Enum):
                 return platform_family
         return cls.OTHER
 
-    def qt_environment_policy(self) -> ViewerQtPlatformEnvironmentPolicy:
-        return ViewerQtPlatformEnvironmentPolicy(
-            qpa_platform=self.qpa_platform,
-            always_set=self.always_set,
+    def apply_qt_environment(
+        self,
+        env: MutableMapping[str, str],
+    ) -> MutableMapping[str, str]:
+        qpa_environment_key = "QT_QPA_PLATFORM"
+        current_value = env.get(qpa_environment_key)
+        resolved_qpa_platform = (
+            self.qpa_platform
+            if current_value is None
+            else QtPlatformName.resolve_interactive_viewer_platform(
+                current_value,
+                self.qpa_platform,
+            )
         )
+        if resolved_qpa_platform is not None:
+            env[qpa_environment_key] = resolved_qpa_platform.value
+        env.update(self.always_set)
+        return env
 
 
 class ViewerLaunchSession(ABC):
@@ -185,33 +198,6 @@ class ViewerLaunchContext:
 
 
 @dataclass(frozen=True, slots=True)
-class ViewerQtPlatformEnvironmentPolicy:
-    """Environment mutations for one viewer platform."""
-
-    qpa_platform: QtPlatformName | None = None
-    always_set: Mapping[str, str] = field(default_factory=dict)
-
-    def apply_to(
-        self,
-        env: MutableMapping[str, str],
-    ) -> MutableMapping[str, str]:
-        qpa_environment_key = "QT_QPA_PLATFORM"
-        current_value = env.get(qpa_environment_key)
-        resolved_qpa_platform = (
-            self.qpa_platform
-            if current_value is None
-            else QtPlatformName.resolve_interactive_viewer_platform(
-                current_value,
-                self.qpa_platform,
-            )
-        )
-        if resolved_qpa_platform is not None:
-            env[qpa_environment_key] = resolved_qpa_platform.value
-        env.update(self.always_set)
-        return env
-
-
-@dataclass(frozen=True, slots=True)
 class ViewerQtEnvironmentPolicy:
     """Apply viewer-safe Qt environment defaults for the current platform."""
 
@@ -240,7 +226,7 @@ class ViewerQtEnvironmentPolicy:
         self,
         env: MutableMapping[str, str],
     ) -> MutableMapping[str, str]:
-        self.platform.qt_environment_policy().apply_to(env)
+        self.platform.apply_qt_environment(env)
         if self.font_dpi is not None:
             env["QT_FONT_DPI"] = str(self.font_dpi)
         plugin_path = self.active_qt_plugin_path()

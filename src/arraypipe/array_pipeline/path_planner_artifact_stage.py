@@ -56,12 +56,14 @@ from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.axis_declarations import GroupingDeclaration
 from collections.abc import Iterable
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerComponentScopes
-from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerMetadataArtifactInjection
+from typing import Any
 
 
 @dataclass(frozen=True)
-class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
+class PathPlannerArtifactStage:
     """Artifact declaration and I/O planning with inherited metadata binding."""
+
+    planner: Any
 
     def compile_plan_maps(
         self,
@@ -1098,3 +1100,26 @@ class PathPlannerArtifactStage(PathPlannerMetadataArtifactInjection):
             if inherited_scope is not None:
                 source_scopes_by_ref[spec.ref()] = inherited_scope
         return source_scopes_by_ref
+
+    def metadata_artifact_available(self, artifact_name: str) -> bool:
+        """Derive availability from the original source handler owner."""
+        return self.planner.ctx.source_handler.can_resolve_metadata_artifact(
+            artifact_name
+        )
+
+    def inject_metadata(self, graph: ArtifactGraph) -> ArtifactGraph:
+        """Inject values once; compiled metadata edges reference these kwargs."""
+        pattern = graph.pattern
+        if pattern is None:
+            return graph
+        for spec in graph.inputs.values():
+            if (
+                spec.ref().for_plan_type(ArtifactOutputPlan) not in self.planner.declared
+                and self.metadata_artifact_available(spec.name)
+            ):
+                value = self.planner.ctx.source_handler.resolve_metadata_artifact(
+                    spec.name,
+                    self.planner.ctx.dataset_root,
+                )
+                pattern = pattern.with_artifact_input_values({spec.name: value})
+        return replace(graph, pattern=pattern)

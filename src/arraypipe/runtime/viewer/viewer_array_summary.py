@@ -10,10 +10,8 @@ from arraypipe.runtime.viewer.viewer_protocol import (
     ViewerFieldAbsent,
     ViewerProjectionRecord,
 )
-from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from pydantic import StrictInt
 from python_introspect import JsonObject, JsonScalar
-from zmqruntime.viewer_protocol import ViewerSourceSpatialDomainPayload
 
 
 
@@ -73,30 +71,6 @@ class ViewerShapeStatistics(ViewerProjectionRecord):
         return overrides
 
 
-@dataclass(frozen=True, kw_only=True)
-class ViewerSourceSpatialSummary(ViewerProjectionRecord):
-    source_voxel_spacing: SourceVoxelSpacing | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-
-    spatial_origin_yx: tuple[StrictInt, StrictInt] | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-    source_spatial_shape_yx: tuple[StrictInt, StrictInt] | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
-
-    @property
-    def voxel_spacing(self) -> SourceVoxelSpacing:
-        """Retain declared calibration, with unspecified spacing for legacy records."""
-        return self.optional(self.source_voxel_spacing) or SourceVoxelSpacing()
-
-    @property
-    def source_domain(self) -> ViewerSourceSpatialDomainPayload:
-        return ViewerSourceSpatialDomainPayload(
-            origin_yx=self.optional(self.spatial_origin_yx),
-            source_shape_yx=self.optional(self.source_spatial_shape_yx),
-        )
-
-    def require_uncropped_source_shape(self) -> tuple[int, int]:
-        domain = self.source_domain
-        if domain.origin_yx != (0, 0):
-            raise ValueError("Image record requires explicit uncropped pixel placement.")
-        return domain.required_source_shape_yx(source_label="image record")
 
 
 @dataclass(frozen=True, kw_only=True)

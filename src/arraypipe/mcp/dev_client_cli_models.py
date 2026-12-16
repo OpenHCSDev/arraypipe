@@ -52,11 +52,17 @@ class McpToolArgumentRecord(ABC):
         """Return the sparse JSON object passed to an MCP tool."""
 
 
-class McpTimeoutValidatedArguments(McpToolArgumentRecord):
-    """Shared CLI-side timeout validation for MCP control argument records."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpTransportTimeoutArguments(McpToolArgumentRecord):
+    """Shared transport mode and validated timeout arguments for MCP control tools."""
 
     timeout_policy: ClassVar[type[McpControlTimeoutPolicy]]
     timeout_option_name: ClassVar[str] = "--timeout-ms"
+    timeout_ms: int | None
+
+    transport_mode: TransportMode | None
     timeout_ms: int | None
 
     def __post_init__(self) -> None:
@@ -66,14 +72,6 @@ class McpTimeoutValidatedArguments(McpToolArgumentRecord):
             except ValueError as exc:
                 raise McpDevCliUsageError(f"{self.timeout_option_name}: {exc}") from exc
             object.__setattr__(self, "timeout_ms", resolved)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class McpTransportTimeoutArguments(McpTimeoutValidatedArguments):
-    """Shared transport mode and validated timeout arguments for MCP control tools."""
-
-    transport_mode: TransportMode | None
-    timeout_ms: int | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

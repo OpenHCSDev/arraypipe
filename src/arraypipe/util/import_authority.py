@@ -65,16 +65,3 @@ class RuntimeImportAuthority:
         return "-c", self.module_bootstrap_code(module_name)
 
 
-class ImportRootEndpoint:
-    """A ZMQ client or server whose code root is its domain's import root.
-
-    Subclasses bind ``authority_cls`` to their domain's
-    :class:`RuntimeImportAuthority` subclass so both sides of an execution
-    endpoint share one declaration of the launched code root.
-    """
-
-    authority_cls: ClassVar[type[RuntimeImportAuthority]]
-
-    @classmethod
-    def code_root(cls) -> str:
-        return str(cls.authority_cls.current().import_root)

@@ -432,12 +432,14 @@ class ImageMetadataPayloadPure2DAuxiliaryOutputAggregator(
     value_type = ImageMetadataPayload
 
 
-class ObjectLabelPayloadPure2DAuxiliaryOutputAggregator(
-    RuntimeArrayPure2DAuxiliaryOutputAggregator
-):
-    """Delegate object-label slice aggregation to the runtime-value authority."""
+
+
+class ObjectLabelSetPure2DAuxiliaryOutputAggregator(RuntimeArrayPure2DAuxiliaryOutputAggregator):
+    """Register native object-label values for PURE_2D auxiliary aggregation."""
 
     value_type = ObjectLabelPayload
+
+    value_type = ObjectLabelSet
 
     def _accepts_mixed_value(self, value: Any) -> bool:
         return isinstance(value, self.value_type)
@@ -453,14 +455,6 @@ class ObjectLabelPayloadPure2DAuxiliaryOutputAggregator(
             memory_type,
             plane_axis=plane_axis,
         )
-
-
-class ObjectLabelSetPure2DAuxiliaryOutputAggregator(
-    ObjectLabelPayloadPure2DAuxiliaryOutputAggregator
-):
-    """Register native object-label values for PURE_2D auxiliary aggregation."""
-
-    value_type = ObjectLabelSet
 
 
 class NumPyPure2DAuxiliaryOutputAggregator(

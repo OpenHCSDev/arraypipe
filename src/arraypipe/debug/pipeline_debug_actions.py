@@ -320,20 +320,6 @@ class PipelineDebugCommandActionDeclaration(PipelineDebugActionDeclarationBase):
         signals.request_command(DebugCommand(cls.command_type()))
 
 
-class PipelineDebugAuxiliaryActionDeclaration(PipelineDebugActionDeclarationBase):
-    """Debug action owned by the toolbar but not represented by DebugCommandType."""
-
-    identity: ClassVar[str | None] = None
-    side_effects: ClassVar[tuple[str, ...]] = ("opens_debug_runtime_inspector",)
-    confirmation_required: ClassVar[bool] = False
-
-    @classmethod
-    def invoke(cls, workflow: DebugActionWorkflow) -> None:
-        workflow.show_runtime_inspection()
-
-    @classmethod
-    def emit_from(cls, signals: DebugActionSignals) -> None:
-        signals.request_runtime_inspection()
 
 
 class ToggleDebugModeAction(PipelineDebugCommandActionDeclaration):
@@ -402,14 +388,24 @@ class RestartDebugAction(
     tooltip = "Restart the current debug session"
 
 
-class InspectRuntimeValuesAction(
-    ActiveDebugSessionRequiredMixin, PipelineDebugAuxiliaryActionDeclaration
-):
+class InspectRuntimeValuesAction(ActiveDebugSessionRequiredMixin, PipelineDebugActionDeclarationBase):
+
+    identity: ClassVar[str | None] = None
+    side_effects: ClassVar[tuple[str, ...]] = ("opens_debug_runtime_inspector",)
+    confirmation_required: ClassVar[bool] = False
     identity = "runtime_values"
     toolbar_placement = InspectorPanel
     toolbar_order = 10
     label = "Inspect Runtime"
     tooltip = "Inspect live runtime values for the paused debug worker"
+
+    @classmethod
+    def invoke(cls, workflow: DebugActionWorkflow) -> None:
+        workflow.show_runtime_inspection()
+
+    @classmethod
+    def emit_from(cls, signals: DebugActionSignals) -> None:
+        signals.request_runtime_inspection()
 
 
 class ChooseSourceGroupDebugAction(PipelineDebugCommandActionDeclaration):
@@ -454,7 +450,6 @@ __all__ = (
     "DebugToolbarPlacement",
     "InspectRuntimeValuesAction",
     "PipelineDebugActionDeclarationBase",
-    "PipelineDebugAuxiliaryActionDeclaration",
     "PipelineDebugCommandActionDeclaration",
     "RandomSourceGroupDebugAction",
     "RestartDebugAction",

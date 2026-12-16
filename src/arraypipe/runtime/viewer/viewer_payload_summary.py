@@ -6,7 +6,7 @@ from enum import Enum
 from typing import Self, TypeAlias
 
 from arraypipe.axes.viewer_component_coordinates import ViewerComponentMetadataPayload
-from arraypipe.runtime.viewer.viewer_array_summary import ViewerArrayStatistics, ViewerArrayValueSummary, ViewerShapeStatistics
+from arraypipe.runtime.viewer.viewer_array_summary import ViewerArrayStatistics, ViewerArrayValueSummary
 from arraypipe.runtime.viewer.viewer_measurement_controls import ViewerScalar
 from arraypipe.runtime.viewer.viewer_protocol import (
     VIEWER_FIELD_ABSENT,
@@ -23,31 +23,20 @@ from zmqruntime.viewer_protocol import ViewerSourceSpatialDomainPayload
 ViewerComponentValue: TypeAlias = ViewerScalar | tuple[ViewerScalar, ...]
 
 
+
+
 @dataclass(frozen=True, kw_only=True)
-class ViewerAggregateComponentSummary(ViewerProjectionRecord):
+class ViewerPayloadSummary(ViewerArrayStatistics):
+    """One original native summary; no agent-side mirror or raw-map carrier."""
+
     aggregate_component_values: Mapping[str, tuple[ViewerComponentValue, ...]] | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
 
-    @property
-    def aggregate_values(self) -> Mapping[str, tuple[ViewerComponentValue, ...]]:
-        return self.optional(self.aggregate_component_values) or {}
-
-    def validate_record(self) -> None:
-        super().validate_record()
-        if any(not values for values in self.aggregate_values.values()):
-            raise ValueError("Viewer aggregate component domains must not be empty.")
-
-    def require_plane_components(self) -> Mapping[str, tuple[ViewerComponentValue, ...]]:
-        if self.aggregate_component_values is VIEWER_FIELD_ABSENT or self.aggregate_component_values is None:
-            raise ValueError("Image record requires its explicit plane component domain.")
-        return self.aggregate_component_values
-
-
-@dataclass(frozen=True, kw_only=True)
-class ViewerPayloadSummary(
-    ViewerAggregateComponentSummary,
-    ViewerShapeStatistics, ViewerArrayStatistics,
-):
-    """One original native summary; no agent-side mirror or raw-map carrier."""
+    item_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    shape_payload_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    missing_source_spatial_shape_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    shape_coordinate_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    shape_out_of_source_bounds_count: StrictInt | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
+    shape_coordinate_bounds_yx: ViewerShapeCoordinateBounds | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
 
     source_voxel_spacing: SourceVoxelSpacing | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
     spatial_origin_yx: tuple[StrictInt, StrictInt] | None | ViewerFieldAbsent = VIEWER_FIELD_ABSENT
@@ -101,6 +90,30 @@ class ViewerPayloadSummary(
         if domain.origin_yx != (0, 0):
             raise ValueError("Image record requires explicit uncropped pixel placement.")
         return domain.required_source_shape_yx(source_label="image record")
+
+    def returned_member_count(self, returned_count: int) -> int:
+        return (returned_count if self.shape_payload_count is VIEWER_FIELD_ABSENT
+                else self.shape_payload_count)
+
+    def wire_overrides(self) -> JsonObject:
+        overrides = super().wire_overrides()
+        if self.shape_coordinate_bounds_yx is not VIEWER_FIELD_ABSENT:
+            overrides["shape_coordinate_bounds_yx"] = self.shape_coordinate_bounds_yx.to_wire_mapping()
+        return overrides
+
+    @property
+    def aggregate_values(self) -> Mapping[str, tuple[ViewerComponentValue, ...]]:
+        return self.optional(self.aggregate_component_values) or {}
+
+    def validate_record(self) -> None:
+        super().validate_record()
+        if any(not values for values in self.aggregate_values.values()):
+            raise ValueError("Viewer aggregate component domains must not be empty.")
+
+    def require_plane_components(self) -> Mapping[str, tuple[ViewerComponentValue, ...]]:
+        if self.aggregate_component_values is VIEWER_FIELD_ABSENT or self.aggregate_component_values is None:
+            raise ValueError("Image record requires its explicit plane component domain.")
+        return self.aggregate_component_values
 
 
 @dataclass(frozen=True, kw_only=True)

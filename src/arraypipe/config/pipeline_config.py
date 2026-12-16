@@ -68,12 +68,6 @@ logger = logging.getLogger(__name__)
 
 
 ZarrCompressor = _polystore_config.ZarrCompressor
-ZarrCompressorFactory = _polystore_config.ZarrCompressorFactory
-NoZarrCompressorFactory = _polystore_config.NoZarrCompressorFactory
-BloscZarrCompressorFactory = _polystore_config.BloscZarrCompressorFactory
-ZlibZarrCompressorFactory = _polystore_config.ZlibZarrCompressorFactory
-Lz4ZarrCompressorFactory = _polystore_config.Lz4ZarrCompressorFactory
-ZstdZarrCompressorFactory = _polystore_config.ZstdZarrCompressorFactory
 ZarrChunkStrategy = _polystore_config.ZarrChunkStrategy
 TiffCompression = _polystore_config.TiffCompression
 

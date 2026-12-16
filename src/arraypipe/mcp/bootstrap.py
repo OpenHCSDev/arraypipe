@@ -181,23 +181,6 @@ class McpBootstrapFailurePayloadWire(TypedDict):
     hint: str
 
 
-class McpBootstrapFailurePayloadAuthority:
-    """Authoritative projection for MCP bootstrap failure payloads."""
-
-    @staticmethod
-    def as_wire(failure: McpBootstrapFailure) -> McpBootstrapFailurePayloadWire:
-        return McpBootstrapFailurePayloadWire(
-            schema_version=mcp_bootstrap_schema_version(),
-            ok=False,
-            status="unavailable",
-            service=f"{_active_app().name}.mcp",
-            phase=failure.phase.value,
-            exception_type=failure.exception_type,
-            message=failure.message,
-            hint=mcp_bootstrap_failure_hint(),
-        )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class McpBootstrapFailure(ExceptionDiagnosticFields):
     """Structured startup failure exposed over MCP instead of closing stdio."""
@@ -218,7 +201,16 @@ class McpBootstrapFailure(ExceptionDiagnosticFields):
         )
 
     def payload(self) -> McpBootstrapFailurePayloadWire:
-        return McpBootstrapFailurePayloadAuthority.as_wire(self)
+        return McpBootstrapFailurePayloadWire(
+            schema_version=mcp_bootstrap_schema_version(),
+            ok=False,
+            status="unavailable",
+            service=f"{_active_app().name}.mcp",
+            phase=self.phase.value,
+            exception_type=self.exception_type,
+            message=self.message,
+            hint=mcp_bootstrap_failure_hint(),
+        )
 
 
 def build_bootstrap_failure_server(

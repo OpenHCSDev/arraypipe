@@ -138,15 +138,6 @@ class ObjectLabelMeasurementValues:
 
 
 @dataclass(frozen=True)
-class ObjectMeasurementValueRow:
-    """Nominal long-form object measurement row."""
-
-    object_label: int
-    feature_name: str
-    result_value: float
-
-
-@dataclass(frozen=True)
 class ObjectFeatureValueTable:
     """Wide object-feature values aligned onto a declared object-id domain.
 

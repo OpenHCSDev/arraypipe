@@ -9,7 +9,6 @@ from typing import cast
 from arraypipe.artifact_store.runtime_stores import RuntimeValueStore
 from arraypipe.array_artifacts.payload_kinds import SpatialGridArtifactType
 from arraypipe.measurements.measurement_declarations import MeasurementScopeFields
-from arraypipe.measurements.measurement_feature_queries import ColumnarMeasurementTableSchema
 from arraypipe.measurements.runtime_measurements import (
     MeasurementScope,
     MeasurementTable,
@@ -85,24 +84,6 @@ def runtime_record_locations(records: Sequence[StoredRuntimeValue]) -> tuple[str
         f"{record.key.scope.value_text or '<none>'}@{record.location.backend}:{record.location.path}"
         for record in records
     )
-
-
-@dataclass(frozen=True)
-class MeasurementObjectQuery:
-    """Query for measurement tables describing one object set."""
-
-    object_name: str
-
-    def __post_init__(self) -> None:
-        if not self.object_name:
-            raise ValueError("MeasurementObjectQuery.object_name cannot be empty.")
-
-    def matches(self, table: MeasurementTable) -> bool:
-        if table.subject.scope.is_object:
-            return table.subject.name == self.object_name
-        return self.object_name in ColumnarMeasurementTableSchema.from_table(
-            table
-        ).object_names()
 
 
 @dataclass(frozen=True)

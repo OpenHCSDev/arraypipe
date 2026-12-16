@@ -45,15 +45,14 @@ BackendKwargs: TypeAlias = dict[str, BackendKwargsValue]
 BackendKwargsInput = BackendKwargs | BackendKwargsAbsent
 
 
-class BackendKwargsAuthority:
+def normalize_backend_kwargs(
+    backend_kwargs: BackendKwargsInput,
+) -> NormalizedBackendKwargs:
     """Normalize absent/present backend kwargs variants."""
-
-    @staticmethod
-    def normalize(backend_kwargs: BackendKwargsInput) -> NormalizedBackendKwargs:
-        return {
-            backend: BackendCallKwargs.from_value(value)
-            for backend, value in backend_kwargs.items()
-        }
+    return {
+        backend: BackendCallKwargs.from_value(value)
+        for backend, value in backend_kwargs.items()
+    }
 
 
 def single_file_writer(
@@ -81,16 +80,15 @@ def single_file_writer(
     return write
 
 
-class TextPayloadAuthority:
+def validate_text_payload(
+    payload: MaterializationValue, options: TextOptions
+) -> None:
     """Validate text materialization payloads."""
-
-    @staticmethod
-    def validate(payload: MaterializationValue, options: TextOptions) -> None:
-        del options
-        if not isinstance(payload, str):
-            raise TypeError(
-                f"TextOptions expects a str payload, got {payload.__class__.__name__}"
-            )
+    del options
+    if not isinstance(payload, str):
+        raise TypeError(
+            f"TextOptions expects a str payload, got {payload.__class__.__name__}"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,27 +130,23 @@ class TiffArrayValue:
         return str(np.shape(self.value))
 
 
-class BackendSequenceAuthority:
+def normalize_backend_sequence(backends: Sequence[str] | str) -> list[str]:
     """Normalize materialization backend declarations."""
-
-    @staticmethod
-    def normalize(backends: Sequence[str] | str) -> list[str]:
-        if isinstance(backends, str):
-            return [backends]
-        return list(backends)
+    if isinstance(backends, str):
+        return [backends]
+    return list(backends)
 
 
-class AllowedBackendsAuthority:
+def validate_allowed_backends(
+    spec: MaterializationSpec, backends: list[str]
+) -> None:
     """Validate materialization backends against the spec allow-list."""
-
-    @staticmethod
-    def validate(spec: MaterializationSpec, backends: list[str]) -> None:
-        invalid = spec.disallowed_backends(backends)
-        if invalid:
-            raise ValueError(
-                f"Backend(s) {invalid} not in allowed backends for this spec: "
-                f"{spec.allowed_backends}"
-            )
+    invalid = spec.disallowed_backends(backends)
+    if invalid:
+        raise ValueError(
+            f"Backend(s) {invalid} not in allowed backends for this spec: "
+            f"{spec.allowed_backends}"
+        )
 
 
 @dataclass(frozen=True)

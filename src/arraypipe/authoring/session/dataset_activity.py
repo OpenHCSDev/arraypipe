@@ -12,24 +12,20 @@ from arraypipe.session.session import Session
 from arraypipe.agent.dto.session import OutputRelation
 
 
-class DatasetStatusPresenter:
+def pending_dataset_status_prefix(
+    *,
+    is_init_pending: bool,
+    is_compile_pending: bool,
+    is_execution_active: bool,
+) -> str | None:
     """Render deterministic dataset status text from non-runtime orchestrator flags."""
-
-    @classmethod
-    def pending_status_prefix(
-        cls,
-        *,
-        is_init_pending: bool,
-        is_compile_pending: bool,
-        is_execution_active: bool,
-    ) -> str | None:
-        if is_execution_active:
-            return "⏳ Pending"
-        if is_init_pending:
-            return "⏳ Init"
-        if is_compile_pending:
-            return "⏳ Compile"
-        return None
+    if is_execution_active:
+        return "⏳ Pending"
+    if is_init_pending:
+        return "⏳ Init"
+    if is_compile_pending:
+        return "⏳ Compile"
+    return None
 
 
 def output_relations(
@@ -143,7 +139,7 @@ class DatasetActivity:
             return phase.status_prefix
         if self.runtime is not None:
             return self.runtime.formatted_status
-        pending_prefix = DatasetStatusPresenter.pending_status_prefix(
+        pending_prefix = pending_dataset_status_prefix(
             is_init_pending=self.scope_id in self.session.init_pending,
             is_compile_pending=self.scope_id in self.session.compile_pending,
             is_execution_active=self.execution_active,

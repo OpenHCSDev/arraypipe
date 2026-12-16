@@ -35,30 +35,19 @@ from arraypipe.progress.types import (
 )
 from polystore.constants import Backend
 
-class RuntimeExecutionTransportSerialization:
-    """Pickle reducers required for worker-to-parent execution results."""
-
-    @staticmethod
-    def mapping_proxy_from_dict(value: dict) -> MappingProxyType:
-        """Rebuild an immutable mapping view from transport state."""
-        return MappingProxyType(value)
-
-    @staticmethod
-    def reduce_mapping_proxy(
-        value: MappingProxyType,
-    ) -> tuple[object, tuple[dict]]:
-        """Serialize immutable mapping views as immutable mapping views."""
-        return RuntimeExecutionTransportSerialization.mapping_proxy_from_dict, (
-            dict(value),
-        )
-
-    @classmethod
-    def register(cls) -> None:
-        """Install execution-result transport reducers in this interpreter."""
-        copyreg.pickle(type(MappingProxyType({})), cls.reduce_mapping_proxy)
+def _mapping_proxy_from_dict(value: dict) -> MappingProxyType:
+    """Rebuild an immutable mapping view from transport state."""
+    return MappingProxyType(value)
 
 
-RuntimeExecutionTransportSerialization.register()
+def _reduce_mapping_proxy(
+    value: MappingProxyType,
+) -> tuple[object, tuple[dict]]:
+    """Serialize immutable mapping views as immutable mapping views."""
+    return _mapping_proxy_from_dict, (dict(value),)
+
+
+copyreg.pickle(type(MappingProxyType({})), _reduce_mapping_proxy)
 
 
 @dataclass(frozen=True)

@@ -94,32 +94,6 @@ class RuntimeMeasurementSubjectKey(_CachedHashRecord, MeasurementScopeFields):
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementSourceQualification:
-    """Resolved relationship between a measurement subject and row source identity."""
-
-    subject: RuntimeMeasurementSubjectKey
-    row_source_name: str | None = None
-
-    def __post_init__(self) -> None:
-        object.__setattr__(
-            self,
-            "row_source_name",
-            None
-            if self.row_source_name is None
-            else normalize_runtime_source_name(self.row_source_name),
-        )
-
-    @property
-    def feature_source_name(self) -> str | None:
-        """Return the source qualifier still available to the feature identity."""
-        return self.subject.scope.normalize_row_source_name(
-            self.row_source_name,
-            self.subject.name,
-            MeasurementDialect.unqualified_sample_names(),
-        )
-
-
-@dataclass(frozen=True)
 class RuntimeMeasurementSourcePair:
     """Ordered pair of source-image identities encoded by measurement dialects."""
 

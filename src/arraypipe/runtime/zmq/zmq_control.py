@@ -121,26 +121,23 @@ class DebugControlMessageSupportMixin:
         return FileManager(storage_registry)
 
 
-class ZMQControlMessageRouter:
-    """Nominal facade for registered control messages."""
+def handles_zmq_control_message(message: dict) -> bool:
+    """Return whether ``message`` matches a registered ZMQ control strategy."""
+    return message.get(MessageFields.TYPE) in ZMQControlMessageStrategy.__registry__
 
-    @classmethod
-    def handles(cls, message: dict) -> bool:
-        return message.get(MessageFields.TYPE) in ZMQControlMessageStrategy.__registry__
 
-    @classmethod
-    def handle(
-        cls,
-        message: dict,
-        context: ZMQControlRequestContext,
-    ) -> dict:
-        message_type = message.get(MessageFields.TYPE)
-        strategy_type = ZMQControlMessageStrategy.__registry__.get(message_type)
-        if strategy_type is None:
-            raise ValueError(
-                f"Unsupported control message type {message_type!r}."
-            )
-        return strategy_type(message, context).handle()
+def handle_zmq_control_message(
+    message: dict,
+    context: ZMQControlRequestContext,
+) -> dict:
+    """Dispatch one registered ZMQ control message."""
+    message_type = message.get(MessageFields.TYPE)
+    strategy_type = ZMQControlMessageStrategy.__registry__.get(message_type)
+    if strategy_type is None:
+        raise ValueError(
+            f"Unsupported control message type {message_type!r}."
+        )
+    return strategy_type(message, context).handle()
 
 
 class CompiledArtifactInspectionMessageStrategy(ZMQControlMessageStrategy):

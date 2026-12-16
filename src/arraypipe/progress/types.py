@@ -174,12 +174,6 @@ class ProgressPhase(ProgressLifecycleOutcome, registry_key="name"):
     handle_for_event_state_idle_from_events: ClassVar[bool] = False
 
 
-class StatusTerminatedProgressPhase:
-    """Trait for phases whose terminal outcome is carried by the event status."""
-
-    @classmethod
-    def ends_successfully_with(cls, status: type[ProgressStatus]) -> bool:
-        return status.is_success_terminal
 
 
 class InitStreamProgressPhase(ProgressPhase):
@@ -224,8 +218,12 @@ class CancelledProgressPhase(FailureProgressEvent, PipelineStreamProgressPhase):
     name = "cancelled"
 
 
-class CompileProgressPhase(StatusTerminatedProgressPhase, CompileStreamProgressPhase):
+class CompileProgressPhase(CompileStreamProgressPhase):
     name = "compile"
+
+    @classmethod
+    def ends_successfully_with(cls, status: type[ProgressStatus]) -> bool:
+        return status.is_success_terminal
 
 
 class AxisStartedProgressPhase(PipelineStreamProgressPhase):

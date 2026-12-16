@@ -8,15 +8,7 @@ from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddre
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
 from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
 from arraypipe.debug.debug_types import DebugInvocationParameter
-from arraypipe.debug.debug_view_models import (
-    AvailableEmptyTable,
-    DebugViewModel,
-    DebugViewSectionDeclarationBase,
-    DebugViewTableProjectionDeclarationBase,
-    ReportedEmptySection,
-    TableDebugViewSectionDeclaration,
-    TextDebugViewSectionDeclaration,
-)
+from arraypipe.debug.debug_view_models import AvailableEmptyTable, DebugViewModel, DebugViewSectionDeclarationBase, DebugViewTableProjectionDeclarationBase, TableDebugViewSectionDeclaration, TextDebugViewSectionDeclaration
 
 
 
@@ -173,7 +165,7 @@ class TimingDebugViewSection(TextDebugViewSectionDeclaration):
         return snapshot.formatted_timing_seconds()
 
 
-class ErrorDebugViewSection(ReportedEmptySection, TextDebugViewSectionDeclaration):
+class ErrorDebugViewSection(TextDebugViewSectionDeclaration):
     name = "error"
     title_words = ("Error",)
     empty_subject = "error"
@@ -182,18 +174,18 @@ class ErrorDebugViewSection(ReportedEmptySection, TextDebugViewSectionDeclaratio
     def text_for_snapshot(cls, snapshot: DebugSnapshot) -> str | None:
         return snapshot.exception
 
+    @classmethod
+    def empty_message(cls) -> str:
+        return f"No {cls.empty_subject} was reported."
 
-class ArtifactActionDebugTable:
-    """Trait for debug tables whose rows identify viewable/exportable artifacts."""
 
-    supports_artifact_actions: ClassVar[bool] = True
 
 
 class ArtifactRefsDebugViewTable(
-    ArtifactActionDebugTable,
     AvailableEmptyTable,
     DebugViewTableProjectionDeclarationBase,
 ):
+    supports_artifact_actions: ClassVar[bool] = True
     name = "artifact_refs"
     value_type = DebugArtifactRef
     empty_subject = "artifact references"

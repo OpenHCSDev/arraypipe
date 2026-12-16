@@ -18,10 +18,7 @@ from typing import Any
 
 from arraybridge import MemoryType
 from arraybridge.devices import HOST, Device
-from arraypipe.artifacts.input_projection import (
-    ArtifactInputProjectionPlan,
-    StoredArtifactInputProjectionMixin,
-)
+from arraypipe.artifacts.input_projection import ArtifactInputProjectionPlan
 from arraypipe.artifacts.plans import (
     ArtifactInputPlan,
     ArtifactOutputPlan,
@@ -42,6 +39,7 @@ from arraypipe.payload.runtime_plane_projection import (
 from arraypipe.payload.runtime_slice_memory import uses_accelerator
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.progress.types import AxisStepFieldsMixin
+from arraypipe.axes.component_set import ComponentSet
 
 
 
@@ -129,7 +127,7 @@ class MainFlowInputProjection(str, Enum):
 
 
 @dataclass(frozen=True)
-class InvocationArtifactInputEdgePlan(StoredArtifactInputProjectionMixin):
+class InvocationArtifactInputEdgePlan:
     """Exact invocation-owned artifact input occurrence."""
 
     key: InvocationArtifactInputProjectionKey
@@ -442,6 +440,97 @@ class InvocationArtifactInputEdgePlan(StoredArtifactInputProjectionMixin):
                 payload, RuntimeSliceProjection
             )
         return payload
+
+    def selects_declared_complete_producer(self) -> bool:
+        """Require the compiled selection to keep its declared relation's meaning."""
+
+        projection = self.projection
+        storage_plan = self.storage_plan
+        declared = ArtifactInputProjectionPlan.declared_producer_selection_scope(
+            self.spec, storage_plan
+        )
+        if declared is None:
+            return False
+        if projection.producer_selection_scope != declared:
+            raise ValueError(
+                f"Artifact input {self.spec.ref()!r} compiled selection "
+                f"{projection.producer_selection_scope!r} contradicts declaration {declared!r}."
+            )
+        return declared == storage_plan.group_scope
+
+    def projected_variable_components(self) -> ComponentSet:
+        """Return producer stack axes projected out for this consumer invocation."""
+
+        consumer_components = ComponentSet.of(
+            self.projection.consumer_variable_components
+        )
+        if self.storage_plan.retains_producer_stack(consumer_components):
+            return ComponentSet()
+        return ComponentSet.of(self.storage_plan.variable_components)
+
+    def validate_storage_plan(self) -> None:
+        """Require this projection to select within its producer storage plan."""
+
+        artifact_ref = self.storage_plan.ref()
+        producer_scope = self.storage_plan.group_scope
+        selection_scope = self.projection.producer_selection_scope
+        if selection_scope.selectable_from(producer_scope):
+            return
+        raise ValueError(
+            f"Artifact input {artifact_ref!r} selection "
+            f"{selection_scope!r} is outside producer scope "
+            f"{producer_scope!r}."
+        )
+
+    def validate_axis_projection(self) -> None:
+        """Require one exact axis invocation projection or retained stack axis."""
+
+        self.validate_storage_plan()
+        projection = self.projection
+        storage_plan = self.storage_plan
+        artifact_ref = storage_plan.ref()
+        producer_scope = storage_plan.group_scope
+        selection_scope = projection.producer_selection_scope
+        retained_components = ComponentSet.of(projection.consumer_variable_components)
+        if producer_scope.component in retained_components:
+            if selection_scope != producer_scope:
+                raise ValueError(
+                    f"Retained producer axis {producer_scope.component.name!r} for "
+                    f"{artifact_ref!r} must select the complete producer scope."
+                )
+        elif not selection_scope.owned_by(projection.invocation_scope):
+            raise ValueError(
+                f"Dynamic producer selection {selection_scope!r} for "
+                f"{artifact_ref!r} is not owned by invocation scope "
+                f"{projection.invocation_scope!r}."
+            )
+
+        for component in self.projected_variable_components():
+            scope = projection.component_scope(component)
+            if scope is None:
+                raise ValueError(
+                    f"Artifact input {artifact_ref!r} projects producer stack "
+                    f"component {component.name!r} without an exact coordinate."
+                )
+            scope.for_names_several_keys_validate_axis_projection(artifact_ref, component)
+            if not scope.owned_by(projection.invocation_scope):
+                raise ValueError(
+                    f"Dynamic stack projection {scope!r} for {artifact_ref!r} "
+                    f"is not owned by invocation scope {projection.invocation_scope!r}."
+                )
+
+    def validate_complete_producer_projection(self) -> None:
+        """Require a plate invocation to select the complete producer scope."""
+
+        self.validate_storage_plan()
+        artifact_ref = self.storage_plan.ref()
+        producer_scope = self.storage_plan.group_scope
+        if self.projection.producer_selection_scope != producer_scope:
+            raise ValueError(
+                f"Plate artifact input {artifact_ref!r} must select complete "
+                f"producer scope {producer_scope!r}, got "
+                f"{self.projection.producer_selection_scope!r}."
+            )
 
 
 @dataclass(frozen=True)

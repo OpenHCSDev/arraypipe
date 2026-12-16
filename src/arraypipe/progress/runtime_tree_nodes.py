@@ -39,24 +39,9 @@ class RuntimeTreeNodeIdentity(OptionalStepIdentityFields):
         return f'🔧 {self.step_index + 1} - {step_name}'
 
 
-class ExplicitPercentRuntimeTreeNode:
-    """Runtime tree node whose percent is carried directly by the node."""
-
-    @classmethod
-    def aggregate_percent(
-        cls,
-        *,
-        node_percent: float,
-        child_percents: Sequence[float],
-    ) -> float:
-        return node_percent
 
 
-class RuntimeTreeNodeDeclarationBase(
-    ExplicitPercentRuntimeTreeNode,
-    ABC,
-    metaclass=AutoRegisterMeta,
-):
+class RuntimeTreeNodeDeclarationBase(ABC, metaclass=AutoRegisterMeta):
     """Semantic declaration for one runtime/progress tree node kind."""
 
     __registry_key__ = "node_kind"
@@ -87,6 +72,15 @@ class RuntimeTreeNodeDeclarationBase(
     @classmethod
     def to_abi_node_type(cls) -> str:
         return cls.require_node_kind()
+
+    @classmethod
+    def aggregate_percent(
+        cls,
+        *,
+        node_percent: float,
+        child_percents: Sequence[float],
+    ) -> float:
+        return node_percent
 
 
 class MeanPercentRuntimeTreeNode:

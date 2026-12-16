@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable
 from typing import Any
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, PartitionAxis
@@ -302,16 +302,3 @@ class RuntimeExecutionAxisScopeOpsMixin(ABC):
         return ComponentSet.collect(
             (component for component, _value in self.source_component_values)
         )
-
-    def matching_component_plane_indices(
-        self,
-        component_metadata: Sequence[Mapping[str, object] | None],
-    ) -> tuple[int, ...] | None:
-        """Select payload planes owned by this scope's typed component value.
-
-        ``None`` means the payload does not declare this component axis. A tuple
-        is an exact selection, including the complete plane sequence when every
-        plane belongs to the runtime scope.
-        """
-
-        return None

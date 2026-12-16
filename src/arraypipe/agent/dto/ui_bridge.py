@@ -173,9 +173,6 @@ class UiDebugCursorState(DebugCursorFields):
     dirty: bool = False
 
 
-@dataclass(frozen=True, kw_only=True)
-class UiDebugSessionIdentityCarrier:
-    debug_session_id: str
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -185,12 +182,10 @@ class UiDebugSnapshotStoreRefCarrier:
 
 
 @dataclass(frozen=True, kw_only=True)
-class UiDebugRuntimeSnapshotFields(
-    UiDebugSessionIdentityCarrier,
-    UiDebugSnapshotStoreRefCarrier,
-):
+class UiDebugRuntimeSnapshotFields(UiDebugSnapshotStoreRefCarrier):
     """Shared debug session, snapshot store, callable name, and snapshot id."""
 
+    debug_session_id: str
     callable_name: str | None
     snapshot_id: str | None
 

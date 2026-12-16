@@ -9,8 +9,6 @@ from formbridge.contracts import AgentCliArgumentSpec, AgentCliRequest
 from python_introspect import JsonValue
 
 from arraypipe.agent.dto.execution import RuntimeServerConnectionToolRequest
-from arraypipe.agent.ui_connection import UiBridgeCapabilityCliProjection
-from arraypipe.agent.viewer_capabilities import ViewerCapabilityCliProjection
 from arraypipe.mcp.control_timeout import McpUiBridgeTimeoutPolicy
 from arraypipe.mcp.dev_client_call_models import McpDevCliUsageError
 from arraypipe.mcp.dev_client_cli_models import (
@@ -26,6 +24,7 @@ from arraypipe.mcp.dev_client_cli_options import (
 )
 from arraypipe.mcp.dev_client_cli_parsers import add_request_factory_option
 from arraypipe.mcp.dev_client_wire_models import mcp_tool_timeout_seconds
+from arraypipe.agent.capability_transport import CapabilityCliProjection
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,9 +133,7 @@ class AgentCliRequestProjection:
         return McpToolArguments.from_payload(request.as_tool_arguments())
 
 
-class McpDevCliProjection(
-    UiBridgeCapabilityCliProjection, ViewerCapabilityCliProjection
-):
+class McpDevCliProjection(CapabilityCliProjection):
     """Dev-client argument primitives a capability invocation composes."""
 
     _active_projection: ClassVar[type[McpDevCliProjection]]

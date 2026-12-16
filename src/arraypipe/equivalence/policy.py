@@ -32,8 +32,14 @@ NonNegativeFloat = Annotated[float, _NonNegativeRuntimePolicyField()]
 NonNegativeInt = Annotated[int, _NonNegativeRuntimePolicyField()]
 
 
-class RuntimePolicyNonNegativeFieldValidationMixin:
-    """Nominal owner for runtime-policy annotation invariants."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class NumericToleranceFields:
+    """Shared non-negative absolute and relative numeric tolerance fields."""
+
+    numeric_abs_tolerance: NonNegativeFloat = 0.0
+    numeric_rel_tolerance: NonNegativeFloat = 0.0
 
     def validate_non_negative_policy_fields(self) -> None:
         """Validate numeric invariants declared directly on dataclass annotations."""
@@ -53,14 +59,6 @@ class RuntimePolicyNonNegativeFieldValidationMixin:
                 raise ValueError(
                     f"{owner_type.__name__}.{field_name} cannot be negative."
                 )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NumericToleranceFields(RuntimePolicyNonNegativeFieldValidationMixin):
-    """Shared non-negative absolute and relative numeric tolerance fields."""
-
-    numeric_abs_tolerance: NonNegativeFloat = 0.0
-    numeric_rel_tolerance: NonNegativeFloat = 0.0
 
 
 @dataclass(frozen=True, slots=True)

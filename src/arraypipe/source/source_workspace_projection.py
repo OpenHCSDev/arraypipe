@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from arraypipe.components.parser_metaprogramming import FilenameParseResult
+from arraypipe.dataset_sources.filename_parser import FilenameParser
+from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_binding_payload import apply_loaded_payload
 
 from arraypipe.dataset_sources.source import SourceBindingsDeclaration
 
-from arraypipe.axes.axis_declarations import AxisFamily
+from arraypipe.axes.axis_declarations import AxisFamily, GridAddressed
 from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
-from arraypipe.source.source_schema import SourceSchemaFilenameParser
 from arraypipe.io.virtual_workspace_metadata_schema import (
     VirtualWorkspaceMapping,
     WorkspaceMetadataPayload,
@@ -54,6 +56,43 @@ from typing import TypeVar
 from polystore.constants import Backend
 from polystore.virtual_workspace import SourcePixelRef
 
+
+
+class SourceSchemaFilenameParser(FilenameParser):
+    """Parser for normalized filenames emitted by source-schema materialization."""
+
+    def __init__(self, filemanager=None, pattern_format=None):
+        super().__init__()
+        self.filemanager = filemanager
+        self.pattern_format = pattern_format
+
+    @classmethod
+    def can_parse(cls, filename: str) -> bool:
+        return PlaneAddress.from_filename(filename) is not None
+
+    def parse_filename(self, filename: str) -> FilenameParseResult | None:
+        parsed = PlaneAddress.from_filename(filename)
+        if parsed is None:
+            return None
+        return FilenameParseResult(
+            parsed.address.parsed_component_values(),
+            extension=parsed.extension,
+        )
+
+    def extract_component_coordinates(self, component_value: str) -> tuple[str, str]:
+        """Row and column of a grid-addressed value; one row for any other value."""
+
+        grid_axes = AxisFamily.active().with_role(GridAddressed)
+        if grid_axes and grid_axes[0].grid_index(component_value) is not None:
+            return grid_axes[0].grid_coordinates(component_value)
+        return str(component_value), ""
+
+    def construct_filename(self, components: FilenameParseResult) -> str:
+        address = PlaneAddress.from_component_values(
+            (component, components.required_value(component))
+            for component, _value in components.declared_values()
+        )
+        return address.filename(extension=components.extension)
 
 
 LookupValueT = TypeVar("LookupValueT")

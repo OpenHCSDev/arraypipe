@@ -4,8 +4,20 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
+from arraypipe.qt.services.ui_agent_bridge import ArrayPipeUiAgentBridgeService
+from formbridge.bridge.in_process import (
+    UiBridgeOperationTracker,
+    UiObjectStateSnapshotProvider,
+)
+from formbridge.bridge.registry import (
+    CompositeUiBridgeProviderSet,
+    UiBridgeProviderSetABC,
+    UiBridgeRegistrationContext,
+    UiBridgeSurfaceRegistry,
+)
 from polystore.base import storage_registry
 from polystore.filemanager import FileManager
 from pyqt_reactive.animation import WindowFlashOverlay
@@ -66,7 +78,6 @@ from arraypipe.qt.windows.about_window import AboutApplicationWindow
 from arraypipe.authoring.ui_identities import AboutApplicationWindowIdentity
 from formbridge.selection import AllItems
 from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
-from arraypipe.qt.services.ui_bridge_composition_root import ArrayPipeUiBridgeCompositionRoot
 from arraypipe.qt.services.window_handlers import ArrayPipeWindowCreationAuthority
 from arraypipe.qt.config import BaseShortcutConfig
 from arraypipe.qt.config import BaseUIConfig
@@ -124,6 +135,54 @@ from arraypipe.qt.services.window_handlers import register_arraypipe_window_hand
 from arraypipe.qt.config import save_ui_config_sync_for
 from arraypipe.qt.windows.dual_editor_window import select_step_editor_tab_after_time_travel
 from arraypipe.qt.windows.dual_editor_window import step_function_scope
+
+@dataclass(frozen=True, slots=True)
+class ArrayPipeUiBridgeCompositionRoot:
+    """Build an in-process UI bridge service from registered provider sets."""
+
+    bridge_service_class: ClassVar[type[ArrayPipeUiAgentBridgeService]] = (
+        ArrayPipeUiAgentBridgeService
+    )
+
+    provider_set: UiBridgeProviderSetABC
+    session: Session
+
+    @classmethod
+    def for_main_window(cls, main_window) -> ArrayPipeUiBridgeCompositionRoot:
+        return cls(
+            CompositeUiBridgeProviderSet(
+                tuple(
+                    provider_set_type.for_main_window(main_window)
+                    for provider_set_type in UiBridgeProviderSetABC.__registry__.values()
+                    if provider_set_type.compose_for_main_window
+                )
+            ),
+            main_window.session,
+        )
+
+    def build_service(self) -> ArrayPipeUiAgentBridgeService:
+        snapshot_provider = UiObjectStateSnapshotProvider(
+            before_restore=self.session.require_definition_mutation_allowed,
+        )
+        operation_tracker = UiBridgeOperationTracker()
+        registry = UiBridgeSurfaceRegistry()
+        registry.register_live_overview_contributor(operation_tracker)
+        self.provider_set.register(
+            UiBridgeRegistrationContext(
+                registry=registry,
+                snapshot_provider=snapshot_provider,
+            )
+        )
+        return self.bridge_service_class(
+            registry=registry,
+            snapshot_provider=snapshot_provider,
+            operation_tracker=operation_tracker,
+            object_state_mutation_authorizer=(
+                self.session.require_definition_mutation_allowed_for_object_scope
+            ),
+            session=self.session,
+        )
+
 
 logger = logging.getLogger(__name__)
 

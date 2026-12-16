@@ -36,7 +36,6 @@ from typing import Optional
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerStepDisplayName
 from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
 from arraypipe.axes.component_group_scope import UngroupedScope
-from arraypipe.array_pipeline.path_planner_artifact_io import _ProducerArtifactInputPlan
 from collections import defaultdict
 from arraypipe.artifacts.input_projection import ArtifactInputProjectionPlan
 from arraypipe.artifacts.specs import ArtifactSpecCollection
@@ -58,6 +57,36 @@ from arraypipe.axes.axis_declarations import GroupingDeclaration
 from collections.abc import Iterable
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerComponentScopes
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerMetadataArtifactInjection
+
+
+@dataclass(frozen=True, slots=True)
+class _ProducerArtifactInputPlan:
+    """Path-planner projection bound to one producer ArtifactOutputPlan."""
+
+    producer: ArtifactOutputPlan
+
+    @property
+    def display_name(self) -> PathPlannerStepDisplayName:
+        if self.producer.producer_step_name is not None:
+            return self.producer.producer_step_name
+        if self.producer.producer_step_index is not None:
+            return self.producer.producer_step_index
+        return "unknown"
+
+    def paths_by_group(self) -> dict[Optional[str], str]:
+        if self.producer.paths_by_group is None:
+            return {}
+        return dict(self.producer.paths_by_group)
+
+    def input_path(
+        self,
+        producer_scope: ComponentGroupScope,
+        paths_by_group: Mapping[str | None, str],
+    ) -> str:
+        producer_group = producer_scope.single_key()
+        if producer_group is not None:
+            return paths_by_group.get(producer_group, self.producer.path)
+        return self.producer.path
 
 
 @dataclass(frozen=True)

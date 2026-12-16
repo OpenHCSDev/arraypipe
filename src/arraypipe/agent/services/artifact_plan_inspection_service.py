@@ -15,7 +15,6 @@ from arraypipe.agent.exceptions import AgentFacingErrorMixin
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.agent.services.config_service import ConfigService
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
-from arraypipe.dataset_sources.exceptions import PixelSizeUnavailableError
 from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
@@ -32,6 +31,18 @@ from arraypipe.agent.services.artifact_plan_inspection_summary import (
     ArtifactPlanProjectionService,
     CompileInspectionResult,
 )
+class SourceMetadataError(ValueError):
+    """Base class for dataset metadata contract failures."""
+
+
+class PixelSizeUnavailableError(SourceMetadataError):
+    """Raised when a dataset source cannot determine physical pixel size."""
+
+    def __init__(self, image_path: str | Path) -> None:
+        self.image_path = Path(image_path)
+        super().__init__(f"Pixel size not found in TIFF metadata for {self.image_path}")
+
+
 logger = logging.getLogger(__name__)
 
 

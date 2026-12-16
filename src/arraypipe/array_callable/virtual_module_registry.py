@@ -13,7 +13,7 @@ import logging
 import sys
 import threading
 import types
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from importlib import import_module
 from importlib.machinery import PathFinder
 
@@ -21,7 +21,14 @@ from arraypipe.application import Application
 from arraypipe.array_callable.custom_functions.manager import CustomFunctionManager
 from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.array_callable.unified_registry import FunctionMetadata
-from arraypipe.util.ast_field_decoders import import_modules
+
+def import_modules(node: ast.ImportFrom) -> Iterator[str]:
+    """The module name a `from ... import` spells: none for bare relative `from . import`."""
+
+    match node:
+        case ast.ImportFrom(module=str() as module):
+            yield module
+
 
 logger = logging.getLogger(__name__)
 

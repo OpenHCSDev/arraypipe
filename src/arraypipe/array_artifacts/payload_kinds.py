@@ -7,10 +7,15 @@ a kind with one nominal payload type declares it once.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 
 from arraypipe.artifacts.specs import MeasurementFeatureOwner
+from arraypipe.dataset_sources.source_matching import (
+    SourceImageSetIdentity,
+    SourceImageSetIdentityCompatibility,
+    SourceImageSetIdentityPairPredicate,
+)
 from arraypipe.measurements.measurement_rows_axis_projections import measurement_rows_with_source_provenance
 from arraypipe.measurements.measurement_table_joins import (
     join_measurement_tables,
@@ -35,7 +40,7 @@ from polystore.constants import Backend
 
 from abc import abstractmethod
 from collections.abc import Sequence
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 
 from arraypipe.payload.runtime_tabular_values import TablePayloadShape
@@ -52,14 +57,12 @@ from arraypipe.payload.runtime_slice_alignment import RuntimeSliceAlignedValues
 from arraypipe.payload.runtime_tabular_values import ColumnarRows
 from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.payload.runtime_plane_projection import as_runtime_value
-from arraypipe.dataset_sources.source_plane_alignment import SourcePlaneIdentitySequenceAlignment
 import numpy as np
 from arraypipe.source.plane_address import PlaneAddress
-from collections.abc import Sequence
 from pathlib import Path
 from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
 from arraypipe.payload.runtime_image_values import stack_image_payloads
-from arraypipe.payload.runtime_plane_projection import RuntimeSlicePlaneAxis, as_runtime_value, owned_runtime_value
+from arraypipe.payload.runtime_plane_projection import owned_runtime_value
 from arraypipe.payload.image_payload_artifact_ops import (
     SourceContextKind,
     contextualize_projected_output_for_kind,
@@ -72,6 +75,83 @@ from arraypipe.artifacts.kinds import (
     NominalPayloadKind,
     _ArtifactOptionT,
 )
+
+
+SourcePlaneIdentitySequence = tuple[frozenset[SourceImageSetIdentity], ...]
+
+
+@dataclass(frozen=True)
+class SourcePlaneIdentitySequenceAlignment:
+    """Align target source planes to an image source-plane sequence."""
+
+    image_identities: SourcePlaneIdentitySequence
+    target_identities: SourcePlaneIdentitySequence
+    identity_predicate_type: ClassVar[type[SourceImageSetIdentityPairPredicate]] = (
+        SourceImageSetIdentityCompatibility
+    )
+
+    def target_index_for_image_plane(
+        self,
+        image_identity: frozenset[SourceImageSetIdentity],
+        *,
+        used: frozenset[int] = frozenset(),
+    ) -> int | None:
+        if not image_identity:
+            return None
+        matches = tuple(
+            index
+            for index, target_identity in enumerate(self.target_identities)
+            if (
+                index not in used
+                and self.identity_predicate_type.any_match(
+                    target_identity,
+                    image_identity,
+                )
+            )
+        )
+        if len(matches) != 1:
+            return None
+        return matches[0]
+
+    def target_indexes_for_image_planes(self) -> tuple[int, ...] | None:
+        indexes: list[int] = []
+        used: set[int] = set()
+        for image_identity in self.image_identities:
+            match = self.target_index_for_image_plane(
+                image_identity,
+                used=frozenset(used),
+            )
+            if match is None:
+                return None
+            used.add(match)
+            indexes.append(match)
+        return tuple(indexes)
+
+    def target_indexes_for_exact_axis(self) -> tuple[int, ...] | None:
+        """Return a bijection only when both sequences describe one exact axis."""
+        if not self.image_identities or len(self.image_identities) != len(
+            self.target_identities
+        ):
+            return None
+        return self.target_indexes_for_image_planes()
+
+    @classmethod
+    def unaligned_axis_indexes(
+        cls,
+        axes: tuple[SourcePlaneIdentitySequence, ...],
+    ) -> tuple[int, ...]:
+        """Return indexes that do not share one known image-set axis."""
+        known = tuple(bool(axis) for axis in axes)
+        if not any(known):
+            return ()
+        if not all(known):
+            return tuple(index for index, present in enumerate(known) if not present)
+        reference = axes[0]
+        return tuple(
+            index
+            for index, target in enumerate(axes[1:], start=1)
+            if cls(reference, target).target_indexes_for_exact_axis() is None
+        )
 
 
 class ImageArtifactType(ImagePayloadArtifactKind):

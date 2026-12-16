@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import time
+from abc import ABC, abstractmethod
 from collections.abc import MutableMapping
 from dataclasses import dataclass, field
 from typing import Any, Mapping
@@ -12,7 +13,7 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import ProcessingContext
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.execution_state import ExecutionOutputSummary
-from arraypipe.orchestrator.pipeline_compilation import PipelineCompilation
+from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.orchestrator.compiled_invocation import CompiledBundleInvocation, CompiledInvocation
 from arraypipe.progress.types import ExecutionSubjectIdentityMixin, set_progress_queue
 from arraypipe.runtime.zmq.zmq_execution_signature import ExecutionConfigBundle
@@ -21,6 +22,15 @@ from arraypipe.runtime.zmq.zmq_progress import (
     ZMQProgressEmitter,
 )
 from arraypipe.steps.abstract import AbstractStep
+
+
+@dataclass(frozen=True, kw_only=True)
+class PipelineCompilation(ABC):
+    orchestrator: PipelineOrchestrator
+
+    @abstractmethod
+    def compile_bundle(self) -> CompiledExecutionBundle:
+        """Compile this operation's actual source and controls through the kernel."""
 
 
 logger = logging.getLogger(__name__)

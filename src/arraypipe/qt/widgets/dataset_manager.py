@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import fields, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 from typing import ClassVar
 
+from arraypipe.session.code_document import DatasetManagerCodeDocumentAuthority
 from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
 from formbridge.core.path_cache import PathCacheKey
 from formbridge.managers.item_hooks import AttributeItemIdProjection, ManagerItemHooks
 from formbridge.managers.selection_controller import ItemIdSelectionPayloadProjection
 from formbridge.managers.state_binding import ManagerStateBinding
+from formbridge.managers.workflows import ManagerCodeExecutionWorkflow
 from formbridge.selection import SelectedItems, SelectionScope
 from formbridge.services.window_code_document import use_external_code_editor
 from objectstate import DataclassFieldAccess
@@ -71,21 +73,45 @@ from arraypipe.qt.session_rendering import (
     RequestPrompter,
 )
 from arraypipe.qt.widgets.shared.manager_mixins import SingleRowActionManagerMixin
-from arraypipe.qt.widgets.shared.services.dataset_manager_workflows import (
-    DatasetManagerCodeWorkflow,
-)
 from arraypipe.qt.windows.config_window import ArrayPipeConfigWindow
 from arraypipe.qt.windows.dataset_viewer_window import DatasetViewerWindow
 from arraypipe.qt.windows.live_measurements_window import (
     ArrayPipeLiveMeasurementsWindow,
 )
 from arraypipe.session.dataset_document import (
+    AllDatasetDocumentScope,
     DatasetDocument,
     DatasetDocumentScope,
+    apply_dataset_document,
     render_dataset_document,
 )
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.session import Session
+
+@dataclass(frozen=True, slots=True)
+class DatasetManagerCodeWorkflow(ManagerCodeExecutionWorkflow):
+    """Applies an edited dataset document to the session."""
+
+    workflow_key = "dataset_manager"
+    session: Session
+    scope: DatasetDocumentScope = field(default_factory=AllDatasetDocumentScope)
+
+    def migration_namespace(self, code: str, error: Exception) -> dict | None:
+        del code, error
+        return None
+
+    def apply_namespace(self, namespace) -> bool:
+        apply_dataset_document(
+            self.session,
+            DatasetManagerCodeDocumentAuthority.from_namespace(namespace),
+            self.scope,
+        )
+        return True
+
+    def validate_namespace(self, namespace) -> bool:
+        DatasetManagerCodeDocumentAuthority.from_namespace(namespace)
+        return True
+
 
 logger = logging.getLogger(__name__)
 

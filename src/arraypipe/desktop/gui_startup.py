@@ -336,49 +336,31 @@ class GuiStartupStreamTee:
             self._progress.output(line, stream_name=self._stream_name)
 
 
-class GuiStartupOutputMirror:
-    """Install and restore the startup-only stdout/stderr tee."""
+def _install_startup_output_mirror(progress: GuiStartupProgressController) -> None:
+    """Install the startup-only stdout/stderr tee and restore on finish."""
+    if not progress.active:
+        return
+    original_stdout = sys.stdout
+    original_stderr = sys.stderr
+    stdout_tee = GuiStartupStreamTee(original_stdout, progress, stream_name="stdout")
+    stderr_tee = GuiStartupStreamTee(original_stderr, progress, stream_name="stderr")
+    sys.stdout = stdout_tee
+    sys.stderr = stderr_tee
+    stopped = False
 
-    def __init__(self, progress: GuiStartupProgressController) -> None:
-        self._progress = progress
-        self._original_stdout: IO[str] | None = None
-        self._original_stderr: IO[str] | None = None
-        self._stdout_tee: GuiStartupStreamTee | None = None
-        self._stderr_tee: GuiStartupStreamTee | None = None
-        self._started = False
-
-    def start(self) -> None:
-        if self._started or not self._progress.active:
+    def stop() -> None:
+        nonlocal stopped
+        if stopped:
             return
-        self._original_stdout = sys.stdout
-        self._original_stderr = sys.stderr
-        self._stdout_tee = GuiStartupStreamTee(
-            self._original_stdout,
-            self._progress,
-            stream_name="stdout",
-        )
-        self._stderr_tee = GuiStartupStreamTee(
-            self._original_stderr,
-            self._progress,
-            stream_name="stderr",
-        )
-        sys.stdout = self._stdout_tee
-        sys.stderr = self._stderr_tee
-        self._started = True
-        self._progress.add_finish_callback(self.stop)
+        stopped = True
+        stdout_tee.stop_mirroring()
+        stderr_tee.stop_mirroring()
+        if sys.stdout is stdout_tee:
+            sys.stdout = original_stdout
+        if sys.stderr is stderr_tee:
+            sys.stderr = original_stderr
 
-    def stop(self) -> None:
-        if not self._started:
-            return
-        assert self._stdout_tee is not None
-        assert self._stderr_tee is not None
-        self._stdout_tee.stop_mirroring()
-        self._stderr_tee.stop_mirroring()
-        if sys.stdout is self._stdout_tee:
-            sys.stdout = self._original_stdout
-        if sys.stderr is self._stderr_tee:
-            sys.stderr = self._original_stderr
-        self._started = False
+    progress.add_finish_callback(stop)
 
 
 def run_gui_startup(spec: GuiStartupAppSpec) -> int | None:
@@ -389,8 +371,7 @@ def run_gui_startup(spec: GuiStartupAppSpec) -> int | None:
     launch_module = import_module(spec.launch_module_name)
     arguments = launch_module.parse_arguments()
     progress = GuiStartupProgressController.start(spec)
-    output_mirror = GuiStartupOutputMirror(progress)
-    output_mirror.start()
+    _install_startup_output_mirror(progress)
     try:
         return launch_module.main(
             arguments=arguments,

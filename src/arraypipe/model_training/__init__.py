@@ -16,12 +16,7 @@ from arraypipe.model_training.record_history import (
     RecordHistory,
     StepRecord,
 )
-from arraypipe.model_training.run_directory import (
-    ModelRunMetadata,
-    ModelRunRole,
-    ModelRunSource,
-    ModelTraining,
-)
+from arraypipe.model_training.run_directory import ModelRunMetadata, ModelRunSource, ModelTraining
 from arraypipe.model_training.stage import (
     LiveTrainingStage,
     TrainingStage,

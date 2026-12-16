@@ -13,10 +13,9 @@ from arraypipe.application import Application
 import logging
 import inspect
 import sys as _sys
-from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field, fields, is_dataclass, replace
+from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional, List, Annotated, ClassVar, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Optional, List, Annotated, ClassVar, TypeVar
 from enum import Enum
 from arraypipe.axes.axis_declarations import (
     Axis,
@@ -35,14 +34,7 @@ from arraypipe.dataset_sources.source import (
     DatasetSourceChoice,
     DatasetSourceChoices,
 )
-from arraypipe.util.field_spec import FieldSpec
 from arraypipe.util.vfs_protocol import DatasetOutputDirectory, DatasetOutputFile
-from arraypipe.dataset_sources.source_metadata import (
-    SourceMetadataFields,
-    SourceMetadataMapping,
-    SourceMetadataScalar,
-    source_metadata_scalar,
-)
 from arraypipe.util.process_environment import ProcessEnvironment
 from polystore import config as _polystore_config
 from polystore.constants import Backend
@@ -237,33 +229,12 @@ class MultiprocessingStartMethod(Enum):
 _ConfigSectionT = TypeVar("_ConfigSectionT")
 
 
-class PipelineConfigDelegateMixin:
-    """Boundary delegate checks inherited by generated pipeline config classes."""
-
-    @classmethod
-    def matches_exact_delegate(cls, value: object) -> bool:
-        return type(value) is cls
-
-    def require_section(self, section_type: type[_ConfigSectionT]) -> _ConfigSectionT:
-        """Return the injected config section instance matching ``section_type``."""
-        if not is_dataclass(self):
-            raise TypeError(f"{type(self).__name__} is not a dataclass config.")
-        for declared_field in fields(self):
-            value = DataclassFieldAccess.raw_value(self, declared_field.name)
-            if isinstance(value, section_type):
-                return value
-        raise LookupError(
-            f"{type(self).__name__} has no config section of type {section_type.__name__}."
-        )
 
 
 @abbreviation("gpc")
 @auto_create_decorator
 @dataclass(frozen=True)
-class GlobalPipelineConfig(
-    PipelineConfigDelegateMixin,
-    AnnotatedDataclassValidationMixin,
-):
+class GlobalPipelineConfig(AnnotatedDataclassValidationMixin):
     """
     Root configuration object for an OpenHCS pipeline session.
     This object is intended to be instantiated at application startup and treated as immutable.
@@ -335,6 +306,22 @@ class GlobalPipelineConfig(
     auto_add_output_dataset: Annotated[bool, abbreviation("auto_add_output")] = False
     """If True, when a run completes successfully, the computed output dataset root
     (from path planning) is opened as a new dataset if it is not already open."""
+
+    @classmethod
+    def matches_exact_delegate(cls, value: object) -> bool:
+        return type(value) is cls
+
+    def require_section(self, section_type: type[_ConfigSectionT]) -> _ConfigSectionT:
+        """Return the injected config section instance matching ``section_type``."""
+        if not is_dataclass(self):
+            raise TypeError(f"{type(self).__name__} is not a dataclass config.")
+        for declared_field in fields(self):
+            value = DataclassFieldAccess.raw_value(self, declared_field.name)
+            if isinstance(value, section_type):
+                return value
+        raise LookupError(
+            f"{type(self).__name__} has no config section of type {section_type.__name__}."
+        )
 
     # Future extension point:
     # logging_config: Optional[Dict[str, Any]] = None # For configuring logging levels, handlers

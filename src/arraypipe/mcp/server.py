@@ -54,8 +54,6 @@ from importlib import import_module
 from arraypipe.agent.context import AgentContext, HostedAgentContext
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.agent.profile import AgentProfile
-from arraypipe.agent.ui_connection import UiBridgeCapabilityMcpBinder
-from arraypipe.agent.viewer_capabilities import ViewerCapabilityMcpBinder
 from arraypipe.registry import KeyedAutoRegistry
 from arraypipe.mcp.lifecycle import (
     McpFileMtimeSnapshot,
@@ -79,6 +77,7 @@ from arraypipe.mcp.server_tool_helpers import (
     _verbose_blocking_operation_diagnostics,
 )
 from arraypipe.mcp.viewer_timeout import McpViewerTimeoutPolicy
+from arraypipe.agent.capability_declarations import CapabilityMcpBinder
 
 MCP_SERVER_INSTRUCTIONS = CapabilityTransport.LOCAL_STDIO.server_instructions()
 
@@ -283,10 +282,7 @@ def _mcp_resource_function_name(resource_name: str) -> str:
     )
 
 
-class McpCapabilityBinder(
-    UiBridgeCapabilityMcpBinder,
-    ViewerCapabilityMcpBinder,
-):
+class McpCapabilityBinder(CapabilityMcpBinder):
     """MCP transport primitives an invocation composes into its tool or resource.
 
     Each capability's invocation decides its parameters, decoding and execution;

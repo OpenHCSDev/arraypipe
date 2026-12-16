@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from abc import abstractmethod
-from argparse import ArgumentParser, Namespace
-from collections.abc import Mapping
 from inspect import Parameter
 from inspect import signature as inspect_signature
 from typing import get_type_hints
@@ -14,7 +11,6 @@ from arraypipe.agent.capability_declarations import (
     AgentCapabilityInvocation,
     AgentOutputFileWritingCapability,
     AgentServiceInvocation,
-    CapabilityMcpBinder,
 )
 from arraypipe.agent.capability_exposition import (
     AgentCapabilityExposition,
@@ -25,7 +21,6 @@ from arraypipe.agent.capability_exposition import (
     CapabilityWorkflowStage,
 )
 from arraypipe.agent.capability_transport import (
-    CapabilityCliProjection,
     ToolName,
     _keyword_parameter,
     require_agent_type_contract,
@@ -76,37 +71,12 @@ from arraypipe.agent.dto.viewer_window_requests import (
     ViewerWindowViewportRequest,
 )
 from arraypipe.runtime.viewer.viewer_navigation_controls import ViewerNavigationControlOptions
-from python_introspect import JsonValue
 from zmqruntime.client import EndpointShutdownResult
 
 
 
-class ViewerCapabilityMcpBinder(CapabilityMcpBinder):
-    """An MCP binder that resolves viewer window connections."""
-
-    @staticmethod
-    @abstractmethod
-    def viewer_connection_parameters() -> tuple[Parameter, ...]:
-        ...
-
-    @staticmethod
-    @abstractmethod
-    def viewer_control(arguments: Mapping[str, JsonValue]) -> ViewerWindowControlRequest:
-        ...
 
 
-class ViewerCapabilityCliProjection(CapabilityCliProjection):
-    """A dev-client projection that carries viewer window connections."""
-
-    @staticmethod
-    @abstractmethod
-    def configure_viewer_connection(parser: ArgumentParser) -> None:
-        ...
-
-    @staticmethod
-    @abstractmethod
-    def viewer_connection_arguments(args: Namespace) -> dict[str, JsonValue]:
-        ...
 
 class AgentViewerWindowConnectionMixin(AgentCapabilityInvocation):
     """Viewer endpoint connection fields building the declared request."""
@@ -166,9 +136,19 @@ class AgentViewerWindowConnectionMixin(AgentCapabilityInvocation):
         }
 
 
-class AgentViewerWindowOptionsMixin(AgentViewerWindowConnectionMixin):
-    """Viewer connection plus the request factory's own option fields."""
 
+
+class AgentViewerWindowConnectionServiceInvocation(
+    AgentViewerWindowConnectionMixin,
+    AgentServiceInvocation,
+):
+    __slots__ = ()
+
+
+class AgentViewerWindowRequestServiceInvocation(
+    AgentViewerWindowConnectionMixin,
+    AgentServiceInvocation,
+):
     __slots__ = ()
 
     def option_parameters(self, request_type):
@@ -192,20 +172,6 @@ class AgentViewerWindowOptionsMixin(AgentViewerWindowConnectionMixin):
                 for parameter in self.option_parameters(request_type)
             },
         )
-
-
-class AgentViewerWindowConnectionServiceInvocation(
-    AgentViewerWindowConnectionMixin,
-    AgentServiceInvocation,
-):
-    __slots__ = ()
-
-
-class AgentViewerWindowRequestServiceInvocation(
-    AgentViewerWindowOptionsMixin,
-    AgentServiceInvocation,
-):
-    __slots__ = ()
 
 
 class ViewerWindowCapability(AgentCapabilityDeclaration):

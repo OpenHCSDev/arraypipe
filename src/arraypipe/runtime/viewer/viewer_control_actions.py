@@ -199,8 +199,10 @@ class LifecycleControlAction(ControlActionResponseMixin):
         )
 
 
-class ShutdownControlAction(LifecycleControlAction):
-    message_type = ControlMessageType.SHUTDOWN.value
+
+
+class ForceShutdownControlAction(LifecycleControlAction):
+    message_type = ControlMessageType.FORCE_SHUTDOWN.value
 
     @property
     def response_type(self) -> str:
@@ -214,10 +216,6 @@ class ShutdownControlAction(LifecycleControlAction):
             response_type=self.response_type,
             message=f"{server.viewer_display_name} viewer shutting down",
         )
-
-
-class ForceShutdownControlAction(ShutdownControlAction):
-    message_type = ControlMessageType.FORCE_SHUTDOWN.value
 
 
 class ClearStateControlAction(LifecycleControlAction):

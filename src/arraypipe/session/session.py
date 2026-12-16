@@ -44,7 +44,6 @@ from arraypipe.session.execution_batch import ExecutionBatchRuntime
 from arraypipe.session.execution_client import ZMQClientService
 from arraypipe.session.live_measurements import LiveMeasurementTable
 from arraypipe.session.pipelines import PipelineObjectStateBinding
-from arraypipe.session.session_debug import SessionDebug
 from arraypipe.session.session_policies import (
     DatasetAccess,
     FinishedExecution,
@@ -59,13 +58,83 @@ from formbridge.services.zmq_server_scan_service import EndpointObservationSnaps
 from objectstate import set_global_config
 from objectstate.object_state import ObjectStateRegistry
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
+from arraypipe.dataset_sources.dataset_scopes import DatasetScope
+from arraypipe.debug.debug_runtime import DebugCommandType
+from arraypipe.debug.debug_session_projection import DebugPauseBoundaryState
+from arraypipe.session.debug_runs import DebugRunRequest
+from arraypipe.debug.debug_session_projection import DebugSessionProjectionContext
+from arraypipe.debug.debug_session_projection import DebugSessionTargetState
+from arraypipe.execution.session_events import DebugSnapshotAvailable
+from arraypipe.session.progress_notifications import DebugSnapshotAvailableNotification
+from arraypipe.debug.debug_runtime import PersistentPausedWorkerReplay
+from arraypipe.session.pipeline_scope import PipelineScopeIdentity
+from arraypipe.debug.debug_runtime import RunDebugCommand
+from arraypipe.session.run_requests import dataset_pipeline_request
+from arraypipe.execution.session_events import BatchFinished
+from zmqruntime.execution import BatchSubmitWaitEngine
+from zmqruntime.execution import CallbackBatchSubmitWaitPolicy
+from typing import ClassVar
+from arraypipe.execution.session_events import CompilationFailed
+from arraypipe.execution.session_events import DatasetExecutionFinished
+from arraypipe.session.compilation import DatasetPipelineRequest
+from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
+from arraypipe.execution.session_events import DatasetsChanged
+from arraypipe.debug.debug_types import DebugArtifactExportResponse
+from arraypipe.debug.debug_artifacts import DebugArtifactRef
+from arraypipe.session.debug_runs import DebugClientResultT
+from arraypipe.debug.debug_runtime import DebugPausedWorkerStatus
+from zmqruntime import EndpointShutdownMode
+from zmqruntime.shutdown import EndpointShutdownService
+from arraypipe.execution.execution_state import ExecutionCancelled
+from arraypipe.execution.execution_state import ExecutionCompletionPayload
+from arraypipe.execution.execution_state import ExecutionFailed
+from zmqruntime.messages import ExecutionRecord
+from arraypipe.execution.session_events import ExecutionStateChanged
+from arraypipe.execution.session_events import InitializationFailed
+from arraypipe.execution.input_workspace import InputWorkspacePreparationResult
+from arraypipe.execution.session_events import LogsCleared
+from collections.abc import Mapping
+from arraypipe.execution.orchestrator_states import OrchestratorCompileFailed
+from arraypipe.execution.orchestrator_states import OrchestratorCompiled
+from arraypipe.execution.orchestrator_states import OrchestratorExecFailed
+from arraypipe.execution.orchestrator_states import OrchestratorExecuting
+from arraypipe.execution.orchestrator_states import OrchestratorInitFailed
+from arraypipe.execution.orchestrator_states import OrchestratorReady
+from arraypipe.dataset_sources.source import PreparedWorkspaceSource
+from arraypipe.execution.session_events import ProgressAdvanced
+from arraypipe.execution.session_events import ProgressFinished
+from arraypipe.execution.session_events import ProgressStarted
+from arraypipe.execution.session_events import RunTimedOut
+from arraypipe.execution.session_events import SelectionChanged
+from arraypipe.session.session_pipelines import SessionPipelines
+from arraypipe.runtime.zmq.zmq_auxiliary_params import TransportValue
+from arraypipe.runtime.zmq.zmq_auxiliary_params import ZMQAuxiliaryExecutionParams
+from arraypipe.runtime.zmq.zmq_execution_client import ZMQExecutionClient
+from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
+from arraypipe.runtime.observation_export_scope import ZMQRuntimeObservationExportScope
+import asyncio
+from arraypipe.execution.input_workspace import derived_workspace_root
+from arraypipe.execution.input_workspace import mirror_input_workspace
+from functools import partial
+from arraypipe.session.compilation import run_blocking
+from arraypipe.session.compilation import submit_compile
+import threading
+import time
+from arraypipe.session.compilation import wait_for_compile
+from zmqruntime.execution import CallbackExecutionStatusPollPolicy
+from arraypipe.debug.debug_runtime import DebugExecutionConfig
+from zmqruntime.execution import ExecutionStatusPoller
+from zmqruntime.messages import MessageFields
+from arraypipe.execution.execution_state import parse_terminal_status
 
 logger = logging.getLogger(__name__)
 
 
-class Session(SessionDebug):
+class Session(SessionPipelines):
     """Datasets, their pipelines and executions, and the events they emit."""
 
+    _poller: ClassVar[ExecutionStatusPoller] = ExecutionStatusPoller()
+    _engine: ClassVar[BatchSubmitWaitEngine[DatasetPipelineRequest]] = BatchSubmitWaitEngine()
     def __init__(
         self,
         *,
@@ -250,3 +319,985 @@ class Session(SessionDebug):
         """Replace the dataset's pipeline with the application's example pipeline."""
 
         self.set_pipeline_source(scope_id, inspect.getsource(self.example_pipeline))
+
+    async def run_debug(
+        self,
+        scope_id: str,
+        *,
+        command_type: type[DebugCommandType] = RunDebugCommand,
+        snapshot_store_backend: str | None = None,
+        selected_source_group: str | None = None,
+        pause_step_indices: tuple[int, ...] = (),
+        start_step_index: int = 0,
+        start_after_invocation_key: str | None = None,
+    ) -> None:
+        """Start a debug run, or send a command to the dataset's debug worker."""
+
+        active = self.debug_sessions.get(scope_id)
+        if active is not None:
+            self.debug_sessions[scope_id] = active.with_command(command_type)
+            await self.send_debug_worker_command(
+                debug_session_id=active.debug_session_id,
+                command_type=command_type,
+            )
+            command_type.handle_run_debug(scope_id, self)
+            return
+
+        self.require_execution_allowed((scope_id,))
+        debug_session = DebugSession.create(subject_id=scope_id, command_type=command_type)
+        self.debug_sessions[scope_id] = debug_session
+        root = DatasetScope.parse(scope_id).root
+        snapshot_root = (
+            root if root.is_dir() else root.parent
+        ) / f".{Application.active().name}_debug"
+        self._begin_batch((scope_id,))
+        try:
+            await self.connect_client()
+            self.reset_progress_for_new_batch()
+            self.publish(StatusReported(f"Compiling debug run for {scope_id}..."))
+            debug_request = DebugRunRequest(
+                debug_session_id=debug_session.debug_session_id,
+                snapshot_store_ref=str(snapshot_root),
+                snapshot_store_backend=snapshot_store_backend,
+                command_type=command_type,
+                selected_source_group=selected_source_group,
+                pause_step_indices=tuple(pause_step_indices),
+                start_step_index=start_step_index,
+                start_after_invocation_key=start_after_invocation_key,
+                replay_mode=PersistentPausedWorkerReplay,
+            )
+            request = dataset_pipeline_request(scope_id, self.global_config)
+            artifact_id = await self.debug_compile_artifact_id(request, debug_request)
+            self.publish(StatusReported(f"Submitting debug run for {scope_id}..."))
+            await self.submit_debug(
+                request,
+                compile_artifact_id=artifact_id,
+                debug_config=debug_request.execution_config,
+            )
+        except Exception as error:
+            logger.error("Failed to execute debug run: %s", error, exc_info=True)
+            self.publish(ErrorReported(f"Failed to execute debug run: {error}"))
+            await self.handle_execution_failure()
+
+    def record_debug_snapshot(
+        self,
+        notification: DebugSnapshotAvailableNotification,
+    ) -> None:
+        scope_id = notification.progress_event.subject_id
+        notification.for_notification_record_debug_snapshot(scope_id, self)
+        active = self.debug_sessions.get(scope_id)
+        if active is not None:
+            context = notification.debug_context
+            self.debug_sessions[scope_id] = active.with_snapshot_store(
+                snapshot_store_ref=context.snapshot_store_ref,
+                snapshot_store_backend=context.snapshot_store_backend,
+                axis_id=notification.progress_event.axis_id,
+            ).with_cursor(context.cursor)
+        self.publish(DebugSnapshotAvailable(notification))
+
+    def displayed_debug_session(self, scope_id: str) -> DebugSession | None:
+        """The running debug session, else the one loaded from a snapshot."""
+
+        active = self.debug_sessions.get(scope_id)
+        if active is not None:
+            return active
+        if scope_id in self.debug_terminal_summaries:
+            return None
+        return self.inspected_debug_sessions.get(scope_id)
+
+    def inspect_debug_snapshot(
+        self,
+        notification: DebugSnapshotAvailableNotification,
+        snapshot: DebugSnapshot,
+    ) -> None:
+        """Move the displayed debug cursor to a snapshot a client opened."""
+
+        event = notification.progress_event
+        context = notification.debug_context
+        scope_id = event.subject_id
+        active = self.debug_sessions.get(scope_id)
+        summary = self.debug_terminal_summaries.get(scope_id)
+        if active is not None:
+            self.debug_sessions[scope_id] = active.with_snapshot_store(
+                snapshot_store_ref=context.snapshot_store_ref,
+                snapshot_store_backend=context.snapshot_store_backend,
+                axis_id=event.axis_id,
+            ).with_cursor(context.cursor)
+        elif summary is not None and summary.debug_session_id == context.debug_session_id:
+            self.inspected_debug_sessions.pop(scope_id, None)
+            self.debug_terminal_summaries[scope_id] = summary.with_snapshot(
+                snapshot=snapshot,
+                snapshot_id=context.snapshot_id,
+                snapshot_store_ref=context.snapshot_store_ref,
+                snapshot_store_backend=context.snapshot_store_backend,
+            )
+        else:
+            self.inspected_debug_sessions[scope_id] = DebugSession(
+                debug_session_id=context.debug_session_id,
+                subject_id=scope_id,
+                axis_id=event.axis_id,
+                snapshot_store_ref=context.snapshot_store_ref,
+                snapshot_store_backend=context.snapshot_store_backend,
+            ).with_cursor(context.cursor)
+        self.refresh()
+
+    def debug_context(self, scope_id: str) -> DebugSessionProjectionContext:
+        return DebugSessionProjectionContext(
+            target=DebugSessionTargetState(
+                current_dataset_scope_id=scope_id,
+                pipeline_scope_id=PipelineScopeIdentity.from_dataset_scope(scope_id).scope_id,
+                initialized=self.is_initialized(scope_id),
+                compiled=scope_id in self.compiled,
+                terminal_status=(
+                    None
+                    if (status := self.batch[scope_id].terminal_status) is None
+                    else status.name
+                ),
+            ),
+            session=self.displayed_debug_session(scope_id),
+            terminal_summary=self.debug_terminal_summaries.get(scope_id),
+            pause_boundaries=DebugPauseBoundaryState(
+                pause_step_indices=tuple(
+                    index
+                    for index, step in enumerate(self.pipeline_steps(scope_id))
+                    if step.debug_pause
+                )
+            ),
+            snapshots=self.debug_snapshots.get(scope_id, ()),
+            manager_execution_state=self.execution_state,
+        )
+
+    def current_debug_context(self) -> DebugSessionProjectionContext | None:
+        if not self.current_scope_id:
+            return None
+        return self.debug_context(self.current_scope_id)
+
+    async def connect_client(self) -> ZMQExecutionClient:
+        return await self.client.connect(
+            progress_callback=self.on_progress,
+            persistent=self.client.config.persistent,
+        )
+
+    async def ensure_server(self) -> bool:
+        await self.connect_client()
+        return True
+
+    def mirrored_workspace(self, source_root: Path) -> InputWorkspacePreparationResult:
+        """A fresh workspace over a source the session must not write into."""
+
+        workspace = mirror_input_workspace(
+            source_root, derived_workspace_root(source_root, self.workspace_root)
+        )
+        logger.info("Initializing %s in workspace %s", source_root, workspace)
+        return InputWorkspacePreparationResult(
+            original_source_root=source_root,
+            execution_dataset_root=workspace,
+        )
+
+    async def initialize_datasets(self, scope_ids: tuple[str, ...]) -> None:
+        set_global_config(GlobalPipelineConfig, self.global_config)
+        for scope_id in scope_ids:
+            self.require_work_allowed(scope_id)
+        self.init_pending.update(scope_ids)
+        self.refresh()
+        self.publish(ProgressStarted(len(scope_ids)))
+        done = 0
+
+        async def initialize(scope_id: str) -> None:
+            nonlocal done
+            scope = DatasetScope.parse(scope_id)
+            if ObjectStateRegistry.get_object(scope_id) is None:
+                self.main_thread.call(lambda: self._create_orchestrator(scope))
+            orchestrator = self.orchestrator(scope_id)
+            if orchestrator.state.skips_initialization:
+                self.init_pending.discard(scope_id)
+                workspace = orchestrator.input_workspace_preparation_result
+                if workspace is not None:
+                    self.main_thread.call(
+                        partial(self.import_workspace_pipeline, scope_id, workspace)
+                    )
+            else:
+                self.publish(DatasetsChanged())
+
+                def run() -> InputWorkspacePreparationResult | None:
+                    set_global_config(GlobalPipelineConfig, self.global_config)
+                    workspace = scope.prepare_input_workspace()
+                    if workspace is None and not self.dataset_access.initializes_in_place(
+                        scope.root
+                    ):
+                        workspace = self.mirrored_workspace(scope.root)
+                    if workspace is not None:
+                        orchestrator.bind_input_workspace(workspace)
+                    orchestrator.initialize()
+                    return workspace
+
+                try:
+                    workspace = await asyncio.get_running_loop().run_in_executor(
+                        None, run
+                    )
+                except Exception as error:
+                    logger.error(
+                        "Failed to initialize %s: %s", scope_id, error, exc_info=True
+                    )
+                    self.init_pending.discard(scope_id)
+                    self.set_dataset_state(scope_id, OrchestratorInitFailed)
+                    self.publish(
+                        InitializationFailed(scope_id, scope.display_name, str(error))
+                    )
+                else:
+                    self.init_pending.discard(scope_id)
+                    if workspace is not None:
+                        self.main_thread.call(
+                            partial(self.import_workspace_pipeline, scope_id, workspace)
+                        )
+                    self.set_dataset_state(scope_id, OrchestratorReady)
+                    if scope_id == self.current_scope_id or not self.current_scope_id:
+                        self.main_thread.call(
+                            lambda: self._reselect(scope_id)
+                        )
+            done += 1
+            self.publish(ProgressAdvanced(done))
+
+        try:
+            await asyncio.gather(*(initialize(scope_id) for scope_id in scope_ids))
+        finally:
+            self.init_pending.difference_update(scope_ids)
+            self.refresh()
+            self.publish(ProgressFinished())
+
+        states = [
+            orchestrator.state
+            for scope_id in scope_ids
+            if (orchestrator := ObjectStateRegistry.get_object(scope_id)) is not None
+        ]
+        succeeded = sum(state.counts_as_initialized_ready for state in states)
+        failed = sum(state.counts_as_init_failed for state in states)
+        self.publish(
+            StatusReported(
+                f"Successfully initialized {succeeded} dataset(s)"
+                if failed == 0
+                else f"Initialized {succeeded} dataset(s), {failed} error(s)"
+            )
+        )
+
+    def _reselect(self, scope_id: str) -> None:
+        """Re-announce the current dataset once its initialization changes it."""
+
+        if self.current_scope_id == scope_id:
+            self.publish(SelectionChanged(self.selected_scope_ids, scope_id))
+        else:
+            self.select((scope_id,))
+
+    def _begin_batch(self, scope_ids: tuple[str, ...]) -> int:
+        self.require_execution_allowed(scope_ids)
+        self.batch.begin_batch(scope_ids)
+        self.execution_state = ManagerExecutionState.RUNNING
+        self._batch_number += 1
+        return self._batch_number
+
+    def _arm_run_deadline(
+        self,
+        batch_number: int,
+        scope_ids: tuple[str, ...],
+        wait_timeout_ms: int,
+    ) -> None:
+        """Force-stop this batch if it is still running when the timeout passes."""
+
+        timer = threading.Timer(
+            wait_timeout_ms / 1000,
+            lambda: self.main_thread.post(
+                lambda: self._run_deadline_passed(batch_number, scope_ids, wait_timeout_ms)
+            ),
+        )
+        timer.daemon = True
+        timer.start()
+
+    def _run_deadline_passed(
+        self,
+        batch_number: int,
+        scope_ids: tuple[str, ...],
+        wait_timeout_ms: int,
+    ) -> None:
+        if batch_number != self._batch_number or not self.execution_state.busy:
+            return
+        self.publish(RunTimedOut(scope_ids, wait_timeout_ms))
+        if self.execution_state.run_button_enabled(True):
+            self.stop_execution(force=True)
+
+    async def run_datasets(
+        self,
+        scope_ids: tuple[str, ...],
+        *,
+        auxiliary_params: ZMQAuxiliaryExecutionParams | None = None,
+        submit_prepared: Callable[
+            [ZMQExecutionClient, ZMQExecutionRequestBuilder], dict
+        ] = ZMQExecutionClient.submit_prepared_pipeline,
+        wait_timeout_ms: int | None = None,
+    ) -> None:
+        """Compile then submit every dataset in one execution batch.
+
+        ``submit_prepared`` submits each compiled request; ``wait_timeout_ms``
+        bounds the batch after submission, then the session force-stops it.
+        """
+
+        batch_number = self._begin_batch(scope_ids)
+        try:
+            self.reset_progress_for_new_batch()
+            self.live_measurements.clear()
+            self.publish(LogsCleared())
+            await self.connect_client()
+            for scope_id in scope_ids:
+                self.debug_terminal_summaries.pop(scope_id, None)
+                self.set_dataset_state(scope_id, OrchestratorExecuting)
+            self.publish(
+                StatusReported(
+                    f"Compiling {len(scope_ids)} dataset(s) before execution..."
+                )
+            )
+            requests = [
+                dataset_pipeline_request(scope_id, self.global_config)
+                for scope_id in scope_ids
+            ]
+            artifacts = await self.compile_before_execution(requests)
+            self.publish(
+                StatusReported(
+                    f"Compilation complete. Submitting {len(requests)} dataset(s) "
+                    "for execution..."
+                )
+            )
+            for request in requests:
+                await self.submit_execution(
+                    request,
+                    compile_artifact_id=artifacts[request.scope_id],
+                    auxiliary_params=auxiliary_params,
+                    submit_prepared=submit_prepared,
+                )
+            if wait_timeout_ms is not None:
+                self._arm_run_deadline(batch_number, scope_ids, wait_timeout_ms)
+        except Exception as error:
+            logger.error("Failed to execute datasets: %s", error, exc_info=True)
+            self.publish(ErrorReported(f"Failed to execute: {error}"))
+            await self.handle_execution_failure()
+
+    def observation_export_params(
+        self,
+        export_path: str,
+        export_scope: type[ZMQRuntimeObservationExportScope],
+    ) -> ZMQAuxiliaryExecutionParams:
+        """Runtime observation export options for a run, under the access policy."""
+
+        scope = export_scope
+        scope.check_export_path(export_path)
+        path = self.dataset_access.require_writable(Path(export_path))
+        if path.exists():
+            raise FileExistsError(f"Runtime observation export path already exists: {path}")
+        return ZMQAuxiliaryExecutionParams.for_observation_export(
+            export_path=path,
+            export_scope=scope,
+        )
+
+    def stop_execution(self, force: bool | None = None) -> None:
+        self.execution_state, force_kill = self.execution_state.stop_request(force)
+        self.shut_down_execution_server(force=force_kill)
+
+    def record_finished_execution(self, execution_id: str, payload: dict) -> None:
+        """Keep an ordinary execution's submission and server record together."""
+
+        submitted = self.submitted_executions.pop(execution_id, None)
+        if submitted is None:
+            return
+        self.finished_executions[execution_id] = FinishedExecution(
+            scope_id=submitted.scope_id,
+            request=submitted.request,
+            record=ExecutionRecord.from_dict(payload),
+            endpoint=submitted.endpoint,
+        )
+
+    def finish_dataset_execution(
+        self,
+        completion: ExecutionCompletionPayload,
+        scope_id: str,
+    ) -> None:
+        """Record one dataset's terminal status (from any thread)."""
+
+        self.main_thread.post(lambda: self._finish_dataset_execution(completion, scope_id))
+
+    def _finish_dataset_execution(
+        self,
+        completion: ExecutionCompletionPayload,
+        scope_id: str,
+    ) -> None:
+        status = completion.status
+        logger.info("Dataset %s finished with status %s", scope_id, status.name)
+        self.batch[scope_id].mark_terminal(status)
+        try:
+            self.set_dataset_state(scope_id, status.orchestrator_state)
+            self.publish(StatusReported(f"{status.status_prefix} {scope_id}"))
+            status.answer_auto_add_output_dataset(self, scope_id, completion, logger)
+            self._close_debug_session(scope_id)
+        finally:
+            self.retire_execution_tracking(scope_id)
+            if self.execution_state.stop_pending and self.batch.all_batch_terminal():
+                self.execution_state = ManagerExecutionState.IDLE
+            self.check_all_completed()
+            self.refresh()
+        self.publish(DatasetExecutionFinished(scope_id, completion))
+        status.answer_emit_failure(completion, self, scope_id, ErrorReported)
+
+    def _add_output_dataset(
+        self,
+        source_scope_id: str,
+        completion: ExecutionCompletionPayload,
+    ) -> None:
+        """Add the computed output root as a dataset when the run asks for it."""
+
+        output_root = completion.output_dataset.auto_add_output_root()
+        if output_root is None:
+            return
+        if output_root in self.dataset_scope_ids():
+            return
+        DatasetRootRule.for_dataset(output_root).handle_add_output_dataset(output_root)
+        self._add_scopes(
+            (DatasetScope.of_root(output_root),),
+            label="add output dataset",
+            source_role=PreparedWorkspaceSource,
+        )
+        logger.info("Added output dataset %s (from %s)", output_root, source_scope_id)
+
+    def finish_batch(self, completed_count: int, failed_count: int) -> None:
+        self.execution_state = ManagerExecutionState.IDLE
+        summary = f"All done: {completed_count} completed, {failed_count} failed"
+        summary += self.summarize_finished_batch(completed_count)
+        self.publish(StatusReported(summary))
+        self.publish(BatchFinished(completed_count, failed_count))
+        self.refresh()
+
+    async def compile_datasets(self, scope_ids: tuple[str, ...]) -> None:
+        session = self
+        for scope_id in scope_ids:
+            session.require_work_allowed(scope_id)
+        for scope_id in scope_ids:
+            previous_execution_id = session.batch[scope_id].supersede_terminal()
+            if previous_execution_id is not None:
+                session.progress_tracker.clear_execution(previous_execution_id)
+        session.mark_compile_pending(scope_ids)
+        try:
+            try:
+                client = await session.connect_client()
+            except Exception as error:
+                # Without a server no dataset compiles: say so per dataset, so
+                # whoever waits for the compilation stops waiting.
+                for scope_id in scope_ids:
+                    self._compile_failed(scope_id, error)
+                raise
+            session.publish(
+                StatusReported(f"Queueing compilation for {len(scope_ids)} dataset(s)...")
+            )
+            requests: list[DatasetPipelineRequest] = []
+            for scope_id in scope_ids:
+                try:
+                    requests.append(
+                        dataset_pipeline_request(scope_id, session.global_config)
+                    )
+                except Exception as error:
+                    self._compile_failed(scope_id, error)
+
+            waiting_announced = False
+
+            def on_wait_start(_request, _index: int, total: int) -> None:
+                nonlocal waiting_announced
+                if not waiting_announced:
+                    waiting_announced = True
+                    session.publish(
+                        StatusReported(
+                            f"Queued {total} compilation job(s). Waiting for completion..."
+                        )
+                    )
+
+            def on_wait_success(request, _execution_id, _index, _total) -> None:
+                session.set_dataset_state(request.scope_id, OrchestratorCompiled)
+                logger.info("Successfully compiled %s", request.scope_id)
+
+            def on_failure(request, error, _index, _total) -> None:
+                self._compile_failed(request.scope_id, error)
+
+            def on_wait_finally(request, _index, _total) -> None:
+                session.clear_compile_pending((request.scope_id,))
+
+            await self._engine.run(
+                requests,
+                self._policy(
+                    client,
+                    fail_fast=False,
+                    on_submit_error=on_failure,
+                    on_wait_start=on_wait_start,
+                    on_wait_success=on_wait_success,
+                    on_wait_error=on_failure,
+                    on_wait_finally=on_wait_finally,
+                ),
+            )
+        finally:
+            session.clear_compile_pending(scope_ids)
+        session.publish(
+            StatusReported(f"Compilation completed for {len(scope_ids)} dataset(s)")
+        )
+
+    async def compile_before_execution(
+        self,
+        requests: list[DatasetPipelineRequest],
+        config_params: Mapping[str, dict[str, TransportValue]] = {},
+    ) -> dict[str, str]:
+        """Compile every request; return compile artifact ids by scope id."""
+
+        session = self
+        client = session.client.require_client()
+        requests = [
+            request.with_config_params(config_params.get(request.scope_id))
+            for request in requests
+        ]
+        waiting_announced = False
+
+        def on_wait_start(_request, _index, _total) -> None:
+            nonlocal waiting_announced
+            if not waiting_announced:
+                waiting_announced = True
+                session.publish(
+                    StatusReported(
+                        f"Queued {len(requests)} compile job(s) before execution. "
+                        "Waiting for completion..."
+                    )
+                )
+            session.publish(DatasetsChanged())
+
+        def on_wait_success(request, _execution_id, index, total) -> None:
+            session.publish(StatusReported(f"Compiled {index}/{total}: {request.scope_id}"))
+            session.publish(DatasetsChanged())
+
+        def on_failure(request, error, _index, _total) -> None:
+            if session.execution_state.stop_pending:
+                logger.info(
+                    "Compile-before-execution cancelled for %s during stop: %s",
+                    request.scope_id,
+                    error,
+                )
+                return
+            logger.error(
+                "Compile-before-execution failed for %s: %s",
+                request.scope_id,
+                error,
+                exc_info=True,
+            )
+            session.batch[request.scope_id].mark_terminal(ExecutionFailed)
+            session.publish(ErrorReported(f"Compile failed for {request.scope_id}: {error}"))
+            session.publish(DatasetsChanged())
+
+        return await self._engine.run(
+            requests,
+            self._policy(
+                client,
+                fail_fast=True,
+                on_submit_success=lambda request, execution_id, _i, _t: (
+                    session.batch[request.scope_id].record_execution(execution_id)
+                ),
+                on_submit_error=on_failure,
+                on_wait_start=on_wait_start,
+                on_wait_success=on_wait_success,
+                on_wait_error=on_failure,
+            ),
+        )
+
+    def _policy(self, client, *, fail_fast: bool, **callbacks):
+        return CallbackBatchSubmitWaitPolicy(
+            submit_fn=lambda request: self._submit(client, request),
+            wait_fn=lambda execution_id, request: self._wait(
+                client, execution_id, request
+            ),
+            job_key_fn=lambda request: request.scope_id,
+            fail_fast_submit_value=fail_fast,
+            fail_fast_wait_value=fail_fast,
+            **{f"{name}_fn": callback for name, callback in callbacks.items()},
+        )
+
+    async def _submit(self, client, request: DatasetPipelineRequest) -> str:
+        self.clear_compiled(request.scope_id)
+        return await submit_compile(client, request)
+
+    async def _wait(self, client, execution_id: str, request: DatasetPipelineRequest) -> None:
+        try:
+            inspection = await wait_for_compile(
+                client,
+                execution_id=execution_id,
+                scope_id=request.scope_id,
+            )
+        finally:
+            self.progress_tracker.clear_execution(execution_id)
+        self.set_compiled(
+            request.scope_id,
+            CompiledDataset(
+                compile_artifact_id=execution_id,
+                steps=tuple(request.steps),
+                inspection=inspection,
+            ),
+        )
+
+    def _compile_failed(self, scope_id: str, error: Exception) -> None:
+        logger.error("COMPILATION ERROR: %s: %s", scope_id, error, exc_info=True)
+        session = self
+        session.clear_compile_pending((scope_id,))
+        session.set_dataset_state(scope_id, OrchestratorCompileFailed)
+        session.publish(
+            CompilationFailed(scope_id, session.dataset_name(scope_id), str(error))
+        )
+
+    async def debug_compile_artifact_id(
+        self,
+        request: DatasetPipelineRequest,
+        debug_request: DebugRunRequest,
+    ) -> str:
+        debug_compile_request = request.with_config_params(
+            debug_request.compile_config_params
+        )
+        signature = ZMQExecutionRequestBuilder.from_task(
+            debug_compile_request.submission()
+        ).request_payload.debug_replay_signature
+        retains = debug_request.replay_mode.retains_compile_artifact
+        if retains and signature in self._debug_compile_artifacts:
+            artifact_id = self._debug_compile_artifacts[signature]
+            logger.info(
+                "Reusing debug compile artifact: dataset=%s artifact_id=%s",
+                request.scope_id,
+                artifact_id,
+            )
+            return artifact_id
+        artifacts = await self.compile_before_execution(
+            [request],
+            {request.scope_id: debug_request.compile_config_params},
+        )
+        artifact_id = artifacts[request.scope_id]
+        if retains:
+            self._debug_compile_artifacts[signature] = artifact_id
+        return artifact_id
+
+    async def _run_debug_client_call(
+        self,
+        operation: Callable[[ZMQExecutionClient], DebugClientResultT],
+        *,
+        status_message: Callable[[DebugClientResultT], str],
+    ) -> DebugClientResultT:
+        client = self.client.require_client()
+        result = await run_blocking(lambda: operation(client))
+        self.publish(StatusReported(status_message(result)))
+        return result
+
+    async def send_debug_worker_command(
+        self,
+        *,
+        debug_session_id: str,
+        command_type: type[DebugCommandType],
+    ) -> DebugPausedWorkerStatus:
+        return await self._run_debug_client_call(
+            lambda client: client.send_debug_worker_command(
+                debug_session_id=debug_session_id,
+                command_type=command_type,
+            ).worker,
+            status_message=lambda status: (
+                f"Debug worker {status.state.name} for session {debug_session_id[:8]}"
+            ),
+        )
+
+    async def inspect_debug_runtime(self, *, debug_session_id: str):
+        return await self._run_debug_client_call(
+            lambda client: client.get_debug_runtime_inspection(
+                debug_session_id=debug_session_id,
+            ),
+            status_message=lambda _view_model: (
+                f"Loaded runtime inspection for session {debug_session_id[:8]}"
+            ),
+        )
+
+    async def export_debug_artifact(
+        self,
+        *,
+        debug_session_id: str,
+        artifact_ref: DebugArtifactRef,
+        export_root: str,
+        snapshot_store_ref: str | None,
+        snapshot_store_backend: str | None,
+    ) -> DebugArtifactExportResponse:
+        return await self._run_debug_client_call(
+            lambda client: client.export_debug_artifact(
+                debug_session_id=debug_session_id,
+                artifact_ref=artifact_ref,
+                export_root=export_root,
+                snapshot_store_ref=snapshot_store_ref,
+                snapshot_store_backend=snapshot_store_backend,
+            ),
+            status_message=lambda response: (
+                f"Exported debug artifact to {response.exported_ref}"
+            ),
+        )
+
+    def _close_debug_session(self, scope_id: str) -> None:
+        active = self.debug_sessions.pop(scope_id, None)
+        if active is None or active.subject_id != scope_id:
+            return
+        terminal_status = self.batch[scope_id].terminal_status
+        if terminal_status is None:
+            self.debug_terminal_summaries.pop(scope_id, None)
+        else:
+            summary = DebugTerminalSummary.from_session(
+                active,
+                terminal_status=terminal_status.name,
+                completed_at_unix=time.time(),
+            )
+            snapshots = self.debug_snapshots.get(scope_id, ())
+            latest = snapshots[-1] if snapshots else None
+            self.debug_terminal_summaries[scope_id] = (
+                summary
+                if latest is None
+                else summary.with_snapshot(
+                    snapshot=latest,
+                    snapshot_id=latest.snapshot_id,
+                    snapshot_store_ref=active.snapshot_store_ref,
+                    snapshot_store_backend=active.snapshot_store_backend,
+                )
+            )
+        self.publish(ExecutionStateChanged(self.execution_state))
+
+    def _shutdown_service(self) -> EndpointShutdownService:
+        config = self.client.config
+        return EndpointShutdownService.for_endpoint(
+            config,
+            config.client_endpoint(config.default_port),
+        )
+
+    def check_all_completed(self) -> None:
+        session = self
+        if not session.execution_state.busy:
+            return
+        if not session.batch.all_batch_terminal():
+            return
+        completed, failed = session.batch.terminal_counts()
+        session.main_thread.post(lambda: session.finish_batch(completed, failed))
+
+    async def handle_execution_failure(self) -> None:
+        session = self
+        if session.execution_state.stop_pending:
+            # The batch was stopped (for example while it was still compiling):
+            # the error is the stop arriving, so its datasets end cancelled.
+            self.cancel_active_datasets()
+        else:
+            for scope_id in tuple(session.batch.active_datasets):
+                session.batch[scope_id].mark_terminal(ExecutionFailed)
+                session.set_dataset_state(scope_id, OrchestratorExecFailed)
+        session.execution_state = ManagerExecutionState.IDLE
+        try:
+            await session.client.disconnect()
+        except Exception as error:
+            logger.warning("Error disconnecting old client: %s", error)
+        session.refresh()
+
+    def shut_down_execution_server(self, force: bool = False) -> None:
+        session = self
+        port = session.client.config.default_port
+        shutdown_service = self._shutdown_service()
+
+        def shut_down_server() -> None:
+            try:
+                result = shutdown_service.shutdown_ports(
+                    ports=[port],
+                    mode=EndpointShutdownMode.from_force(force),
+                )
+                if not result.succeeded:
+                    if session.execution_state.suppresses_stop_failure:
+                        logger.info(
+                            "Suppressing stale stop failure while stop is already "
+                            "terminalizing: %s",
+                            result.failure_message,
+                        )
+                        self.cancel_active_datasets()
+                        return
+                    session.publish(ErrorReported(result.failure_message))
+                    return
+                self.cancel_active_datasets()
+            except Exception as error:
+                logger.error("Error stopping server: %s", error)
+                session.publish(ErrorReported(f"Error stopping execution: {error}"))
+
+        threading.Thread(target=shut_down_server, daemon=True).start()
+        if force:
+            self.cancel_active_datasets()
+            threading.Thread(target=self.disconnect_client, daemon=True).start()
+
+    def cancel_active_datasets(self) -> None:
+        session = self
+        for scope_id in session.batch.active_datasets:
+            session.finish_dataset_execution(
+                ExecutionCancelled.completion_payload(
+                    execution_id=session.batch[scope_id].execution_id,
+                    execution_payload={},
+                ),
+                scope_id,
+            )
+
+    def disconnect_client(self) -> None:
+        try:
+            self.client.disconnect_sync()
+        except Exception as error:
+            logger.warning("Error disconnecting ZMQ client: %s", error)
+
+    async def submit_execution(
+        self,
+        request: DatasetPipelineRequest,
+        *,
+        compile_artifact_id: str,
+        auxiliary_params: ZMQAuxiliaryExecutionParams | None,
+        submit_prepared: Callable[
+            [ZMQExecutionClient, ZMQExecutionRequestBuilder], dict
+        ] = ZMQExecutionClient.submit_prepared_pipeline,
+    ) -> None:
+        """Submit an ordinary execution and keep what was submitted, for evidence."""
+
+        client = self.client.require_client()
+        prepared = ZMQExecutionRequestBuilder.from_task(
+            request.submission(
+                compile_artifact_id=compile_artifact_id,
+                auxiliary_params=auxiliary_params,
+            )
+        )
+        execution_id = await self._submit_request(
+            request,
+            compile_artifact_id=compile_artifact_id,
+            send=lambda: submit_prepared(client, prepared),
+            label="execution",
+        )
+        if execution_id is not None:
+            self.submitted_executions[execution_id] = SubmittedExecution(
+                scope_id=request.scope_id,
+                request=prepared,
+                endpoint=client.connected_endpoint,
+            )
+
+    async def submit_debug(
+        self,
+        request: DatasetPipelineRequest,
+        *,
+        compile_artifact_id: str,
+        debug_config: DebugExecutionConfig,
+    ) -> None:
+        client = self.client.require_client()
+        await self._submit_request(
+            request,
+            compile_artifact_id=compile_artifact_id,
+            send=lambda: client.submit_debug_pipeline(
+                request.submission(compile_artifact_id=compile_artifact_id),
+                debug_config=debug_config,
+            ),
+            label="debug run",
+        )
+
+    async def _submit_request(
+        self,
+        request: DatasetPipelineRequest,
+        *,
+        compile_artifact_id: str,
+        send: Callable[[], dict],
+        label: str,
+    ) -> str | None:
+        session = self
+        scope_id = request.scope_id
+        response = await request.submit(
+            label=label,
+            send=send,
+            compile_artifact_id=compile_artifact_id,
+        )
+        dataset_batch = session.batch[scope_id]
+        if response.accepted:
+            execution_id = response.require_execution_id(f"{label} submission")
+            dataset_batch.record_execution(execution_id)
+            session.publish(StatusReported(f"Submitted {label} for {scope_id}"))
+            self.follow(execution_id, scope_id)
+            return execution_id
+
+        error_text = response.require_failure_text(f"{label} submission")
+        logger.error("%s submission failed for %s: %s", label, scope_id, error_text)
+        session.publish(ErrorReported(f"Submission failed for {scope_id}: {error_text}"))
+        dataset_batch.mark_terminal(ExecutionFailed)
+        session.set_dataset_state(scope_id, OrchestratorExecFailed)
+        return None
+
+    def follow(self, execution_id: str, scope_id: str) -> None:
+        """Follow one execution on a background thread until it is terminal."""
+
+        session = self
+
+        class _ClientDisconnected(RuntimeError):
+            pass
+
+        def poll_status(polled_execution_id: str) -> dict:
+            client = session.client.zmq_client
+            if client is None:
+                raise _ClientDisconnected("ZMQ client disconnected")
+            return client.get_status(polled_execution_id)
+
+        def current(execution: str) -> bool:
+            current_id = session.batch[scope_id].execution_id
+            if current_id != execution:
+                logger.info(
+                    "Ignoring stale status for %s: execution_id=%s current=%s",
+                    scope_id,
+                    execution,
+                    current_id,
+                )
+                return False
+            return True
+
+        def on_terminal(terminal_id: str, status: str, payload: dict) -> None:
+            session.record_finished_execution(terminal_id, payload)
+            if current(terminal_id):
+                session.finish_dataset_execution(
+                    parse_terminal_status(status).completion_payload(
+                        execution_id=terminal_id,
+                        execution_payload=payload,
+                    ),
+                    scope_id,
+                )
+
+        def on_status_error(error_id: str, message: str) -> None:
+            if current(error_id):
+                session.finish_dataset_execution(
+                    ExecutionFailed.completion_payload(
+                        execution_id=error_id,
+                        execution_payload={MessageFields.ERROR: message},
+                    ),
+                    scope_id,
+                )
+
+        def on_poll_exception(_execution_id: str, error: Exception) -> bool:
+            if isinstance(error, _ClientDisconnected):
+                return False
+            logger.warning("Error polling status for %s: %s", scope_id, error)
+            return True
+
+        policy = CallbackExecutionStatusPollPolicy(
+            poll_status_fn=poll_status,
+            poll_interval_seconds_value=0.5,
+            on_running_fn=lambda _id, _payload: session.dataset_running(scope_id),
+            on_terminal_fn=on_terminal,
+            on_status_error_fn=on_status_error,
+            on_poll_exception_fn=on_poll_exception,
+        )
+
+        def run() -> None:
+            try:
+                self._poller.run(execution_id, policy)
+            except Exception as error:
+                logger.error(
+                    "Error following execution for %s: %s",
+                    scope_id,
+                    error,
+                    exc_info=True,
+                )
+                session.publish(ErrorReported(f"{scope_id}: {error}"))
+
+        threading.Thread(target=run, daemon=True).start()

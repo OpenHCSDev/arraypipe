@@ -317,130 +317,12 @@ class ImagePayloadIntensityFields(ABC):
         )
 
 
-class ImagePayloadAxisFields(ABC):
-    """Declared dimensions shared by image metadata capabilities.
-
-    Concrete metadata stores the declarations (``axes``, ``plane_axis`` and the
-    spatial domain). This capability resolves them against concrete pixels:
-    which index carries a role, which indices are spatial, and how a
-    declaration moves when a leading axis is added or removed.
-    """
-
-    @property
-    @abstractmethod
-    def axes(self) -> PayloadAxes: ...
-
-    @property
-    @abstractmethod
-    def plane_axis(self) -> type[RuntimePlaneAxis]: ...
-
-    @property
-    @abstractmethod
-    def source_spatial_domain(self) -> SourceSpatialDomain: ...
-
-    def require_leading_plane_axis(self, message: str) -> None:
-        """Require axis presence before later ordered projection validation."""
-        self.plane_axis.require_leading_data(message)
-
-    def axis_position(self, role: type[AxisRole]) -> int | None:
-        """Return the declared rank-relative position of the axis carrying ``role``."""
-        return self.axes.position_of(role)
-
-    def axis_index(self, role: type[AxisRole], data: Any) -> int | None:
-        """Return the index of the axis carrying ``role`` in ``data``."""
-        return self.axes.index_of(role, array_geometry(data).ndim)
-
-    def with_axis(self, spec: AxisSpec, position: int) -> ImagePayloadMetadata:
-        """Return metadata that declares ``spec`` at ``position``."""
-        return self.replace_fields(axes=self.axes.with_axis(spec, position))
-
-    def without_axis(self, role: type[AxisRole]) -> ImagePayloadMetadata:
-        """Return metadata after an operation removes the axis carrying ``role``."""
-        return self.replace_fields(axes=self.axes.without_role(role))
-
-    def undeclared_axes(self, data: Any) -> tuple[int, ...]:
-        """Return pixel axes that no explicit axis declaration claims."""
-        ndim = array_geometry(data).ndim
-        declared = self.axes.indices(ndim)
-        return tuple(axis for axis in range(ndim) if axis not in declared)
-
-    def spatial_axes(self, data: Any) -> tuple[int, ...]:
-        """Project the declared spatial domain onto current pixels.
-
-        Source cohorts can add leading tile, time or binding axes without
-        adding a physical dimension, and declared axes are never spatial. The
-        spatial axes are the trailing undeclared axes, as many as the spatial
-        domain's rank.
-        """
-        candidate_axes = self.undeclared_axes(data)
-        spatial_rank = self.source_spatial_domain.spatial_rank
-        if len(candidate_axes) < spatial_rank:
-            raise ValueError(
-                f"Declared spatial rank {spatial_rank} exceeds payload rank "
-                f"{array_geometry(data).ndim} after excluding its declared axes."
-            )
-        return candidate_axes[len(candidate_axes) - spatial_rank:]
-
-    def spatial_axes_yx(self, data: Any) -> tuple[int, int] | None:
-        """Return the axes that carry the spatial domain's planar Y/X placement."""
-        if self.source_spatial_domain.spatial_rank < 2:
-            return None
-        candidate_axes = self.undeclared_axes(data)
-        if len(candidate_axes) < 2:
-            return None
-        return candidate_axes[-2], candidate_axes[-1]
-
-    def payload_axes(self, data: Any) -> tuple[AxisSpec, ...]:
-        """Return one declared dimension per axis of ``data``."""
-        ndim = array_geometry(data).ndim
-        resolved: dict[int, AxisSpec] = dict(self.axes.indices(ndim))
-        self.plane_axis.attach_leading_plane_spec(resolved, RuntimePlaneAxisSpec)
-        candidates = tuple(axis for axis in range(ndim) if axis not in resolved)
-        names = self.source_spatial_domain.axis_names
-        spatial = candidates[len(candidates) - len(names):] if names else ()
-        if len(spatial) == len(names):
-            for axis, name in zip(spatial, names, strict=True):
-                resolved[axis] = SpatialAxisSpec(name)
-        return tuple(resolved.get(axis, UndeclaredAxisSpec()) for axis in range(ndim))
-
-    def declares_colour_samples_plane(self, data: Any) -> bool:
-        """Return whether this payload declares one colour-sampled image plane."""
-        return self.plane_axis.declares_unstacked_colour_plane(
-            self.axis_index(ColourAxis, data) is not None
-        )
-
-    def declares_colour_samples_stack(self, data: Any) -> bool:
-        """Return whether this payload declares a plane stack of colour-sampled images."""
-        return self.plane_axis.declares_stacked_colour_planes(
-            self.axis_index(ColourAxis, data) is not None
-        )
-
-    def spatial_shape_yx(self, data: Any) -> tuple[int, int] | None:
-        """Return the planar Y/X shape from the declared spatial axes."""
-        axes = self.spatial_axes_yx(data)
-        if axes is None:
-            return None
-        shape = array_geometry(data).shape
-        return shape[axes[0]], shape[axes[1]]
-
-    @property
-    def has_leading_intensity_axis(self) -> bool:
-        """Bind intensity projection to the existing image-axis declaration."""
-        return self.plane_axis.leading_plane_dimensions > 0
-
-    def require_leading_intensity_axis(self) -> None:
-        """Keep numerical normalization inside the existing image-axis domain."""
-        self.require_leading_plane_axis(
-            "Leading intensity normalization requires a declared plane axis."
-        )
-        self.axes.after_leading_axis_removed()
 
 
 @dataclass(slots=True)
 class ImagePayloadMetadata(
     SourceImageProvenanceFields,
     SourceSpatialDomainFields,
-    ImagePayloadAxisFields,
     ImagePayloadIntensityFields,
     SourceVoxelSpacingFields,
     PlaneMetadata,
@@ -1206,6 +1088,107 @@ class ImagePayloadMetadata(
             source=source,
             identity_cache=identity_cache,
         )
+
+    @property
+    @abstractmethod
+    def source_spatial_domain(self) -> SourceSpatialDomain: ...
+
+    def require_leading_plane_axis(self, message: str) -> None:
+        """Require axis presence before later ordered projection validation."""
+        self.plane_axis.require_leading_data(message)
+
+    def axis_position(self, role: type[AxisRole]) -> int | None:
+        """Return the declared rank-relative position of the axis carrying ``role``."""
+        return self.axes.position_of(role)
+
+    def axis_index(self, role: type[AxisRole], data: Any) -> int | None:
+        """Return the index of the axis carrying ``role`` in ``data``."""
+        return self.axes.index_of(role, array_geometry(data).ndim)
+
+    def with_axis(self, spec: AxisSpec, position: int) -> ImagePayloadMetadata:
+        """Return metadata that declares ``spec`` at ``position``."""
+        return self.replace_fields(axes=self.axes.with_axis(spec, position))
+
+    def without_axis(self, role: type[AxisRole]) -> ImagePayloadMetadata:
+        """Return metadata after an operation removes the axis carrying ``role``."""
+        return self.replace_fields(axes=self.axes.without_role(role))
+
+    def undeclared_axes(self, data: Any) -> tuple[int, ...]:
+        """Return pixel axes that no explicit axis declaration claims."""
+        ndim = array_geometry(data).ndim
+        declared = self.axes.indices(ndim)
+        return tuple(axis for axis in range(ndim) if axis not in declared)
+
+    def spatial_axes(self, data: Any) -> tuple[int, ...]:
+        """Project the declared spatial domain onto current pixels.
+
+        Source cohorts can add leading tile, time or binding axes without
+        adding a physical dimension, and declared axes are never spatial. The
+        spatial axes are the trailing undeclared axes, as many as the spatial
+        domain's rank.
+        """
+        candidate_axes = self.undeclared_axes(data)
+        spatial_rank = self.source_spatial_domain.spatial_rank
+        if len(candidate_axes) < spatial_rank:
+            raise ValueError(
+                f"Declared spatial rank {spatial_rank} exceeds payload rank "
+                f"{array_geometry(data).ndim} after excluding its declared axes."
+            )
+        return candidate_axes[len(candidate_axes) - spatial_rank:]
+
+    def spatial_axes_yx(self, data: Any) -> tuple[int, int] | None:
+        """Return the axes that carry the spatial domain's planar Y/X placement."""
+        if self.source_spatial_domain.spatial_rank < 2:
+            return None
+        candidate_axes = self.undeclared_axes(data)
+        if len(candidate_axes) < 2:
+            return None
+        return candidate_axes[-2], candidate_axes[-1]
+
+    def payload_axes(self, data: Any) -> tuple[AxisSpec, ...]:
+        """Return one declared dimension per axis of ``data``."""
+        ndim = array_geometry(data).ndim
+        resolved: dict[int, AxisSpec] = dict(self.axes.indices(ndim))
+        self.plane_axis.attach_leading_plane_spec(resolved, RuntimePlaneAxisSpec)
+        candidates = tuple(axis for axis in range(ndim) if axis not in resolved)
+        names = self.source_spatial_domain.axis_names
+        spatial = candidates[len(candidates) - len(names):] if names else ()
+        if len(spatial) == len(names):
+            for axis, name in zip(spatial, names, strict=True):
+                resolved[axis] = SpatialAxisSpec(name)
+        return tuple(resolved.get(axis, UndeclaredAxisSpec()) for axis in range(ndim))
+
+    def declares_colour_samples_plane(self, data: Any) -> bool:
+        """Return whether this payload declares one colour-sampled image plane."""
+        return self.plane_axis.declares_unstacked_colour_plane(
+            self.axis_index(ColourAxis, data) is not None
+        )
+
+    def declares_colour_samples_stack(self, data: Any) -> bool:
+        """Return whether this payload declares a plane stack of colour-sampled images."""
+        return self.plane_axis.declares_stacked_colour_planes(
+            self.axis_index(ColourAxis, data) is not None
+        )
+
+    def spatial_shape_yx(self, data: Any) -> tuple[int, int] | None:
+        """Return the planar Y/X shape from the declared spatial axes."""
+        axes = self.spatial_axes_yx(data)
+        if axes is None:
+            return None
+        shape = array_geometry(data).shape
+        return shape[axes[0]], shape[axes[1]]
+
+    @property
+    def has_leading_intensity_axis(self) -> bool:
+        """Bind intensity projection to the existing image-axis declaration."""
+        return self.plane_axis.leading_plane_dimensions > 0
+
+    def require_leading_intensity_axis(self) -> None:
+        """Keep numerical normalization inside the existing image-axis domain."""
+        self.require_leading_plane_axis(
+            "Leading intensity normalization requires a declared plane axis."
+        )
+        self.axes.after_leading_axis_removed()
 
 
 RuntimeSliceProjectableValue.register_default_image_metadata(ImagePayloadMetadata)

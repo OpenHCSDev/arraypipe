@@ -27,10 +27,6 @@ class ModelTraining(AxisFamily):
         name = "model"
 
 
-class ModelRunRole(NoLocalMetadataSourceRole):
-    """A run directory is selected explicitly; it carries no format to detect."""
-
-    role_name = "model_run"
 
 
 class ModelRunMetadata(MetadataHandler):
@@ -43,9 +39,10 @@ class ModelRunMetadata(MetadataHandler):
         return MetadataComponentValueSet.from_partial(())
 
 
-class ModelRunSource(ModelRunRole, DiskOnlyDatasetSource):
+class ModelRunSource(NoLocalMetadataSourceRole, DiskOnlyDatasetSource):
     """One model's run directory, read and written in place on disk."""
 
+    role_name = "model_run"
     source_name = "model_run"
     metadata_handler_class = ModelRunMetadata
     default_for_axis_family = ModelTraining

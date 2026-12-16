@@ -15,7 +15,6 @@ from arraypipe.axes.runtime_execution_axis_scope_ops import (
     RuntimeFixedComponentValues,
 )
 from arraypipe.dataset_sources.source_matching import (
-    SourceAxisMetadataScope,
     SourceImageSetIdentity,
     SourceImageSetIdentityPolicy,
     semantic_source_metadata_value,
@@ -826,25 +825,6 @@ class HasValueRuntimeExecutionAxisScope(RuntimeExecutionAxisScope):
     @property
     def has_value(self) -> bool:
         return True
-
-    def matching_component_plane_indices(
-        self,
-        component_metadata: Sequence[Mapping[str, object] | None],
-    ) -> tuple[int, ...] | None:
-        if not component_metadata:
-            return None
-        component_name = self.require_component_name()
-        values = tuple((None if metadata is None else semantic_source_metadata_value(metadata, component_name) for metadata in component_metadata))
-        present_values = tuple((value for value in values if value is not None))
-        if not present_values:
-            return None
-        if len(present_values) != len(values):
-            raise RuntimeError(f'Runtime payload plane metadata only partially declares component {component_name!r}: {values!r}.')
-        component_scope = SourceAxisMetadataScope.from_component_values(((component_name, self.require_value_text()),))
-        matching_indices = component_scope.matching_indices(component_metadata)
-        if not matching_indices:
-            raise RuntimeError(f'Runtime payload plane metadata has no plane for execution scope {component_name}={self.require_value_text()!r}: {values!r}.')
-        return matching_indices
 
     def for_scope_actual_materialization_records(self, record, store) -> bool:
         """Handle record.key.scope presence for actual_materialization_records."""

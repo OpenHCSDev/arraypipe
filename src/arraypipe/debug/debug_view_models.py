@@ -202,14 +202,6 @@ class TextDebugViewSectionDeclaration(DebugViewSectionDeclarationBase):
         return cls.text_for_snapshot(snapshot)
 
 
-class ReportedEmptySection:
-    """Section empty-message strategy for absent reported values."""
-
-    empty_subject: ClassVar[str]
-
-    @classmethod
-    def empty_message(cls) -> str:
-        return f"No {cls.empty_subject} was reported."
 
 
 class DataclassRecord(Protocol):

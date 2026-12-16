@@ -204,24 +204,15 @@ class RecomputeEveryRun(CompletionReuse):
         return compute()
 
 
-@dataclass(frozen=True, slots=True)
-class RecordedCompletions:
-    """A run's recorded completions: one directory per step declaration, one record per identity.
+def recorded_completions_record(root: Path, identity: CompletionIdentity, key: str) -> Path:
+    return root / identity.declaration / f"{key}.pkl"
 
-    Retiring a step clears its records, so its next run computes it again; every
-    step consuming its outputs reruns only if those outputs' bytes changed.
-    """
 
-    root: Path
-
-    def record(self, identity: CompletionIdentity, key: str) -> Path:
-        return self.root / identity.declaration / f"{key}.pkl"
-
-    def retire(self, step: Callable[..., object]) -> None:
-        declared = inspect.unwrap(step)
-        directory = self.root / f"{declared.__module__}.{declared.__qualname__}"
-        if directory.exists():
-            shutil.rmtree(directory)
+def recorded_completions_retire(root: Path, step: Callable[..., object]) -> None:
+    declared = inspect.unwrap(step)
+    directory = root / f"{declared.__module__}.{declared.__qualname__}"
+    if directory.exists():
+        shutil.rmtree(directory)
 
 
 class MissingRecordedCompletionError(RuntimeError):
@@ -235,7 +226,7 @@ class RecordedCompletionPolicy(CompletionReuse):
         return identity.digest()
 
     def _record(self, identity: CompletionIdentity, record_dir: Path) -> Path:
-        return RecordedCompletions(record_dir).record(identity, self.key(identity))
+        return recorded_completions_record(record_dir, identity, self.key(identity))
 
     @abstractmethod
     def _compute(self, record: Path, compute: Callable[[], object]) -> object:

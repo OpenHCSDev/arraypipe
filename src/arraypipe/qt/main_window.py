@@ -64,9 +64,6 @@ from arraypipe.qt.config import QtGuiRuntimeContext
 from arraypipe.qt.dialogs.custom_function_manager_dialog import (
     CustomFunctionManagerDialog,
 )
-from arraypipe.qt.services.embedded_code_documents import (
-    MainWindowEmbeddedCodeDocuments,
-)
 from arraypipe.qt.services.main_window_workflows import (
     MainWindowEmbeddedWidgets,
     MainWindowLifecycleWorkflow,
@@ -135,6 +132,7 @@ from arraypipe.qt.services.window_handlers import register_arraypipe_window_hand
 from arraypipe.qt.config import save_ui_config_sync_for
 from arraypipe.qt.windows.dual_editor_window import select_step_editor_tab_after_time_travel
 from arraypipe.qt.windows.dual_editor_window import step_function_scope
+from arraypipe.qt.services.embedded_code_documents import EmbeddedCodeDocumentRegistrationABC
 
 @dataclass(frozen=True, slots=True)
 class ArrayPipeUiBridgeCompositionRoot:
@@ -497,7 +495,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
     def _register_embedded_code_document_windows(self) -> None:
         """Register embedded widgets that expose shared code-mode documents."""
-        MainWindowEmbeddedCodeDocuments(self).register_all()
+        main_window_embedded_code_documents_register_all(self)
 
     def apply_initial_theme(self) -> None:
         """Register for theme change notifications."""
@@ -1212,3 +1210,8 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             self.desktop_update_service.is_configured
         )
         failure.origin.answer_quiet(failure, self, logger)
+
+
+def main_window_embedded_code_documents_register_all(main_window: object) -> None:
+    for declaration_type in EmbeddedCodeDocumentRegistrationABC.__registry__.values():
+        declaration_type.register_for_main_window(main_window)

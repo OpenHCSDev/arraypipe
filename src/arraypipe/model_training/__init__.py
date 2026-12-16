@@ -7,7 +7,6 @@ from arraypipe.model_training.pass_clock import (
     LivePassClock,
     LivePassStopwatch,
     PassClock,
-    PassStopwatch,
 )
 from arraypipe.model_training.record_history import (
     HistoryExtent,

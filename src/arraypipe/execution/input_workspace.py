@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Generic, TypeVar
 
-from abc import ABC
 
 import hashlib
 import shutil
@@ -17,6 +16,7 @@ from arraypipe.execution.session_events import StatusReported
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.steps.abstract import AbstractStep
 from polystore.constants import Backend
+from arraypipe.source.source_binding_workspace import SourceBindingWorkspaceMaterialization
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,8 +65,6 @@ class InputWorkspacePreparationRequest:
             filemanager.save(pipeline_steps, self.generated_source_path, Backend.DISK.value)
 
 
-class InputWorkspaceMaterialization(ABC):
-    """Nominal ABC for domain-specific input workspace materialization metadata."""
 
 
 StepT = TypeVar("StepT", bound=AbstractStep)
@@ -81,7 +79,7 @@ class InputWorkspacePreparationResult(Generic[StepT]):
     pipeline_path: Path | None = None
     pipeline_steps: list[StepT] | None = None
     pipeline_config: PipelineConfig | None = None
-    materialization: InputWorkspaceMaterialization | None = None
+    materialization: SourceBindingWorkspaceMaterialization | None = None
     pipeline_import_error: PipelineImportDiagnostic | None = None
 
     def __post_init__(self) -> None:
@@ -117,7 +115,7 @@ class InputWorkspacePreparationResult(Generic[StepT]):
             )
         if self.materialization is not None and not isinstance(
             self.materialization,
-            InputWorkspaceMaterialization,
+            SourceBindingWorkspaceMaterialization,
         ):
             raise TypeError(
                 "InputWorkspacePreparationResult.materialization must be "

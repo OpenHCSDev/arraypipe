@@ -10,7 +10,6 @@ from typing import Any, Dict, Mapping, Optional, Tuple, Union, cast
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.dataset_sources.interfaces import MetadataHandler
-from arraypipe.source.image_metadata_interfaces import GetPixelSizeMetadataHandler
 from arraypipe.dataset_sources.metadata_component_values import (
     AnalysisResultDirectory,
     MetadataComponentValueSet,
@@ -40,9 +39,10 @@ from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import ViewerSourceHandlerABC
 
 from polystore.constants import Backend
+from arraypipe.source.image_metadata_interfaces import ImageMetadataHandler
 
 
-class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBase):
+class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
     """
     Metadata handler for the OpenHCS pre-processed format.
 
@@ -737,6 +737,14 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
         """An OpenHCS handler already reads the workspace metadata document directly."""
         del filemanager
         return (self,), cached_workspace_handler
+
+    def source_voxel_spacing(self) -> SourceVoxelSpacing:
+        return SourceVoxelSpacing.common(self._source_voxel_spacings())
+
+    def get_pixel_size(self) -> float:
+        return SourceVoxelSpacing.require_physical_pixel_size(
+            self._source_voxel_spacings()
+        )
 
 
 

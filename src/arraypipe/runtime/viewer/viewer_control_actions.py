@@ -115,16 +115,11 @@ class ControlActionResponseMixin(ABC):
         return f"{self.message_type}_ack"
 
 
-class MessageTypeRegistryMixin(ControlActionResponseMixin):
-    """Shared class-level registry key contract for message handlers."""
+class ViewerControlAction(ControlActionResponseMixin, metaclass=AutoRegisterMeta):
+    """Behaviour for one control message type on one viewer."""
 
     __registry_key__ = "message_type"
     __skip_if_no_key__ = True
-
-
-class ViewerControlAction(MessageTypeRegistryMixin, metaclass=AutoRegisterMeta):
-    """Behaviour for one control message type on one viewer."""
-
     __registry__: ClassVar[dict[str, type[ViewerControlAction]]]
     _unknown: ClassVar[type[ViewerControlAction]]
 

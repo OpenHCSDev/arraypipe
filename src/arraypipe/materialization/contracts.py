@@ -70,18 +70,8 @@ class SourceStemAuthoritySelection:
         return self.parser
 
 
-@dataclass(frozen=True, kw_only=True)
-class MaterializationTargetIdentityFields:
-    """Shared artifact source/filename identities, pipeline position, and output plan."""
-
-    artifact_source_identity: SourceImageIdentity | None = None
-    artifact_filename_identity: SourceImageIdentity | None = None
-    pipeline_position: int | None = None
-    output_plan: ArtifactOutputPlan
-
-
 @dataclass(frozen=True)
-class MaterializationContext(MaterializationTargetIdentityFields):
+class MaterializationContext:
     base_path: str
     backends: list[str]
     backend_kwargs: NormalizedBackendKwargs
@@ -92,6 +82,10 @@ class MaterializationContext(MaterializationTargetIdentityFields):
     write_mode: WriteMode = WriteMode.OVERWRITE
     source_paths: tuple[str, ...] = ()
     materialization_spec: MaterializationSpec | None = None
+    artifact_source_identity: SourceImageIdentity | None = field(default=None, kw_only=True)
+    artifact_filename_identity: SourceImageIdentity | None = field(default=None, kw_only=True)
+    pipeline_position: int | None = field(default=None, kw_only=True)
+    output_plan: ArtifactOutputPlan = field(kw_only=True)
 
     @classmethod
     def for_spec(

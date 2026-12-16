@@ -112,18 +112,13 @@ class SpatialGridShapeFields:
     origin: SpatialGridOrigin
     ordering: SpatialGridOrdering
 
-@dataclass(kw_only=True)
-class SpatialGridSpacingFields:
-    """Shared rectangular spatial-grid spacing and ordering fields."""
+@dataclass(slots=True, kw_only=True)
+class _SpatialGridWirePayload(SpatialGridShapeFields):
+    """Typed mapping payload decoded by SpatialGrid.from_mapping."""
 
     x_spacing: float
     y_spacing: float
     ordering: SpatialGridOrdering = SpatialGridOrdering.BY_ROWS
-
-@dataclass(slots=True, kw_only=True)
-class _SpatialGridWirePayload(SpatialGridShapeFields, SpatialGridSpacingFields):
-    """Typed mapping payload decoded by SpatialGrid.from_mapping."""
-
     x_origin: float
     y_origin: float
     slice_index: int

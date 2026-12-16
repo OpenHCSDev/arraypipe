@@ -30,15 +30,7 @@ from dataclasses import dataclass, field
 
 
 
-class CallableContractContractCall(ContractCall):
-    """Shared callable_contract override beneath ContractCall."""
-
-    @property
-    def callable_contract(self) -> CallableContract:
-        return self._callable_contract
-
-
-class LibraryContractCall(CallableContractContractCall):
+class LibraryContractCall(ContractCall):
     """Registry wrappers: the callable's own contract binds its main flow."""
 
     def __init__(
@@ -52,6 +44,10 @@ class LibraryContractCall(CallableContractContractCall):
         self.args = tuple(args)
         self.image = image
         self._callable_contract = CallableContract.from_callable(func)
+
+    @property
+    def callable_contract(self) -> CallableContract:
+        return self._callable_contract
 
     @property
     def parameters(self) -> Mapping[str, inspect.Parameter]:

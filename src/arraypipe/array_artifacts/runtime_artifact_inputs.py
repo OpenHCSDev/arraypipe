@@ -229,11 +229,6 @@ class RuntimeArtifactInput:
 
         return tuple(self._axis_value(record) for record in self.records(store))
 
-    def resolve_value(self, store: RuntimeValueStore) -> Any:
-        """Resolve this compiled input to its invocation value."""
-
-        return self._compose(self.projected_values(store))
-
     def _compose(self, values: tuple[RuntimeValue, ...]) -> Any:
         """Compose plainly, or rebuild the producer's group axis when consumed."""
 

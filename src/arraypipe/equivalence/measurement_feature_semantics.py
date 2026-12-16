@@ -109,15 +109,6 @@ class RuntimeMeasurementFeatureSemanticProfile(MostDerivedContextStrategyMixin[R
     ) -> bool:
         """Return semantic value equivalence for this feature."""
 
-    def row_identity_stable(
-        self,
-        row_identity: RuntimeMeasurementRowIdentity,
-        policy: RuntimeEquivalencePolicy,
-    ) -> bool:
-        """Return whether this feature's row identity is stable under policy."""
-        del row_identity, policy
-        return True
-
     def matches_marker(
         self,
         marker_type: type[RuntimeMeasurementFeatureSemanticMarker],

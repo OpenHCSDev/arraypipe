@@ -190,14 +190,3 @@ def initialize_registry() -> None:
     )
 
 
-def reset_registry_initialization() -> None:
-    """Mark the startup import projection uninitialized so it rebuilds on next init."""
-    global _registry_initialized
-    with _registry_lock:
-        _registry_initialized = False
-
-
-def is_registry_initialized() -> bool:
-    """Return whether the application startup projection has completed."""
-    with _registry_lock:
-        return _registry_initialized

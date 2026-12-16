@@ -556,15 +556,3 @@ class SourceAxisMetadataScope:
             if metadata is not None and self.matches_metadata(metadata)
         )
 
-    def multiprocessing_axis_scope(self) -> SourceAxisMetadataScope:
-        """Return the stable worker-axis partition of this runtime scope."""
-
-        multiprocessing_axis = AxisFamily.active().require(AxisFamily.active().partition_axis())
-        return type(self).from_component_values(
-            tuple(
-                (component, value)
-                for component, value in self.component_values
-                if component is not None
-                and source_metadata_component(str(component)) is multiprocessing_axis
-            )
-        )

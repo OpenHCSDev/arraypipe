@@ -4,15 +4,6 @@ from __future__ import annotations
 
 from arraybridge import MemoryType
 
-from arraypipe.array_callable.custom_functions.backend_templates import (
-    CUPY_TEMPLATE,
-    JAX_TEMPLATE,
-    NUMPY_ANALYSIS_TEMPLATE,
-    NUMPY_DUAL_OUTPUT_TEMPLATE,
-    PYCLESPERANTO_TEMPLATE,
-    TENSORFLOW_TEMPLATE,
-    TORCH_TEMPLATE,
-)
 
 # Public projection of ArrayBridge's framework declarations.
 AVAILABLE_MEMORY_TYPES = tuple(memory_type.value for memory_type in MemoryType)
@@ -24,26 +15,6 @@ AVAILABLE_TEMPLATE_CATEGORIES = ["processing", "analysis"]
 def get_default_template() -> str:
     """Get the default custom function template (numpy backend)."""
     return NUMPY_TEMPLATE
-
-
-def get_template_for_memory_type(memory_type: str) -> str:
-    """Get starter template for a specific ArrayBridge memory type."""
-    template_map: dict[str, str] = {
-        "numpy": NUMPY_TEMPLATE,
-        "cupy": CUPY_TEMPLATE,
-        "torch": TORCH_TEMPLATE,
-        "tensorflow": TENSORFLOW_TEMPLATE,
-        "jax": JAX_TEMPLATE,
-        "pyclesperanto": PYCLESPERANTO_TEMPLATE,
-    }
-
-    if memory_type not in template_map:
-        raise ValueError(
-            f"Unknown memory type: {memory_type}. "
-            f"Must be one of: {', '.join(AVAILABLE_MEMORY_TYPES)}"
-        )
-
-    return template_map[memory_type]
 
 
 NUMPY_TEMPLATE = """from arraypipe.memory import numpy
@@ -126,12 +97,3 @@ def my_custom_function(image, scale: float = 1.0, offset: float = 0.0):
 """
 
 
-def get_analysis_template(memory_type: str = "numpy") -> str:
-    """Get an analysis template for the specified memory type."""
-    del memory_type
-    return NUMPY_ANALYSIS_TEMPLATE
-
-
-def get_multi_output_template() -> str:
-    """Get template demonstrating multiple special outputs."""
-    return NUMPY_DUAL_OUTPUT_TEMPLATE

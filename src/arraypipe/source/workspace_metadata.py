@@ -654,12 +654,6 @@ class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBas
             )
         )
 
-    def get_objective_values(
-        self
-    ) -> Optional[Dict[str, str]]:
-        """Get objective lens information if available."""
-        return self._get_optional_metadata_dict(FIELDS.OBJECTIVES)
-
     def backend_availability(self, input_dir: Union[str, Path]) -> Dict[str, bool]:
         """
         Get available storage backends for the input directory.

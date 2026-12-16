@@ -251,15 +251,6 @@ class PyQtServiceAdapter(UiHostServices):
             logger.error(f"Directory dialog failed: {e}")
             raise
 
-    def get_global_config(self):
-        """
-        Get global configuration from application.
-
-        Returns:
-            Global configuration object
-        """
-        return self.main_window.pipeline_runtime_config
-
     def set_global_config(self, config):
         """
         Set global configuration on application.

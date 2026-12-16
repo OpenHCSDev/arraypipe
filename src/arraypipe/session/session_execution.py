@@ -79,14 +79,6 @@ class SessionExecution(
         await self.connect_client()
         return True
 
-    async def attach_existing_server(self) -> bool:
-        client = await self.client.connect_existing(
-            progress_callback=self.on_progress,
-            persistent=self.client.config.persistent,
-            timeout=self.client.config.server_info_timeout_ms / 1000,
-        )
-        return client is not None
-
     # -- initialize -----------------------------------------------------------
 
     def mirrored_workspace(self, source_root: Path) -> InputWorkspacePreparationResult:

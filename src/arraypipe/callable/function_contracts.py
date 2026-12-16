@@ -20,7 +20,6 @@ from arraypipe.callable.callable_declarations import (
 from arraypipe.callable.completion_reuse import CompletionReuse
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.callable.variable_component_stack_requirement import (
-    AlwaysRequiresVariableComponentStack,
     VariableComponentStackRequirement,
 )
 from arraypipe.artifacts.payloads import ArtifactMaterializationPayload
@@ -252,14 +251,6 @@ def required_axis_roles(*roles: type[AxisRole]) -> Callable[[F], F]:
         return func
 
     return decorator
-
-
-def require_variable_component_stack(func: F) -> F:
-    """Declare that a callable needs a real stacked variable-component axis."""
-    vars(func)[
-        FunctionContractAttribute.variable_component_stack_requirement
-    ] = AlwaysRequiresVariableComponentStack()
-    return func
 
 
 def variable_component_stack_requirement(

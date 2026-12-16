@@ -125,9 +125,6 @@ class WorkspaceMetadata:
             for axis in AxisFamily.active().axes
         }
 
-    def labels_for(self, axis: type[Axis]) -> Optional[Dict[str, Optional[str]]]:
-        return self.axis_value_labels[axis.metadata_collection_field]
-
     def to_document(self) -> Dict[str, Any]:
         """The persisted subdirectory record: value labels sit at top level."""
 

@@ -49,13 +49,6 @@ class RuntimeMeasurementNamePartsProjection(DialectPartsProjectionFields):
             known_source_names,
         )
 
-    def category_prefix(self) -> tuple[str, ...]:
-        """Return the longest dialect category prefix matched by these parts."""
-        return _category_prefix_for_parts(
-            self.parts,
-            self.dialect,
-        )
-
     def strip_category_prefix_for_core(self) -> RuntimeMeasurementNamePartsProjection:
         prefix = _core_strip_category_prefix_for_parts(
             self.parts,
@@ -68,13 +61,6 @@ class RuntimeMeasurementNamePartsProjection(DialectPartsProjectionFields):
                 self.known_source_names,
             )
         return self
-
-    def should_strip_category_prefix(self, prefix: tuple[str, ...]) -> bool:
-        return _should_strip_category_prefix(
-            self.parts,
-            prefix,
-            self.dialect,
-        )
 
     def source_qualifier_tokens(self) -> _RuntimeMeasurementNameParts:
         source_token_groups = _source_name_token_groups(self.known_source_names)

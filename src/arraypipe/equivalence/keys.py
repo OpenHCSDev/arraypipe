@@ -82,13 +82,6 @@ class RuntimeMeasurementSubjectKey(_CachedHashRecord, MeasurementScopeFields):
         scope, name = payload  # type: ignore[misc]
         return cls(MeasurementScope(str(scope)), None if name is None else str(name))
 
-    def bind_row_source_identity(
-        self,
-        source_name: str | None,
-    ) -> RuntimeMeasurementSourceQualification:
-        """Bind row source identity to this subject before feature-key encoding."""
-        return RuntimeMeasurementSourceQualification(self, source_name)
-
     def for_subject_strip_subject_suffix_feature_name(self, feature_name: str) -> str:
         """Handle subject presence for _strip_subject_suffix_feature_name."""
         if self.name is None:
@@ -306,20 +299,6 @@ class RuntimeMeasurementFeatureKey(
             source_name=self.source_name,
         )
 
-    def belongs_to_source_qualified_feature_family(
-        self,
-        measurement_dialect: MeasurementDialect,
-        feature_families: Iterable[str],
-    ) -> bool:
-        """Return whether this key belongs to a source-qualified family."""
-        return (
-            self.source_qualified_feature_family(
-                measurement_dialect,
-                feature_families,
-            )
-            is not None
-        )
-
     def source_qualified_feature_source_name(
         self,
         measurement_dialect: MeasurementDialect,
@@ -387,24 +366,6 @@ class RuntimeMeasurementFeatureKey(
             source_name,
             measurement_dialect,
             self.statistic,
-        )
-
-    def reversed_source_pair_feature_key(
-        self,
-        measurement_dialect: MeasurementDialect,
-        feature_families: Iterable[str],
-    ) -> RuntimeMeasurementFeatureKey | None:
-        """Return this feature key with source-pair orientation reversed."""
-        pair = self.source_pair(
-            measurement_dialect,
-            feature_families,
-        )
-        if pair is None:
-            return None
-        return self.source_pair_feature_key(
-            pair.reversed_source_name,
-            measurement_dialect,
-            feature_families,
         )
 
     def to_cache_payload(

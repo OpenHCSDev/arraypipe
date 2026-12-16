@@ -143,11 +143,6 @@ class ViewerRuntimeEndpoint:
 
         return bool(self.transport.occupied_ports(self.config))
 
-    def remove_stale_addresses(self) -> tuple[int, ...]:
-        """Remove pair addresses proven stale by the transport declaration."""
-
-        return tuple(sorted(self.transport.cleanup_stale_addresses(self.config)))
-
     def wait_until_released(
         self,
         *,

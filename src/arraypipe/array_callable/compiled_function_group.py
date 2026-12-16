@@ -29,18 +29,6 @@ class CompiledFunctionGroup:
         """Return the compiled runtime domain for this callable group."""
         return RuntimeInvocationDomain.from_invocations(self.invocations)
 
-    def main_flow_input_refs(
-        self, *, source_bindings: CompiledSourceBindingPlan,
-    ) -> tuple[ArtifactSpecRef, ...] | None:
-        """Return exact main-flow refs, or None for an implicit image argument."""
-
-        return self._main_flow_input_refs(
-            tuple(
-                (invocation, invocation.artifact_input_edges)
-                for invocation in self.invocations
-            ), source_bindings=source_bindings,
-        )
-
     def main_flow_input_refs_for_component(
         self,
         execution_scope: ComponentGroupScope,

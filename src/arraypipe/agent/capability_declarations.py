@@ -195,17 +195,6 @@ class LocalCapabilitySurfaceProfile(KeyedAutoRegistry, registry_key="name"):
         del capability
         return True
 
-    def distribution_extras(
-        self,
-        capabilities: tuple[type[AgentCapabilityDeclaration], ...],
-    ) -> tuple[str, ...]:
-        """Return package extras required by this selected local surface."""
-        extras = dict.fromkeys(self.distribution_base_extras)
-        for capability in capabilities:
-            if self.includes(capability):
-                extras.update(dict.fromkeys(capability.required_extras))
-        return tuple(extras)
-
 
 class FullLocalCapabilitySurfaceProfile(LocalCapabilitySurfaceProfile):
     name: ClassVar[str] = "full"

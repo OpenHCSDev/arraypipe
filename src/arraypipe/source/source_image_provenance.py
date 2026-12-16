@@ -27,10 +27,6 @@ from arraypipe.source.source_image_provenance_planes import (
 from arraypipe.source.source_image_provenance_projections import (
     SourceImageProvenanceProjectionsMixin,
 )
-from arraypipe.dataset_sources.source_matching import (
-    SourceImageSetIdentity,
-    SourceImageSetIdentityPolicy,
-)
 from arraypipe.dataset_sources.source_metadata import SourceMetadataFields, SourceMetadataValue
 from arraypipe.util.jsonable import Jsonable
 from python_introspect import to_jsonable
@@ -256,18 +252,6 @@ class SourceImageProvenance(
                 annotations[name], getattr(result, name), path=f"{cls.__name__}.{name}"
             )
         return result
-
-    def image_set_plane_identities(
-        self,
-        policy: SourceImageSetIdentityPolicy,
-    ) -> tuple[frozenset[SourceImageSetIdentity], ...]:
-        """Return one image-set identity entry for every runtime source plane."""
-        return tuple(
-            self.source_image_provenance_planes.plane(index)
-            .source_identity.with_missing_from(self.source_identity)
-            .image_set_identities(policy)
-            for index in range(self.source_plane_count)
-        )
 
     def for_source_plane(self, plane_index: int) -> SourceImageProvenance:
         if self.source_plane_count == 0:

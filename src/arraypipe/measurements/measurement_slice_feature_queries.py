@@ -115,23 +115,6 @@ class MeasurementLabelSliceAxisSelection:
                 f"observed {observed_values!r}."
             )
 
-    def value_index_for_slice(
-        self,
-        values_by_slice: Mapping[int, MeasurementValueIndexResult],
-        slice_index: int,
-    ) -> MeasurementValueIndexResult:
-        """Return the measurement index for the exact declared label-plane axis."""
-        if slice_index < 0 or slice_index >= len(self.row_axis_values):
-            raise IndexError(slice_index)
-        row_axis_value = self.row_axis_values[slice_index]
-        try:
-            return values_by_slice[row_axis_value]
-        except KeyError as exc:
-            raise ValueError(
-                "Object-label measurement rows are missing declared axis value "
-                f"{row_axis_value}."
-            ) from exc
-
 
 @dataclass(frozen=True, kw_only=True)
 class MeasurementLabelSliceFeatureQuery(MeasurementTableFeatureQuery):

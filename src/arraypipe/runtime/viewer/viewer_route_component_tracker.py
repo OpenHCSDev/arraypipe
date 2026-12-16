@@ -34,26 +34,6 @@ class ViewerRouteComponentValueTracker:
     ) -> None:
         self.domain_for(route_key, axis_components).replace_observed(layer_items)
 
-    def update_component_values(
-        self,
-        route_key: str,
-        axis_components: Sequence[str],
-        component_values: ComponentValues,
-    ) -> None:
-        self.domain_for(route_key, axis_components).observe_component_values(
-            component_values
-        )
-
-    def declare_component_values(
-        self,
-        route_key: str,
-        axis_components: Sequence[str],
-        component_values: ComponentValues,
-    ) -> None:
-        """Record the exact declared axis domain for one route generation."""
-
-        self.domain_for(route_key, axis_components).declare(component_values)
-
     def domain_for(
         self,
         route_key: str,
@@ -65,15 +45,6 @@ class ViewerRouteComponentValueTracker:
                 axis_components
             )
         return self.domains[domain_key]
-
-    def values_for(
-        self,
-        domain_key: tuple[str, tuple[str, ...]],
-        axis_components: Sequence[str],
-    ) -> ComponentValues:
-        if domain_key not in self.domains:
-            return {component: [] for component in axis_components}
-        return self.domains[domain_key].observed()
 
     def purge(self, route_key: str) -> None:
         """Remove every component domain owned by one retired route."""

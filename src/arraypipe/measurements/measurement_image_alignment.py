@@ -216,17 +216,6 @@ class MeasurementImageLabelAlignmentRequest:
             label_payload=label_payload,
         )
 
-    def labels_in_image_source(
-        self,
-    ) -> ObjectLabelMeasurementSource | RuntimeSliceAlignedValueSet:
-        """Project labels into this request's declared image source domain."""
-        request = self.with_source_projected_labels()
-        return self.labels_for_image(
-            request.image,
-            request.labels,
-            label_payload=request.label_payload,
-        )
-
     def aligned(self) -> MeasurementImageLabelAlignmentRequest:
         """Return projected image and labels from one coupled alignment pass."""
         return self.with_source_projected_labels()._with_aligned_source()

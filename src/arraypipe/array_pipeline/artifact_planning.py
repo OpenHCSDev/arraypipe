@@ -431,45 +431,6 @@ class ArtifactGraph:
             )
         )
 
-    def with_output_groups(
-        self,
-        output_groups: Mapping[ArtifactSpecRef, Iterable[Optional[str]]],
-    ) -> ArtifactGraph:
-        """Return a graph with compiler-resolved output scopes."""
-        declared_outputs = self.outputs
-        for output_ref in output_groups:
-            if not isinstance(output_ref, ArtifactSpecRef):
-                raise TypeError(
-                    "Artifact output-group maps require ArtifactSpecRef keys, "
-                    f"got {type(output_ref).__name__}."
-                )
-            if output_ref not in declared_outputs:
-                raise ValueError(
-                    f"Artifact output-group key {output_ref!r} is not an exact "
-                    "declared output."
-                )
-
-        producers: list[ArtifactProducer] = []
-        for producer in self.producers:
-            output_ref = producer.spec.ref()
-            groups = (
-                self._require_output_group_values(
-                    output_ref,
-                    output_groups[output_ref],
-                )
-                if output_ref in output_groups
-                else producer.groups
-            )
-            producers.append(
-                ArtifactProducer(
-                    spec=producer.spec,
-                    groups=groups,
-                    invocation_keys=producer.invocation_keys,
-                    producer_step_index=producer.producer_step_index,
-                )
-            )
-        return replace(self, producers=tuple(producers))
-
     @staticmethod
     def _require_output_group_values(
         output_ref: ArtifactSpecRef,

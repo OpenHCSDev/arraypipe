@@ -1,7 +1,6 @@
 """Dataset inspection DTOs for the headless ArrayPipe agent API."""
 
 from __future__ import annotations
-import dataclasses
 
 from abc import abstractmethod
 from collections.abc import Callable, Mapping
@@ -250,17 +249,6 @@ class DatasetFileQueryOptionsMixin(
     include_previews: bool = True
     max_preview_lines: int = 8
     max_preview_bytes: int = 64 * 1024
-
-    def _query_option_tool_arguments(self) -> dict[str, JsonValue]:
-        excluded = {
-            field_info.name
-            for field_info in dataclasses.fields(DatasetFileFilterOptionsMixin)
-        }
-        return {
-            field_info.name: getattr(self, field_info.name)
-            for field_info in dataclasses.fields(DatasetFileQueryOptionsMixin)
-            if field_info.name not in excluded
-        }
 
 
 @dataclass(frozen=True, kw_only=True)

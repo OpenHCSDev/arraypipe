@@ -66,11 +66,6 @@ class ArtifactProducer(ArtifactInvocationEndpoint):
             key.group_key != DEFAULT_GROUP_KEY for key in self.invocation_keys
         )
 
-    def owns_invocation(self, invocation_key: FunctionInvocationKey) -> bool:
-        """Return whether this producer owns the consumer's compile-time group."""
-
-        return invocation_key in self.invocation_keys
-
     def compiled_step_scope(self, plans: Mapping[int, Any] | Sequence[Any]) -> Any | None:
         """Return the producer step's execution group scope when produced by a compiled step."""
         if self.producer_step_index is None:

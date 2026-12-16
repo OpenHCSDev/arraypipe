@@ -204,9 +204,6 @@ class ExecutionBatchRuntime:
             for _item in member.for_member_terminal_items(dataset_scope)
         )
 
-    def clear_batch(self) -> None:
-        self._members_by_dataset.clear()
-
     def all_batch_terminal(self) -> bool:
         return all(not member.active for member in self._members_by_dataset.values())
 

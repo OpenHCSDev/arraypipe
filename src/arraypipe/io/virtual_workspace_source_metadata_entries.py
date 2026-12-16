@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from types import MappingProxyType
 from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import AxisFamily
@@ -100,8 +99,3 @@ class VirtualWorkspaceSourceMetadataEntries(
             )
         return DurableSourceMetadata.from_mapping(metadata_fields)
 
-    def metadata_for(self, virtual_path: str) -> SourceMetadataMapping:
-        metadata = self.entries.get(virtual_path)
-        if metadata is None:
-            return MappingProxyType({})
-        return metadata

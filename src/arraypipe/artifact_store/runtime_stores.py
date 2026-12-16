@@ -261,20 +261,6 @@ class RuntimeValueStore:
         cache.store_value(cache_key, result)
         return result
 
-    def find_by_location(
-        self,
-        *,
-        path: str,
-        backend: str,
-    ) -> tuple[StoredRuntimeValue, ...]:
-        """Find stored values persisted at a VFS location."""
-        location = RuntimeArtifactLocation(path=path, backend=backend)
-        return tuple(
-            record
-            for record in self._records_by_location.values()
-            if record.location == location
-        )
-
     def keys(self) -> tuple[ArtifactKey, ...]:
         """Return stored keys in insertion order."""
         return tuple(record.key for record in self._records_by_location.values())

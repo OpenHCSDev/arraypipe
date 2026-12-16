@@ -49,23 +49,6 @@ class SourceBindingsConfig(SourceBindingsPlanResolutionMixin):
     def __post_init__(self) -> None:
         self._normalize_source_bindings_fields()
 
-    def resolved_source_locations(self, source_root: Path) -> Self:
-        """Return this config with every path-bearing declaration resolved."""
-
-        return replace(
-            self,
-            bindings=tuple(
-                binding.with_resolved_explicit_source(source_root)
-                for binding in self.binding_declarations
-            ),
-            image_plane_sources=tuple(
-                source.resolved(source_root) for source in self.image_plane_sources
-            ),
-            imported_metadata_tables=tuple(
-                table.resolved(source_root) for table in self.imported_metadata_tables
-            ),
-        )
-
     def resolved_imported_metadata_locations(
         self,
         source_root: Path,

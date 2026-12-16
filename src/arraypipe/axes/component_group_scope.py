@@ -132,13 +132,6 @@ class ComponentGroupScope(ABC):
         """Return runtime keys without invoking dynamic discovery."""
         return self.runtime_keys(())
 
-    def missing_from(
-        self,
-        producer_scope: ComponentGroupScope,
-    ) -> list[ComponentGroupKey]:
-        """Return this scope's keys the producer does not plan."""
-        return [key for key in self.keys if key not in producer_scope.keys]
-
     def single_key(self) -> str | None:
         """Return the one compiler-known coordinate of a single-key scope."""
         return None
@@ -824,23 +817,6 @@ class RuntimeExecutionAxisScope(RuntimeExecutionAxisScopeOpsMixin):
                 if policy.is_identity_component(component)
             )
         )
-
-    def source_axis_metadata_scope(self) -> SourceAxisMetadataScope:
-        """Return metadata constraints for this runtime axis."""
-
-        component_values = tuple(
-            (component.name, value)
-            for component, value in self.source_component_values
-        )
-        multiprocessing_component = AxisFamily.active().partition_axis()
-        if not any(
-            component_name == multiprocessing_component.name
-            for component_name, _value in component_values
-        ):
-            raise RuntimeError(
-                "Runtime execution source scope is missing its multiprocessing axis."
-            )
-        return SourceAxisMetadataScope.from_component_values(component_values)
 
 
 @dataclass(frozen=True, slots=True)

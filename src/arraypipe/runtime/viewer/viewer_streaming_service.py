@@ -221,25 +221,6 @@ class StreamingService:
             name=f"{thread_prefix}_{request.config.viewer_family.wire_value}",
         )
 
-    def stream_images_async(
-        self,
-        request: ImageStreamingRequest,
-    ) -> None:
-        """Load and stream images to viewer in background thread.
-
-        Uses chunked streaming to prevent file descriptor exhaustion.
-        """
-        display_name = request.config.viewer_family.display_name
-        self._run_streaming_async(
-            request,
-            payload_label="images",
-            thread_prefix="stream_images",
-            action=lambda: self.stream_images(request),
-        )
-        logger.info(
-            "Started streaming %d images to %s", len(request.filenames), display_name
-        )
-
     def stream_images(
         self,
         request: ImageStreamingRequest,
@@ -410,18 +391,6 @@ class StreamingService:
             paths,
             backend_name,
             **stream_backend_kwargs.to_kwargs(),
-        )
-
-    def stream_rois_async(
-        self,
-        request: RoiStreamingRequest,
-    ) -> None:
-        """Load and stream ROI files to viewer in background thread."""
-        self._run_streaming_async(
-            request,
-            payload_label="ROIs",
-            thread_prefix="stream_rois",
-            action=lambda: self.stream_rois(request),
         )
 
     def stream_rois(

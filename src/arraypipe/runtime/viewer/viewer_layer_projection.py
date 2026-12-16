@@ -7,7 +7,6 @@ from arraypipe.axes.viewer_component_coordinates import (
     ComponentValue,
     ViewerComponentCoordinates,
 )
-from arraypipe.axes.viewer_component_domain import ViewerComponentAddressedItem
 from arraypipe.axes.viewer_component_ordering import ViewerComponentValueOrdering
 from arraypipe.axes.viewer_component_system import ComponentValues
 from arraypipe.runtime.viewer.viewer_layer_projection_requests import (
@@ -54,18 +53,6 @@ class ViewerLayerAxisProjection:
             )
             for component in self.projected_axis_components
         )
-
-    def invalid_missing_indices(
-        self,
-        items: Sequence[ViewerComponentAddressedItem],
-    ) -> tuple[tuple[int, ...], ...]:
-        """Return route-local projected coordinates without payloads."""
-        expected_indices = self.expected_indices()
-        occupied_indices = {
-            self.coordinate_index(item.address.components, context="viewer item")
-            for item in items
-        }
-        return tuple(sorted(expected_indices - occupied_indices))
 
     def expected_indices(self) -> set[tuple[int, ...]]:
         """Return viewer coordinates backed by routed payload identities."""

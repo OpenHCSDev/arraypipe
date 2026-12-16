@@ -11,7 +11,7 @@ from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 from arraypipe.agent.dto.dataset_inspection_summary import DatasetInspectionIssueCode
 from arraypipe.agent.services.dataset_inspection_components import (
     _DATASET_METADATA_ERRORS,
-    DatasetInspectionBackendProjection,
+    backend_names,
     DatasetInspectionComponentCollection,
     DatasetInspectionComponentMetadataAccess,
 )
@@ -78,7 +78,7 @@ class DatasetSourceInspector(DatasetHandlerContext):
 
     def available_backends(self) -> tuple[str, ...]:
         try:
-            return DatasetInspectionBackendProjection.names(
+            return backend_names(
                 self.handler.available_backends(self.dataset_path)
             )
         except _DATASET_METADATA_ERRORS as exc:

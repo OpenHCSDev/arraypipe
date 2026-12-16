@@ -20,62 +20,59 @@ from arraypipe.agent.services.dataset_inspection_components import (
     _DATASET_METADATA_ERRORS,
     DatasetInspectionComponentCollection,
     DatasetInspectionComponentEntrySet,
-    DatasetInspectionComponentSort,
+    component_sort_key,
 )
 from arraypipe.source.file_records import DatasetFileRecord
 from arraypipe.source.result_preview import DatasetResultFilePreviewReader
 
 
-class DatasetInspectionFileQueryProjection:
-    """Project shared dataset file inventory queries into agent DTOs."""
+def project_file_query_record(
+    record: DatasetFileRecord,
+    *,
+    include_preview: bool,
+    max_preview_lines: int,
+    max_preview_bytes: int,
+) -> DatasetFileQueryRecordSummary:
+    """Project a shared dataset file inventory record into an agent DTO."""
+    return DatasetFileQueryRecordSummary(
+        kind=record.kind,
+        key=record.key,
+        metadata=dict(record.metadata),
+        virtual_path=record.virtual_path,
+        full_virtual_path=record.full_virtual_path,
+        source_path=record.source_path,
+        relative_path=record.relative_path,
+        full_path=record.full_path,
+        file_format=record.file_format.name if record.file_format else None,
+        preview=_project_file_query_preview(
+            record,
+            include_preview=include_preview,
+            max_preview_lines=max_preview_lines,
+            max_preview_bytes=max_preview_bytes,
+        ),
+    )
 
-    @staticmethod
-    def record(
-        record: DatasetFileRecord,
-        *,
-        include_preview: bool,
-        max_preview_lines: int,
-        max_preview_bytes: int,
-    ) -> DatasetFileQueryRecordSummary:
-        return DatasetFileQueryRecordSummary(
-            kind=record.kind,
-            key=record.key,
-            metadata=dict(record.metadata),
-            virtual_path=record.virtual_path,
-            full_virtual_path=record.full_virtual_path,
-            source_path=record.source_path,
-            relative_path=record.relative_path,
-            full_path=record.full_path,
-            file_format=None if record.file_format is None else record.file_format.name,
-            preview=DatasetInspectionFileQueryProjection.preview(
-                record,
-                include_preview=include_preview,
-                max_preview_lines=max_preview_lines,
-                max_preview_bytes=max_preview_bytes,
-            ),
-        )
 
-    @staticmethod
-    def preview(
-        record: DatasetFileRecord,
-        *,
-        include_preview: bool,
-        max_preview_lines: int,
-        max_preview_bytes: int,
-    ) -> DatasetInspectionResultFilePreview | None:
-        if not include_preview:
-            return None
-        result_record = record.as_result_file_record()
-        if result_record is None:
-            return None
-        preview = DatasetResultFilePreviewReader.preview(
-            result_record,
-            max_lines=max_preview_lines,
-            max_bytes=max_preview_bytes,
-        )
-        if preview is None:
-            return None
-        return DatasetInspectionResultFilePreview.from_preview(preview)
+def _project_file_query_preview(
+    record: DatasetFileRecord,
+    *,
+    include_preview: bool,
+    max_preview_lines: int,
+    max_preview_bytes: int,
+) -> DatasetInspectionResultFilePreview | None:
+    if not include_preview:
+        return None
+    result_record = record.as_result_file_record()
+    if result_record is None:
+        return None
+    preview = DatasetResultFilePreviewReader.preview(
+        result_record,
+        max_lines=max_preview_lines,
+        max_bytes=max_preview_bytes,
+    )
+    if preview is None:
+        return None
+    return DatasetInspectionResultFilePreview.from_preview(preview)
 
 
 @dataclass(slots=True)
@@ -106,7 +103,7 @@ class DatasetInspectionMutableParsedComponents:
                     tuple(
                         sorted(
                             self.values[component],
-                            key=DatasetInspectionComponentSort.key,
+                            key=component_sort_key,
                         )
                     ),
                 )
@@ -123,73 +120,58 @@ class DatasetInspectionParsedFileSet:
     components: DatasetInspectionComponentCollection
 
 
-class DatasetInspectionFilenameParser:
+def skipped_parsed_files(image_files: tuple[str, ...]) -> DatasetInspectionParsedFileSet:
+    """Return an unparsed summary when no filename parser is available."""
+    return DatasetInspectionParsedFileSet(
+        summary=DatasetInspectionParseSummary(
+            skipped_file_count=len(image_files),
+        ),
+        components=DatasetInspectionMutableParsedComponents().freeze(),
+    )
+
+
+def parse_dataset_filenames(
+    *,
+    parser: FilenameParserCapability,
+    image_files: tuple[str, ...],
+    bounds: DatasetInspectionBounds,
+) -> DatasetInspectionParsedFileSet:
     """Parse bounded image filenames through the selected source filename parser."""
+    parsed_components = DatasetInspectionMutableParsedComponents()
+    parse_limit = min(len(image_files), bounds.max_files_to_parse)
+    failures: list[DatasetInspectionParseFailure] = []
+    parsed_count = 0
+    failed_count = 0
 
-    def skipped(self, image_files: tuple[str, ...]) -> DatasetInspectionParsedFileSet:
-        """Return an unparsed summary when no filename parser is available."""
-        return DatasetInspectionParsedFileSet(
-            summary=DatasetInspectionParseSummary(
-                skipped_file_count=len(image_files),
-            ),
-            components=DatasetInspectionMutableParsedComponents().freeze(),
-        )
-
-    def parse(
-        self,
-        *,
-        parser: FilenameParserCapability,
-        image_files: tuple[str, ...],
-        bounds: DatasetInspectionBounds,
-    ) -> DatasetInspectionParsedFileSet:
-        parsed_components = DatasetInspectionMutableParsedComponents()
-        parse_limit = min(len(image_files), bounds.max_files_to_parse)
-        failures: list[DatasetInspectionParseFailure] = []
-        parsed_count = 0
-        failed_count = 0
-
-        for filename in image_files[:parse_limit]:
-            try:
-                parsed = parser.parse_image_path(filename)
-            except _DATASET_METADATA_ERRORS as exc:
-                failed_count += 1
-                self._append_failure(
-                    failures,
-                    bounds,
-                    filename,
-                    f"{type(exc).__name__}: {exc}",
+    for filename in image_files[:parse_limit]:
+        try:
+            parsed = parser.parse_image_path(filename)
+        except _DATASET_METADATA_ERRORS as exc:
+            failed_count += 1
+            if len(failures) < bounds.max_parse_failure_samples:
+                failures.append(
+                    DatasetInspectionParseFailure(
+                        filename=filename,
+                        reason=f"{type(exc).__name__}: {exc}",
+                    )
                 )
-                continue
-            if parsed is None:
-                failed_count += 1
-                self._append_failure(failures, bounds, filename, "not parsed")
-                continue
-            parsed_count += 1
-            parsed_components.add_parsed_filename_values(parsed)
+            continue
+        if parsed is None:
+            failed_count += 1
+            if len(failures) < bounds.max_parse_failure_samples:
+                failures.append(DatasetInspectionParseFailure(filename=filename, reason="not parsed"))
+            continue
+        parsed_count += 1
+        parsed_components.add_parsed_filename_values(parsed)
 
-        return DatasetInspectionParsedFileSet(
-            summary=DatasetInspectionParseSummary(
-                attempted_file_count=parse_limit,
-                skipped_file_count=len(image_files) - parse_limit,
-                parsed_file_count=parsed_count,
-                failed_file_count=failed_count,
-                failure_samples=tuple(failures),
-                truncated_failure_count=max(0, failed_count - len(failures)),
-            ),
-            components=parsed_components.freeze(),
-        )
-
-    @staticmethod
-    def _append_failure(
-        failures: list[DatasetInspectionParseFailure],
-        bounds: DatasetInspectionBounds,
-        filename: str,
-        reason: str,
-    ) -> None:
-        if len(failures) < bounds.max_parse_failure_samples:
-            failures.append(
-                DatasetInspectionParseFailure(
-                    filename=filename,
-                    reason=reason,
-                )
-            )
+    return DatasetInspectionParsedFileSet(
+        summary=DatasetInspectionParseSummary(
+            attempted_file_count=parse_limit,
+            skipped_file_count=len(image_files) - parse_limit,
+            parsed_file_count=parsed_count,
+            failed_file_count=failed_count,
+            failure_samples=tuple(failures),
+            truncated_failure_count=max(0, failed_count - len(failures)),
+        ),
+        components=parsed_components.freeze(),
+    )

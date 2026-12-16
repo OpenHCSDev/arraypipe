@@ -23,24 +23,15 @@ from arraypipe.agent.dto.dataset_inspection_summary import (
     DatasetInspectionResultFileSummary,
 )
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
-from arraypipe.agent.services.dataset_inspection_advice_policy import (
-    DatasetInspectionWorkflowAdvicePolicy,
-)
 from arraypipe.agent.services.dataset_inspection_components import (
     _DATASET_METADATA_ERRORS,
     DatasetInspectionComponentMetadataAccess,
-    DatasetInspectionComponentSummaryBuilder,
-)
-from arraypipe.agent.services.dataset_inspection_filename_parser import (
-    DatasetInspectionFilenameParser,
 )
 from arraypipe.agent.services.dataset_inspection_policies import (
     DatasetInspectionContext,
     DatasetInspectionFileManagerFactory,
     DatasetInspectionPathPlanningConfigProvider,
-    DatasetInspectionStatusPolicy,
     DatasetInspectionText,
-    DatasetInspectionWorkspacePreparationPolicy,
 )
 from arraypipe.agent.services.dataset_source_inspector import DatasetSourceInspector
 from arraypipe.config.pipeline_config import PathPlanningConfig
@@ -80,11 +71,6 @@ class DatasetInspectionCoreService:
             path_config_provider or DatasetInspectionPathPlanningConfigProvider()
         )
         self._metadata_access = DatasetInspectionComponentMetadataAccess()
-        self._filename_parser = DatasetInspectionFilenameParser()
-        self._component_builder = DatasetInspectionComponentSummaryBuilder()
-        self._status_policy = DatasetInspectionStatusPolicy()
-        self._preparation_policy = DatasetInspectionWorkspacePreparationPolicy()
-        self._workflow_advice_policy = DatasetInspectionWorkflowAdvicePolicy()
 
     def open_context(
         self,

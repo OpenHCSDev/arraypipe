@@ -25,12 +25,9 @@ _DATASET_METADATA_ERRORS: tuple[type[Exception], ...] = (
 )
 
 
-class DatasetInspectionBackendProjection:
+def backend_names(backends: Sequence[Backend]) -> tuple[str, ...]:
     """Project backend declarations to stable string names."""
-
-    @staticmethod
-    def names(backends: Sequence[Backend]) -> tuple[str, ...]:
-        return tuple(backend.value for backend in backends)
+    return tuple(backend.value for backend in backends)
 
 
 @dataclass(frozen=True)
@@ -153,65 +150,59 @@ class DatasetInspectionMetadataComponentProjection:
         )
 
 
-class DatasetInspectionComponentSummaryBuilder:
-    """Merge metadata component maps with values observed in filenames."""
-
-    def build(
-        self,
-        *,
-        metadata_values: DatasetInspectionComponentCollection,
-        parsed_values: DatasetInspectionComponentCollection,
-        bounds: DatasetInspectionBounds,
-    ) -> tuple[DatasetInspectionComponentSummary, ...]:
-        summaries: list[DatasetInspectionComponentSummary] = []
-        for component in AxisFamily.active().axes:
-            metadata_entries = metadata_values.for_component(component)
-            parsed_entries = parsed_values.for_component(component)
-            keys = tuple(
-                sorted(
-                    set(metadata_entries.keys()) | set(parsed_entries.keys()),
-                    key=DatasetInspectionComponentSort.key,
-                )
-            )
-            values = tuple(
-                DatasetInspectionComponentValue(
-                    key=key,
-                    label=metadata_entries.label_for(key),
-                    declared_in_metadata=metadata_entries.contains(key),
-                    observed_in_filenames=parsed_entries.contains(key),
-                )
-                for key in keys[: bounds.max_component_values]
-            )
-            summaries.append(
-                DatasetInspectionComponentSummary(
-                    component=component.name,
-                    source=self._source(metadata_entries, parsed_entries),
-                    count=len(keys),
-                    values=values,
-                    truncated_value_count=max(0, len(keys) - len(values)),
-                )
-            )
-        return tuple(summaries)
-
-    @staticmethod
-    def _source(
-        metadata_entries: DatasetInspectionComponentEntrySet,
-        parsed_entries: DatasetInspectionComponentEntrySet,
-    ) -> DatasetInspectionValueSource:
-        if metadata_entries.values and parsed_entries.values:
-            return DatasetInspectionValueSource.METADATA_AND_PARSED_FILENAMES
-        if metadata_entries.values:
-            return DatasetInspectionValueSource.METADATA
-        if parsed_entries.values:
-            return DatasetInspectionValueSource.PARSED_FILENAMES
-        return DatasetInspectionValueSource.UNAVAILABLE
-
-
-class DatasetInspectionComponentSort:
+def component_sort_key(value: str) -> tuple[int, int | str]:
     """Stable sort key for component values."""
+    if value.isdigit():
+        return (0, int(value))
+    return (1, value)
 
-    @staticmethod
-    def key(value: str) -> tuple[int, int | str]:
-        if value.isdigit():
-            return (0, int(value))
-        return (1, value)
+
+def _component_value_source(
+    metadata_entries: DatasetInspectionComponentEntrySet,
+    parsed_entries: DatasetInspectionComponentEntrySet,
+) -> DatasetInspectionValueSource:
+    if metadata_entries.values and parsed_entries.values:
+        return DatasetInspectionValueSource.METADATA_AND_PARSED_FILENAMES
+    if metadata_entries.values:
+        return DatasetInspectionValueSource.METADATA
+    if parsed_entries.values:
+        return DatasetInspectionValueSource.PARSED_FILENAMES
+    return DatasetInspectionValueSource.UNAVAILABLE
+
+
+def build_component_summaries(
+    *,
+    metadata_values: DatasetInspectionComponentCollection,
+    parsed_values: DatasetInspectionComponentCollection,
+    bounds: DatasetInspectionBounds,
+) -> tuple[DatasetInspectionComponentSummary, ...]:
+    """Merge metadata component maps with values observed in filenames."""
+    summaries: list[DatasetInspectionComponentSummary] = []
+    for component in AxisFamily.active().axes:
+        metadata_entries = metadata_values.for_component(component)
+        parsed_entries = parsed_values.for_component(component)
+        keys = tuple(
+            sorted(
+                set(metadata_entries.keys()) | set(parsed_entries.keys()),
+                key=component_sort_key,
+            )
+        )
+        values = tuple(
+            DatasetInspectionComponentValue(
+                key=key,
+                label=metadata_entries.label_for(key),
+                declared_in_metadata=metadata_entries.contains(key),
+                observed_in_filenames=parsed_entries.contains(key),
+            )
+            for key in keys[: bounds.max_component_values]
+        )
+        summaries.append(
+            DatasetInspectionComponentSummary(
+                component=component.name,
+                source=_component_value_source(metadata_entries, parsed_entries),
+                count=len(keys),
+                values=values,
+                truncated_value_count=max(0, len(keys) - len(values)),
+            )
+        )
+    return tuple(summaries)

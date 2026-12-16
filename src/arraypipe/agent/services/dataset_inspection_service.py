@@ -21,15 +21,22 @@ from arraypipe.agent.dto.dataset_inspection_summary import (
 )
 from arraypipe.agent.path_policy import AgentPathPolicyError
 from arraypipe.agent.services.dataset_inspection_advice_policy import (
-    DatasetInspectionHandlerCandidateProjection,
+    candidate_supports_explicit_incomplete_export,
+    discover_handler_candidates,
+    unresolved_workflow_advice,
+    workflow_advice_for_handler,
 )
 from arraypipe.agent.services.dataset_inspection_components import (
-    DatasetInspectionBackendProjection,
+    backend_names,
+    build_component_summaries,
 )
 from arraypipe.agent.services.dataset_inspection_core import _DATASET_INSPECTION_ERRORS
 from arraypipe.agent.services.dataset_inspection_policies import (
     DatasetInspectionParseCoverage,
     DatasetInspectionText,
+    derive_inspection_confidence,
+    derive_inspection_status,
+    workspace_preparation_for_source,
 )
 from arraypipe.dataset_sources.file_inventory import AllFileSelection
 from arraypipe.source.result_file_inventory import DatasetResultFileInventory
@@ -43,7 +50,11 @@ from arraypipe.agent.dto.dataset_inspection import DatasetImageSampleRequest
 from arraypipe.agent.dto.dataset_inspection import DatasetImageSampleResult
 from arraypipe.source.image_sampler import DatasetImageSampler
 from arraypipe.agent.services.dataset_inspection_core import DatasetInspectionCoreService
-from arraypipe.agent.services.dataset_inspection_filename_parser import DatasetInspectionFileQueryProjection
+from arraypipe.agent.services.dataset_inspection_filename_parser import (
+    parse_dataset_filenames,
+    project_file_query_record,
+    skipped_parsed_files,
+)
 from arraypipe.dataset_sources.file_inventory import ImageFileSelection
 from polystore.base import ImageSamplingRequest
 from arraypipe.agent.capability_transport import tool_name
@@ -142,7 +153,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             record.virtual_path for record in file_inventory.image_records
         )
         if parser is None:
-            parsed = self._filename_parser.skipped(image_files)
+            parsed = skipped_parsed_files(image_files)
             warnings.append(
                 AgentWarning(
                     code=DatasetInspectionIssueCode.PARSER_UNAVAILABLE.value,
@@ -151,7 +162,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
                 )
             )
         else:
-            parsed = self._filename_parser.parse(
+            parsed = parse_dataset_filenames(
                 parser=handler,
                 image_files=image_files,
                 bounds=bounds,
@@ -201,7 +212,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
 
         metadata_values = inspector.metadata_values()
         source_diagnostics = inspector.source_diagnostics()
-        components = self._component_builder.build(
+        components = build_component_summaries(
             metadata_values=metadata_values,
             parsed_values=parsed.components,
             bounds=bounds,
@@ -220,7 +231,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             bounds.max_sample_files,
         )
         format_specific_candidates = (
-            DatasetInspectionHandlerCandidateProjection.candidates(
+            discover_handler_candidates(
                 requested_source_format=request.source_format,
                 selected_handler=handler,
                 dataset_path=dataset_path,
@@ -233,7 +244,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
                 candidate.source_format for candidate in format_specific_candidates
             )
             supports_partial = all(
-                DatasetInspectionHandlerCandidateProjection.supports_explicit_incomplete_export(
+                candidate_supports_explicit_incomplete_export(
                     candidate
                 )
                 for candidate in format_specific_candidates
@@ -265,11 +276,11 @@ class DatasetInspectionService(DatasetInspectionCoreService):
         errors: tuple[AgentError, ...] = ()
         warnings_tuple = tuple(warnings)
         detected_type = handler.source_name
-        status = self._status_policy.status(
+        status = derive_inspection_status(
             errors=errors,
             warnings=warnings_tuple,
         )
-        confidence = self._status_policy.confidence(
+        confidence = derive_inspection_confidence(
             errors=errors,
             image_file_count=len(image_files),
             parse_coverage=parse_coverage,
@@ -286,7 +297,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             parser_class=None if parser is None else type(parser).__name__,
             metadata_handler_class=type(handler.metadata_handler).__name__,
             root_dir=handler.root_dir,
-            compatible_backends=DatasetInspectionBackendProjection.names(
+            compatible_backends=backend_names(
                 handler.compatible_backends,
             ),
             available_backends=available_backends,
@@ -299,8 +310,8 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             components=components,
             source_diagnostics=source_diagnostics,
             format_specific_handler_candidates=format_specific_candidates,
-            workspace_preparation=self._preparation_policy.for_source(detected_type),
-            workflow_advice=self._workflow_advice_policy.for_handler(
+            workspace_preparation=workspace_preparation_for_source(detected_type),
+            workflow_advice=workflow_advice_for_handler(
                 handler,
                 format_specific_candidates=format_specific_candidates,
                 requested_source_format=request.source_format,
@@ -369,7 +380,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             confidence=confidence,
             available_source_formats=available_types,
             workflow_advice=(
-                workflow_advice or self._workflow_advice_policy.unresolved()
+                workflow_advice or unresolved_workflow_advice()
             ),
             **fields,  # type: ignore[arg-type]
         )
@@ -595,7 +606,7 @@ class DatasetInspectionService(DatasetInspectionCoreService):
             limit=query_result.limit,
             truncated_count=query_result.truncated_count,
             records=tuple(
-                DatasetInspectionFileQueryProjection.record(
+                project_file_query_record(
                     record,
                     include_preview=request.include_previews,
                     max_preview_lines=request.max_preview_lines,

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
 from objectstate import set_global_config
@@ -59,43 +58,24 @@ class AgentProgressQueue(ProgressQueue):
         ).publish()
 
 
-@dataclass(frozen=True, slots=True)
-class CompileInspectionInput:
-    dataset_root: Path
-    pipeline_document: PipelineDocument
-    axis_filter: tuple[str, ...]
-    global_pipeline_config: GlobalPipelineConfig
-    progress_queue: AgentProgressQueue
-
-
-class InProcessCompileInspectionGateway:
-    def compile(self, request: CompileInspectionInput) -> CompileInspectionResult:
-        """Publish the authoritative lifetime of any inspection compiler hook."""
-        EndpointStartupStatus(
-            EndpointStartupPhase.PREPARING_CAPABILITIES,
-            "Preparing source inspection compiler",
-        ).publish()
-        try:
-            result = self._compile(request)
-        except Exception:
-            EndpointStartupStatus(
-                EndpointStartupPhase.FAILED, "Source inspection compiler failed",
-            ).publish()
-            raise
-        EndpointStartupStatus(
-            EndpointStartupPhase.PREPARING_CAPABILITIES,
-            "Source inspection compilation and source projection completed",
-        ).publish()
-        return result
-
-    def _compile(self, request: CompileInspectionInput) -> CompileInspectionResult:
-        set_global_config(
-            GlobalPipelineConfig,
-            request.global_pipeline_config,
-        )
+def _compile_inspection_in_process(
+    *,
+    dataset_root: Path,
+    pipeline_document: PipelineDocument,
+    axis_filter: tuple[str, ...],
+    global_pipeline_config: GlobalPipelineConfig,
+    progress_queue: AgentProgressQueue,
+) -> CompileInspectionResult:
+    """Publish the authoritative lifetime of the in-process inspection compiler."""
+    EndpointStartupStatus(
+        EndpointStartupPhase.PREPARING_CAPABILITIES,
+        "Preparing source inspection compiler",
+    ).publish()
+    try:
+        set_global_config(GlobalPipelineConfig, global_pipeline_config)
         orchestrator = PipelineOrchestrator(
-            dataset_root=request.dataset_root,
-            pipeline_config=request.pipeline_document.pipeline_config,
+            dataset_root=dataset_root,
+            pipeline_config=pipeline_document.pipeline_config,
             progress_callback=None,
         )
         EndpointStartupStatus(
@@ -107,18 +87,18 @@ class InProcessCompileInspectionGateway:
             EndpointStartupPhase.PREPARING_CAPABILITIES,
             "Compiling declared pipeline artifacts on the original main thread",
         ).publish()
-        set_progress_queue(request.progress_queue)
+        set_progress_queue(progress_queue)
         try:
             execution_bundle = orchestrator.compile_pipelines(
-                pipeline_definition=request.pipeline_document.pipeline_steps,
-                partition_values=list(request.axis_filter) or None,
+                pipeline_definition=pipeline_document.pipeline_steps,
+                partition_values=list(axis_filter) or None,
                 is_zmq_execution=True,
             )
             EndpointStartupStatus(
                 EndpointStartupPhase.PREPARING_CAPABILITIES,
                 "Projecting compiled source workspace",
             ).publish()
-            return CompileInspectionResult(
+            result = CompileInspectionResult(
                 execution_bundle=execution_bundle,
                 source_workspace_projection=(
                     orchestrator.source_workspace_projection()
@@ -126,19 +106,17 @@ class InProcessCompileInspectionGateway:
             )
         finally:
             set_progress_queue(None)
-
-
-@dataclass(frozen=True, slots=True)
-class GlobalConfigSelection:
-    config_id: str | None
-
-    def resolve(self, config_service: ConfigService) -> GlobalPipelineConfig:
-        if self.config_id is None:
-            return GlobalPipelineConfig()
-        config = config_service.resolve_ref(self.config_id)
-        if not isinstance(config, GlobalPipelineConfig):
-            raise TypeError("global_config_id must resolve to GlobalPipelineConfig")
-        return config
+    except Exception:
+        EndpointStartupStatus(
+            EndpointStartupPhase.FAILED,
+            "Source inspection compiler failed",
+        ).publish()
+        raise
+    EndpointStartupStatus(
+        EndpointStartupPhase.PREPARING_CAPABILITIES,
+        "Source inspection compilation and source projection completed",
+    ).publish()
+    return result
 
 
 class ArtifactPlanInspectionService:
@@ -150,14 +128,18 @@ class ArtifactPlanInspectionService:
         path_policy: AgentPathPolicy,
         config_service: ConfigService,
         projection_service: ArtifactPlanProjectionService,
-        compile_inspection_gateway: InProcessCompileInspectionGateway | None = None,
     ) -> None:
         self._path_policy = path_policy
         self._config_service = config_service
         self._projection_service = projection_service
-        self._compile_inspection_gateway = (
-            compile_inspection_gateway or InProcessCompileInspectionGateway()
-        )
+
+    def _resolve_global_config(self, config_id: str | None) -> GlobalPipelineConfig:
+        if config_id is None:
+            return GlobalPipelineConfig()
+        config = self._config_service.resolve_ref(config_id)
+        if not isinstance(config, GlobalPipelineConfig):
+            raise TypeError("global_config_id must resolve to GlobalPipelineConfig")
+        return config
 
     def inspect(
         self,
@@ -205,16 +187,14 @@ class ArtifactPlanInspectionService:
                 (_pipeline_document_error("pipeline_source_invalid_document", exc),)
             )
         try:
-            compilation = self._compile_inspection_gateway.compile(
-                CompileInspectionInput(
-                    dataset_root=dataset_root,
-                    pipeline_document=document,
-                    axis_filter=axis_filter,
-                    global_pipeline_config=GlobalConfigSelection(
-                        request.global_config_id
-                    ).resolve(self._config_service),
-                    progress_queue=progress_queue,
-                )
+            compilation = _compile_inspection_in_process(
+                dataset_root=dataset_root,
+                pipeline_document=document,
+                axis_filter=axis_filter,
+                global_pipeline_config=self._resolve_global_config(
+                    request.global_config_id
+                ),
+                progress_queue=progress_queue,
             )
         except AgentFacingErrorMixin as exc:
             return failed((exc.to_agent_error(),))

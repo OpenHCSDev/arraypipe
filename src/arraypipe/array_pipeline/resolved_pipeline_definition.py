@@ -10,7 +10,7 @@ from arraypipe.array_callable.invocation_artifacts import ArtifactDeclarationSte
 from arraypipe.array_callable.invocation_contract_providers import (
     InvocationArtifactDeclarationProviderLike,
     InvocationContractProvider,
-    PipelineInvocationContractProviderAuthority,
+    provider_for_pipeline,
     callable_contract_artifact_declarations,
 )
 from arraypipe.array_pipeline.component_validation import ValidationResult
@@ -57,7 +57,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         if self._artifact_graphs is not None:
             return
 
-        provider = PipelineInvocationContractProviderAuthority.provider_for_pipeline(
+        provider = provider_for_pipeline(
             self
         )
         graphs: list[ArtifactGraph] = []

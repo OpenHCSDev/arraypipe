@@ -59,7 +59,9 @@ from arraypipe.materialization.outputs import (
     Output,
     TabularRow,
     TabularRows,
-    TabularRowsAuthority,
+    SLICE_INDEX_FIELD,
+    build_tabular_rows,
+    should_add_slice_index,
     TextOutput,
     Utf8TextOutput,
     tabular_rows_from_payload,
@@ -272,8 +274,8 @@ def mapping_tabular_rows(
                 if field_name in columns
             }
         )
-        if TabularRowsAuthority.should_add_slice_index(row, options.fields):
-            row[TabularRowsAuthority.SLICE_INDEX_FIELD] = row_index
+        if should_add_slice_index(row, options.fields):
+            row[SLICE_INDEX_FIELD] = row_index
         rows.append(row)
     return rows
 
@@ -281,7 +283,7 @@ def mapping_tabular_rows(
 def _render_json(data: MaterializationValue, options: JsonOptions) -> str:
     payload: MaterializationValue
     if options.requests_extraction():
-        payload = TabularRowsAuthority.build(data, options)
+        payload = build_tabular_rows(data, options)
     else:
         payload = data
 

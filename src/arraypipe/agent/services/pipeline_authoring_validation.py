@@ -14,7 +14,7 @@ from arraypipe.agent.services.config_patch_coercion import coerce_dataclass_patc
 from arraypipe.agent.services.parameter_documentation_policy import (
     CallableParameterDocumentation,
 )
-from arraypipe.array_callable.invocation_contract_providers import PipelineInvocationContractProviderAuthority
+from arraypipe.array_callable.invocation_contract_providers import compile_time_parameter_names
 from arraypipe.array_steps.function_step import FunctionStep
 from objectstate import get_base_type_for_lazy
 from python_introspect import JsonObject, JsonValue
@@ -145,7 +145,7 @@ def _validate_callable_kwargs(
             function_id,
             missing_kwargs=missing_kwargs,
         )
-    compile_only = PipelineInvocationContractProviderAuthority.compile_time_parameter_names(
+    compile_only = compile_time_parameter_names(
         documentation.contract
     )
     documentation.signature.bind_partial(**{

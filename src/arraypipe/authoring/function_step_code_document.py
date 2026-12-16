@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from arraypipe.array_callable.function_step_document import FunctionStepDocumentCodec
+from arraypipe.array_callable.function_step_document import FunctionStepDocument
 from arraypipe.array_steps.function_step import FunctionStep
 from formbridge.services.window_code_document import (
     PYTHON_MIME_TYPE,
@@ -36,11 +36,10 @@ class FunctionStepCodeDocumentDriver(WindowCodeDocumentDriver):
     def read_document(self, clean: bool = True) -> WindowCodeDocument:
         if self._before_read is not None:
             self._before_read()
-        document = FunctionStepDocumentCodec.from_value(self._current_step())
+        document = FunctionStepDocument.from_value(self._current_step())
         return WindowCodeDocument(
             title=self._title,
-            source=FunctionStepDocumentCodec.render(
-                document,
+            source=document.render(
                 clean_mode=clean,
             ),
             mime_type=PYTHON_MIME_TYPE,
@@ -58,4 +57,4 @@ class FunctionStepCodeDocumentDriver(WindowCodeDocumentDriver):
     @staticmethod
     def _step_from_source(source: str) -> FunctionStep:
         with patch_lazy_constructors():
-            return FunctionStepDocumentCodec.from_source(source).step
+            return FunctionStepDocument.from_validated_source(source).step

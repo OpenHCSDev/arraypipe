@@ -178,37 +178,33 @@ class PartitionPattern(PartitionFilter):
         return set(ordered[start_idx : end_idx + 1])
 
 
-class PartitionFilterProcessor:
-    """Resolve partition filter specifications against the available partition values."""
+def resolve_partition_filter_with_mode(
+    partition_filter: PartitionFilterValue,
+    partition_filter_mode: type[PartitionFilterMode],
+    available_values: List[str],
+) -> List[str]:
+    """The available values the filter and its mode select, in available order.
 
-    @staticmethod
-    def resolve_filter_with_mode(
-        partition_filter: PartitionFilterValue,
-        partition_filter_mode: type[PartitionFilterMode],
-        available_values: List[str],
-    ) -> List[str]:
-        """The available values the filter and its mode select, in available order.
-
-        Raises ValueError for values the dataset lacks (include mode only), counts
-        beyond the available values, and malformed patterns.
-        """
-        matched_keys = {
-            _identity_key(value)
-            for value in PartitionFilter.decode(partition_filter).matches(
-                available_values,
-                strict=partition_filter_mode.keeps_matches,
-            )
-        }
-        result = [
-            value
-            for value in available_values
-            if (_identity_key(value) in matched_keys) is partition_filter_mode.keeps_matches
-        ]
-        logger.debug(
-            "Partition filter %r (%s) over %s selects %s",
-            partition_filter,
-            partition_filter_mode.name,
+    Raises ValueError for values the dataset lacks (include mode only), counts
+    beyond the available values, and malformed patterns.
+    """
+    matched_keys = {
+        _identity_key(value)
+        for value in PartitionFilter.decode(partition_filter).matches(
             available_values,
-            result,
+            strict=partition_filter_mode.keeps_matches,
         )
-        return result
+    }
+    result = [
+        value
+        for value in available_values
+        if (_identity_key(value) in matched_keys) is partition_filter_mode.keeps_matches
+    ]
+    logger.debug(
+        "Partition filter %r (%s) over %s selects %s",
+        partition_filter,
+        partition_filter_mode.name,
+        available_values,
+        result,
+    )
+    return result

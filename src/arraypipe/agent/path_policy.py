@@ -14,38 +14,34 @@ from formbridge.bridge.service import UiBridgeOutputPathPolicy, UiBridgeRequestR
 from formbridge.runtime_platform import AgentRuntimePlatform
 
 
-class AgentPathLocationAuthority:
-    """Own cross-platform default roots for agent-visible filesystem access."""
+def agent_package_root() -> Path:
+    authority = Application.active().import_authority().current()
+    return authority.import_root / authority.package_name
 
-    @staticmethod
-    def package_root() -> Path:
-        authority = Application.active().import_authority().current()
-        return authority.import_root / authority.package_name
 
-    @classmethod
-    def source_checkout_root(cls) -> Path | None:
-        candidate = cls.package_root().parent
-        if (candidate / "pyproject.toml").is_file():
-            return candidate
-        return None
+def agent_source_checkout_root() -> Path | None:
+    candidate = agent_package_root().parent
+    if (candidate / "pyproject.toml").is_file():
+        return candidate
+    return None
 
-    @staticmethod
-    def temporary_root() -> Path:
-        return AgentRuntimePlatform.current().temporary_root()
 
-    @staticmethod
-    def user_data_root() -> Path:
-        return AgentRuntimePlatform.current().application_data_root(
-            Application.active().display_name
-        )
+def agent_temporary_root() -> Path:
+    return AgentRuntimePlatform.current().temporary_root()
 
-    @classmethod
-    def default_output_root(cls) -> Path:
-        return cls.user_data_root() / "mcp_outputs"
 
-    @classmethod
-    def default_window_snapshot_dir(cls) -> Path:
-        return cls.temporary_root() / f"{Application.active().name}-mcp-window-snapshots"
+def agent_user_data_root() -> Path:
+    return AgentRuntimePlatform.current().application_data_root(
+        Application.active().display_name
+    )
+
+
+def agent_default_output_root() -> Path:
+    return agent_user_data_root() / "mcp_outputs"
+
+
+def agent_default_window_snapshot_dir() -> Path:
+    return agent_temporary_root() / f"{Application.active().name}-mcp-window-snapshots"
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,14 +112,14 @@ class AgentPathPolicy(UiBridgeOutputPathPolicy):
 
     @classmethod
     def default(cls) -> AgentPathPolicy:
-        package_root = AgentPathLocationAuthority.package_root()
-        source_checkout_root = AgentPathLocationAuthority.source_checkout_root()
-        temporary_root = AgentPathLocationAuthority.temporary_root()
-        user_data_root = AgentPathLocationAuthority.user_data_root()
+        package_root = agent_package_root()
+        source_checkout_root = agent_source_checkout_root()
+        temporary_root = agent_temporary_root()
+        user_data_root = agent_user_data_root()
         readable_roots = [package_root, temporary_root, user_data_root]
         writable_roots = [
             temporary_root,
-            AgentPathLocationAuthority.default_output_root(),
+            agent_default_output_root(),
         ]
         if source_checkout_root is not None:
             readable_roots.insert(0, source_checkout_root)

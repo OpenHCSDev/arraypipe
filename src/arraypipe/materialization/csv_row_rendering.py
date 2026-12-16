@@ -12,7 +12,8 @@ from arraypipe.materialization.csv_outputs import (
 from arraypipe.materialization.options import CsvOptions
 from arraypipe.materialization.outputs import (
     MaterializationValue,
-    TabularRowsAuthority,
+    SLICE_INDEX_FIELD,
+    build_tabular_rows,
     tabular_row_from_payload,
 )
 
@@ -37,7 +38,7 @@ def _render_csv(data: MaterializationValue, options: CsvOptions) -> str:
         rows, fieldnames = direct_object_rows
         return _render_csv_object_rows(rows, fieldnames)
 
-    rows = TabularRowsAuthority.build(data, options)
+    rows = build_tabular_rows(data, options)
     if rows.declared_fieldnames:
         return _render_csv_rows(rows, rows.declared_fieldnames)
     if not rows and options.fields:
@@ -65,8 +66,8 @@ def _direct_csv_mapping_rows(
 
     fieldnames = options.resolved_fieldnames(data)
     if (
-        TabularRowsAuthority.SLICE_INDEX_FIELD in fieldnames
-        and TabularRowsAuthority.SLICE_INDEX_FIELD not in first_row
+        SLICE_INDEX_FIELD in fieldnames
+        and SLICE_INDEX_FIELD not in first_row
     ):
         return None
     return data, fieldnames

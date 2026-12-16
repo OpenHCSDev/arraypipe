@@ -32,7 +32,7 @@ from arraypipe.agent.dto.function_parameter_dto import (
 )
 from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.invocation_contract_providers import (
-    PipelineInvocationContractProviderAuthority,
+    compile_time_parameter_names,
 )
 
 
@@ -214,7 +214,7 @@ class CallableParameterDocumentation:
         )
         compile_only = tuple(
             name
-            for name in PipelineInvocationContractProviderAuthority.compile_time_parameter_names(
+            for name in compile_time_parameter_names(
                 self.contract
             )
             if name not in runtime_names

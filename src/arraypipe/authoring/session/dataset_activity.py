@@ -5,7 +5,7 @@ from pathlib import Path
 
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
-from arraypipe.array_pipeline.path_planner import PipelinePathPlanner
+from arraypipe.array_pipeline.path_planner import build_output_dataset_root
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.session import Session
 
@@ -49,7 +49,7 @@ def output_relations(
             else default_path_config
         )
         output_root = str(
-            PipelinePathPlanner.build_output_dataset_root(Path(row.root), path_config)
+            build_output_dataset_root(Path(row.root), path_config)
         )
         if output_root == row.root:
             continue

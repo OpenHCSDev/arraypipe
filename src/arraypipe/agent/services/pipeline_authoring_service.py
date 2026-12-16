@@ -30,7 +30,7 @@ from arraypipe.agent.services.pipeline_authoring_validation import (
 )
 from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
-from arraypipe.array_callable.invocation_contract_providers import PipelineInvocationContractProviderAuthority
+from arraypipe.array_callable.invocation_contract_providers import normalize_authoring_kwargs
 from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.io.pipeline_document import (
     PipelineDocument,
@@ -185,7 +185,7 @@ class PipelineAuthoringService:
         _validate_callable_kwargs(ref.function_id, func, encoded_kwargs)
         contract = CallableContract.from_callable(func)
         kwargs = contract.decode_public_kwargs(encoded_kwargs)
-        kwargs = PipelineInvocationContractProviderAuthority.normalize_authoring_kwargs(
+        kwargs = normalize_authoring_kwargs(
             contract, kwargs,
         )
         if not kwargs:

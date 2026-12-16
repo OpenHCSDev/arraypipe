@@ -14,7 +14,8 @@ from arraypipe.array_callable.function_pattern_normalization import NormalizedFu
 from arraypipe.array_callable.function_pattern_syntax import AuthoredFunctionPattern
 from arraypipe.array_callable.function_reference import (
     FunctionReference,
-    FunctionReferenceTransportAuthority,
+    function_reference,
+    with_raw_function_reference,
 )
 from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.array_steps.function_step import FunctionStep
@@ -176,7 +177,7 @@ class FunctionStepTransportAuthority:
         cls,
         reference: FunctionReference,
     ) -> FunctionReference:
-        declaration = FunctionReferenceTransportAuthority.with_raw_function_reference(
+        declaration = with_raw_function_reference(
             reference.declaration
         )
         if declaration is reference.declaration:
@@ -247,7 +248,7 @@ class FunctionStepTransportAuthority:
         if contracts is not None and id(contract) in contracts:
             return contracts[id(contract)]
         normalized_func = cls.normalize_callable(contract.func)
-        normalized = FunctionReferenceTransportAuthority.with_raw_function_reference(
+        normalized = with_raw_function_reference(
             contract
         )
         if normalized_func is not contract.func:
@@ -276,7 +277,7 @@ def _reference_function_spec(func_value: object) -> object:
         return func_value
 
     def reference_leaf(leaf, func, params):
-        func_ref = FunctionReferenceTransportAuthority.function_reference(func) if callable(func) else func
+        func_ref = function_reference(func) if callable(func) else func
         if params is None:
             return func_ref
         if Enableable.disabled_in(params):

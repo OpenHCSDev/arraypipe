@@ -43,7 +43,7 @@ from arraypipe.array_steps.function_core_executor import PatternGroupLoadRequest
 from arraypipe.array_steps.function_output_manifest import ProducedPathRecordIndex
 from arraypipe.payload.runtime_source_binding_cache import RuntimeSourceBindingContextCache
 from arraypipe.dataset_sources.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
-from arraypipe.source.source_binding_candidate_matcher import SourceBindingCandidateMatcher
+from arraypipe.source.source_binding_candidate_matcher import selector_bindings
 from arraypipe.source.source_binding_matched_image_set import SourceBindingMatchedImageSet
 from arraypipe.source.source_image_identity import SourceComponentMetadata
 from arraypipe.source.source_universe_requests import SourceFileUniverse
@@ -908,7 +908,7 @@ class PatternGroupExecutionRequest(PatternGroupLoadRequest):
     ) -> list[str]:
         """Constrain the loaded main stack to declared image source bindings."""
 
-        return self.execution_plan.main_input_dependency.handle_filter_matching_files_for_source_bindings(matching_files, self, SourceBindingCandidateMatcher, SourceBindingMatchedImageSet)
+        return self.execution_plan.main_input_dependency.handle_filter_matching_files_for_source_bindings(matching_files, self, selector_bindings, SourceBindingMatchedImageSet)
 
     def _source_binding_load_universe(self) -> tuple[str, ...]:
         """Return loadable files available for source image-set expansion."""

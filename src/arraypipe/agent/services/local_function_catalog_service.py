@@ -60,7 +60,7 @@ from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.custom_function_runtime import CustomFunctionRuntimeRegistry
 from arraypipe.array_callable.function_reference import (
     FunctionReference,
-    FunctionReferenceTransportAuthority,
+    function_reference,
 )
 from arraypipe.array_callable.registry_service import RegistryService
 from arraypipe.array_callable.unified_registry import FunctionMetadata
@@ -430,7 +430,7 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
     def reference(self, function_id: str) -> FunctionReference:
         """Return the exact compiler reference owned by one catalog declaration."""
 
-        return FunctionReferenceTransportAuthority.function_reference(
+        return function_reference(
             self._metadata(function_id).func
         )
 

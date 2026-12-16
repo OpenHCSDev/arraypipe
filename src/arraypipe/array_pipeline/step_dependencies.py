@@ -84,7 +84,7 @@ class StepInputDependency(ABC):
             raise ValueError(f'Pattern group {owner.pattern_repr} for {group_component}={component_value!r} matched files, but none carried the expected grouped component. Matched files: {matching_files}')
         return filtered
 
-    def handle_filter_matching_files_for_source_bindings(self, matching_files: list[str], owner, SourceBindingCandidateMatcher, SourceBindingMatchedImageSet) -> list[str]:
+    def handle_filter_matching_files_for_source_bindings(self, matching_files: list[str], owner, selector_bindings_fn, SourceBindingMatchedImageSet) -> list[str]:
         """Dispatch behavior for _filter_matching_files_for_source_bindings."""
         source_binding_plan = owner.main_flow_source_binding_plan
         if not source_binding_plan.has_primary_content:
@@ -92,7 +92,7 @@ class StepInputDependency(ABC):
         bindings = tuple((binding for binding in source_binding_plan.bindings if binding.projection_role is PrimaryPlaneRole))
         if not bindings:
             return matching_files
-        selector_bindings = SourceBindingCandidateMatcher.selector_bindings(bindings)
+        selector_bindings = selector_bindings_fn(bindings)
         source_context = owner._source_binding_candidate_context()
         if not selector_bindings and (not source_context.source_projections_by_virtual_path):
             return matching_files
@@ -207,7 +207,7 @@ class StepOutputInput(StepInputDependency):
     def handle_filter_matching_files_for_group(self, matching_files: list[str], owner) -> list[str]:
         return matching_files
 
-    def handle_filter_matching_files_for_source_bindings(self, matching_files: list[str], owner, SourceBindingCandidateMatcher, SourceBindingMatchedImageSet) -> list[str]:
+    def handle_filter_matching_files_for_source_bindings(self, matching_files: list[str], owner, selector_bindings_fn, SourceBindingMatchedImageSet) -> list[str]:
         return matching_files
 
     def handle_load_input_stack(self, plan):

@@ -8,7 +8,7 @@ from arraypipe.axes.axis_declarations import is_grouping_declaration
 from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.function_reference import (
     FunctionReference,
-    FunctionReferenceTransportAuthority,
+    function_reference,
 )
 from arraypipe.steps.abstract import AbstractStep
 from arraypipe.array_steps.function_step import FunctionStep
@@ -33,7 +33,7 @@ class FunctionReferenceFormatter(SourceFormatter):
         return inspect.isfunction(value) or inspect.isbuiltin(value)
 
     def reference_for(self, value) -> FunctionReference:
-        return FunctionReferenceTransportAuthority.function_reference(value)
+        return function_reference(value)
 
     def format(self, value, context: FormatContext) -> SourceFragment:
         return to_source(self.reference_for(value), context)

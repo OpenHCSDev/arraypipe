@@ -11,7 +11,7 @@ from abc import ABC, abstractmethod
 from typing import ClassVar
 
 from arraypipe.array_callable.function_pattern_syntax import AuthoredFunctionPattern, FunctionPatternSyntax
-from arraypipe.array_callable.function_reference import FunctionReferenceTransportAuthority
+from arraypipe.array_callable.function_reference import function_reference
 from arraypipe.session.datasets import DatasetRow
 from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.session import Session
@@ -200,7 +200,7 @@ def _function_name(function) -> str:
 
 def _function_id(function) -> str | None:
     try:
-        return FunctionReferenceTransportAuthority.function_reference(
+        return function_reference(
             function
         ).composite_key
     except (LookupError, RuntimeError, TypeError, ValueError):

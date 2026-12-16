@@ -96,137 +96,6 @@ class ArtifactSpecRef(NamedTypedArtifact):
         return self
 
 
-class DeclaredRelations:
-    """Answers a declaration or plan derives from its declared relations.
-
-    Members declare ``relations``, ``artifact_type``, ``sidecar_role`` and ``ref()``.
-    """
-
-    relations: tuple[ArtifactSpecRelation, ...]
-    artifact_type: type[ArtifactType]
-    sidecar_role: type[ArtifactSidecarRole] | None
-
-    def declares_sidecar(self) -> bool:
-        """Whether this declaration is a sidecar of a primary artifact."""
-        return self.sidecar_role is not None
-
-    @property
-    def participates_in_main_flow(self) -> bool:
-        """Return whether this artifact publishes to the main image flow."""
-        return (
-            self.artifact_type.participates_in_main_flow_output
-            and not self.declares_sidecar()
-        )
-
-    def relation_answers(
-        self,
-        answer: Callable[[ArtifactSpecRelation], AnswerT | None],
-    ) -> tuple[AnswerT, ...]:
-        """Return each distinct answer the declared relations give, in order."""
-        return tuple(
-            dict.fromkeys(
-                value
-                for relation in self.relations
-                for value in (answer(relation),)
-                if value is not None
-            )
-        )
-
-    def single_relation_answer(
-        self,
-        answer: Callable[[ArtifactSpecRelation], AnswerT | None],
-        what: str,
-    ) -> AnswerT | None:
-        """Return the one answer the relations give, if any; two is an error."""
-        values = self.relation_answers(answer)
-        if len(values) > 1:
-            raise ValueError(
-                f"Artifact {self.ref()!r} declares multiple {what}: {values!r}."
-            )
-        return values[0] if values else None
-
-    def group_scope_sources(self) -> tuple[ArtifactSpecRef, ...]:
-        """Return the declared sources that own this artifact's group scope."""
-        return self.relation_answers(lambda relation: relation.group_scope_source())
-
-    def source_context_sources(self) -> tuple[ArtifactSpecRef, ...]:
-        """Return declared sources that carry this artifact's runtime context."""
-        if self.artifact_type.carries_source_image_context:
-            return self.relation_answers(
-                lambda relation: relation.source_context_source()
-            )
-        return ()
-
-    def source_context_source(self) -> ArtifactSpecRef | None:
-        """Return the sole declared runtime-context source, if any."""
-        sources = self.source_context_sources()
-        if len(sources) > 1:
-            raise ValueError(
-                f"Artifact {self.ref()!r} declares multiple runtime-context "
-                f"sources: {sources!r}."
-            )
-        return sources[0] if sources else None
-
-    def source_stack_scope_sources(self) -> tuple[ArtifactSpecRef, ...]:
-        """Return exact sources whose complete runtime stacks are preserved."""
-        return self.relation_answers(
-            lambda relation: relation.source_stack_scope_source()
-        )
-
-    def stack_broadcast_sources(self) -> tuple[ArtifactSpecRef, ...]:
-        """Return exact input-stack sources that may broadcast this artifact."""
-        return self.relation_answers(lambda relation: relation.stack_broadcast_source())
-
-    def materialization_source(self) -> ArtifactSpecRef | None:
-        """Return the sole declared materialization identity source, if any."""
-        return self.single_relation_answer(
-            lambda relation: relation.materialization_source(),
-            "materialization identity sources",
-        )
-
-    def object_subject_binding(self) -> ObjectArtifactSubjectBinding | None:
-        """Return the sole object-subject binding declared by this artifact."""
-        return self.single_relation_answer(
-            lambda relation: relation.object_subject_binding(),
-            "object-subject bindings",
-        )
-
-    def measurement_subjects(self) -> tuple[MeasurementSubject, ...]:
-        """Return every exact measurement subject the relations declare."""
-        return self.relation_answers(lambda relation: relation.measurement_subject())
-
-    def measurement_subject(self) -> MeasurementSubject | None:
-        """Return the one subject of a table-wide measurement output, if any."""
-        return self.single_relation_answer(
-            lambda relation: relation.measurement_subject(),
-            "measurement subjects",
-        )
-
-    def require_measurement_subject(self) -> MeasurementSubject:
-        """Require the same declared subject at compile and runtime boundaries."""
-        subject = self.measurement_subject()
-        if subject is None:
-            raise ValueError(
-                f"Measurement output {self.ref()!r} has no declared "
-                "measurement subject relation. Add ImageMeasurementSubjectRelation "
-                "with the exact declared image ref for image-level rows, "
-                "ObjectMeasurementSubjectRelation with the exact object-label ref "
-                "for object-level rows, or ArtifactMeasurementSubjectRelation() "
-                "for artifact-level rows to ArtifactSpec.output(..., relations=(...,))."
-            )
-        return subject
-
-    def dependency_refs(self) -> tuple[ArtifactSpecRef, ...]:
-        """Return exact artifacts required by this artifact's relations."""
-        return tuple(
-            dict.fromkeys(
-                dependency
-                for relation in self.relations
-                for dependency in relation.dependency_refs()
-            )
-        )
-
-
 class OutputTarget(ABC):
     """Where one function output goes, answering what its context must be."""
 
@@ -285,11 +154,116 @@ MAIN_FLOW = MainFlowTarget()
 
 
 @dataclass(frozen=True, kw_only=True)
-class DeclaredRelationsFields(DeclaredRelations):
-    """Shared optional sidecar role and relation tuple for specs and plans."""
+class DeclaredRelationsFields:
+    """Shared optional sidecar role, relation tuple, and relation queries for specs and plans."""
 
     sidecar_role: type[ArtifactSidecarRole] | None = None
     relations: tuple[ArtifactSpecRelation, ...] = ()
+
+    def declares_sidecar(self) -> bool:
+        return self.sidecar_role is not None
+
+    @property
+    def participates_in_main_flow(self) -> bool:
+        return (
+            self.artifact_type.participates_in_main_flow_output
+            and not self.declares_sidecar()
+        )
+
+    def relation_answers(
+        self,
+        answer: Callable[[ArtifactSpecRelation], AnswerT | None],
+    ) -> tuple[AnswerT, ...]:
+        return tuple(
+            dict.fromkeys(
+                value
+                for relation in self.relations
+                for value in (answer(relation),)
+                if value is not None
+            )
+        )
+
+    def single_relation_answer(
+        self,
+        answer: Callable[[ArtifactSpecRelation], AnswerT | None],
+        what: str,
+    ) -> AnswerT | None:
+        values = self.relation_answers(answer)
+        if len(values) > 1:
+            raise ValueError(
+                f"Artifact {self.ref()!r} declares multiple {what}: {values!r}."
+            )
+        return values[0] if values else None
+
+    def group_scope_sources(self) -> tuple[ArtifactSpecRef, ...]:
+        return self.relation_answers(lambda relation: relation.group_scope_source())
+
+    def source_context_sources(self) -> tuple[ArtifactSpecRef, ...]:
+        if self.artifact_type.carries_source_image_context:
+            return self.relation_answers(
+                lambda relation: relation.source_context_source()
+            )
+        return ()
+
+    def source_context_source(self) -> ArtifactSpecRef | None:
+        sources = self.source_context_sources()
+        if len(sources) > 1:
+            raise ValueError(
+                f"Artifact {self.ref()!r} declares multiple runtime-context "
+                f"sources: {sources!r}."
+            )
+        return sources[0] if sources else None
+
+    def source_stack_scope_sources(self) -> tuple[ArtifactSpecRef, ...]:
+        return self.relation_answers(
+            lambda relation: relation.source_stack_scope_source()
+        )
+
+    def stack_broadcast_sources(self) -> tuple[ArtifactSpecRef, ...]:
+        return self.relation_answers(lambda relation: relation.stack_broadcast_source())
+
+    def materialization_source(self) -> ArtifactSpecRef | None:
+        return self.single_relation_answer(
+            lambda relation: relation.materialization_source(),
+            "materialization identity sources",
+        )
+
+    def object_subject_binding(self) -> ObjectArtifactSubjectBinding | None:
+        return self.single_relation_answer(
+            lambda relation: relation.object_subject_binding(),
+            "object-subject bindings",
+        )
+
+    def measurement_subjects(self) -> tuple[MeasurementSubject, ...]:
+        return self.relation_answers(lambda relation: relation.measurement_subject())
+
+    def measurement_subject(self) -> MeasurementSubject | None:
+        return self.single_relation_answer(
+            lambda relation: relation.measurement_subject(),
+            "measurement subjects",
+        )
+
+    def require_measurement_subject(self) -> MeasurementSubject:
+        subject = self.measurement_subject()
+        if subject is None:
+            raise ValueError(
+                f"Measurement output {self.ref()!r} has no declared "
+                "measurement subject relation. Add ImageMeasurementSubjectRelation "
+                "with the exact declared image ref for image-level rows, "
+                "ObjectMeasurementSubjectRelation with the exact object-label ref "
+                "for object-level rows, or ArtifactMeasurementSubjectRelation() "
+                "for artifact-level rows to ArtifactSpec.output(..., relations=(...,))."
+            )
+        return subject
+
+    def dependency_refs(self) -> tuple[ArtifactSpecRef, ...]:
+        return tuple(
+            dict.fromkeys(
+                dependency
+                for relation in self.relations
+                for dependency in relation.dependency_refs()
+            )
+        )
 
 
 @dataclass(frozen=True, kw_only=True)

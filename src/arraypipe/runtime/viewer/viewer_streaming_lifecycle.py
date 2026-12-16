@@ -250,55 +250,44 @@ class StreamingViewerLifecycle(StreamingVisualizerProvider):
 StreamingViewerLifecycle.activate()
 
 
-class StreamingSourceFilenameAuthority:
-    """Resolve source-image filename candidates for streamed viewer artifacts."""
+def source_filename_candidates_for_roi(filename: str) -> tuple[str, ...]:
+    """Return plausible source-image names for an analysis ROI artifact."""
+    candidates: list[str] = []
 
-    @staticmethod
-    def roi_artifact_stem(filename: str) -> str:
-        name = Path(filename).name
-        if name.lower().endswith(ROI_ARCHIVE_SUFFIX):
-            return name[: -len(ROI_ARCHIVE_SUFFIX)]
-        return Path(name).stem
+    def add(value: str) -> None:
+        if value and value not in candidates:
+            candidates.append(value)
 
-    @classmethod
-    def source_filename_candidates_for_roi(cls, filename: str) -> tuple[str, ...]:
-        """Return plausible source-image names for an analysis ROI artifact."""
-        candidates: list[str] = []
+    name = Path(filename).name
+    stem = name[: -len(ROI_ARCHIVE_SUFFIX)] if name.lower().endswith(ROI_ARCHIVE_SUFFIX) else Path(name).stem
+    add(name)
+    add(stem)
 
-        def add(value: str) -> None:
-            if value and value not in candidates:
-                candidates.append(value)
+    bases = [stem]
+    for pattern in (
+        r"^(?P<base>.+)_step\d+_rois$",
+        r"^(?P<base>.+)_step\d+$",
+        r"^(?P<base>.+)_rois$",
+    ):
+        match = re.match(pattern, stem)
+        if match:
+            bases.append(match.group("base"))
 
-        name = Path(filename).name
-        stem = cls.roi_artifact_stem(name)
-        add(name)
-        add(stem)
+    parts = stem.split("_")
+    for end in range(len(parts) - 1, 0, -1):
+        bases.append("_".join(parts[:end]))
 
-        bases = [stem]
-        for pattern in (
-            r"^(?P<base>.+)_step\d+_rois$",
-            r"^(?P<base>.+)_step\d+$",
-            r"^(?P<base>.+)_rois$",
-        ):
-            match = re.match(pattern, stem)
-            if match:
-                bases.append(match.group("base"))
+    for base in bases:
+        add(base)
+        if not Path(base).suffix:
+            for extension in SOURCE_FILENAME_EXTENSIONS:
+                add(f"{base}{extension}")
 
-        parts = stem.split("_")
-        for end in range(len(parts) - 1, 0, -1):
-            bases.append("_".join(parts[:end]))
+    return tuple(candidates)
 
-        for base in bases:
-            add(base)
-            if not Path(base).suffix:
-                for extension in SOURCE_FILENAME_EXTENSIONS:
-                    add(f"{base}{extension}")
 
-        return tuple(candidates)
-
-    @staticmethod
-    def source_filename_candidates_for_image(filename: str) -> tuple[str, ...]:
-        name = Path(filename).name
-        if filename == name:
-            return (name,)
-        return (filename, name)
+def source_filename_candidates_for_image(filename: str) -> tuple[str, ...]:
+    name = Path(filename).name
+    if filename == name:
+        return (name,)
+    return (filename, name)

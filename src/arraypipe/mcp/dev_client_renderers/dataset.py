@@ -13,7 +13,10 @@ from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.mcp.dev_client_render_options import McpDevOutputRenderOptions
 from arraypipe.mcp.dev_client_renderers.dataset_presentation import (
-    DatasetFileRecordPresentation,
+    modified_summary_line,
+    query_record_lines,
+    record_metadata_suffix,
+    record_modified,
     ResultPreviewPresentation,
     json_member,
 )
@@ -208,7 +211,7 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
                 f"{cls.text(json_member(diagnostic, 'message'))}"
                 for diagnostic in payload.source_diagnostics
             )
-        modified_line = DatasetFileRecordPresentation.modified_summary_line(
+        modified_line = modified_summary_line(
             "Sampled artifacts modified", (*sampled_records, *result_records)
         )
         if modified_line is not None:
@@ -230,7 +233,7 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
             for record in result_records:
                 lines.append(
                     f"- {record.relative_path} type={record.file_format}"
-                    f"{DatasetFileRecordPresentation.metadata_suffix(record)}"
+                    f"{record_metadata_suffix(record)}"
                 )
                 lines.extend(ResultPreviewPresentation.lines(record.preview))
         return "\n".join(lines)
@@ -259,7 +262,7 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
                 not in {record.virtual_path, record.full_virtual_path}
                 else ""
             )
-            + DatasetFileRecordPresentation.metadata_suffix(record)
+            + record_metadata_suffix(record)
             for record in records
         ]
 
@@ -271,7 +274,7 @@ class DatasetInspectionRenderer(McpDevOutputRenderer):
         modified_records = [
             (modified, -index, record)
             for index, record in enumerate(records)
-            if (modified := DatasetFileRecordPresentation.modified(record)) is not None
+            if (modified := record_modified(record)) is not None
         ]
         if not modified_records:
             return records[0]
@@ -372,7 +375,7 @@ class DatasetFileQueryRenderer(McpDevOutputRenderer):
             ),
         ]
         for line in (
-            DatasetFileRecordPresentation.modified_summary_line(
+            modified_summary_line(
                 "Returned records modified", records
             ),
             cls._stale_result_line(records),
@@ -382,7 +385,7 @@ class DatasetFileQueryRenderer(McpDevOutputRenderer):
                 lines.append(line)
         if records:
             lines.append("Records:")
-            lines.extend(DatasetFileRecordPresentation.query_record_lines(records))
+            lines.extend(query_record_lines(records))
         else:
             lines.append("Records: <none>")
         if payload.truncated_count > 0:
@@ -450,7 +453,7 @@ class DatasetFileQueryRenderer(McpDevOutputRenderer):
                 modified
                 for record in records
                 if record.kind is kind
-                and (modified := DatasetFileRecordPresentation.modified(record))
+                and (modified := record_modified(record))
                 is not None
             )
 
@@ -515,7 +518,7 @@ class DatasetFileStreamRenderer(McpDevOutputRenderer):
         if payload.skipped_records:
             lines.append("Skipped:")
             lines.extend(
-                DatasetFileRecordPresentation.query_record_lines(
+                query_record_lines(
                     payload.skipped_records[: cls.MAX_PATH_LINES]
                 )
             )

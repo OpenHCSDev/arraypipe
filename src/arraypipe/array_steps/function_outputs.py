@@ -18,7 +18,7 @@ from arraypipe.array_steps.function_artifact_materialization import ArtifactMate
 from arraypipe.array_steps.function_io import save_materialized_data
 from arraypipe.array_steps.function_output_manifest import step_output_manifest
 from arraypipe.array_steps.metadata_targets import WorkspaceMetadataTarget
-from arraypipe.array_steps.stream_output_batch import StreamOutputsAuthority
+from arraypipe.array_steps.stream_output_batch import stream_outputs
 from polystore.constants import Backend
 
 
@@ -33,7 +33,7 @@ def finalize_function_step_outputs(
     if not RuntimeProfileLogger.enabled():
         _write_memory_outputs(context, plan)
         _write_materialized_images(context, plan)
-        StreamOutputsAuthority.stream_outputs(context, plan)
+        stream_outputs(context, plan)
         materializations = ArtifactMaterializationTargetPlan.materialize(context, plan)
         projection_entries = WorkspaceMetadataTarget.observe_for_step(
             context, plan, artifact_materializations=materializations
@@ -51,7 +51,7 @@ def finalize_function_step_outputs(
         )
         _profile_finalization_phase(
             "finalize_stream_outputs",
-            lambda: StreamOutputsAuthority.stream_outputs(context, plan),
+            lambda: stream_outputs(context, plan),
             plan,
         )
         materializations = _profile_finalization_phase(

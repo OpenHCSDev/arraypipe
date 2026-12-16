@@ -128,7 +128,7 @@ class ViewerMappingDisplayConfigInput(ViewerDisplayConfigInput):
     mapping_display_config: Mapping[str, DisplayConfigMappingValue]
 
     def layout(self) -> ViewerComponentLayout:
-        return ViewerComponentLayoutMappingParser.layout(self.mapping_display_config)
+        return _parse_viewer_component_layout(self.mapping_display_config)
 
 
 @dataclass(frozen=True)
@@ -148,47 +148,42 @@ class ViewerObjectDisplayConfigInput(ViewerDisplayConfigInput):
         )
 
 
-class ViewerComponentLayoutMappingParser:
-    """Validate mapping-style display configs before layout construction."""
+def _required_display_config_value(
+    mapping_display_config: Mapping[str, DisplayConfigMappingValue],
+    field_name: ViewerDisplayConfigWireField,
+    expected_type: type | tuple[type, ...],
+    expected_name: str,
+) -> DisplayConfigMappingValue:
+    value = mapping_display_config[field_name.value]
+    if not isinstance(value, expected_type):
+        raise TypeError(
+            f"display_config[{field_name.value!r}] must be a {expected_name}."
+        )
+    return value
 
-    @classmethod
-    def layout(
-        cls,
-        mapping_display_config: Mapping[str, DisplayConfigMappingValue],
-    ) -> ViewerComponentLayout:
-        component_modes = cls._required_value(
-            mapping_display_config,
-            ViewerDisplayConfigWireField.COMPONENT_MODES,
-            Mapping,
-            "mapping",
-        )
-        component_order = cls._required_value(
-            mapping_display_config,
-            ViewerDisplayConfigWireField.COMPONENT_ORDER,
-            Sequence,
-            "sequence",
-        )
-        if isinstance(component_order, str):
-            raise TypeError("display_config['component_order'] must be a sequence.")
-        return ViewerComponentLayout.from_parts(
-            component_modes=component_modes,
-            component_order=component_order,
-            declared_axes=DeclaredAxes.from_display_payload(mapping_display_config),
-        )
 
-    @staticmethod
-    def _required_value(
-        mapping_display_config: Mapping[str, DisplayConfigMappingValue],
-        field_name: ViewerDisplayConfigWireField,
-        expected_type: type | tuple[type, ...],
-        expected_name: str,
-    ) -> DisplayConfigMappingValue:
-        value = mapping_display_config[field_name.value]
-        if not isinstance(value, expected_type):
-            raise TypeError(
-                f"display_config[{field_name.value!r}] must be a {expected_name}."
-            )
-        return value
+def _parse_viewer_component_layout(
+    mapping_display_config: Mapping[str, DisplayConfigMappingValue],
+) -> ViewerComponentLayout:
+    component_modes = _required_display_config_value(
+        mapping_display_config,
+        ViewerDisplayConfigWireField.COMPONENT_MODES,
+        Mapping,
+        "mapping",
+    )
+    component_order = _required_display_config_value(
+        mapping_display_config,
+        ViewerDisplayConfigWireField.COMPONENT_ORDER,
+        Sequence,
+        "sequence",
+    )
+    if isinstance(component_order, str):
+        raise TypeError("display_config['component_order'] must be a sequence.")
+    return ViewerComponentLayout.from_parts(
+        component_modes=component_modes,
+        component_order=component_order,
+        declared_axes=DeclaredAxes.from_display_payload(mapping_display_config),
+    )
 
 
 @dataclass(frozen=True)

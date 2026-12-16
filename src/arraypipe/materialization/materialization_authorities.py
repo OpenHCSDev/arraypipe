@@ -56,32 +56,29 @@ class BackendKwargsAuthority:
         }
 
 
-class SingleFileWriterAuthority:
-    """Create writers for formats that produce one file from one payload."""
+def single_file_writer(
+    render: Callable,
+    *,
+    validate_payload: Callable | None = None,
+) -> Callable:
+    """Create a writer for formats that produce one file from one payload."""
+    def write(
+        data: MaterializationValue, options, ctx: MaterializationContext
+    ) -> list[Output]:
+        materialization_input = MaterializationInput.from_source(
+            data, options
+        ).unprojected()
+        payload = materialization_input.data
+        if validate_payload is not None:
+            validate_payload(payload, options)
+        return [
+            TextOutput(
+                path=ctx.paths(options).primary_output_path(),
+                content=render(payload, options),
+            )
+        ]
 
-    @staticmethod
-    def writer(
-        render: Callable,
-        *,
-        validate_payload: Callable | None = None,
-    ) -> Callable:
-        def write(
-            data: MaterializationValue, options, ctx: MaterializationContext
-        ) -> list[Output]:
-            materialization_input = MaterializationInput.from_source(
-                data, options
-            ).unprojected()
-            payload = materialization_input.data
-            if validate_payload is not None:
-                validate_payload(payload, options)
-            return [
-                TextOutput(
-                    path=ctx.paths(options).primary_output_path(),
-                    content=render(payload, options),
-                )
-            ]
-
-        return write
+    return write
 
 
 class TextPayloadAuthority:

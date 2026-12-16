@@ -311,92 +311,89 @@ class OrderedStreamOutputBatch:
         )
 
 
-class StreamOutputsAuthority:
-    """Streams step image outputs through viewer backends."""
+def stream_outputs(
+    context: ExecutingContext,
+    plan: CompiledStepPlan,
+) -> None:
+    """Stream step image outputs through viewer backends."""
+    for config_instance in plan.streaming_configs.values():
+        if not step_axis_allows_config(
+            context.step_axis_filters,
+            step_index=plan.step_index,
+            config=config_instance,
+            axis_id=context.axis_id,
+        ):
+            logger.debug(
+                "Skipping %s streaming for step %s, axis %s (filtered out)",
+                type(config_instance).__name__,
+                plan.step_name,
+                context.axis_id,
+            )
+            continue
+        produced_outputs = step_output_manifest(context, plan).image_records()
+        memory_paths = [record.memory_path(plan) for record in produced_outputs]
+        if not memory_paths:
+            logger.info(
+                "No produced image outputs to stream for step %s.",
+                plan.step_name,
+            )
+            continue
+        streaming_paths = plan.streaming_paths_for(
+            produced_outputs, memory_paths
+        )
 
-    @staticmethod
-    def stream_outputs(
-        context: ExecutingContext,
-        plan: CompiledStepPlan,
-    ) -> None:
-        for config_instance in plan.streaming_configs.values():
-            if not step_axis_allows_config(
-                context.step_axis_filters,
-                step_index=plan.step_index,
-                config=config_instance,
-                axis_id=context.axis_id,
-            ):
-                logger.debug(
-                    "Skipping %s streaming for step %s, axis %s (filtered out)",
-                    type(config_instance).__name__,
-                    plan.step_name,
-                    context.axis_id,
-                )
-                continue
-            produced_outputs = step_output_manifest(context, plan).image_records()
-            memory_paths = [record.memory_path(plan) for record in produced_outputs]
-            if not memory_paths:
-                logger.info(
-                    "No produced image outputs to stream for step %s.",
-                    plan.step_name,
-                )
-                continue
-            streaming_paths = plan.streaming_paths_for(
-                produced_outputs, memory_paths
+        streaming_payloads: list[StreamPayload] = list(
+            context.filemanager.load_batch(
+                memory_paths,
+                Backend.MEMORY.value,
             )
-
-            streaming_payloads: list[StreamPayload] = list(
-                context.filemanager.load_batch(
-                    memory_paths,
-                    Backend.MEMORY.value,
-                )
+        )
+        stream_batches = StreamOutputBatch.from_projection_groups(
+            parser=context.source_handler.parser,
+            payloads=streaming_payloads,
+            paths=streaming_paths,
+            produced_outputs=produced_outputs,
+        )
+        stream_batches = tuple(
+            stream_batch
+            for stream_batch in stream_batches
+            if not stream_batch.is_empty
+        )
+        if not stream_batches:
+            logger.info(
+                "No streamable image outputs for step %s after stack projection.",
+                plan.step_name,
             )
-            stream_batches = StreamOutputBatch.from_projection_groups(
-                parser=context.source_handler.parser,
-                payloads=streaming_payloads,
-                paths=streaming_paths,
-                produced_outputs=produced_outputs,
+            continue
+        viewer_surface = config_instance.streaming_viewer_surface(context)
+        for producer_batch in stream_batches:
+            producer_metadata = StreamComponentMessageExtraAuthority.from_context(
+                viewer_surface,
+                context=context,
+                source_metadata_items=producer_batch.source_metadata_items,
             )
-            stream_batches = tuple(
-                stream_batch
-                for stream_batch in stream_batches
-                if not stream_batch.is_empty
-            )
-            if not stream_batches:
-                logger.info(
-                    "No streamable image outputs for step %s after stack projection.",
-                    plan.step_name,
-                )
-                continue
-            viewer_surface = config_instance.streaming_viewer_surface(context)
-            for producer_batch in stream_batches:
-                producer_metadata = StreamComponentMessageExtraAuthority.from_context(
-                    viewer_surface,
-                    context=context,
-                    source_metadata_items=producer_batch.source_metadata_items,
-                )
-                for ordered_batch in producer_batch.for_component_order(
-                    producer_metadata.layout.component_order
-                ).partition_by_item_fields():
-                    stream_batch = ordered_batch.batch
-                    stream_backend_kwargs = (
-                        StreamComponentMessageExtraAuthority.from_context(
-                            viewer_surface,
-                            context=context,
-                            source_metadata_items=stream_batch.source_metadata_items,
-                        ).viewer_backend_kwargs(
-                            producer=stream_batch.producer,
-                            source_metadata=ordered_batch.viewer_source_metadata(),
-                        )
+            for ordered_batch in producer_batch.for_component_order(
+                producer_metadata.layout.component_order
+            ).partition_by_item_fields():
+                stream_batch = ordered_batch.batch
+                stream_backend_kwargs = (
+                    StreamComponentMessageExtraAuthority.from_context(
+                        viewer_surface,
+                        context=context,
+                        source_metadata_items=stream_batch.source_metadata_items,
+                    ).viewer_backend_kwargs(
+                        producer=stream_batch.producer,
+                        source_metadata=ordered_batch.viewer_source_metadata(),
                     )
-                    stream_backend_kwargs = stream_backend_kwargs.with_item_fields(
-                        stream_batch.for_component_order(
-                            stream_backend_kwargs.stream_request.display_semantics.component_order
-                        ).item_fields()
-                    )
-                    context.filemanager.save_batch(
-                        stream_batch.data_list,
-                        stream_batch.paths,
-                        config_instance.viewer_family.backend.value,
-                        **stream_backend_kwargs.to_kwargs(),
-                    )
+                )
+                stream_backend_kwargs = stream_backend_kwargs.with_item_fields(
+                    stream_batch.for_component_order(
+                        stream_backend_kwargs.stream_request.display_semantics.component_order
+                    ).item_fields()
+                )
+                context.filemanager.save_batch(
+                    stream_batch.data_list,
+                    stream_batch.paths,
+                    config_instance.viewer_family.backend.value,
+                    **stream_backend_kwargs.to_kwargs(),
+                )

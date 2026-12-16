@@ -260,58 +260,29 @@ class FunctionStepTransportAuthority:
 logger = logging.getLogger(__name__)
 
 
-class PipelineFunctionReferences:
-    """Turn a pipeline's steps and function patterns into FunctionReference leaves."""
-
-    @classmethod
-    def reference_pipeline(
-        cls,
-        pipeline_definition: Sequence[AbstractStep],
-    ) -> list[AbstractStep]:
-        """Return a declaration copy whose function specs are FunctionReferences."""
-        return [cls.reference_step(step) for step in pipeline_definition]
-
-    @classmethod
-    def reference_pipeline_in_place(
-        cls,
-        pipeline_definition: list[AbstractStep],
-    ) -> None:
-        """Mutate FunctionStep callables into FunctionReferences for compilation."""
-        logger.debug(
-            "FUNCTION REFRESH: Processing %s steps",
-            len(pipeline_definition),
+def reference_pipeline_in_place(pipeline_definition: list[AbstractStep]) -> None:
+    """Mutate FunctionStep callables into FunctionReferences for compilation."""
+    logger.debug("FUNCTION REFRESH: Processing %s steps", len(pipeline_definition))
+    for step_idx, step in enumerate(pipeline_definition):
+        step.map_function_spec_in_place(
+            _reference_function_spec,
+            step_idx=step_idx,
+            step_logger=logger,
         )
 
-        for step_idx, step in enumerate(pipeline_definition):
-            step.map_function_spec_in_place(
-                cls.reference_function_spec,
-                step_idx=step_idx,
-                step_logger=logger,
-            )
 
-    @classmethod
-    def reference_step(cls, step: AbstractStep) -> AbstractStep:
-        """Return a FunctionStep copy with referenced function specs."""
-        return step.map_function_spec(cls.reference_function_spec)
+def _reference_function_spec(func_value: object) -> object:
+    if isinstance(func_value, NormalizedFunctionPattern):
+        return func_value
 
-    @classmethod
-    def reference_function_spec(cls, func_value: object) -> object:
-        """Convert callable function-pattern leaves to FunctionReference.
+    def reference_leaf(leaf, func, params):
+        func_ref = FunctionReferenceTransportAuthority.function_reference(func) if callable(func) else func
+        if params is None:
+            return func_ref
+        if Enableable.disabled_in(params):
+            return None
+        if Enableable.parameter_in(params):
+            params = Enableable.without_parameter(params)
+        return (func_ref, params)
 
-        Disabled leaves are dropped and the enabled flag is removed.
-        """
-
-        if isinstance(func_value, NormalizedFunctionPattern):
-            return func_value
-
-        def reference_leaf(leaf, func, params):
-            func_ref = FunctionReferenceTransportAuthority.function_reference(func) if callable(func) else func
-            if params is None:
-                return func_ref
-            if Enableable.disabled_in(params):
-                return None
-            if Enableable.parameter_in(params):
-                params = Enableable.without_parameter(params)
-            return (func_ref, params)
-
-        return AuthoredFunctionPattern.map_leaves(func_value, reference_leaf)
+    return AuthoredFunctionPattern.map_leaves(func_value, reference_leaf)

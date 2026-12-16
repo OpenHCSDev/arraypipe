@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import ClassVar, Generic, TypeVar
 
 from python_introspect import JsonValue
@@ -60,7 +60,6 @@ class McpTransportTimeoutArguments(McpToolArgumentRecord):
 
     timeout_policy: ClassVar[type[McpControlTimeoutPolicy]]
     timeout_option_name: ClassVar[str] = "--timeout-ms"
-    timeout_ms: int | None
 
     transport_mode: TransportMode | None
     timeout_ms: int | None
@@ -72,6 +71,18 @@ class McpTransportTimeoutArguments(McpToolArgumentRecord):
             except ValueError as exc:
                 raise McpDevCliUsageError(f"{self.timeout_option_name}: {exc}") from exc
             object.__setattr__(self, "timeout_ms", resolved)
+
+    def as_tool_arguments(self) -> dict[str, JsonValue]:
+        payload: dict[str, JsonValue] = {}
+        for declared in fields(self):
+            value = getattr(self, declared.name)
+            if value is None:
+                continue
+            if declared.name == "transport_mode":
+                payload[declared.name] = TransportMode.optional_to_text(value)
+            else:
+                payload[declared.name] = value
+        return payload
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -101,19 +112,6 @@ class ViewerConnectionArguments(McpTransportTimeoutArguments):
             transport_mode=TransportMode.optional_from_text(args.transport_mode),
             timeout_ms=args.timeout_ms,
         )
-
-    def as_tool_arguments(self) -> dict[str, JsonValue]:
-        payload: dict[str, JsonValue] = {
-            "port": self.port,
-            "host": self.host,
-        }
-        if self.transport_mode is not None:
-            payload["transport_mode"] = TransportMode.optional_to_text(
-                self.transport_mode
-            )
-        if self.timeout_ms is not None:
-            payload["timeout_ms"] = self.timeout_ms
-        return payload
 
     @property
     def execution_connection(self) -> ExecutionConnectionSpec:
@@ -160,26 +158,6 @@ class UiConnectionArguments(McpTransportTimeoutArguments):
             bridge_instance_id=args.bridge_instance_id,
             timeout_ms=timeout_ms,
         )
-
-    def as_tool_arguments(self) -> dict[str, JsonValue]:
-        payload: dict[str, JsonValue] = {}
-        if self.host is not None:
-            payload["host"] = self.host
-        if self.port is not None:
-            payload["port"] = self.port
-        if self.transport_mode is not None:
-            payload["transport_mode"] = TransportMode.optional_to_text(
-                self.transport_mode
-            )
-        if self.auth_token is not None:
-            payload["auth_token"] = self.auth_token
-        if self.descriptor_file_path is not None:
-            payload["descriptor_file_path"] = self.descriptor_file_path
-        if self.bridge_instance_id is not None:
-            payload["bridge_instance_id"] = self.bridge_instance_id
-        if self.timeout_ms is not None:
-            payload["timeout_ms"] = self.timeout_ms
-        return payload
 
 
 @dataclass(frozen=True, slots=True)

@@ -1019,28 +1019,22 @@ class ViewerWindowService:
             ),
             None,
         )
-        return ViewerWindowNavigationResult(
+        return project_dataclass(
+            ViewerWindowNavigationResult,
+            state,
             schema_version=SCHEMA_VERSION,
             connection=connection,
-            observed=state.observed,
-            viewer=state.viewer,
             route_key=request.navigation.route_key,
             visible=target_layer.visible if target_layer is not None else None,
             selected=target_layer.selected if target_layer is not None else None,
             data_index=request.navigation.data_index,
-            native_dimensions=state.native_dimensions,
             feature_row_count=(
                 target_layer.feature_row_count if target_layer is not None else 0
             ),
             selected_data_indices=(
                 target_layer.selected_data_indices if target_layer is not None else ()
             ),
-            active_dimension_label_route=state.active_dimension_label_route,
-            current_step=state.current_step,
-            axis_labels=state.axis_labels,
             available_layers=self._layer_visibility_records(state.layers),
-            errors=state.errors,
-            warnings=state.warnings,
         )
 
     @staticmethod
@@ -1050,12 +1044,7 @@ class ViewerWindowService:
         """Project the viewer-owned mounted layer graph for mutation results."""
 
         return tuple(
-            ViewerWindowLayerVisibilityRecord(
-                route_key=layer.route_key,
-                title=layer.title,
-                visible=layer.visible,
-                selected=layer.selected,
-            )
+            project_dataclass(ViewerWindowLayerVisibilityRecord, layer)
             for layer in layers
             if layer.mounted
         )

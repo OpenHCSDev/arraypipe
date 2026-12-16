@@ -256,22 +256,22 @@ class PayloadAxes(MappingJsonable):
     def with_role(self, role: type[AxisRole]) -> tuple[PositionedAxis, ...]:
         return tuple(axis for axis in self.declared if axis.spec.has_role(role))
 
+    def _one_with_role(self, role: type[AxisRole]) -> PositionedAxis | None:
+        matches = self.with_role(role)
+        if len(matches) > 1:
+            raise ValueError(
+                f"Payload declares {len(matches)} axes with role {role.__name__}."
+            )
+        return matches[0] if matches else None
+
     def position_of(self, role: type[AxisRole]) -> int | None:
         """Return the declared position of the one axis carrying ``role``."""
-        matches = self.with_role(role)
-        if len(matches) > 1:
-            raise ValueError(
-                f"Payload declares {len(matches)} axes with role {role.__name__}."
-            )
-        return matches[0].position if matches else None
+        match = self._one_with_role(role)
+        return None if match is None else match.position
 
     def index_of(self, role: type[AxisRole], ndim: int) -> int | None:
-        matches = self.with_role(role)
-        if len(matches) > 1:
-            raise ValueError(
-                f"Payload declares {len(matches)} axes with role {role.__name__}."
-            )
-        return matches[0].index(ndim) if matches else None
+        match = self._one_with_role(role)
+        return None if match is None else match.index(ndim)
 
     def indices(self, ndim: int) -> dict[int, AxisSpec]:
         """Return each declared axis keyed by its index for rank ``ndim``."""

@@ -11,17 +11,13 @@ from __future__ import annotations
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, fields, is_dataclass, replace
+from dataclasses import fields, is_dataclass
 from enum import Enum
-from typing import Any, ClassVar, Generic, TypeAlias, TypeVar, cast
+from typing import ClassVar, Generic, TypeAlias, TypeVar, cast
 
-from arraypipe.agent.capabilities import get_agent_capability
-from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
-from arraypipe.agent.capability_exposition import CapabilityWorkflowGroup
 from arraypipe.mcp.dev_client_models import McpDevToolBatchResponse
 from arraypipe.mcp.dev_client_wire_models import McpDevTransportFailure
 from arraypipe.mcp.dev_client_render_options import (
-    CatalogRenderOptions,
     McpDevOutputRenderOptions,
     PresentationValue,
 )
@@ -279,102 +275,3 @@ def diagnostic_lines(errors) -> tuple[str, ...]:
     return tuple(lines)
 
 
-@dataclass(frozen=True, slots=True)
-class ToolListRenderer:
-    """Compact renderer for one MCP ``tools/list`` response."""
-
-    response: Any
-
-    def selected_tools(
-        self,
-        *,
-        contains: str | None,
-        limit: int,
-    ):
-        return CatalogRenderOptions(contains=contains, limit=limit).select(
-            self.response.tools,
-            lambda tool: f"{tool.name} {tool.description or ''}",
-        )
-
-    def project_response(self, *, contains: str | None, limit: int):
-        """The JSON view keeps full metadata for the selected tools only."""
-        matched, visible = self.selected_tools(contains=contains, limit=limit)
-        projected = to_jsonable(replace(self.response, tools=visible))
-        if not isinstance(projected, dict):
-            raise TypeError(
-                f"Expected serialized tool list response mapping; received {type(projected).__name__}."
-            )
-        projected.update(
-            {
-                "matched_tool_count": len(matched),
-                "returned_tool_count": len(visible),
-                "truncated_tool_count": len(matched) - len(visible),
-                "filter": {"contains": contains, "limit": max(limit, 0)},
-            }
-        )
-        return projected
-
-    def render(
-        self,
-        *,
-        contains: str | None = None,
-        limit: int = 80,
-        grouped: bool = True,
-    ) -> str:
-        if self.response.errors:
-            return "\n".join(("Tools: failed", *diagnostic_lines(self.response.errors)))
-        tools, visible_tools = self.selected_tools(contains=contains, limit=limit)
-        lines = [
-            f"Tools: matched={len(tools)} total={self.response.tool_count} "
-            f"shown={len(visible_tools)}"
-        ]
-        if contains:
-            lines.append(f"Filter: contains={contains}")
-        if visible_tools:
-            lines.append("Tool names:")
-            lines.extend(
-                self._grouped_tool_lines(visible_tools)
-                if grouped
-                else self._tool_lines(visible_tools)
-            )
-        if len(visible_tools) < len(tools):
-            lines.append(f"...<truncated {len(tools) - len(visible_tools)} tools>")
-        return "\n".join(lines)
-
-    @staticmethod
-    def _tool_lines(tools) -> list[str]:
-        return [
-            f"- {tool.name}: {McpDevOutputRenderer.text(tool.description)}"
-            for tool in tools
-        ]
-
-    @classmethod
-    def _grouped_tool_lines(cls, tools) -> list[str]:
-        entries = tuple((tool, cls._capability_for_tool(tool.name)) for tool in tools)
-        lines: list[str] = []
-        for workflow_group in CapabilityWorkflowGroup:
-            group_tools = tuple(
-                tool
-                for tool, capability in entries
-                if capability is not None
-                and capability.exposition.workflow_group is workflow_group
-            )
-            if group_tools:
-                lines.append(f"[{workflow_group.title}]")
-                lines.extend(cls._tool_lines(group_tools))
-        ungrouped_tools = tuple(
-            tool for tool, capability in entries if capability is None
-        )
-        if ungrouped_tools:
-            lines.append("[Ungrouped]")
-            lines.extend(cls._tool_lines(ungrouped_tools))
-        return lines
-
-    @staticmethod
-    def _capability_for_tool(
-        tool_name: str,
-    ) -> type[AgentCapabilityDeclaration] | None:
-        try:
-            return get_agent_capability(tool_name)
-        except KeyError:
-            return None

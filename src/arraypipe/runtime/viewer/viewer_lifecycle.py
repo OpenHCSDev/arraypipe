@@ -14,7 +14,6 @@ from arraypipe.config.streaming_config_factory import (
     StreamingViewerRuntimeConfig,
     ViewerProcessLaunchConfig,
 )
-from arraypipe.execution.execution_visualizer import ExecutionVisualizerABC
 from arraypipe.execution.viewer_contract_types import (
     ViewerControlResponse,
     ViewerPersistenceMode,
@@ -171,7 +170,6 @@ class ViewerOwnedProcess(ViewerLifecycle):
 
 class ManagedViewerLifecycleMixin(
     VisualizerProcessManager,
-    ExecutionVisualizerABC,
     metaclass=AutoRegisterMeta,
 ):
     """Shared liveness property for viewer process managers."""

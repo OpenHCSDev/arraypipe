@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
+from typing import ClassVar, Generic, Self, TypeVar, cast
 
 from arraypipe.debug.debug_event_sinks import DebugProgressContext
 from arraypipe.debug.debug_artifacts import DebugSnapshot
@@ -64,33 +65,40 @@ def _read_debug_snapshot(
         return None
 
 
+_PayloadT = TypeVar("_PayloadT")
+
+
 @dataclass(frozen=True, slots=True)
-class LiveMeasurementAvailableNotification:
+class ProgressPayloadNotification(Generic[_PayloadT]):
+    """Typed payload carried by one progress event."""
+
+    payload_type: ClassVar[type[LiveMeasurementProgressPayload] | type[RuntimeArtifactProgressPayload]]
+
+    event: ProgressEvent
+    payload: _PayloadT
+
+    @classmethod
+    def from_progress_event(
+        cls,
+        event: ProgressEvent,
+    ) -> Self | None:
+        payload = cls.payload_type.from_context(event.context)
+        return None if payload is None else cls(event=event, payload=cast(_PayloadT, payload))
+
+
+@dataclass(frozen=True, slots=True)
+class LiveMeasurementAvailableNotification(
+    ProgressPayloadNotification[LiveMeasurementProgressPayload]
+):
     """Live measurement previews carried by one progress event."""
 
-    event: ProgressEvent
-    payload: LiveMeasurementProgressPayload
-
-    @classmethod
-    def from_progress_event(
-        cls,
-        event: ProgressEvent,
-    ) -> LiveMeasurementAvailableNotification | None:
-        payload = LiveMeasurementProgressPayload.from_context(event.context)
-        return None if payload is None else cls(event=event, payload=payload)
+    payload_type = LiveMeasurementProgressPayload
 
 
 @dataclass(frozen=True, slots=True)
-class RuntimeArtifactAvailableNotification:
+class RuntimeArtifactAvailableNotification(
+    ProgressPayloadNotification[RuntimeArtifactProgressPayload]
+):
     """Runtime artifact addresses carried by one progress event."""
 
-    event: ProgressEvent
-    payload: RuntimeArtifactProgressPayload
-
-    @classmethod
-    def from_progress_event(
-        cls,
-        event: ProgressEvent,
-    ) -> RuntimeArtifactAvailableNotification | None:
-        payload = RuntimeArtifactProgressPayload.from_context(event.context)
-        return None if payload is None else cls(event=event, payload=payload)
+    payload_type = RuntimeArtifactProgressPayload

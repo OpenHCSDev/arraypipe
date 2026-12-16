@@ -324,19 +324,3 @@ class ZMQConfigProjection:
         )
 
 
-@dataclass(frozen=True)
-class ZMQClientResponseView:
-    response: Mapping[str, ZMQValue]
-
-    def accepted(self) -> bool:
-        if "status" not in self.response:
-            return False
-        return self.response["status"] == "accepted"
-
-    def execution_id(self) -> str:
-        if "execution_id" not in self.response:
-            raise RuntimeError("Accepted execution response missing execution_id")
-        value = self.response["execution_id"]
-        if value is None:
-            raise RuntimeError("Accepted execution response has null execution_id")
-        return str(value)

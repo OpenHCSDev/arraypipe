@@ -16,7 +16,6 @@ from python_introspect import to_jsonable
 
 from arraypipe.agent import (
     authoring_capabilities as authoring_capabilities,
-    dataset_capabilities,
     function_catalog_capabilities as function_catalog_capabilities,
     knowledge_capabilities as knowledge_capabilities,
     runtime_server_capabilities as runtime_server_capabilities,
@@ -426,7 +425,7 @@ SESSION_OPERATION_CAPABILITIES = tuple(
     if issubclass(operation, HeadlessOperation)
 )
 
-_KERNEL_CAPABILITY_MODULES = (dataset_capabilities, ui_bridge_capabilities, viewer_capabilities)
+_KERNEL_CAPABILITY_MODULES = (ui_bridge_capabilities, viewer_capabilities)
 
 
 class SessionDatasetsCapability(StatusSessionCapability):

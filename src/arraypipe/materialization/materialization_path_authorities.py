@@ -17,11 +17,7 @@ from arraypipe.materialization.options import (
     ImageFileOptions,
     TiffStackOptions,
 )
-from arraypipe.materialization.outputs import (
-    MaterializationValue,
-    Output,
-    SourceSegmentAuthority,
-)
+from arraypipe.materialization.outputs import MaterializationValue, Output, resolve
 from arraypipe.payload.image_file_serialization import ImageFileFormat
 
 
@@ -78,17 +74,13 @@ class DottedMaterializationSourceProjection(MaterializationSourceProjection):
     def project(self, value: MaterializationValue) -> MaterializationValue:
         projected = value
         for segment in self.source_path.segments:
-            projected = SourceSegmentAuthority.resolve(projected, segment)
+            projected = resolve(projected, segment)
         return projected
 
 
-class MaterializationCandidatePathAuthority:
-    """Project writer options to the output paths a backend may see."""
-
-    @staticmethod
-    def single_output(options: FileOutputOptions, base_path: str) -> tuple[str, ...]:
-        paths = PathHelper(base_path, options)
-        return (paths.primary_output_path(),)
+def single_output(options: FileOutputOptions, base_path: str) -> tuple[str, ...]:
+    paths = PathHelper(base_path, options)
+    return (paths.primary_output_path(),)
 
 
 def tiff_stack_candidate_paths(

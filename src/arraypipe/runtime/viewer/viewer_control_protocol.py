@@ -292,7 +292,7 @@ class ViewerControlMessageRequest:
         )
         return ControlRequestHeader.with_observation_budget(request, deadline)
 
-    def send(self) -> ViewerControlResponse:
+    def send(self, *, context_factory=None) -> ViewerControlResponse:
         import pickle
 
         import zmq
@@ -303,7 +303,7 @@ class ViewerControlMessageRequest:
             deadline = self.operation_deadline or OperationDeadline.after_milliseconds(
                 max(1, int(self.timeout * 1000)), operation="viewer control request",
             )
-            context = zmq.Context()
+            context = zmq.Context() if context_factory is None else context_factory()
             socket = context.socket(zmq.REQ)
             socket.setsockopt(zmq.LINGER, 0)
             socket.setsockopt(zmq.SNDTIMEO, deadline.remaining_milliseconds())
@@ -320,6 +320,6 @@ class ViewerControlMessageRequest:
             return ViewerControlResponse(cast(Mapping[str, object], payload))
         finally:
             if socket is not None:
-                socket.close()
+                socket.close(linger=0)
             if context is not None:
                 context.term()

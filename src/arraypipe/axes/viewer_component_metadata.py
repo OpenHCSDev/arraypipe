@@ -10,7 +10,7 @@ from arraypipe.axes.viewer_component_coordinates import (
     ComponentMap,
     ComponentValue,
     ComponentWireValue,
-    ViewerComponentValueParser,
+    parse,
 )
 from polystore.streaming.receivers.core.metadata_presentation import ComponentMetadataPresentationABC
 
@@ -61,7 +61,7 @@ class ViewerComponentValueNameStore:
         context: str,
     ) -> None:
         for value_key, display_name in value_names.items():
-            self.names_by_value[str(value_key)] = ViewerComponentValueParser.parse(
+            self.names_by_value[str(value_key)] = parse(
                 display_name,
                 context=context,
             )

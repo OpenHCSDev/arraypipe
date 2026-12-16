@@ -89,31 +89,23 @@ class DetachedViewerPythonArguments:
         return ",\n".join(expression.source for expression in self.expressions)
 
 
-@dataclass(frozen=True, slots=True)
-class DetachedViewerLaunchLog:
-    """Bounded diagnostics reader for one authoritative detached-viewer log."""
+def detached_viewer_launch_log_tail(path: Path, max_bytes: int, max_lines: int) -> str:
+    try:
+        with path.open("rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            size = handle.tell()
+            offset = max(0, size - max_bytes)
+            handle.seek(offset)
+            payload = handle.read(max_bytes)
+    except (FileNotFoundError, PermissionError, OSError):
+        return ""
 
-    path: Path
-    max_bytes: int = 8192
-    max_lines: int = 40
-
-    def tail(self) -> str:
-        try:
-            with self.path.open("rb") as handle:
-                handle.seek(0, os.SEEK_END)
-                size = handle.tell()
-                offset = max(0, size - self.max_bytes)
-                handle.seek(offset)
-                payload = handle.read(self.max_bytes)
-        except (FileNotFoundError, PermissionError, OSError):
+    if offset:
+        _partial_line, separator, payload = payload.partition(b"\n")
+        if not separator:
             return ""
-
-        if offset:
-            _partial_line, separator, payload = payload.partition(b"\n")
-            if not separator:
-                return ""
-        lines = payload.decode(errors="replace").splitlines()
-        return "\n".join(lines[-self.max_lines :])
+    lines = payload.decode(errors="replace").splitlines()
+    return "\n".join(lines[-max_lines :])
 
 
 class DetachedViewerLaunchFailure(RuntimeError):
@@ -201,7 +193,7 @@ class DetachedViewerLaunchRequest(ViewerFamilyIdentity, ViewerProcessPortLaunchR
             port=self.port,
             cause=cause,
             log_file=self.log_file,
-            log_tail=DetachedViewerLaunchLog(self.log_file).tail(),
+            log_tail=detached_viewer_launch_log_tail(self.log_file, 8192, 40),
         )
 
     def launch(self) -> subprocess.Popen[bytes]:

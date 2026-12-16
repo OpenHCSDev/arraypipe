@@ -55,19 +55,11 @@ class SourceAnchorPatternSelection:
         return cls(patterns=tuple(patterns), reason=reason)
 
 
-@dataclass(frozen=True)
-class SourceWorkspaceAnchorNarrowing:
-    """Contract for partial anchors materialized from a virtual source workspace."""
-
-    source_context: SourcePatternResolutionContext
-    compatible_count: int
-    alias_count: int
-
-    def allows_runtime_completion(self) -> bool:
-        return (
-            self.source_context.has_virtual_source_workspace
-            and 0 < self.compatible_count < self.alias_count
-        )
+def source_workspace_anchor_narrowing_allows_runtime_completion(source_context: SourcePatternResolutionContext, compatible_count: int, alias_count: int) -> bool:
+    return (
+        source_context.has_virtual_source_workspace
+        and 0 < compatible_count < alias_count
+    )
 
 
 @dataclass(frozen=True)
@@ -340,11 +332,7 @@ class OrderMatchedImageSetAnchorPatternPolicy(MatchedImageSetAnchorPatternPolicy
     ) -> list[SourceCandidatePath]:
         alias_count = len(selector_bindings)
         if len(compatible) % alias_count:
-            if SourceWorkspaceAnchorNarrowing(
-                source_context=source_context,
-                compatible_count=len(compatible),
-                alias_count=alias_count,
-            ).allows_runtime_completion():
+            if source_workspace_anchor_narrowing_allows_runtime_completion(source_context, len(compatible), alias_count):
                 return list(compatible)
             raise ValueError(
                 "ORDER source binding produced an incomplete image set: "

@@ -8,14 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from arraypipe.debug.debug_control_messages import (
-    DebugArtifactExportPlan,
-    DebugArtifactExportRequest,
-    DebugSnapshotReadResponse,
-    DebugWorkerCommandRequest,
-    DebugWorkerCommandResponse,
-)
-from arraypipe.debug.debug_runtime import DebugPausedWorkerRegistry
+from arraypipe.debug.debug_control_messages import DebugArtifactExportRequest, DebugSnapshotReadResponse, DebugWorkerCommandRequest, DebugWorkerCommandResponse
+from arraypipe.debug.debug_runtime import controller_for
 from arraypipe.debug.debug_snapshot_stores import (
     FileManagerDebugSnapshotStore,
     LocalDebugSnapshotStore,
@@ -185,7 +179,7 @@ class DebugWorkerCommandMessageStrategy(ZMQControlMessageStrategy):
 
     def _handle(self) -> dict:
         request = DebugWorkerCommandRequest.from_dict(self.message)
-        worker = DebugPausedWorkerRegistry.controller_for(
+        worker = controller_for(
             request.debug_session_id
         ).apply_command(request.command_type)
         return DebugWorkerCommandResponse(worker=worker).to_control_response()
@@ -201,11 +195,13 @@ class DebugArtifactExportMessageStrategy(
 
     def _handle(self) -> dict:
         request = DebugArtifactExportRequest.from_dict(self.message)
-        exported_path = DebugArtifactExportPlan(
-            artifact_ref=request.artifact_ref,
-            export_root=Path(request.export_root),
-            filemanager=self.artifact_filemanager(request),
-        ).export()
+        export_root = Path(request.export_root)
+        filemanager = self.artifact_filemanager(request)
+        exported_path = (
+            request.artifact_ref.export_filesystem_to(export_root)
+            if filemanager is None
+            else request.artifact_ref.export_vfs_to(export_root, filemanager)
+        )
         return DebugArtifactExportResponse(
             exported_ref=str(exported_path)
         ).to_control_response()
@@ -219,7 +215,7 @@ class DebugRuntimeInspectionMessageStrategy(ZMQControlMessageStrategy):
     def _handle(self) -> dict:
         request = DebugRuntimeInspectionRequest.from_dict(self.message)
 
-        controller = DebugPausedWorkerRegistry.controller_for(
+        controller = controller_for(
             request.debug_session_id
         )
         view_model = runtime_inspection_view(controller)

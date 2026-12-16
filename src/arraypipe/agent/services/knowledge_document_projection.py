@@ -174,15 +174,9 @@ def _render_field(field: ConfigFieldSchema) -> tuple[str, ...]:
             "Configuration reference cannot render an undocumented field: "
             f"{field.path} ({field.declaring_type})"
         )
-    if field.required:
-        default_fact = "Default: required"
-    elif field.default_repr is None:
-        default_fact = "Default: ``None``"
-    else:
-        default_fact = f"Default: ``{field.default_repr}``"
     facts = [
         f"Type: ``{field.type_repr}``",
-        default_fact,
+        field.default_fact,
     ]
     if field.enum_values:
         facts.append(f"Accepted values: {_literal_values(field.enum_values)}")

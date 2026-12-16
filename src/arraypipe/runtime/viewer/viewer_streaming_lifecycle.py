@@ -4,19 +4,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
-from hashlib import sha256
 from importlib import import_module
-from json import dumps
 from pathlib import Path
-from typing import Any, ClassVar, Self
+from typing import Any, Self
 
 from polystore.filemanager import FileManager
-from polystore.streaming.identity import (
-    FixedStreamProducerIdentityKind,
-    StreamProducerIdentity,
-)
 from polystore.streaming.viewer_transport import ViewerStreamProducer
 from zmqruntime import ViewerStateManager, get_or_create_viewer
 from zmqruntime.config import ZMQConfig
@@ -80,34 +74,6 @@ class ViewerStreamingContext:
         )
 
 
-@dataclass(frozen=True)
-class ManualImageStreamProjectionIdentity:
-    """Exact route identity for one manually selected source-image set."""
-
-    dataset_root: str
-    filenames: tuple[str, ...]
-
-    OUTPUT_KEY: ClassVar[str] = "selected_images"
-
-    def producer_identity(self) -> StreamProducerIdentity:
-        """Return the producer identity for this exact selection."""
-
-        canonical_selection = dumps(
-            {
-                "dataset_root": self.dataset_root,
-                "filenames": sorted(self.filenames),
-            },
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-        projection_digest = sha256(canonical_selection.encode("utf-8")).hexdigest()
-        return replace(
-            StreamProducerIdentity.fixed_output(
-                FixedStreamProducerIdentityKind.MANUAL,
-                self.OUTPUT_KEY,
-            ),
-            projection_key=f"{self.OUTPUT_KEY}_{projection_digest}",
-        )
 
 
 @dataclass(frozen=True)

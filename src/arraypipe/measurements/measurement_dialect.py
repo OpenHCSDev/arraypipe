@@ -1086,16 +1086,10 @@ _EXECUTING_MEASUREMENT_DIALECT: ContextVar[MeasurementDialect | None] = ContextV
 )
 
 
-class MeasurementDialectReference(ABC):
-    """A dialect resolved when a query runs rather than when it is declared."""
-
-    @abstractmethod
-    def resolve(self) -> MeasurementDialect:
-        """Return the dialect for the running scope."""
 
 
 @dataclass(frozen=True, slots=True)
-class ExecutingMeasurementDialect(MeasurementDialectReference):
+class ExecutingMeasurementDialect:
     """The dialect of the function executing now, else the active family's."""
 
     def resolve(self) -> MeasurementDialect:
@@ -1104,7 +1098,7 @@ class ExecutingMeasurementDialect(MeasurementDialectReference):
 
 
 EXECUTING_MEASUREMENT_DIALECT = ExecutingMeasurementDialect()
-MeasurementDialectLike = MeasurementDialect | MeasurementDialectReference
+MeasurementDialectLike = MeasurementDialect | ExecutingMeasurementDialect
 
 
 def resolve_measurement_dialect(dialect: MeasurementDialectLike) -> MeasurementDialect:

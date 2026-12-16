@@ -6,10 +6,7 @@ from typing import Iterable
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.axes.declared_axes import DeclaredAxes
-from arraypipe.axes.viewer_component_coordinates import (
-    ComponentValue,
-    ViewerComponentValueParser,
-)
+from arraypipe.axes.viewer_component_coordinates import ComponentValue, parse
 from arraypipe.axes.viewer_component_metadata import ViewerComponentMetadataNormalizer
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.source.source_image_identity import (
@@ -115,7 +112,7 @@ class StreamViewerComponentMetadataProjector:
             value = metadata.get(component)
         if value is None:
             return None
-        return ViewerComponentValueParser.parse(
+        return parse(
             value,
             context=f"Viewer source metadata component {component!r}",
         )

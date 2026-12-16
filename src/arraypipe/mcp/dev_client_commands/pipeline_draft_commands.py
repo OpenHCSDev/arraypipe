@@ -13,7 +13,7 @@ from arraypipe.agent.dto.pipeline import (
     PipelineValidationRequest,
 )
 from arraypipe.mcp.dev_client_call_models import McpDevToolCall
-from arraypipe.mcp.dev_client_cli_options import McpToolArguments
+from arraypipe.mcp.dev_client_cli_options import from_payload
 from arraypipe.mcp.dev_client_cli_parsers import (
     add_pipeline_source_options,
     parse_json_object,
@@ -134,7 +134,7 @@ class SessionJourney:
     async def call(self, capability, arguments: dict[str, JsonValue]) -> McpDevToolResult:
         result = await call_mcp_tool(
             self.session,
-            McpDevToolCall(capability.name, McpToolArguments.from_payload(arguments)),
+            McpDevToolCall(capability.name, from_payload(arguments)),
             self.timeout_seconds,
         )
         self.results.append(result)
@@ -384,7 +384,7 @@ class ArtifactPlanCommandSpec(StdinSourceCommandSpec, SingleToolCommandSpec):
         args: argparse.Namespace,
     ) -> dict[str, JsonValue]:
         axis_filter = parse_required_axis_labels(args.axis_filter)
-        return McpToolArguments.from_payload(
+        return from_payload(
             {
                 "dataset_path": args.dataset_path,
                 "pipeline_source": pipeline_source_from_args(args),

@@ -44,51 +44,42 @@ class DebugActionRenderModel(ActionIdLabelMixin):
         return None if self.disabled_reason is None else self.disabled_reason.code
 
 
-class DebugToolbarActionProjector:
-    """Project declared debug actions for the current PipelineEditor context."""
+def declarations() -> tuple[type[PipelineDebugActionDeclarationBase], ...]:
+    return PipelineDebugActionDeclarationBase.toolbar_actions()
 
-    @classmethod
-    def declarations(cls) -> tuple[type[PipelineDebugActionDeclarationBase], ...]:
-        return PipelineDebugActionDeclarationBase.toolbar_actions()
+def render_models(
+    context: DebugSessionProjectionContext,
+) -> tuple[DebugActionRenderModel, ...]:
+    return tuple(
+        render_model(declaration, context) for declaration in declarations()
+    )
 
-    @classmethod
-    def render_models(
-        cls,
-        context: DebugSessionProjectionContext,
-    ) -> tuple[DebugActionRenderModel, ...]:
-        return tuple(
-            cls.render_model(declaration, context) for declaration in cls.declarations()
-        )
+def render_model(
+    declaration: type[PipelineDebugActionDeclarationBase],
+    context: DebugSessionProjectionContext,
+) -> DebugActionRenderModel:
+    bound = declaration(context)
+    disabled_reason = bound.disabled_reason()
+    return DebugActionRenderModel(
+        declaration=declaration,
+        action_id=declaration.action_id(),
+        label=bound.resolved_label(),
+        tooltip=declaration.tooltip,
+        placement=declaration.toolbar_placement,
+        enabled=disabled_reason is None,
+        disabled_reason=disabled_reason,
+        phase=context.phase,
+        side_effects=declaration.side_effects,
+        confirmation_required=declaration.confirmation_required,
+        requires_active_debug_session=declaration.requires_active_debug_session,
+        target_scope_ids=debug_toolbar_action_projector_target_scope_ids(context),
+    )
 
-    @classmethod
-    def render_model(
-        cls,
-        declaration: type[PipelineDebugActionDeclarationBase],
-        context: DebugSessionProjectionContext,
-    ) -> DebugActionRenderModel:
-        bound = declaration(context)
-        disabled_reason = bound.disabled_reason()
-        return DebugActionRenderModel(
-            declaration=declaration,
-            action_id=declaration.action_id(),
-            label=bound.resolved_label(),
-            tooltip=declaration.tooltip,
-            placement=declaration.toolbar_placement,
-            enabled=disabled_reason is None,
-            disabled_reason=disabled_reason,
-            phase=context.phase,
-            side_effects=declaration.side_effects,
-            confirmation_required=declaration.confirmation_required,
-            requires_active_debug_session=declaration.requires_active_debug_session,
-            target_scope_ids=cls.target_scope_ids(context),
-        )
-
-    @classmethod
-    def target_scope_ids(
-        cls, context: DebugSessionProjectionContext
-    ) -> tuple[str, ...]:
-        scope_id = context.target_scope_id()
-        return () if scope_id is None else (scope_id,)
+def debug_toolbar_action_projector_target_scope_ids(
+    context: DebugSessionProjectionContext
+) -> tuple[str, ...]:
+    scope_id = context.target_scope_id()
+    return () if scope_id is None else (scope_id,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,9 +124,12 @@ class DebugSessionPanelText:
         return cls(title=phase_declaration.title, detail=f"{detail}{command_text}")
 
 
-__all__ = (
-    "DebugActionDisabledReason",
-    "DebugActionRenderModel",
-    "DebugSessionPanelText",
-    "DebugToolbarActionProjector",
-)
+__all__ = [
+    'DebugActionDisabledReason',
+    'DebugActionRenderModel',
+    'DebugSessionPanelText',
+    'declarations',
+    'render_models',
+    'render_model',
+    'debug_toolbar_action_projector_target_scope_ids',
+]

@@ -268,10 +268,7 @@ def _parse_sections(lines: tuple[str, ...]) -> tuple[KnowledgeBaseSectionSummary
     sections = _parse_markdown_sections(lines)
     if not sections:
         sections = _parse_rst_sections(lines)
-    return KnowledgeBaseSectionHierarchy(
-        sections=sections,
-        line_count=len(lines),
-    ).with_end_lines()
+    return knowledge_base_section_hierarchy_with_end_lines(sections, len(lines))
 
 
 def _parse_markdown_sections(
@@ -320,23 +317,18 @@ def _parse_rst_sections(
     return tuple(sections)
 
 
-@dataclass(frozen=True, slots=True)
-class KnowledgeBaseSectionHierarchy:
-    sections: tuple[KnowledgeBaseSectionSummary, ...]
-    line_count: int
-
-    def with_end_lines(self) -> tuple[KnowledgeBaseSectionSummary, ...]:
-        completed: list[KnowledgeBaseSectionSummary] = []
-        for index, section in enumerate(self.sections):
-            next_start_line = self.line_count + 1
-            for candidate in self.sections[index + 1 :]:
-                if candidate.level <= section.level:
-                    next_start_line = candidate.span.start_line
-                    break
-            completed.append(
-                section.with_span(section.span.close_before(next_start_line))
-            )
-        return tuple(completed)
+def knowledge_base_section_hierarchy_with_end_lines(sections: tuple[KnowledgeBaseSectionSummary, ...], line_count: int) -> tuple[KnowledgeBaseSectionSummary, ...]:
+    completed: list[KnowledgeBaseSectionSummary] = []
+    for index, section in enumerate(sections):
+        next_start_line = line_count + 1
+        for candidate in sections[index + 1 :]:
+            if candidate.level <= section.level:
+                next_start_line = candidate.span.start_line
+                break
+        completed.append(
+            section.with_span(section.span.close_before(next_start_line))
+        )
+    return tuple(completed)
 
 
 @dataclass(slots=True)

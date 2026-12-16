@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from python_introspect import project_dataclass
 
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
@@ -20,10 +21,7 @@ from arraypipe.agent.dto.viewer_validation_dto import (
 from formbridge.contracts import AgentError, AgentWarning
 from collections.abc import Mapping
 from itertools import product
-from arraypipe.axes.viewer_component_coordinates import (
-    ComponentValue,
-    ViewerComponentValueParser,
-)
+from arraypipe.axes.viewer_component_coordinates import ComponentValue, parse
 from arraypipe.axes.viewer_component_system import ComponentValues
 from arraypipe.runtime.viewer.viewer_layer_projection import ViewerLayerAxisProjection
 from arraypipe.runtime.viewer.viewer_payload_summary import ViewerPayloadSummary
@@ -632,11 +630,9 @@ def _layer_validation_summary(
         and nonzero_valid
         and coordinate_coverage.valid
     )
-    return ViewerWindowLayerValidationSummary(
-        route_key=layer.route_key,
-        title=layer.title,
-        mounted=layer.mounted,
-        item_count=layer.item_count,
+    return project_dataclass(
+        ViewerWindowLayerValidationSummary,
+        layer,
         payload_count=payload_count,
         nonzero_payload_count=nonzero_payload_count,
         zero_payload_count=zero_payload_count,
@@ -648,13 +644,10 @@ def _layer_validation_summary(
         missing_payload_coordinate_count=coordinate_coverage.missing_payload_coordinate_count,
         duplicate_payload_coordinate_count=coordinate_coverage.duplicate_payload_coordinate_count,
         payload_without_coordinate_count=coordinate_coverage.payload_without_coordinate_count,
-        axis_labels=layer.axis_labels,
-        stack_axes=layer.stack_axes,
         missing_required_axis_labels=missing_required_axis_labels,
         component_labels=component_labels,
         missing_required_component_labels=missing_required_component_labels,
         axis_labels_present_as_components=axis_labels_present_as_components,
-        pending_update=layer.pending_update,
         valid=valid,
     )
 
@@ -694,7 +687,7 @@ def _layer_component_values(
         if not values:
             raise ValueError(f"{context} component {component!r} is empty.")
         component_values[component] = [
-            ViewerComponentValueParser.parse(
+            parse(
                 value,
                 context=f"{context} component {component!r}",
             )

@@ -23,7 +23,11 @@ class DebugWorkerState(KeyedAutoRegistry, registry_key="name"):
     """Where one persistent debug worker stands; each state is a subclass."""
 
     name: ClassVar[str | None] = None
-    waits_at_boundary: ClassVar[bool] = False
+
+    @classmethod
+    def await_boundary(cls, owner) -> None:
+        """Wait if paused at a boundary, and fail loud if stopped."""
+        del owner
 
 
 class RunningDebugWorker(DebugWorkerState):
@@ -32,11 +36,21 @@ class RunningDebugWorker(DebugWorkerState):
 
 class PausedDebugWorker(DebugWorkerState):
     name = "paused"
-    waits_at_boundary = True
+
+    @classmethod
+    def await_boundary(cls, owner) -> None:
+        while owner._state is cls:
+            owner._condition.wait()
+        owner._state.await_boundary(owner)
 
 
 class StoppedDebugWorker(DebugWorkerState):
     name = "stopped"
+
+    @classmethod
+    def await_boundary(cls, owner) -> None:
+        del owner
+        raise RuntimeError("Persistent debug worker was stopped.")
 
 
 @dataclass(frozen=True, kw_only=True)

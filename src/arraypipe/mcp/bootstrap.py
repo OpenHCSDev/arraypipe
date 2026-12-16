@@ -12,7 +12,7 @@ import logging
 import os
 from io import TextIOWrapper
 from pathlib import Path
-from typing import cast, TypedDict
+from typing import cast
 
 import anyio
 from arraypipe.application import Application
@@ -168,7 +168,8 @@ class McpBootstrapFailurePhase(str, Enum):
     RUN_SERVER = "run_server"
 
 
-class McpBootstrapFailurePayloadWire(TypedDict):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpBootstrapFailurePayloadWire(ExceptionDiagnosticFields):
     """FastMCP-compatible wire schema for bootstrap failure payloads."""
 
     schema_version: str
@@ -176,8 +177,6 @@ class McpBootstrapFailurePayloadWire(TypedDict):
     status: str
     service: str
     phase: str
-    exception_type: str
-    message: str
     hint: str
 
 

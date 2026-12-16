@@ -422,15 +422,18 @@ class PathPlanner:
                 )
                 self.plans[step_index].materialization_config = materialization_config
 
-        if self.plans[step_index].input_conversion is None:
+        def _build_input_conversion() -> InputConversionPlan | None:
             output_dir = self.paths.input_conversion_output_path(step_index)
-            if output_dir is not None:
-                self.plans[step_index].input_conversion = InputConversionPlan(
-                    output_dir=output_dir,
-                    backend=self.vfs.materialization_backend.backend.value,
-                    uses_virtual_workspace=False,
-                    original_subdir=input_dir.name,
-                )
+            if output_dir is None:
+                return None
+            return InputConversionPlan(
+                output_dir=output_dir,
+                backend=self.vfs.materialization_backend.backend.value,
+                uses_virtual_workspace=False,
+                original_subdir=input_dir.name,
+            )
+
+        self.plans[step_index].ensure_input_conversion(_build_input_conversion)
 
     def _validate(self) -> None:
         """Validate connectivity and materialization path collisions."""

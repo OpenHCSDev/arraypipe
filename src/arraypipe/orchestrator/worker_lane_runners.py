@@ -10,19 +10,11 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Mapping, Sequence
 
-from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
-from arraypipe.execution.cancellation import ExecutionCancellationSignal
-from arraypipe.orchestrator.worker_lane_axis_execution import PIPELINE_PROGRESS_STEP_NAME
-from arraypipe.orchestrator.worker_lane_execution import execute_worker_lane
-from arraypipe.orchestrator.worker_lanes import (
-    CompiledContextLanePlanner,
-    WorkerLaneExecutionContext,
-)
-from arraypipe.progress.types import (
-    AxisErrorProgressPhase,
-    ErrorProgressStatus,
-)
+from arraypipe.context.processing_context import CompiledContext
+from arraypipe.orchestrator.worker_lanes import WorkerAssignmentPlan
+from arraypipe.orchestrator.worker_lanes import WorkerLaneContextMap
+from collections import defaultdict
 
 
 
@@ -66,10 +58,7 @@ class WorkerExecutorResources(ABC):
         worker_assignments: Mapping[str, Sequence[str]],
     ) -> WorkerAssignmentPlan:
         contexts_snapshot = self.contexts_snapshot(execution_bundle)
-        return CompiledContextLanePlanner(
-            actual_max_workers=actual_max_workers,
-            fork_inherited_execution=self.uses_fork_inherited_contexts,
-        ).plan(contexts_snapshot, worker_assignments)
+        return compiled_context_lane_planner_plan(actual_max_workers, self.uses_fork_inherited_contexts, contexts_snapshot, worker_assignments)
 
     @property
     @abstractmethod
@@ -134,151 +123,106 @@ class UsesForkInheritedContextsWorkerExecutorResources(WorkerExecutorResources):
         return False
 
 
-class InlineWorkerLaneRunner:
-    """Runs a single deterministic worker lane in the orchestrator process."""
 
-    def __init__(self, cancellation: ExecutionCancellationSignal) -> None:
-        self._cancellation = cancellation
 
-    def run(
-        self,
-        pipeline_definition: List[AbstractStep],
-        execution_plan: WorkerLaneExecutionPlan,
-    ) -> Dict[str, ExecutionResult]:
-        active_lanes = execution_plan.active_lane_items()
-        if len(active_lanes) != 1:
-            raise RuntimeError(
-                "Inline worker lane execution requires exactly one active lane, "
-                f"got {len(active_lanes)}."
+
+
+def compiled_context_lane_planner_plan(_actual_max_workers: int, _fork_inherited_execution: bool, contexts_snapshot: Mapping[str, CompiledContext], worker_assignments: Mapping[str, Sequence[str]]) -> WorkerAssignmentPlan:
+    contexts_by_axis = _compiled_context_lane_planner_contexts_by_axis(contexts_snapshot)
+    resolved_assignments = _compiled_context_lane_planner_resolved_assignments(_actual_max_workers, 
+        contexts_by_axis,
+        worker_assignments,
+    )
+    axis_to_worker = _compiled_context_lane_planner_axis_to_worker(resolved_assignments)
+    lane_axis_contexts = _compiled_context_lane_planner_lane_axis_contexts(_fork_inherited_execution, 
+        contexts_snapshot,
+        contexts_by_axis,
+        resolved_assignments,
+        axis_to_worker,
+    )
+    return WorkerAssignmentPlan(
+        worker_assignments=resolved_assignments,
+        lane_axis_contexts=lane_axis_contexts,
+    )
+
+
+def _compiled_context_lane_planner_contexts_by_axis(contexts_snapshot: Mapping[str, CompiledContext]) -> Dict[str, List[str]]:
+    contexts_by_axis: dict[str, list[str]] = defaultdict(list)
+    for context_key, context in contexts_snapshot.items():
+        contexts_by_axis[context.require_axis_id()].append(context_key)
+    return dict(contexts_by_axis)
+
+
+def _compiled_context_lane_planner_resolved_assignments(_actual_max_workers: int, contexts_by_axis: Mapping[str, List[str]], worker_assignments: Mapping[str, Sequence[str]]) -> Dict[str, List[str]]:
+    if not worker_assignments:
+        return _compiled_context_lane_planner_default_assignments(_actual_max_workers, contexts_by_axis)
+
+    resolved_assignments = {
+        worker_slot: list(owned)
+        for worker_slot, owned in worker_assignments.items()
+        if owned
+    }
+    _compiled_context_lane_planner_validate_assignments(contexts_by_axis, resolved_assignments)
+    return resolved_assignments
+
+
+def _compiled_context_lane_planner_default_assignments(_actual_max_workers: int, contexts_by_axis: Mapping[str, List[str]]) -> Dict[str, List[str]]:
+    generated: Dict[str, List[str]] = {
+        f"worker_{idx}": [] for idx in range(_actual_max_workers)
+    }
+    for idx, axis_id in enumerate(sorted(contexts_by_axis.keys())):
+        generated[f"worker_{idx % _actual_max_workers}"].append(axis_id)
+
+    resolved_assignments = {
+        worker_slot: owned for worker_slot, owned in generated.items() if owned
+    }
+    _compiled_context_lane_planner_validate_assignments(contexts_by_axis, resolved_assignments)
+    return resolved_assignments
+
+
+def _compiled_context_lane_planner_validate_assignments(contexts_by_axis: Mapping[str, List[str]], worker_assignments: Mapping[str, List[str]]) -> None:
+    expected_axis_ids = set(contexts_by_axis.keys())
+    all_assigned_axis_ids: list[str] = []
+    for owned in worker_assignments.values():
+        all_assigned_axis_ids.extend(owned)
+
+    if len(all_assigned_axis_ids) != len(set(all_assigned_axis_ids)):
+        raise RuntimeError(
+            f"Duplicate axis ownership detected in worker_assignments: {dict(worker_assignments)}"
+        )
+    if set(all_assigned_axis_ids) != expected_axis_ids:
+        raise RuntimeError(
+            f"worker_assignments mismatch. expected={sorted(expected_axis_ids)}, got={sorted(all_assigned_axis_ids)}"
+        )
+
+
+def _compiled_context_lane_planner_axis_to_worker(worker_assignments: Mapping[str, List[str]]) -> Dict[str, str]:
+    axis_to_worker: Dict[str, str] = {}
+    for worker_slot, owned in worker_assignments.items():
+        for axis_id in owned:
+            axis_to_worker[axis_id] = worker_slot
+    return axis_to_worker
+
+
+def _compiled_context_lane_planner_lane_axis_contexts(_fork_inherited_execution: bool, contexts_snapshot: Mapping[str, CompiledContext], contexts_by_axis: Mapping[str, List[str]], worker_assignments: Mapping[str, List[str]], axis_to_worker: Mapping[str, str]) -> WorkerLaneContextMap:
+    lane_axis_contexts: WorkerLaneContextMap = {
+        worker_slot: [] for worker_slot in worker_assignments.keys()
+    }
+
+    for axis_id, axis_context_keys in contexts_by_axis.items():
+        worker_slot = axis_to_worker[axis_id]
+        if _fork_inherited_execution:
+            lane_axis_contexts[worker_slot].append(
+                (axis_id, list(axis_context_keys))
             )
-
-        worker_slot, lane_contexts = active_lanes[0]
-        return execute_worker_lane(
-            pipeline_definition=pipeline_definition,
-            lane_axis_contexts=lane_contexts,
-            lane_context=execution_plan.lane_context(worker_slot),
-            runtime_observation_mode=execution_plan.runtime_observation_mode,
-            cancellation=self._cancellation,
-        )
-
-
-class PooledWorkerLaneRunner:
-    """Runs deterministic worker lanes through a thread or process executor."""
-
-    def __init__(
-        self,
-        executor: concurrent.futures.Executor,
-        *,
-        cancellation: ExecutionCancellationSignal | None,
-        release_axis_resources: bool = True,
-    ) -> None:
-        self._executor = executor
-        self._cancellation = cancellation
-        self._release_axis_resources = release_axis_resources
-
-    def run(
-        self,
-        pipeline_definition: List[AbstractStep],
-        execution_plan: WorkerLaneExecutionPlan,
-        parent_contexts: Mapping[str, ExecutingContext],
-    ) -> Dict[str, ExecutionResult]:
-        future_to_worker_slot = self._submit_lanes(
-            pipeline_definition,
-            execution_plan,
-        )
-        return self._collect_results(
-            future_to_worker_slot,
-            pipeline_definition,
-            execution_plan,
-            parent_contexts,
-        )
-
-    def _submit_lanes(
-        self,
-        pipeline_definition: List[AbstractStep],
-        execution_plan: WorkerLaneExecutionPlan,
-    ) -> Dict[concurrent.futures.Future, str]:
-        pipeline_definition = FunctionStepTransportAuthority.normalize_pipeline(
-            pipeline_definition
-        )
-        future_to_worker_slot: Dict[concurrent.futures.Future, str] = {}
-        for worker_slot, lane_contexts in execution_plan.active_lane_items():
-            try:
-                future = self._executor.submit(
-                    execute_worker_lane,
-                    pipeline_definition,
-                    lane_contexts,
-                    execution_plan.lane_context(worker_slot),
-                    execution_plan.runtime_observation_mode,
-                    self._cancellation,
-                    self._release_axis_resources,
+        else:
+            lane_axis_contexts[worker_slot].append(
+                (
+                    axis_id,
+                    [
+                        (context_key, contexts_snapshot[context_key])
+                        for context_key in axis_context_keys
+                    ],
                 )
-                future_to_worker_slot[future] = worker_slot
-            except Exception as submit_error:
-                logger.error(
-                    f"🔥 ORCHESTRATOR ERROR: Failed to submit lane {worker_slot}: {submit_error}",
-                    exc_info=True,
-                )
-                raise
-        return future_to_worker_slot
-
-    def _collect_results(
-        self,
-        future_to_worker_slot: Mapping[concurrent.futures.Future, str],
-        pipeline_definition: List[AbstractStep],
-        execution_plan: WorkerLaneExecutionPlan,
-        parent_contexts: Mapping[str, ExecutingContext],
-    ) -> Dict[str, ExecutionResult]:
-        execution_results: Dict[str, ExecutionResult] = {}
-        lane_errors: list[Exception] = []
-        for future in concurrent.futures.as_completed(future_to_worker_slot):
-            worker_slot = future_to_worker_slot[future]
-
-            try:
-                lane_results = future.result()
-                execution_results.update(lane_results)
-                for result in lane_results.values():
-                    result.runtime_observation.merge_into(parent_contexts)
-            except Exception as exc:
-                self._emit_lane_error(
-                    exc,
-                    lane_context=execution_plan.lane_context(worker_slot),
-                    pipeline_definition=pipeline_definition,
-                )
-                lane_errors.append(exc)
-        if lane_errors:
-            if self._cancellation is not None:
-                self._cancellation.raise_if_requested("after collecting worker lanes")
-            raise lane_errors[0]
-        return execution_results
-
-    def _emit_lane_error(
-        self,
-        exc: Exception,
-        *,
-        lane_context: WorkerLaneExecutionContext,
-        pipeline_definition: List[AbstractStep],
-    ) -> None:
-        import traceback
-
-        full_traceback = traceback.format_exc()
-        error_msg = (
-            f"Worker lane {lane_context.worker_slot} generated an exception during "
-            f"execution: {exc}"
-        )
-        logger.error(f"🔥 ORCHESTRATOR ERROR: {error_msg}", exc_info=True)
-        logger.error(
-            f"🔥 ORCHESTRATOR FULL TRACEBACK for worker lane "
-            f"{lane_context.worker_slot}:\n{full_traceback}"
-        )
-        lane_context.emit(
-            axis_id=lane_context.owned_partition_values[0],
-            step_name=PIPELINE_PROGRESS_STEP_NAME,
-            phase=AxisErrorProgressPhase,
-            status=ErrorProgressStatus,
-            completed=0,
-            total=len(pipeline_definition),
-            percent=0.0,
-            error=str(exc),
-            traceback=full_traceback,
-        )
+            )
+    return lane_axis_contexts

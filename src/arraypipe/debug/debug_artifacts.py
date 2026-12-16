@@ -47,6 +47,41 @@ class DebugArtifactRef(DebugArtifactNameKind):
     identity: DebugArtifactIdentity | None = None
     content_digest: str | None = None
 
+    def export_vfs_to(
+        self, export_root: Path, filemanager: FileManagerLike
+    ) -> Path:
+        """Export this artifact payload via ``filemanager`` when backed by VFS, else filesystem."""
+        if self.storage_backend is None:
+            return self.export_filesystem_to(export_root)
+        source_path = Path(self.preview_ref or self.storage_ref)
+        destination_path = export_root / f"{self.name}{source_path.suffix}"
+        export_root.mkdir(parents=True, exist_ok=True)
+        payload = filemanager.load(self.storage_ref, self.storage_backend)
+        if isinstance(payload, bytes):
+            destination_path.write_bytes(payload)
+        elif isinstance(payload, str):
+            destination_path.write_text(payload, encoding="utf-8")
+        else:
+            destination_path.write_text(
+                json.dumps(payload, default=repr), encoding="utf-8"
+            )
+        return destination_path
+
+    def export_filesystem_to(self, export_root: Path) -> Path:
+        """Export this artifact payload directly from the local filesystem."""
+        source_path = Path(self.preview_ref or self.storage_ref)
+        if not source_path.exists():
+            raise FileNotFoundError(
+                f"Debug artifact source does not exist: {source_path}"
+            )
+        destination_path = export_root / f"{self.name}{source_path.suffix}"
+        export_root.mkdir(parents=True, exist_ok=True)
+        if source_path.is_dir():
+            shutil.copytree(source_path, destination_path, dirs_exist_ok=True)
+        else:
+            shutil.copy2(source_path, destination_path)
+        return destination_path
+
     def __post_init__(self) -> None:
         object.__setattr__(self, "kind", ArtifactType.coerce(self.kind))
         if not self.name:
@@ -492,13 +527,8 @@ class DebugArtifactHydrationContext:
         self,
         snapshot: DebugSnapshot,
     ) -> DebugSnapshot:
-        return DebugSnapshot(
-            snapshot_id=snapshot.snapshot_id,
-            cursor=snapshot.cursor,
-            step_name=snapshot.step_name,
-            callable_name=snapshot.callable_name,
-            axis_id=snapshot.axis_id,
-            source_paths=snapshot.source_paths,
+        return replace(
+            snapshot,
             input_artifact_refs=tuple(
                 self.ref_with_content_digest(ref)
                 for ref in snapshot.input_artifact_refs
@@ -516,9 +546,6 @@ class DebugArtifactHydrationContext:
             relationship_refs=tuple(
                 self.ref_with_content_digest(ref) for ref in snapshot.relationship_refs
             ),
-            timing_seconds=snapshot.timing_seconds,
-            exception=snapshot.exception,
-            invocation_parameters=snapshot.invocation_parameters,
         )
 
     def ref_with_content_digest(

@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType
-from typing import Mapping
 
 from arraypipe.artifact_store.runtime_artifact_batch import (
     RuntimeArtifactBatch,
@@ -19,7 +18,6 @@ from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLoc
 from arraypipe.artifact_store.runtime_artifact_values import RuntimeValue
 from arraypipe.callable.completion_reuse import CompletionIdentity
 from arraypipe.callable.completion_selection import CompletionSelection, DeclaredCompletions
-from arraypipe.array_callable.runtime_batch_contracts import RuntimeArtifactPartitionBatchRequest
 from arraypipe.callable.runtime_batch_executors import RuntimeBatchExecutionDomain
 from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.context.step_execution_observation import StepExecutionObservation
@@ -65,7 +63,337 @@ from polystore.constants import Backend
 
 from arraypipe.context.processing_context import ExecutingContext
 from arraypipe.orchestrator.worker_lane_runners import WorkerExecutorResources
+from collections.abc import Callable, Hashable, Mapping
+from arraypipe.callable.callable_declarations import KeywordRuntimeParameter
+from arraypipe.callable.runtime_batch_executors import runtime_callable_defaults
+from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
+import inspect
+from collections.abc import MutableMapping
+from typing import Any, TypeVar
+from arraypipe.artifacts.specs import ArtifactSpecCollection
+from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.array_callable.callable_declaration_values import RuntimeAdapterSpecContract
+from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
+from arraypipe.array_callable.object_label_execution_modes import (
+    NoSingletonRuntimeSlice,
+    SingletonRuntimeSlice,
+)
+from arraypipe.array_callable.runtime_adapter_request import RuntimeAdapterRequest
+from arraypipe.payload.aligned_image_execution_modes import (
+    ImagePayloadExecutionMode,
+    NaturalExecution,
+)
+from arraypipe.payload.runtime_plane_projection import (
+    NO_PLANE_OUTPUT_PROJECTION,
+    RuntimePlaneOutputProjection,
+)
+from arraypipe.util.artifact_key_selection import (
+    ArtifactOutputPolicy,
+    NativeReturnArtifactOutputPolicy,
+)
+from python_introspect import add_parameter_exclusions
 
+
+
+_F = TypeVar("_F", bound=Callable[..., Any])
+
+@dataclass(frozen=True, kw_only=True)
+class RuntimeImageExecutionContext:
+    """Source provenance and execution mode for an image-like invocation."""
+
+    source_image_name: str | None
+    execution_mode: type[ImagePayloadExecutionMode] = NaturalExecution
+    plane_projection: RuntimePlaneAxisValueProjection | None = None
+
+    @property
+    def output_plane_projection(self) -> RuntimePlaneOutputProjection:
+        """Return this context's output projection as a total nominal member."""
+        return (
+            NO_PLANE_OUTPUT_PROJECTION
+            if self.plane_projection is None
+            else self.plane_projection
+        )
+
+    def singleton_runtime_slice(
+        self,
+        *,
+        execution_mode: type[ImagePayloadExecutionMode],
+        candidate: SingletonRuntimeSlice,
+    ) -> SingletonRuntimeSlice:
+        """Select a singleton runtime slice only when per-plane execution has no image projection."""
+        return execution_mode.select_singleton_runtime_slice(
+            self.plane_projection,
+            candidate=candidate,
+            absent=NoSingletonRuntimeSlice(),
+        )
+
+    def contextualize_recorded_output(
+        self,
+        *,
+        artifact_type: Any,
+        source_payload: Any,
+        output_value: Any,
+        output_plan: Any,
+        adapter: Any,
+    ) -> Any:
+        """Contextualize one recorded output using this source's projection status."""
+        if self.plane_projection is None:
+            return artifact_type.contextualize_output(
+                source_payload,
+                output_value,
+                output_plan,
+                NO_PLANE_OUTPUT_PROJECTION,
+            )
+        return artifact_type.contextualize_output_from_projector(
+            source_payload, output_value, output_plan, adapter
+        )
+
+RuntimeAdapterFactory = Callable[[RuntimeAdapterRequest], object]
+
+RuntimeCallableFactory = Callable[
+    [Callable[..., object], "CallableContract"],
+    Callable[..., object],
+]
+
+@dataclass(frozen=True)
+class RuntimeAdapterSpec(RuntimeAdapterSpecContract):
+    """Callable-owned runtime adapter injection contract."""
+
+    parameter_name: str
+    factory: RuntimeAdapterFactory
+    manages_artifact_inputs: bool = False
+    artifact_output_policy: type[ArtifactOutputPolicy] = (
+        NativeReturnArtifactOutputPolicy
+    )
+    runtime_callable_factory: RuntimeCallableFactory | None = None
+
+    def invocation_domain_inputs(
+        self, contract: CallableContract,
+    ) -> ArtifactSpecCollection:
+        """Use declared context inputs when the callable has no raw image ABI."""
+        if contract.accepts_implicit_main_flow_input:
+            return ArtifactSpecCollection(())
+        return contract.group_scope_inputs
+
+    def __post_init__(self) -> None:
+        if not self.parameter_name:
+            raise ValueError("RuntimeAdapterSpec.parameter_name cannot be empty.")
+        if not callable(self.factory):
+            raise TypeError("RuntimeAdapterSpec.factory must be callable.")
+        if (
+            not isinstance(self.artifact_output_policy, type)
+            or not issubclass(self.artifact_output_policy, ArtifactOutputPolicy)
+            or inspect.isabstract(self.artifact_output_policy)
+        ):
+            raise TypeError(
+                "RuntimeAdapterSpec.artifact_output_policy requires a concrete "
+                "ArtifactOutputPolicy declaration."
+            )
+        if self.runtime_callable_factory is not None and not callable(
+            self.runtime_callable_factory
+        ):
+            raise TypeError(
+                "RuntimeAdapterSpec.runtime_callable_factory must be callable or None."
+            )
+
+    def require_parameter_name(self) -> str:
+        """Return the callable ABI name for this adapter injection."""
+        return self.parameter_name
+
+    def validate_callable_signature(self, func: Callable[..., Any]) -> None:
+        """Ensure the declared adapter parameter exists at declaration time."""
+        parameter_name = self.require_parameter_name()
+        if parameter_name in inspect.signature(func).parameters:
+            return
+        raise TypeError(
+            "Runtime adapter declaration requires callable signature parameter "
+            f"{parameter_name!r}."
+        )
+
+    def executable_callable(
+        self,
+        resolved_callable: Callable[..., object],
+        contract: CallableContract,
+    ) -> Callable[..., object]:
+        """Build the executable callable from one ordinarily resolved callable."""
+        factory = self.runtime_callable_factory
+        if factory is None:
+            return resolved_callable
+        return factory(resolved_callable, contract)
+
+def runtime_adapter(
+    parameter_name: str,
+    factory: RuntimeAdapterFactory,
+    *,
+    manages_artifact_inputs: bool = False,
+    artifact_output_policy: type[
+        ArtifactOutputPolicy
+    ] = NativeReturnArtifactOutputPolicy,
+    runtime_callable_factory: RuntimeCallableFactory | None = None,
+) -> Callable[[_F], _F]:
+    """Declare that a callable needs an invocation-scoped runtime adapter."""
+    spec = RuntimeAdapterSpec(
+        parameter_name=parameter_name,
+        factory=factory,
+        manages_artifact_inputs=manages_artifact_inputs,
+        artifact_output_policy=artifact_output_policy,
+        runtime_callable_factory=runtime_callable_factory,
+    )
+
+    def decorator(func: _F) -> _F:
+        spec.validate_callable_signature(func)
+        namespace = vars(func)
+        if not isinstance(namespace, MutableMapping):
+            raise TypeError(f"{func!r} does not expose a mutable metadata namespace.")
+        namespace[FunctionContractAttribute.runtime_adapter] = spec
+        add_parameter_exclusions(func, parameter_name)
+        return func
+
+    return decorator
+
+class OptionalKeywordRuntimeParameter(KeywordRuntimeParameter):
+    """Runtime-owned keyword-only parameter defaulting to ``None``."""
+
+    parameter_default = None
+
+class SliceIndexRuntimeParameter(OptionalKeywordRuntimeParameter):
+    """Runtime-supplied pure-2D plane index parameter."""
+
+    parameter_name = "slice_index"
+    annotation_type = int | None
+
+class RuntimePlaneAxisValueProjectionParameter(OptionalKeywordRuntimeParameter):
+    """Runtime-supplied exact image plane-axis projection."""
+
+    parameter_name = "runtime_plane_projection"
+    annotation_type = RuntimePlaneAxisValueProjection | None
+
+@dataclass(frozen=True, kw_only=True)
+class RuntimeCallableBatchRequestFields:
+    """Shared callable and keyword arguments for runtime batch execution requests."""
+
+    func: Callable[..., object]
+    kwargs: Mapping[str, object]
+
+@dataclass(frozen=True, kw_only=True)
+class RuntimeBatchInvocationRequest(
+    RuntimeCallableBatchRequestFields,
+    RuntimeImageExecutionContext,
+):
+    """One invocation inside a nominal runtime batch."""
+
+    image: object
+    batch_index: int
+    batch_count: int
+    semantic_group_key: tuple[Hashable, ...] | None = None
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "kwargs",
+            MappingProxyType(
+                {
+                    **runtime_callable_defaults(self.func),
+                    **dict(self.kwargs),
+                }
+            ),
+        )
+
+    def supports_natural_pure2d_batch(self) -> bool:
+        """Whether a natural-execution pure-2D request needs no plane slicer."""
+        return (
+            self.plane_projection is None
+            or self.plane_projection.allows_natural_pure2d_batch()
+        )
+
+    def batch_executor_request(
+        self, *, processing_contract: type[ProcessingContract],
+    ) -> RuntimeBatchInvocationRequest | None:
+        """Return a request projected into the batch executor's image domain.
+
+        A batch executor may inspect image pixels before it delegates the actual
+        call, so it must see the same image domain as the callable. The
+        contract decides whether the request already occupies that domain; the
+        execution mode projects it there, or returns ``None`` to leave it to
+        the ordinary contract executor.
+        """
+
+        if not processing_contract.supports_measurement_image_batch(self):
+            return None
+        return self.execution_mode.batch_request(self)
+
+    def handle_object_intensity_prepared_labels_for_batch_group(self, ObjectIntensityMeasurementContext, ObjectIntensityPreparedLabels):
+        """Dispatch behavior for _object_intensity_prepared_labels_for_batch_group."""
+        return None
+
+    def handle_object_label_context(self, label_payload):
+        """Dispatch behavior for object_label_context."""
+        return label_payload
+
+@dataclass(frozen=True, kw_only=True)
+class RuntimeArtifactPartitionBatchRequest(RuntimeCallableBatchRequestFields):
+    """Parent-admitted artifact batch mapped through existing worker resources.
+
+    The declared executor owns partition eligibility and global reductions.
+    ExecutingContext stays in the parent and is never part of worker requests.
+    """
+
+    artifact_batch: RuntimeArtifactBatch
+    runtime_context: ExecutingContext | None
+    map_partition_invocations: Callable[
+        [Callable[[object], object], Sequence[object]], tuple[object, ...]
+    ]
+
+    @classmethod
+    def from_contract(
+        cls,
+        contract: CallableContract,
+        *,
+        artifact_batch: RuntimeArtifactBatch,
+        kwargs: Mapping[str, object],
+        runtime_context: ExecutingContext | None,
+        map_partition_invocations: Callable[
+            [Callable[[object], object], Sequence[object]], tuple[object, ...]
+        ],
+    ) -> RuntimeArtifactPartitionBatchRequest:
+        """Bind the raw plate ABI through the existing wrapper-control owner.
+
+        Plate wrappers project Enableable controls before invoking their raw
+        processing function. Partition executors enter that same raw boundary;
+        compiler admission continues to own whether the invocation is enabled.
+        """
+        import inspect
+
+        from python_introspect import Enableable
+
+        raw_callable = contract.resolve_raw_runtime_callable()
+        filtered_kwargs = Enableable.without_parameter(kwargs)
+        signature = contract.raw_runtime_signature
+        parameters = (
+            inspect.signature(raw_callable) if signature is None else signature
+        ).parameters
+        if any(
+            p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters.values()
+        ):
+            kwargs = dict(filtered_kwargs)
+        else:
+            kwargs = {
+                name: value
+                for name, value in filtered_kwargs.items()
+                if name in parameters
+            }
+        return cls(
+            func=raw_callable,
+            artifact_batch=artifact_batch,
+            kwargs=kwargs,
+            runtime_context=runtime_context,
+            map_partition_invocations=map_partition_invocations,
+        )
+
+    def for_request_partitioned_spreadsheet_export(self, image_numbers, bundle) -> None:
+        """Handle request presence for _partitioned_spreadsheet_export."""
+        if self.runtime_context is not None:
+            image_numbers.observe_export_paths(self.runtime_context, tuple(bundle))
 
 class DatasetStepSchedule(ExecutionScopedValue):
     """Run each declared operation once unless the invocation supplies a schedule.

@@ -3,6 +3,16 @@
 from __future__ import annotations
 
 import ast
+import math
+
+import pytest
+
+from arraypipe.model_training.brier_prior import xlogy
+from arraypipe.model_training.foreign_types import (
+    MISSING_KEY,
+    parse_optional_int,
+    require_mapping_key,
+)
 import pathlib
 
 SRC_ROOT = pathlib.Path(__file__).resolve().parents[1] / "src" / "arraypipe"
@@ -208,3 +218,15 @@ def test_l4_training_has_zero_typing_any() -> None:
             elif isinstance(node, ast.Attribute) and node.attr == "Any":
                 violations.append(f"{py_file.relative_to(SRC_ROOT)}:{getattr(node, 'lineno', 0)}")
     assert not violations, f"typing.Any is banned in L4_training: {violations}"
+
+
+def test_l4_foreign_types_and_brier_helpers() -> None:
+    assert parse_optional_int(7) == 7
+    assert parse_optional_int(" 42 ") == 42
+    assert parse_optional_int(True) is None
+    assert parse_optional_int("nan") is None
+    assert require_mapping_key("ok", "k") == "ok"
+    with pytest.raises(KeyError):
+        require_mapping_key(MISSING_KEY, "missing_k")
+    assert xlogy(0.0, 0.0) == 0.0
+    assert math.isclose(xlogy(2.0, math.e), 2.0)

@@ -608,7 +608,6 @@ class PipelineCompiler:
                     declared_group_by.name,
                 )
             current_plan.input_source = step.processing_config.input_source
-            current_plan.sequential_processing = step.processing_config
             current_plan.sequential_filter_plan = (
                 self._compile_sequential_runtime_filter_plan()
             )

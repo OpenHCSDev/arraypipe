@@ -180,6 +180,12 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
         owner.variant_data.validate_plane_count(len(declared_domains), value_label)
 
     @classmethod
+    def _validate_reference_image_plane_axis(cls, label_payload: Any) -> None:
+        label_payload.plane_axis.require_leading_data(
+            f"Object-label reference alignment has no behavior declared for scope={cls!r}, plane_axis={label_payload.plane_axis!r}."
+        )
+
+    @classmethod
     def for_ids_per_plane_object_label_reference_image(
         cls,
         label_payload: Any,
@@ -187,9 +193,7 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
         measurement_image_source_spatial_adapter: Any,
     ) -> Any:
         """Answer ids_per_plane branch for MeasurementImageLabelAlignmentRequest.object_label_reference_image."""
-        label_payload.plane_axis.require_leading_data(
-            f"Object-label reference alignment has no behavior declared for scope={cls!r}, plane_axis={label_payload.plane_axis!r}."
-        )
+        cls._validate_reference_image_plane_axis(label_payload)
         label_domain_adapter = SourceSpatialDomainAdapter.for_value(label_payload)
         if label_domain_adapter is None:
             raise TypeError(
@@ -616,14 +620,8 @@ class PayloadLabelScope(ObjectLabelDomainScope):
         )
 
     @classmethod
-    def for_ids_per_plane_object_label_reference_image(cls, label_payload, request, measurement_image_source_spatial_adapter):
-        label_domain_adapter = SourceSpatialDomainAdapter.for_value(label_payload)
-        if label_domain_adapter is None:
-            raise TypeError(f'Object-label reference alignment requires a SourceSpatialDomainAdapter for {type(label_payload).__name__}.')
-        image_domain_adapter = measurement_image_source_spatial_adapter(request.image)
-        if image_domain_adapter is None:
-            raise TypeError('Object-label reference alignment requires an image source domain adapter.')
-        return request.image.with_pixels(label_domain_adapter.extract_source_array(request.image_array, spatial_axes_yx=image_domain_adapter.spatial_axes_yx))
+    def _validate_reference_image_plane_axis(cls, label_payload: Any) -> None:
+        del label_payload
 
     @classmethod
     def for_ids_per_plane_object_label_source_context_provenance(cls, label, image, label_provenance, image_provenance) -> SourceImageProvenance:

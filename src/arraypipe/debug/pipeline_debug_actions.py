@@ -388,9 +388,7 @@ class RestartDebugAction(
     tooltip = "Restart the current debug session"
 
 
-class InspectRuntimeValuesAction(ActiveDebugSessionRequiredMixin, PipelineDebugActionDeclarationBase):
-
-    identity: ClassVar[str | None] = None
+class InspectRuntimeValuesAction(ActiveDebugSessionRequiredMixin):
     side_effects: ClassVar[tuple[str, ...]] = ("opens_debug_runtime_inspector",)
     confirmation_required: ClassVar[bool] = False
     identity = "runtime_values"

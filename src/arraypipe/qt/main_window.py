@@ -32,18 +32,23 @@ from PySide6.QtGui import QAction, QKeySequence, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
+    QFileDialog,
     QLabel,
     QMenu,
+    QMessageBox,
     QProgressBar,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
+from arraypipe.agent.dto.session import PipelineFileRequest
 from arraypipe.agent.services.endpoint_function_catalog_service import (
     ZMQFunctionCatalogService,
 )
 from arraypipe.application import Application
+from arraypipe.authoring.session.operations.pipelines import LoadPipelineFile
+from arraypipe.io.pipeline_import import PipelineImporter
 from arraypipe.authoring.ui_identities import (
     DatasetListWidgetIdentity,
     KnowledgeBaseWindowIdentity,
@@ -53,11 +58,9 @@ from arraypipe.authoring.ui_identities import (
     ZmqServerManagerWindowIdentity,
 )
 from arraypipe.desktop.update import (
-    DesktopUpdateDialogPresenter,
     DesktopUpdateService,
 )
 from arraypipe.desktop.zmq_version_restart import (
-    ZMQVersionRestartDialogPresenter,
     ZMQVersionRestartWorkflow,
 )
 from arraypipe.qt.config import QtGuiRuntimeContext
@@ -66,8 +69,6 @@ from arraypipe.qt.dialogs.custom_function_manager_dialog import (
 )
 from arraypipe.qt.services.main_window_workflows import (
     MainWindowEmbeddedWidgets,
-    MainWindowLifecycleWorkflow,
-    MainWindowUiBridgeLifecycle,
 )
 from arraypipe.qt.session_rendering import GuiRenderer, QtSessionEventRelay
 from arraypipe.session.datasets import DATASET_LIST_SCOPE_ID
@@ -91,12 +92,10 @@ from zmqruntime.startup import EndpointStartupStatus
 from arraypipe.progress.execution_runtime_projection import ExecutionRuntimeProjection
 from arraypipe.execution.session_events import ExecutionStateChanged
 from arraypipe.desktop.update import ExplicitUpdateCheck
-from concurrent.futures import Future
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.qt.windows.help_window import HelpWindow
 from arraypipe.authoring.ui_identities import LogViewerWindowIdentity
 from arraypipe.qt.windows.managed_windows import LogViewerWindowWrapper
-from arraypipe.qt.services.main_window_workflows import MainWindowPipelineActions
 from arraypipe.qt.services.main_window_workflows import MainWindowSpecDefinition
 from arraypipe.qt.main_window_presenters import MainWindowUiServices
 from objectstate.object_state import ObjectState
@@ -220,18 +219,14 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     status_message = Signal(str)
     runtime_context: QtGuiRuntimeContext
     function_catalog_service: ZMQFunctionCatalogService
-    execution_services_prepared: Future[None] | None
     service_adapter: MainWindowUiServices
-    zmq_version_restart_presenter: ZMQVersionRestartDialogPresenter
     zmq_version_restart_workflow: ZMQVersionRestartWorkflow
     desktop_update_service: DesktopUpdateService
-    desktop_update_presenter: DesktopUpdateDialogPresenter
     session: Session
     dock_layout_store: DockLayoutStore
-    ui_bridge_lifecycle: MainWindowUiBridgeLifecycle
+    _ui_bridge_server: UiBridgeControlServer | None
     shortcut_lifecycle: ShortcutLifecycle
     window_specs: dict[str, WindowSpec]
-    lifecycle_workflow: MainWindowLifecycleWorkflow
     time_travel_widget: TimeTravelWidget
     time_travel_navigator: TimeTravelNavigator
     check_for_updates_action: QAction
@@ -247,7 +242,6 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
         self.runtime_context = runtime_context
         self.function_catalog_service = function_catalog_service
-        self.execution_services_prepared = None
 
         self.storage_registry = storage_registry
         self.file_manager = FileManager(self.storage_registry)
@@ -259,13 +253,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             dataset_manager_class=self.dataset_manager_class,
         )
         self.service_adapter = main_window_services
-        self.zmq_version_restart_presenter = ZMQVersionRestartDialogPresenter(
-            main_window_services,
-        )
         self.desktop_update_service = DesktopUpdateService(self)
-        self.desktop_update_presenter = DesktopUpdateDialogPresenter(
-            main_window_services,
-        )
         self.desktop_update_service.check_completed.connect(
             self._on_update_check_completed
         )
@@ -285,7 +273,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             state_version=2,
         )
         self.floating_windows: dict[str, QWidget] = {}
-        self.ui_bridge_lifecycle = MainWindowUiBridgeLifecycle()
+        self._ui_bridge_server = None
         application = QApplication.instance()
         if application is None:
             raise RuntimeError(
@@ -305,7 +293,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
             execution_state=lambda: self.session.execution_state,
             execute_async=self.service_adapter.execute_async_operation,
             publish_status=self.status_message.emit,
-            presenter=self.zmq_version_restart_presenter,
+            dialog_service=self.service_adapter,
         )
         self._init_post_status_bar_workflows()
         self.setup_connections()
@@ -709,15 +697,6 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
         self.status_message.connect(self._status_message_label.setText)
 
-        self.lifecycle_workflow = MainWindowLifecycleWorkflow(
-            main_window=self,
-            embedded_widgets=self.embedded_widgets,
-            floating_windows=self.floating_windows,
-            status_progress_bar=self._status_progress_bar,
-            ui_bridge_lifecycle=self.ui_bridge_lifecycle,
-            ui_services=self.service_adapter,
-        )
-
     def setup_connections(self) -> None:
         """Setup signal/slot connections and lifecycle registrations."""
         self.config_changed.connect(self.on_config_changed)
@@ -893,9 +872,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
     def start_background_services(self) -> None:
         """Start non-visual services after the initialized window has painted."""
-        self.execution_services_prepared = self.service_adapter.execute_async_operation(
-            self._prepare_execution_services
-        )
+        self.service_adapter.execute_async_operation(self._prepare_execution_services)
         self._start_ui_bridge_if_enabled()
         self._check_for_updates_on_startup()
         self._start_domain_background_services()
@@ -936,12 +913,57 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
                 "Failed to start %s UI bridge: %s", app_name, exc, exc_info=True
             )
 
+    def _close_ui_bridge_server(self) -> None:
+        if self._ui_bridge_server is not None:
+            self._ui_bridge_server.stop()
+            self._ui_bridge_server = None
+
     def _reconcile_ui_bridge(self, config: BaseUIConfig):
-        return self.ui_bridge_lifecycle.reconcile(
-            config=config.agent_bridge,
-            transport_config=config.zmq,
-            create_server=self._create_ui_bridge_server,
-        )
+        bridge_config, transport_config = config.agent_bridge, config.zmq
+        current = self._ui_bridge_server
+        if not bridge_config.enabled:
+            self._close_ui_bridge_server()
+            return None
+        if current is not None and current.matches_configuration(
+            bridge_config, transport_config
+        ):
+            return current.binding
+        if current is not None:
+            current.stop()
+            self._ui_bridge_server = None
+        candidate = None
+        try:
+            candidate = self._create_ui_bridge_server(bridge_config, transport_config)
+            binding = candidate.start()
+        except Exception as replacement_error:
+            if candidate is not None:
+                try:
+                    candidate.stop()
+                except Exception as cleanup_error:
+                    self._ui_bridge_server = candidate
+                    raise RuntimeError(
+                        "UI bridge replacement failed and the candidate bridge could not be stopped."
+                    ) from ExceptionGroup(
+                        "UI bridge replacement and candidate cleanup errors",
+                        (replacement_error, cleanup_error),
+                    )
+            if current is not None:
+                try:
+                    rollback = self._create_ui_bridge_server(
+                        current.config, current.transport_config
+                    )
+                    rollback.start()
+                except Exception as rollback_error:
+                    raise RuntimeError(
+                        "UI bridge replacement failed and the previous bridge could not be restored."
+                    ) from ExceptionGroup(
+                        "UI bridge replacement and rollback errors",
+                        (replacement_error, rollback_error),
+                    )
+                self._ui_bridge_server = rollback
+            raise
+        self._ui_bridge_server = candidate
+        return binding
 
     def _create_ui_bridge_server(self, bridge_config, transport_config):
         return UiBridgeControlServer(
@@ -962,7 +984,12 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
                 num_ports_per_type=zmq_config.ports_per_server_type
             ),
         ]
-        bridge_port = self.ui_bridge_lifecycle.bound_port
+        server = self._ui_bridge_server
+        bridge_port = (
+            server.binding.connection.port
+            if server is not None and server.is_running
+            else None
+        )
         if bridge_port is not None and bridge_port not in ports_to_scan:
             ports_to_scan.append(bridge_port)
         return ports_to_scan
@@ -1054,13 +1081,44 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         )
 
     def new_pipeline(self) -> None:
-        MainWindowPipelineActions(self, self.pipeline_editor_widget).new_pipeline()
+        session = self.pipeline_editor_widget.session
+        if session.current_scope_id:
+            session.set_pipeline(session.current_scope_id, [])
 
-    def open_pipeline(self) -> None:
-        MainWindowPipelineActions(self, self.pipeline_editor_widget).open_pipeline()
+    def open_pipeline(self, selected_path: Path | None = None) -> None:
+        session = self.pipeline_editor_widget.session
+        file_path = selected_path
+        if file_path is None:
+            selected, _ = QFileDialog.getOpenFileName(
+                self, "Open Pipeline", "", PipelineImporter.file_filter(),
+            )
+            if not selected:
+                return
+            file_path = Path(selected)
+        result = LoadPipelineFile(session).invoke(
+            PipelineFileRequest(scope_id=session.current_scope_id, path=str(file_path)),
+        )
+        if result.errors:
+            QMessageBox.critical(self, "Open Pipeline", result.errors[0].message)
 
-    def save_pipeline(self) -> None:
-        MainWindowPipelineActions(self, self.pipeline_editor_widget).save_pipeline()
+    def save_pipeline(self, selected_path: Path | None = None) -> None:
+        file_path = selected_path
+        if file_path is None:
+            app_name = Application.active().display_name
+            selected, _ = QFileDialog.getSaveFileName(
+                self, "Save Pipeline", "pipeline.py", f"{app_name} Pipelines (*.py)",
+            )
+            if not selected:
+                return
+            file_path = Path(selected).with_suffix(".py")
+        try:
+            file_path.write_text(
+                self.pipeline_editor_widget.code_document_source(clean=True),
+                encoding="utf-8",
+            )
+        except Exception as error:
+            logger.exception("Failed to save pipeline %s", file_path)
+            QMessageBox.critical(self, "Save Pipeline", str(error))
 
     def load_orchestrator_configuration(self) -> None:
         """Open the dataset code document for the selected datasets."""
@@ -1088,7 +1146,63 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         """Handle global configuration changes."""
         self.set_pipeline_runtime_config(new_config)
         self.service_adapter.set_global_config(new_config)
-        self.lifecycle_workflow.propagate_config(new_config)
+        self.session.adopt_global_config(new_config)
+
+    def _close_window_resources(self) -> None:
+        failures: list[Exception] = []
+
+        def attempt(description: str, operation: Callable[[], object]) -> None:
+            try:
+                operation()
+            except Exception as exc:
+                logger.warning("Error %s: %s", description, exc)
+                failures.append(exc)
+
+        attempt("stopping UI bridge server", self._close_ui_bridge_server)
+        attempt(
+            "stopping system monitor",
+            lambda: self.embedded_widgets.require_system_monitor().stop_monitoring(),
+        )
+        attempt(
+            "cleaning up dataset manager",
+            lambda: self.embedded_widgets.require_dataset_manager().cleanup(),
+        )
+        attempt("closing the session", self.session.close)
+        attempt(
+            "cleaning up ZMQ server manager",
+            lambda: self.embedded_widgets.require_zmq_manager().cleanup(),
+        )
+        try:
+            open_scopes = WindowManager.get_open_scopes()
+        except Exception as exc:
+            logger.warning("Error enumerating managed windows: %s", exc)
+            failures.append(exc)
+            open_scopes = ()
+        for scope_id in open_scopes:
+            attempt(
+                f"closing managed window {scope_id}",
+                lambda scope_id=scope_id: WindowManager.close_window(scope_id),
+            )
+        for window_name, window in list(self.floating_windows.items()):
+            def close_floating_window(window=window) -> None:
+                try:
+                    window.close()
+                finally:
+                    window.deleteLater()
+            attempt(f"cleaning up window {window_name}", close_floating_window)
+        self.floating_windows.clear()
+        try:
+            top_level_widgets = QApplication.topLevelWidgets()
+        except Exception as exc:
+            logger.warning("Error enumerating top-level widgets: %s", exc)
+            failures.append(exc)
+            top_level_widgets = ()
+        for widget in top_level_widgets:
+            if widget is not self:
+                attempt("closing top-level widget", widget.close)
+        attempt("closing asynchronous UI services", self.service_adapter.close)
+        if failures:
+            raise ExceptionGroup("Main-window cleanup failed", failures)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Handle application close event cleanly."""
@@ -1102,7 +1216,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
                 self._close_object_state_subscriptions,
             ),
             ("closing shortcut routing", self.shortcut_lifecycle.close),
-            ("closing window resources", self.lifecycle_workflow.close),
+            ("closing window resources", self._close_window_resources),
         )
         for description, operation in shutdown_operations:
             try:
@@ -1132,14 +1246,20 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         self._object_state_unregister_subscription.release()
         self.time_travel_widget.close()
 
+    def _render_runtime_progress(self, projection: ExecutionRuntimeProjection) -> None:
+        initializing = bool(self.session.init_pending)
+        self._status_progress_bar.setRange(
+            0, 100 if projection.has_active_work or not initializing else 0
+        )
+        self._status_progress_bar.setValue(round(projection.overall_percent))
+        self._status_progress_bar.setVisible(projection.has_active_work or initializing)
+
     def on_progress_changed(self, event: ProgressEvent) -> None:
         del event
-        self.lifecycle_workflow.refresh_progress()
+        self._render_runtime_progress(self.session.runtime_projection)
 
     def on_runtime_projection_changed(self, event: RuntimeProjectionChanged) -> None:
-        self.lifecycle_workflow.runtime_progress_changed(
-            cast(ExecutionRuntimeProjection, event.projection)
-        )
+        self._render_runtime_progress(cast(ExecutionRuntimeProjection, event.projection))
 
     def on_server_connection_changed(self, event: ServerConnectionChanged) -> None:
         self._observe_zmq_startup_status(event.status)
@@ -1201,7 +1321,17 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
         app_name = Application.active().display_name
         self.status_message.emit(f"{app_name} {update.latest_version} is available")
-        if not self.desktop_update_presenter.confirm_update(update):
+        if not self.service_adapter.confirm_yes_cancel(
+            icon=QMessageBox.Icon.Question,
+            title=f"{app_name} Update Available",
+            text=(
+                f"{app_name} {update.latest_version} is available "
+                f"(installed: {update.installed_version}).\n\n"
+                f"Install the update now? {app_name} will save the complete working "
+                "session and edit history, close, verify a replacement "
+                "environment, then switch over and restore the session."
+            ),
+        ):
             return
         self._apply_available_update(update)
 

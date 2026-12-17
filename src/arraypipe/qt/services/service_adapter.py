@@ -147,6 +147,30 @@ class PyQtServiceAdapter(UiHostServices):
             default_button=QMessageBox.StandardButton.Ok,
         ).exec()
 
+    def confirm_yes_cancel(
+        self,
+        *,
+        icon: QMessageBox.Icon,
+        title: str,
+        text: str,
+    ) -> bool:
+        """Ask a Yes/Cancel confirmation through the shared themed dialog owner."""
+        return (
+            QMessageBox.StandardButton(
+                self.create_message_box(
+                    icon=icon,
+                    title=title,
+                    text=text,
+                    buttons=(
+                        QMessageBox.StandardButton.Yes
+                        | QMessageBox.StandardButton.Cancel
+                    ),
+                    default_button=QMessageBox.StandardButton.Yes,
+                ).exec()
+            )
+            == QMessageBox.StandardButton.Yes
+        )
+
     def show_cached_directory_dialog(
         self,
         cache_key: type[PathCacheKey],

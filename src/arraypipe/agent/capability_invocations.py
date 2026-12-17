@@ -175,10 +175,7 @@ class AgentCompactActionsProjectionMixin(AgentCapabilityInvocation):
 
 
 @dataclass(frozen=True, slots=True)
-class AgentCapabilityRegistryRequestInvocation(
-    AgentDataclassInputMixin,
-    AgentCapabilityInvocation,
-):
+class AgentCapabilityRegistryRequestInvocation(AgentDataclassInputMixin):
     """Typed query whose execution context is the surface-selected registry."""
 
     method: Callable[..., object]
@@ -200,7 +197,7 @@ class HostedTransportCapabilityMixin:
 
 
 @dataclass(frozen=True, slots=True)
-class SessionOperationInvocation(AgentDataclassInputMixin, AgentCapabilityInvocation):
+class SessionOperationInvocation(AgentDataclassInputMixin):
     """Invoke one session operation on the context's session."""
 
     operation: type[SessionOperation]

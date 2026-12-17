@@ -19,47 +19,6 @@ from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
 from arraypipe.session.execution_client import ZMQClientService
 
 
-class ZMQVersionRestartDialogPresenter:
-    """Present the decision required by one endpoint version mismatch."""
-
-    def __init__(self, dialog_service: PyQtServiceAdapter) -> None:
-        self._dialog_service = dialog_service
-
-    def confirm_restart(
-        self,
-        compatibility: EndpointApplicationCompatibility,
-    ) -> bool:
-        app_name = Application.active().display_name
-        response = QMessageBox.StandardButton(
-            self._dialog_service.create_message_box(
-                icon=QMessageBox.Icon.Warning,
-                title=f"{app_name} Version Mismatch",
-                text=(
-                    f"This {app_name} UI is version {compatibility.expected.version}, "
-                    "but the connected execution server reports "
-                    f"{compatibility.observed_version_label}.\n\n"
-                    f"Restart the execution server and {app_name} with the UI version? "
-                    "The current session and edit history will be restored."
-                ),
-                buttons=(
-                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
-                ),
-                default_button=QMessageBox.StandardButton.Yes,
-            ).exec()
-        )
-        return response == QMessageBox.StandardButton.Yes
-
-    def show_failure(self, message: str) -> None:
-        app_name = Application.active().display_name
-        self._dialog_service.create_message_box(
-            icon=QMessageBox.Icon.Warning,
-            title=f"{app_name} Version Restart",
-            text=message,
-            buttons=QMessageBox.StandardButton.Ok,
-            default_button=QMessageBox.StandardButton.Ok,
-        ).exec()
-
-
 class ZMQVersionRestartWorkflow(QObject):
     """Own the complete state-preserving response to endpoint incompatibility."""
 
@@ -74,7 +33,7 @@ class ZMQVersionRestartWorkflow(QObject):
         execution_state: Callable[[], ManagerExecutionState],
         execute_async: Callable[..., object],
         publish_status: Callable[[str], None],
-        presenter: ZMQVersionRestartDialogPresenter,
+        dialog_service: PyQtServiceAdapter,
     ) -> None:
         super().__init__(main_window)
         self._main_window = main_window
@@ -82,7 +41,7 @@ class ZMQVersionRestartWorkflow(QObject):
         self._execution_state = execution_state
         self._execute_async = execute_async
         self._publish_status = publish_status
-        self._presenter = presenter
+        self._dialog_service = dialog_service
         self._pending_session: DesktopSessionRestart | None = None
         self._deferred_compatibility: EndpointApplicationCompatibility | None = None
         self.replacement_completed.connect(self._complete)
@@ -106,14 +65,25 @@ class ZMQVersionRestartWorkflow(QObject):
             )
             return
         self._deferred_compatibility = None
-        if not self._presenter.confirm_restart(compatibility):
+        app_name = Application.active().display_name
+        if not self._dialog_service.confirm_yes_cancel(
+            icon=QMessageBox.Icon.Warning,
+            title=f"{app_name} Version Mismatch",
+            text=(
+                f"This {app_name} UI is version {compatibility.expected.version}, "
+                "but the connected execution server reports "
+                f"{compatibility.observed_version_label}.\n\n"
+                f"Restart the execution server and {app_name} with the UI version? "
+                "The current session and edit history will be restored."
+            ),
+        ):
             return
         try:
             self._pending_session = DesktopWindowRestart(self._main_window).capture()
         except (DesktopRestartError, OSError, RuntimeError) as error:
-            app_name = Application.active().display_name
-            self._presenter.show_failure(
-                f"{app_name} could not save the current session for restart.\n\n{error}"
+            self._dialog_service.show_warning_dialog(
+                f"{app_name} could not save the current session for restart.\n\n{error}",
+                title=f"{app_name} Version Restart",
             )
             return
         self._publish_status("Replacing the mismatched ZMQ execution server…")
@@ -166,10 +136,11 @@ class ZMQVersionRestartWorkflow(QObject):
             self._main_window.close()
             return
         session.discard()
-        self._presenter.show_failure(
+        self._dialog_service.show_warning_dialog(
             f"The matching ZMQ server started, but {app_name} could not launch its "
             "session restart. The current application remains open."
-            f"{failure_detail}"
+            f"{failure_detail}",
+            title=f"{app_name} Version Restart",
         )
 
     def _fail(self, message: str) -> None:
@@ -178,7 +149,8 @@ class ZMQVersionRestartWorkflow(QObject):
         if session is not None:
             session.discard()
         self._publish_status("ZMQ server restart failed")
-        self._presenter.show_failure(
+        self._dialog_service.show_warning_dialog(
             f"{app_name} could not replace the mismatched ZMQ server. The current "
-            f"application and session remain open.\n\n{message}"
+            f"application and session remain open.\n\n{message}",
+            title=f"{app_name} Version Restart",
         )

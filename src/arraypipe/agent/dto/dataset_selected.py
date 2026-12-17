@@ -5,7 +5,12 @@ from dataclasses import dataclass, field
 
 from typing import Annotated, Any, Self
 
-from python_introspect import JsonObject, JsonValue, RegisteredClassChoices
+from python_introspect import (
+    JsonObject,
+    JsonValue,
+    RegisteredClassChoices,
+    project_dataclass,
+)
 
 from formbridge.contracts import (
     AgentDataclassCliRequest,
@@ -26,6 +31,7 @@ from arraypipe.agent.dto.dataset_inspection import (
     DatasetImageSampleOptionsMixin,
     DatasetImageSampleRequest,
     DatasetImageSampleResult,
+    DatasetInspectionBounds,
     DatasetPathInspectionRequest,
     DatasetPathInspectionResult,
     SelectedDatasetFileQueryTarget,
@@ -71,14 +77,11 @@ class SelectedDatasetImageInspectionRequest(
         dataset_path: str,
         source_format: str,
     ) -> DatasetPathInspectionRequest:
-        return DatasetPathInspectionRequest.from_fields(
+        return DatasetPathInspectionRequest(
             dataset_path=dataset_path,
             source_format=source_format,
             pattern_format=self.pattern_format,
-            max_sample_files=self.max_sample_files,
-            max_component_values=self.max_component_values,
-            max_parse_failure_samples=self.max_parse_failure_samples,
-            max_files_to_parse=self.max_files_to_parse,
+            bounds=project_dataclass(DatasetInspectionBounds, self),
         )
 
 
@@ -96,18 +99,11 @@ class SelectedDatasetFileQueryRequest(
         dataset_path: str,
         source_format: str,
     ) -> DatasetFileQueryRequest:
-        return DatasetFileQueryRequest(
+        return project_dataclass(
+            DatasetFileQueryRequest,
+            self,
             dataset_path=dataset_path,
             source_format=source_format,
-            pattern_format=self.pattern_format,
-            kind=self.kind,
-            path_contains=self.path_contains,
-            component_filters=self.component_filters,
-            offset=self.offset,
-            limit=self.limit,
-            include_previews=self.include_previews,
-            max_preview_lines=self.max_preview_lines,
-            max_preview_bytes=self.max_preview_bytes,
         )
 
 
@@ -128,19 +124,12 @@ class SelectedDatasetImageSampleRequest(
         image_path: str,
         source_format: str,
     ) -> DatasetImageSampleRequest:
-        return DatasetImageSampleRequest(
+        return project_dataclass(
+            DatasetImageSampleRequest,
+            self,
             dataset_path=dataset_path,
             image_path=image_path,
             source_format=source_format,
-            pattern_format=self.pattern_format,
-            y=self.y,
-            x=self.x,
-            height=self.height,
-            width=self.width,
-            resolution_index=self.resolution_index,
-            max_auto_resolution_size=self.max_auto_resolution_size,
-            include_array_values=self.include_array_values,
-            max_array_elements=self.max_array_elements,
         )
 
 
@@ -159,19 +148,12 @@ class SelectedDatasetFileStreamRequest(
         context_dataset_path: str | None,
         source_format: str,
     ) -> DatasetFileStreamRequest:
-        return DatasetFileStreamRequest(
+        return project_dataclass(
+            DatasetFileStreamRequest,
+            self,
             dataset_path=dataset_path,
             context_dataset_path=context_dataset_path,
-            file_paths=self.file_paths,
             source_format=source_format,
-            pattern_format=self.pattern_format,
-            kind=self.kind,
-            path_contains=self.path_contains,
-            component_filters=self.component_filters,
-            limit=self.limit,
-            viewer_config_key=self.viewer_config_key,
-            connection=self.connection,
-            fresh_viewer=self.fresh_viewer,
         )
 
 

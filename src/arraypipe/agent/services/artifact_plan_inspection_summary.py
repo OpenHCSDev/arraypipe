@@ -8,7 +8,7 @@ from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.source.source_workspace_projection import VirtualWorkspaceSourceProjection
 from arraypipe.array_steps.function_artifact_materialization_preview import planned_materialization_preview
-from python_introspect import JsonObject, to_jsonable
+from python_introspect import JsonObject, project_dataclass, to_jsonable
 
 from formbridge.contracts import AgentWarning
 from arraypipe.agent.dto.execution_artifact_plan_dto import (
@@ -115,14 +115,13 @@ def _bounded_step_summaries(compiled_contexts, axes: tuple[str, ...]):
                     :MAX_INSPECTION_ARTIFACT_OUTPUTS_PER_STEP
                 ]
             )
-            yield CompiledStepPlanSummary(
+            yield project_dataclass(
+                CompiledStepPlanSummary,
+                step_plan,
                 step_index=int(step_plan.step_index),
                 step_name=str(step_plan.step_name),
                 axis_id=str(step_plan.axis_id),
                 output_dir=step_plan.output_dir_text,
-                main_flow_axis_persistence_enabled=(
-                    step_plan.main_flow_axis_persistence_enabled
-                ),
                 execution_groups=step_plan.execution_group_scope.keys,
                 main_flow_materialization=(
                     _main_flow_materialization_summary(step_plan)

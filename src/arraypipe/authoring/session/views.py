@@ -10,6 +10,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import ClassVar
 
+from python_introspect import project_dataclass
+
 from arraypipe.array_callable.function_pattern_syntax import AuthoredFunctionPattern, FunctionPatternSyntax
 from arraypipe.array_callable.function_reference import function_reference
 from arraypipe.session.datasets import DatasetRow
@@ -148,7 +150,9 @@ class DatasetListView(SessionView):
         runtime = activity.runtime
         debug_phase = activity.debug_phase
         finished_id, finished = (None, None) if finished_entry is None else finished_entry
-        return DatasetRowState(
+        return project_dataclass(
+            DatasetRowState,
+            relation,
             scope_id=row.scope.scope_id,
             name=row.scope.display_name,
             root=row.root,
@@ -168,10 +172,6 @@ class DatasetListView(SessionView):
             runtime_state=None if runtime is None else runtime.state.state_name,
             runtime_percent=None if runtime is None else runtime.percent,
             queue_position=None if runtime is None else runtime.queue_position,
-            output_scope_id=relation.output_scope_id,
-            output_root=relation.output_root,
-            source_scope_id=relation.source_scope_id,
-            source_root=relation.source_root,
             debug_phase=None if debug_phase is None else debug_phase.name,
             debug_session_id=activity.debug_session_id,
             finished_execution_id=finished_id,

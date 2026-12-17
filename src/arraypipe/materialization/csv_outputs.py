@@ -31,6 +31,7 @@ from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
     DeclaredObjectMeasurementDomainFields,
 )
+from python_introspect import project_dataclass
 
 
 NONFINITE_FLOAT_CODES: tuple[tuple[int, Callable[[np.ndarray], np.ndarray], float], ...] = (
@@ -169,13 +170,10 @@ class ColumnarCsvOutput(Output):
                     np.zeros(self.content.row_count(), dtype=bool)
                 ).tobytes()
         header, text = csv_render_parts(self.options, self.content, schema=schema)
-        return RenderedColumnarCsvOutput(
-            path=self.path,
+        return project_dataclass(
+            RenderedColumnarCsvOutput,
+            self,
             content=text.encode("utf-8"),
-            metadata=self.metadata,
-            variable_components=self.variable_components,
-            sample_numbers_by_axis=self.sample_numbers_by_axis,
-            options=self.options,
             source_fields=self.content.fields,
             rendered_columns=rendered_columns,
             partition_fields=partition_fields,

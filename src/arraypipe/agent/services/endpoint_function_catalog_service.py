@@ -452,10 +452,6 @@ class ZMQFunctionCatalogService(FunctionCatalogServiceABC):
             raise RuntimeError("Function catalog endpoint returned no revision.")
         return state.namespace
 
-    @staticmethod
-    def _state_revision(state: FunctionCatalogEndpointState) -> str:
-        return state.handle_state_revision()
-
     def _entry(self, function_id: str) -> FunctionCatalogEntry:
         projection = self.projection
         if projection is not None:

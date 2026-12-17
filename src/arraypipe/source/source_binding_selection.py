@@ -10,7 +10,6 @@ from arraypipe.registry import NominalTypeKeyedRegistry
 from arraypipe.source.source_binding_candidate_matcher import (
     candidate_represents_complete_source_set,
     execution_anchor_bindings,
-    selector_bindings,
     source_binding_matches,
 )
 from arraypipe.dataset_sources.source_binding_plans import (
@@ -229,12 +228,6 @@ class SourceBoundAnchorPatternPolicy(
         return not source_context.has_virtual_source_workspace and any(
             binding.selector.filters for binding in bindings
         )
-
-    @staticmethod
-    def _selector_bindings(
-        bindings: Sequence[NamedSourceBinding],
-    ) -> tuple[NamedSourceBinding, ...]:
-        return selector_bindings(bindings)
 
     @staticmethod
     def _anchor_bindings(

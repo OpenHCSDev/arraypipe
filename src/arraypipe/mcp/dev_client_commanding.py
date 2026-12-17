@@ -259,11 +259,6 @@ class ViewerRequestCommandSpec(RequestCommandSpec):
         return self.build_viewer_request(args, connection)
 
 
-class UiBridgeCommandSpec(McpDevCommandSpec):
-    """Command specification that accepts live UI bridge connection options."""
-
-    def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        add_ui_connection_options(parser)
 
 
 def tool_list_renderer_selected_tools(response: Any, *, contains: str | None, limit: int):

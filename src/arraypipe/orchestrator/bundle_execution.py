@@ -77,6 +77,7 @@ from arraypipe.orchestrator.worker_executor_resources import (
 from arraypipe.orchestrator.worker_lane_execution import _configure_worker_logging
 from arraypipe.orchestrator.worker_lane_runners import WorkerExecutorResources
 from arraypipe.util.process_environment import ProcessEnvironment
+from python_introspect import project_dataclass
 
 
 logger = logging.getLogger(__name__)
@@ -489,16 +490,15 @@ def validate_bundle_execution(
             "after worker execution."
         )
     runtime_environment = request.execution_bundle.runtime_environment
-    return ValidatedBundleExecution(
-        execution_id=request.execution_id,
-        subject_id=request.subject_id,
+    return project_dataclass(
+        ValidatedBundleExecution,
+        request,
         pipeline_definition=pipeline_definition,
         compiled_contexts=compiled_contexts,
         actual_max_workers=actual_max_workers(
             request.execution_bundle,
             request.max_workers,
         ),
-        progress_queue=request.progress_queue,
         runtime_environment=runtime_environment,
     )
 

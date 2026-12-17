@@ -204,15 +204,6 @@ class DecoratedCallableView(RuntimeCallableView):
         return func
 
 
-class RawCallableView(RuntimeCallableView):
-    """Call the raw runtime callable behind the decorated one."""
-
-    @classmethod
-    def resolve(cls, func: Callable[..., Any]) -> Callable[..., Any]:
-
-        return CallableContract.from_callable(func).resolve_raw_runtime_callable()
-
-
 class RuntimeInvocationKwargPolicy(ABC):
     """Which keyword arguments a runtime invocation passes."""
 

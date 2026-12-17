@@ -26,6 +26,7 @@ from zmqruntime.viewer_state import ViewerStateManager
 from arraypipe.application import Application
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.dataset_sources.source import DatasetSource
+from arraypipe.util.xdg_paths import json_sha256
 from arraypipe.payload.roi_source_metadata import ROIArchiveSourceMetadata
 from arraypipe.payload.runtime_image_values import ImagePayloadMetadata
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
@@ -60,9 +61,7 @@ from arraypipe.source.source_workspace_projection_cache import (
     DatasetRootFileManagerFields,
     WorkspaceSourceProjections,
 )
-from json import dumps
 from dataclasses import replace
-from hashlib import sha256
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -790,15 +789,10 @@ OUTPUT_KEY: str = "selected_images"
 def manual_image_stream_projection_identity_producer_identity(dataset_root: str, filenames: tuple[str, ...]) -> StreamProducerIdentity:
     """Return the producer identity for this exact selection."""
 
-    canonical_selection = dumps(
-        {
-            "dataset_root": dataset_root,
-            "filenames": sorted(filenames),
-        },
-        sort_keys=True,
+    projection_digest = json_sha256(
+        {"dataset_root": dataset_root, "filenames": sorted(filenames)},
         separators=(",", ":"),
     )
-    projection_digest = sha256(canonical_selection.encode("utf-8")).hexdigest()
     return replace(
         StreamProducerIdentity.fixed_output(
             FixedStreamProducerIdentityKind.MANUAL,

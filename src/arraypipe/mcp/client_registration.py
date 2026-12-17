@@ -29,7 +29,6 @@ from arraypipe.mcp.client_registration_models import (
     ConfigPathDiagnosticMixin,
 )
 import os
-import tempfile
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, MutableMapping
 from dataclasses import dataclass
@@ -60,29 +59,12 @@ class HomeJsonMcpClientRegistrationMixin(ConfigPathDiagnosticMixin):
         return JsonMcpClientConfigFormat.update(self.config_path(), launcher)
 
 
-def _atomic_write_bytes(path: Path, payload: bytes, *, mode: int) -> None:
-    """Atomically replace one user configuration file."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{path.name}.",
-        suffix=".tmp",
-        dir=path.parent,
-    )
-    temporary_path = Path(temporary_name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temporary_path, mode)
-        os.replace(temporary_path, path)
-    finally:
-        temporary_path.unlink(missing_ok=True)
+from arraypipe.util.xdg_paths import atomic_write_bytes
 
 
 def _atomic_config_create(path: Path, rendered: str) -> None:
     """Atomically publish a new client configuration file."""
-    _atomic_write_bytes(path, rendered.encode("utf-8"), mode=_CONFIG_MODE)
+    atomic_write_bytes(path, rendered.encode("utf-8"), mode=_CONFIG_MODE)
 
 
 def _atomic_config_replace(
@@ -94,8 +76,8 @@ def _atomic_config_replace(
     """Back up an existing config, then atomically publish its replacement."""
     mode = path.stat().st_mode & 511
     backup_path = path.with_name(Application.active().config_backup_name(path.name))
-    _atomic_write_bytes(backup_path, original, mode=mode)
-    _atomic_write_bytes(path, rendered.encode("utf-8"), mode=mode)
+    atomic_write_bytes(backup_path, original, mode=mode)
+    atomic_write_bytes(path, rendered.encode("utf-8"), mode=mode)
     return os.fspath(backup_path)
 
 

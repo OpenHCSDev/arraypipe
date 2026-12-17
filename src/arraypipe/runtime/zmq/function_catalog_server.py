@@ -99,6 +99,46 @@ _external_projection_modules: set[str] = set()
 
 _DYNAMIC_EXEC_CALLS = frozenset({"exec", "eval"})
 
+class _ImportProjectionVisitor(ast.NodeVisitor):
+    """Collect static module imports and flag dynamic exec/eval/import calls."""
+
+    def __init__(self, app_name: str) -> None:
+        self._app_name = app_name
+        self.requested_modules: set[str] = set()
+        self.requires_projection = False
+
+    def visit_Import(self, node: ast.Import) -> None:
+        self.requested_modules.update(alias.name for alias in node.names)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if node.level:
+            self.requires_projection = True
+            return
+        if node.module == self._app_name:
+            self.requested_modules.update(
+                f"{self._app_name}.{alias.name}" for alias in node.names
+            )
+            return
+        self.requested_modules.update(import_modules(node))
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+        if isinstance(func, ast.Name) and func.id in _DYNAMIC_EXEC_CALLS:
+            self.requires_projection = True
+            return
+        is_dynamic_import = (
+            isinstance(func, ast.Name) and func.id == "__import__"
+        ) or (isinstance(func, ast.Attribute) and func.attr == "import_module")
+        if is_dynamic_import:
+            match node.args:
+                case [ast.Constant(value=str(module_name)), *_]:
+                    self.requested_modules.add(module_name)
+                case _:
+                    self.requires_projection = True
+                    return
+        self.generic_visit(node)
+
+
 def pipeline_source_requires_import_projection(source: str) -> bool:
     """Admit direct imports without building the external virtual-module view.
 
@@ -110,38 +150,12 @@ def pipeline_source_requires_import_projection(source: str) -> bool:
     app_package = import_module(app_name)
     app_search_paths = getattr(app_package, "__path__", None)
 
-    requested_modules: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Import):
-            requested_modules.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                return True
-            if node.module == app_name:
-                requested_modules.update(
-                    f"{app_name}.{alias.name}" for alias in node.names
-                )
-            else:
-                for imported_module in import_modules(node):
-                    requested_modules.add(imported_module)
-        elif isinstance(node, ast.Call):
-            if isinstance(node.func, ast.Name) and node.func.id in _DYNAMIC_EXEC_CALLS:
-                return True
-            is_dynamic_import = (
-                isinstance(node.func, ast.Name) and node.func.id == "__import__"
-            ) or (
-                isinstance(node.func, ast.Attribute)
-                and node.func.attr == "import_module"
-            )
-            if is_dynamic_import:
-                if not node.args or not isinstance(node.args[0], ast.Constant):
-                    return True
-                imported = node.args[0].value
-                if not isinstance(imported, str):
-                    return True
-                requested_modules.add(imported)
+    visitor = _ImportProjectionVisitor(app_name)
+    visitor.visit(ast.parse(source))
+    if visitor.requires_projection:
+        return True
 
-    for module_name in requested_modules:
+    for module_name in visitor.requested_modules:
         parts = module_name.split(".")
         if len(parts) < 2 or parts[0] != app_name:
             continue

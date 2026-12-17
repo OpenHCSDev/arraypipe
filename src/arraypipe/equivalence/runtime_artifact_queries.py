@@ -16,18 +16,6 @@ from arraypipe.measurements.runtime_measurements import (
 from arraypipe.measurements.runtime_spatial_grid import SpatialGrid
 
 
-from metaclass_registry.caches import BoundedCache
-
-
-class RuntimeMeasurementTablesQueryCache(
-    BoundedCache[
-        tuple[str, str | None],
-        tuple[MeasurementTable, ...],
-    ]
-):
-    """Store-owned measurement tables for one axis and component group."""
-
-
 @dataclass(frozen=True)
 class RuntimeArtifactQueryContext:
     """Execution-scope view over a RuntimeValueStore."""

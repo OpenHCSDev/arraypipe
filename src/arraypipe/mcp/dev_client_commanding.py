@@ -178,6 +178,12 @@ class ViewerRequestCommandSpec(RequestCommandSpec):
     """Single-tool command projecting CLI args onto a viewer connection + request DTO."""
 
     allow_positional_value_after_port_option: ClassVar[bool] = False
+    request_type: ClassVar[type[AgentCliRequest] | None] = None
+
+    def request_factory(self) -> Callable[..., AgentCliRequest]:
+        if self.request_type is None:
+            raise TypeError(f"{type(self).__name__} must define request_type or build_viewer_request.")
+        return self.request_type.from_fields
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
         add_viewer_port_argument(parser)
@@ -187,13 +193,61 @@ class ViewerRequestCommandSpec(RequestCommandSpec):
     def configure_viewer_parser(self, parser: argparse.ArgumentParser) -> None:
         """Add command-specific CLI arguments between viewer port and connection options."""
 
-    @abstractmethod
+    @staticmethod
+    def add_route_key_arguments(
+        parser: argparse.ArgumentParser,
+        *,
+        option_help: str,
+        positional_help: str | None = None,
+    ) -> None:
+        """Add optional positional ``route_key`` plus ``--route-key`` alias."""
+        parser.add_argument("route_key", nargs="?", help=positional_help)
+        parser.add_argument(
+            "--route-key",
+            dest="route_key_option",
+            help=option_help,
+        )
+
+    @staticmethod
+    def add_axis_index_arguments(
+        parser: argparse.ArgumentParser,
+        *,
+        include_axis_indices: bool = False,
+        help: str = "Route-local semantic payload axis index; repeat for multiple axes.",
+    ) -> None:
+        """Add repeatable ``--axis-index`` (and optional ``--axis-indices``)."""
+        if include_axis_indices:
+            parser.add_argument("--axis-indices")
+            parser.add_argument(
+                "--axis-index",
+                action="append",
+                default=[],
+                metavar="NAME=INDEX",
+                help=help,
+            )
+            return
+        parser.add_argument(
+            "--axis-index",
+            action="append",
+            metavar="NAME=INDEX",
+            help=help,
+        )
+
+    def viewer_request_kwargs(self, args: argparse.Namespace) -> dict[str, Any]:
+        """Return request-specific keyword arguments beyond connection and timeout."""
+        raise NotImplementedError
+
     def build_viewer_request(
         self,
         args: argparse.Namespace,
         connection: ViewerConnectionArguments,
     ) -> AgentCliRequest:
         """Build the typed viewer request DTO from parsed args and viewer connection."""
+        return self.request_factory()(
+            connection=connection.execution_connection,
+            timeout_ms=connection.window_control_timeout_ms,
+            **self.viewer_request_kwargs(args),
+        )
 
     def build_request(self, args: argparse.Namespace) -> AgentCliRequest:
         connection = ViewerConnectionArguments.from_args(

@@ -2,9 +2,11 @@ from __future__ import annotations
 
 
 from abc import ABC
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, ClassVar, Mapping, Self
+from functools import singledispatch
+from typing import Any, ClassVar, Self
 
 from arraypipe.artifacts.plans import ArtifactPlan, ProducerStepIdentityFields
 from arraypipe.debug.debug_view_models import DebugCursorFields, DebugViewModel
@@ -161,6 +163,38 @@ class DebugArtifactIdentity(ProducerStepIdentityFields, DebugArtifactNameKind):
         return plan.handle_settings_digest_for_plan()
 
 
+@singledispatch
+def _fallback_debug_value_facts(value: object) -> list[str]:
+    return []
+
+
+@_fallback_debug_value_facts.register(Enum)
+def _(value: Enum) -> list[str]:
+    return [f"member={value.name}"]
+
+
+@_fallback_debug_value_facts.register(str)
+def _(value: str) -> list[str]:
+    return [f"value={value[:128]!r}", f"length={len(value)}"]
+
+
+@_fallback_debug_value_facts.register(type(None))
+@_fallback_debug_value_facts.register(int)
+@_fallback_debug_value_facts.register(float)
+@_fallback_debug_value_facts.register(bool)
+def _(value: object) -> list[str]:
+    return [f"value={value!r}"]
+
+
+@_fallback_debug_value_facts.register(Mapping)
+@_fallback_debug_value_facts.register(tuple)
+@_fallback_debug_value_facts.register(list)
+@_fallback_debug_value_facts.register(set)
+@_fallback_debug_value_facts.register(frozenset)
+def _(value: Mapping | tuple | list | set | frozenset) -> list[str]:
+    return [f"item_count={len(value)}"]
+
+
 @dataclass(frozen=True)
 class DebugInvocationParameter:
     """JSON-safe parameter projection for one compiled function invocation."""
@@ -179,26 +213,17 @@ class DebugInvocationParameter:
         """Project one bound call value without materializing or repr-ing payloads."""
 
         value_type = f"{type(value).__module__}.{type(value).__qualname__}"
-        facts: list[str] = []
-        projection_facts: tuple[str, ...] = ()
         projection: DebugProjectionFactProvider | None = None
 
         if isinstance(value, DebugValueFactProvider):
             facts, projection = value.debug_value_facts(plane_projector)
         elif (external_facts := DebugValueFactProvider.external_value_facts(value)) is not None:
             facts = external_facts
-        elif isinstance(value, Enum):
-            facts.append(f"member={value.name}")
-        elif isinstance(value, str):
-            facts.extend((f"value={value[:128]!r}", f"length={len(value)}"))
-        elif value is None or isinstance(value, (int, float, bool)):
-            facts.append(f"value={value!r}")
-        elif isinstance(value, (Mapping, tuple, list, set, frozenset)):
-            facts.append(f"item_count={len(value)}")
+        else:
+            facts = _fallback_debug_value_facts(value)
 
         if projection is not None:
-            projection_facts = projection.debug_projection_facts()
-        facts = [*projection_facts, *facts]
+            facts = [*projection.debug_projection_facts(), *facts]
 
         value_text = value_type if not facts else f"{value_type}({', '.join(facts)})"
         if len(value_text) > 512:

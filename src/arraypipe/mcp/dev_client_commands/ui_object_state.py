@@ -20,10 +20,10 @@ from arraypipe.mcp.dev_client_cli_parsers import (
 from arraypipe.mcp.dev_client_commanding import UiRequestCommandSpec
 
 
-class ObjectStateScopesCommandSpec(UiRequestCommandSpec):
-    capability = agent_capabilities.ui_list_object_state_scopes
+class ObjectStateScopeQueryCommandSpec(UiRequestCommandSpec):
+    """Shared scope-selection and field-filter options for ObjectState queries."""
 
-    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
+    def configure_scope_query_options(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "scope_ids",
             nargs="*",
@@ -36,8 +36,44 @@ class ObjectStateScopesCommandSpec(UiRequestCommandSpec):
             help="ObjectState scope id; repeat to inspect multiple scopes.",
         )
         parser.add_argument("--include-system-scopes", action="store_true")
-        parser.add_argument("--include-fields", action="store_true")
         add_object_state_field_filter_options(parser)
+        parser.add_argument("--field-offset", type=int, default=0)
+
+    @staticmethod
+    def resolved_scope_ids(args: argparse.Namespace) -> tuple[str, ...]:
+        return tuple(dict.fromkeys([*args.scope_ids, *args.scope_id]))
+
+
+class ObjectStateFieldTargetCommandSpec(UiRequestCommandSpec):
+    """Shared scope_id / field_path / window_id arguments for single-field commands."""
+
+    def configure_field_target_options(
+        self,
+        parser: argparse.ArgumentParser,
+        *,
+        scope_help: str | None = None,
+        field_help: str | None = None,
+        scope_option_help: str | None = None,
+    ) -> None:
+        parser.add_argument("scope_id", nargs="?", help=scope_help)
+        parser.add_argument("field_path", nargs="?", help=field_help)
+        parser.add_argument(
+            "--scope-id", dest="scope_id_option", help=scope_option_help
+        )
+        parser.add_argument(
+            "--field-path",
+            "--path",
+            dest="field_path_option",
+        )
+        parser.add_argument("--window-id")
+
+
+class ObjectStateScopesCommandSpec(ObjectStateScopeQueryCommandSpec):
+    capability = agent_capabilities.ui_list_object_state_scopes
+
+    def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
+        self.configure_scope_query_options(parser)
+        parser.add_argument("--include-fields", action="store_true")
         parser.add_argument("--include-field-values", action="store_true")
         parser.add_argument(
             "--field-limit",
@@ -46,15 +82,13 @@ class ObjectStateScopesCommandSpec(UiRequestCommandSpec):
             type=int,
             default=200,
         )
-        parser.add_argument("--field-offset", type=int, default=0)
 
     def build_request(
         self,
         args: argparse.Namespace,
     ) -> UiObjectStateScopeListRequest:
-        scope_ids = list(dict.fromkeys([*args.scope_ids, *args.scope_id]))
         return UiObjectStateScopeListRequest.from_fields(
-            scope_ids=tuple(scope_ids),
+            scope_ids=self.resolved_scope_ids(args),
             include_system_scopes=args.include_system_scopes,
             include_fields=args.include_fields,
             include_field_values=args.include_field_values,
@@ -64,21 +98,11 @@ class ObjectStateScopesCommandSpec(UiRequestCommandSpec):
         )
 
 
-class ObjectStateFieldsCommandSpec(UiRequestCommandSpec):
+class ObjectStateFieldsCommandSpec(ObjectStateScopeQueryCommandSpec):
     capability = agent_capabilities.ui_get_object_state_fields
 
     def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "scope_ids",
-            nargs="*",
-            help="Optional ObjectState scope id(s); equivalent to repeated --scope-id.",
-        )
-        parser.add_argument(
-            "--scope-id",
-            action="append",
-            default=[],
-            help="ObjectState scope id; repeat to inspect multiple scopes.",
-        )
+        self.configure_scope_query_options(parser)
         parser.add_argument(
             "--contains",
             "--query",
@@ -96,8 +120,6 @@ class ObjectStateFieldsCommandSpec(UiRequestCommandSpec):
             default=[],
             help="Exact ObjectState field path; repeat to inspect multiple fields.",
         )
-        parser.add_argument("--include-system-scopes", action="store_true")
-        add_object_state_field_filter_options(parser)
         parser.add_argument(
             "--include-field-values",
             "--include-values",
@@ -113,7 +135,6 @@ class ObjectStateFieldsCommandSpec(UiRequestCommandSpec):
             ),
         )
         parser.add_argument("--field-limit", type=int, default=200)
-        parser.add_argument("--field-offset", type=int, default=0)
         parser.add_argument("--max-fields", type=int, default=100)
         parser.add_argument("--max-value-items", type=int, default=20)
         parser.add_argument("--max-value-chars", type=int, default=1000)
@@ -122,9 +143,8 @@ class ObjectStateFieldsCommandSpec(UiRequestCommandSpec):
         self,
         args: argparse.Namespace,
     ) -> UiObjectStateFieldListQuery:
-        scope_ids = list(dict.fromkeys([*args.scope_ids, *args.scope_id]))
         return UiObjectStateFieldListQuery.from_fields(
-            scope_ids=tuple(scope_ids),
+            scope_ids=self.resolved_scope_ids(args),
             field_paths=tuple(args.field_path),
             field_path_contains=tuple(args.contains),
             include_system_scopes=args.include_system_scopes,
@@ -142,34 +162,19 @@ class ObjectStateFieldsCommandSpec(UiRequestCommandSpec):
         )
 
 
-class ObjectStateFieldHelpCommandSpec(UiRequestCommandSpec):
+class ObjectStateFieldHelpCommandSpec(ObjectStateFieldTargetCommandSpec):
     capability = agent_capabilities.ui_describe_object_state_field
 
     def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "scope_id",
-            nargs="?",
-            help=(
+        self.configure_field_target_options(
+            parser,
+            scope_help=(
                 "ObjectState scope id when two positional arguments are "
                 "provided; otherwise treated as field_path."
             ),
+            field_help="Dotted ObjectState field path.",
+            scope_option_help="Optional scope id; omit when field path is unique.",
         )
-        parser.add_argument(
-            "field_path",
-            nargs="?",
-            help="Dotted ObjectState field path.",
-        )
-        parser.add_argument(
-            "--scope-id",
-            dest="scope_id_option",
-            help="Optional scope id; omit when field path is unique.",
-        )
-        parser.add_argument(
-            "--field-path",
-            "--path",
-            dest="field_path_option",
-        )
-        parser.add_argument("--window-id")
         parser.add_argument("--max-description-chars", type=int, default=4_000)
 
     def build_request(
@@ -192,18 +197,11 @@ class ObjectStateFieldHelpCommandSpec(UiRequestCommandSpec):
         )
 
 
-class ObjectStateSetCommandSpec(UiRequestCommandSpec):
+class ObjectStateSetCommandSpec(ObjectStateFieldTargetCommandSpec):
     capability = agent_capabilities.ui_mutate_object_state_field
 
     def configure_request_parser(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument("scope_id", nargs="?")
-        parser.add_argument("field_path", nargs="?")
-        parser.add_argument("--scope-id", dest="scope_id_option")
-        parser.add_argument(
-            "--field-path",
-            "--path",
-            dest="field_path_option",
-        )
+        self.configure_field_target_options(parser)
         parser.add_argument(
             "--value",
             help="JSON scalar/container value; non-JSON text is sent as a string.",
@@ -213,7 +211,6 @@ class ObjectStateSetCommandSpec(UiRequestCommandSpec):
             action="store_true",
             help="Reset the field through ObjectState.reset_parameter.",
         )
-        parser.add_argument("--window-id")
         parser.add_argument("--request-token")
         parser.add_argument(
             "--no-field-values",

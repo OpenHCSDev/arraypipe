@@ -8,8 +8,6 @@ from arraypipe.agent.dto.function_parameter_dto import (
     FunctionRuntimeContractSummary,
 )
 
-import hashlib
-import json
 from abc import ABC
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -18,6 +16,7 @@ from typing import Any, ClassVar, Generic, Self, TypeVar
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.exceptions import AgentFacingErrorMixin
+from arraypipe.util.xdg_paths import json_sha256
 from zmqruntime.messages import MessageFields, ProcessIdentity
 from zmqruntime.startup import EndpointStartupStatus
 
@@ -300,9 +299,7 @@ def function_catalog_revision(items: tuple[FunctionCatalogEntry, ...]) -> str:
     excluded from the membership revision.
     """
 
-    encoded = json.dumps(
+    return json_sha256(
         [item.membership_identity for item in items],
-        sort_keys=True,
         separators=(",", ":"),
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
+    )

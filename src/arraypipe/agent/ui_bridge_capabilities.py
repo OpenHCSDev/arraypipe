@@ -165,7 +165,9 @@ class UiBridgeCapability(AgentCapabilityDeclaration):
             cls.runtime_requirements = ("running_ui_bridge",)
         if "security_requirements" not in cls.__dict__:
             cls.security_requirements = (
-                ("ui_bridge_auth_token",) if operation.requires_auth else ()
+                ()
+                if operation.is_authorized(None, "")
+                else ("ui_bridge_auth_token",)
             )
 
 

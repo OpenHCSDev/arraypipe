@@ -6,10 +6,9 @@ evaluation pipelines, replacing whole-file `path.read_text().splitlines()` + `js
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from functools import singledispatch
 import gzip
-import hashlib
 import json
 from pathlib import Path
 
@@ -142,23 +141,4 @@ def read_jsonl_values(
     )
 
 
-def json_sha256(
-    value: object,
-    *,
-    sort_keys: bool = True,
-    ensure_ascii: bool = True,
-    separators: tuple[str, str] | None = None,
-    allow_nan: bool = True,
-    default: Callable[[object], object] | None = None,
-    hex_chars: int | None = None,
-) -> str:
-    """SHA-256 hex digest of JSON-serialized `value` with explicit canonicalization options."""
-    encoded = json.dumps(
-        value,
-        sort_keys=sort_keys,
-        ensure_ascii=ensure_ascii,
-        separators=separators,
-        allow_nan=allow_nan,
-        default=default,
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()[:hex_chars]
+from arraypipe.util.xdg_paths import json_sha256 as json_sha256

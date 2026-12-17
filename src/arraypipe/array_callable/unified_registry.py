@@ -21,13 +21,13 @@ Architecture:
 
 from __future__ import annotations
 
-import hashlib
 import importlib
 import inspect
 import json
 import logging
 import os
 import time
+from arraypipe.util.xdg_paths import json_sha256
 import numpy as np
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping
@@ -794,14 +794,10 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
     def persistent_cache_path(self) -> Path:
         """Project the discovery context into its persistent cache identity."""
 
-        context_source = json.dumps(
-            self.cache_discovery_context(),
-            sort_keys=True,
-            separators=(",", ":"),
-        )
-        if context_source == "{}":
+        context = self.cache_discovery_context()
+        if not context:
             return self._cache_path
-        context_fingerprint = hashlib.sha256(context_source.encode()).hexdigest()
+        context_fingerprint = json_sha256(context, separators=(",", ":"))
         return self._cache_path.with_name(
             f"{self._cache_path.stem}.{context_fingerprint}{self._cache_path.suffix}"
         )

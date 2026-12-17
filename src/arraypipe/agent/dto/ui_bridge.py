@@ -18,6 +18,7 @@ from arraypipe.authoring.ui_identities import (
     DatasetListStateSurfaceIdentity,
     PipelineDebugToolbarWidgetIdentity,
 )
+from arraypipe.debug.debug_types import SnapshotStoreRefSnapshotStoreBackendMixin
 from arraypipe.debug.debug_view_models import DebugCursorFields
 from arraypipe.debug.pipeline_debug_actions import ActionIdLabelMixin
 from arraypipe.progress.types import ProgressIdentity
@@ -176,13 +177,7 @@ class UiDebugCursorState(DebugCursorFields):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UiDebugSnapshotStoreRefCarrier:
-    snapshot_store_ref: str | None
-    snapshot_store_backend: str | None
-
-
-@dataclass(frozen=True, kw_only=True)
-class UiDebugRuntimeSnapshotFields(UiDebugSnapshotStoreRefCarrier):
+class UiDebugRuntimeSnapshotFields(SnapshotStoreRefSnapshotStoreBackendMixin):
     """Shared debug session, snapshot store, callable name, and snapshot id."""
 
     debug_session_id: str
@@ -191,7 +186,7 @@ class UiDebugRuntimeSnapshotFields(UiDebugSnapshotStoreRefCarrier):
 
 
 @dataclass(frozen=True, kw_only=True)
-class UiDebugAxisCursorSnapshotFields(UiDebugSnapshotStoreRefCarrier):
+class UiDebugAxisCursorSnapshotFields(SnapshotStoreRefSnapshotStoreBackendMixin):
     """Shared axis, snapshot store, and optional debug cursor."""
 
     axis_id: str | None

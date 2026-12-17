@@ -377,37 +377,14 @@ class DatasetInspectionService:
         self,
         request: DatasetPathInspectionRequest,
     ) -> DatasetPathInspectionResult:
-        return self._inspect(request)
-
-    def _inspect(
-        self,
-        request: DatasetPathInspectionRequest,
-    ) -> DatasetPathInspectionResult:
         bounds = request.bounds.normalized()
         available_types = self._available_handler_types()
-        try:
-            dataset_path = self._path_policy.assert_readable(request.dataset_path)
-            if not dataset_path.is_dir():
-                return self._error_result(
-                    request=request,
-                    available_types=available_types,
-                    error=AgentError(
-                        code=DatasetInspectionIssueCode.PATH_NOT_DIRECTORY.value,
-                        message=f"Dataset path is not a directory: {dataset_path}",
-                        hint=DatasetInspectionText.DIRECTORY_HINT,
-                        path=str(dataset_path),
-                    ),
-                )
-        except AgentPathPolicyError as exc:
+        dataset_path, path_errors = self.resolve_dataset_path(request.dataset_path)
+        if path_errors or dataset_path is None:
             return self._error_result(
                 request=request,
                 available_types=available_types,
-                error=AgentError.from_exception(
-                    DatasetInspectionIssueCode.PATH_POLICY_REJECTED.value,
-                    exc,
-                    hint=DatasetInspectionText.LOCAL_PATH_HINT,
-                    path=request.dataset_path,
-                ),
+                error=path_errors[0],
             )
 
         filemanager = self._filemanager_factory.create()
@@ -715,41 +692,9 @@ class DatasetInspectionService:
         self,
         request: DatasetFileQueryRequest,
     ) -> DatasetFileQueryResult:
-        return self._query_files(request)
-
-    def sample_image(
-        self,
-        request: DatasetImageSampleRequest,
-    ) -> DatasetImageSampleResult:
-        return self._sample_image(request)
-
-    def _query_files(
-        self,
-        request: DatasetFileQueryRequest,
-    ) -> DatasetFileQueryResult:
-        try:
-            dataset_path = self._path_policy.assert_readable(request.dataset_path)
-            if not dataset_path.is_dir():
-                return self._query_files_error(
-                    request,
-                    AgentError(
-                        code=DatasetInspectionIssueCode.PATH_NOT_DIRECTORY.value,
-                        message=f"Dataset path is not a directory: {dataset_path}",
-                        hint=DatasetInspectionText.DIRECTORY_HINT,
-                        path=str(dataset_path),
-                    ),
-                    dataset_path=dataset_path,
-                )
-        except AgentPathPolicyError as exc:
-            return self._query_files_error(
-                request,
-                AgentError.from_exception(
-                    DatasetInspectionIssueCode.PATH_POLICY_REJECTED.value,
-                    exc,
-                    hint=DatasetInspectionText.LOCAL_PATH_HINT,
-                    path=request.dataset_path,
-                ),
-            )
+        dataset_path, path_errors = self.resolve_dataset_path(request.dataset_path)
+        if path_errors or dataset_path is None:
+            return self._query_files_error(request, path_errors[0])
 
         explicit_result = request.explicit_result_directory_query(self, dataset_path)
         if explicit_result is not None:
@@ -849,7 +794,7 @@ class DatasetInspectionService:
                 dataset_path=dataset_path,
             )
 
-        result_path, errors = self._resolve_dataset_path(result_directory)
+        result_path, errors = self.resolve_dataset_path(result_directory)
         if errors:
             return self._query_files_error(
                 request,
@@ -983,33 +928,13 @@ class DatasetInspectionService:
             errors=(error,),
         )
 
-    def _sample_image(
+    def sample_image(
         self,
         request: DatasetImageSampleRequest,
     ) -> DatasetImageSampleResult:
-        try:
-            dataset_path = self._path_policy.assert_readable(request.dataset_path)
-            if not dataset_path.is_dir():
-                return self._sample_image_error(
-                    request,
-                    AgentError(
-                        code=DatasetInspectionIssueCode.PATH_NOT_DIRECTORY.value,
-                        message=f"Dataset path is not a directory: {dataset_path}",
-                        hint=DatasetInspectionText.DIRECTORY_HINT,
-                        path=str(dataset_path),
-                    ),
-                    dataset_path=dataset_path,
-                )
-        except AgentPathPolicyError as exc:
-            return self._sample_image_error(
-                request,
-                AgentError.from_exception(
-                    DatasetInspectionIssueCode.PATH_POLICY_REJECTED.value,
-                    exc,
-                    hint=DatasetInspectionText.LOCAL_PATH_HINT,
-                    path=request.dataset_path,
-                ),
-            )
+        dataset_path, path_errors = self.resolve_dataset_path(request.dataset_path)
+        if path_errors or dataset_path is None:
+            return self._sample_image_error(request, path_errors[0])
 
         filemanager = self._filemanager_factory.create()
         try:
@@ -1108,27 +1033,7 @@ class DatasetInspectionService:
         tuple[AgentWarning, ...],
     ]:
         """Resolve the dataset handler/filemanager context without querying files."""
-        return self._open_context(request)
-
-    def resolve_dataset_path(
-        self, dataset_path: str
-    ) -> tuple[Path | None, tuple[AgentError, ...]]:
-        """Resolve and validate a local dataset path without creating a handler."""
-        return self._resolve_dataset_path(dataset_path)
-
-    def resolve_readable_path(self, path: str) -> Path:
-        """Resolve a readable resource through this service's injected policy."""
-        return self._path_policy.assert_readable(path)
-
-    def _open_context(
-        self,
-        request: DatasetPathInspectionRequest,
-    ) -> tuple[
-        DatasetInspectionContext | None,
-        tuple[AgentError, ...],
-        tuple[AgentWarning, ...],
-    ]:
-        dataset_path, path_errors = self._resolve_dataset_path(request.dataset_path)
+        dataset_path, path_errors = self.resolve_dataset_path(request.dataset_path)
         if path_errors:
             return None, path_errors, ()
         if dataset_path is None:
@@ -1166,25 +1071,10 @@ class DatasetInspectionService:
             tuple(warnings),
         )
 
-    def _source_inspector(
-        self,
-        handler: DatasetSource,
-        dataset_path: Path,
-        filemanager: FileManager,
-        warnings: list[AgentWarning],
-    ) -> DatasetSourceInspector:
-        return DatasetSourceInspector(
-            handler=handler,
-            dataset_path=dataset_path,
-            filemanager=filemanager,
-            path_config=self._path_planning_config(),
-            metadata_access=self._metadata_access,
-            warnings=warnings,
-        )
-
-    def _resolve_dataset_path(
+    def resolve_dataset_path(
         self, dataset_path: str
     ) -> tuple[Path | None, tuple[AgentError, ...]]:
+        """Resolve and validate a local dataset path without creating a handler."""
         try:
             resolved_path = self.resolve_readable_path(dataset_path)
             if not resolved_path.is_dir():
@@ -1206,6 +1096,26 @@ class DatasetInspectionService:
                 ),
             )
         return resolved_path, ()
+
+    def resolve_readable_path(self, path: str) -> Path:
+        """Resolve a readable resource through this service's injected policy."""
+        return self._path_policy.assert_readable(path)
+
+    def _source_inspector(
+        self,
+        handler: DatasetSource,
+        dataset_path: Path,
+        filemanager: FileManager,
+        warnings: list[AgentWarning],
+    ) -> DatasetSourceInspector:
+        return DatasetSourceInspector(
+            handler=handler,
+            dataset_path=dataset_path,
+            filemanager=filemanager,
+            path_config=self._path_planning_config(),
+            metadata_access=self._metadata_access,
+            warnings=warnings,
+        )
 
     def file_inventory(
         self,

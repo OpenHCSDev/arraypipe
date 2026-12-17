@@ -29,7 +29,7 @@ from arraypipe.runtime.viewer.viewer_protocol import (
     ViewerLayerField,
 )
 from polystore.streaming.identity import StreamProducerIdentity
-from python_introspect import JsonObject, JsonValue
+from python_introspect import JsonObject, JsonValue, project_dataclass
 from python_introspect.validation import validate_annotation_value
 from zmqruntime.viewer_protocol import (
     ViewerNativeImageIntensityPresentation,
@@ -129,6 +129,21 @@ class ViewerResponseField:
     ) -> TypedViewerResponseField[OptionalViewerFieldT]:
         """Bind an expected element or scalar type to this response field."""
         return TypedViewerResponseField(self, expected_type)
+
+    def required_str(self) -> str:
+        return self.typed(str).required_scalar("a string")
+
+    def required_int(self) -> int:
+        return self.typed(int).required_scalar("an integer")
+
+    def required_bool(self) -> bool:
+        return self.typed(bool).required_scalar("a boolean")
+
+    def required_str_tuple(self) -> tuple[str, ...]:
+        return self.typed(str).required_tuple()
+
+    def required_int_tuple(self) -> tuple[int, ...]:
+        return self.typed(int).required_tuple()
 
     def required_child(self) -> ViewerResponsePayload:
         """Return a nested required mapping wrapped as a payload reader."""
@@ -263,21 +278,15 @@ class ViewerResponsePayload:
     def viewer_descriptor(self) -> ViewerWindowDescriptor:
         """Decode one viewer window descriptor mapping."""
         return ViewerWindowDescriptor.from_wire_fields(
-            viewer_wire_value=self[ViewerDescriptorField.TYPE]
-            .typed(str)
-            .required_scalar("a string"),
-            title=self[ViewerDescriptorField.TITLE]
-            .typed(str)
-            .required_scalar("a string"),
+            viewer_wire_value=self[ViewerDescriptorField.TYPE].required_str(),
+            title=self[ViewerDescriptorField.TITLE].required_str(),
         )
 
     def window_header(self) -> ViewerWindowHeader:
         """Decode the shared header fields of a viewer state or payload response."""
         return ViewerWindowHeader(
             viewer=self[ViewerControlField.VIEWER].required_child().viewer_descriptor(),
-            layer_count=self[ViewerControlField.LAYER_COUNT]
-            .typed(int)
-            .required_scalar("an integer"),
+            layer_count=self[ViewerControlField.LAYER_COUNT].required_int(),
             layer_payloads=self[ViewerControlField.LAYERS].required_sequence(),
         )
 
@@ -287,38 +296,28 @@ class ViewerResponsePayload:
             ViewerLayerField.PRODUCER_IDENTITIES
         ].required_mapping_tuple()
         return ViewerWindowLayerDescriptor(
-            route_key=self[ViewerLayerField.ROUTE_KEY]
-            .typed(str)
-            .required_scalar("a string"),
+            route_key=self[ViewerLayerField.ROUTE_KEY].required_str(),
             title=self[ViewerLayerField.TITLE].typed(str).optional(),
-            mounted=self[ViewerLayerField.MOUNTED]
-            .typed(bool)
-            .required_scalar("a boolean"),
-            item_count=self[ViewerLayerField.ITEM_COUNT]
-            .typed(int)
-            .required_scalar("an integer"),
+            mounted=self[ViewerLayerField.MOUNTED].required_bool(),
+            item_count=self[ViewerLayerField.ITEM_COUNT].required_int(),
             producer_identities=tuple(
                 StreamProducerIdentity.from_payload(producer_payload)
                 for producer_payload in producer_payloads
             ),
-            axis_labels=self[ViewerLayerField.AXIS_LABELS].typed(str).required_tuple(),
-            stack_axes=self[ViewerLayerField.STACK_AXES].typed(str).required_tuple(),
-            pending_update=self[ViewerLayerField.PENDING_UPDATE]
-            .typed(bool)
-            .required_scalar("a boolean"),
+            axis_labels=self[ViewerLayerField.AXIS_LABELS].required_str_tuple(),
+            stack_axes=self[ViewerLayerField.STACK_AXES].required_str_tuple(),
+            pending_update=self[ViewerLayerField.PENDING_UPDATE].required_bool(),
         )
 
     def intensity_payload_identity(self) -> ViewerWindowIntensityPayloadIdentity:
         """Decode one matched intensity-window payload identity."""
         return ViewerWindowIntensityPayloadIdentity(
-            path=self[ViewerPayloadField.PATH].typed(str).required_scalar("a string"),
+            path=self[ViewerPayloadField.PATH].required_str(),
             components=self[ViewerPayloadField.COMPONENTS].required_mapping(),
-            axis_indices=self[ViewerPayloadField.AXIS_INDICES]
-            .typed(int)
-            .required_tuple(),
-            aggregate_axis_indices=self[ViewerPayloadField.AGGREGATE_AXIS_INDICES]
-            .typed(int)
-            .required_tuple(),
+            axis_indices=self[ViewerPayloadField.AXIS_INDICES].required_int_tuple(),
+            aggregate_axis_indices=self[
+                ViewerPayloadField.AGGREGATE_AXIS_INDICES
+            ].required_int_tuple(),
         )
 
     def payload_record(
@@ -328,20 +327,14 @@ class ViewerResponsePayload:
     ) -> ViewerWindowPayloadRecord:
         """Decode one viewer payload record entry."""
         return payload_record_type(
-            route_key=self[ViewerPayloadField.ROUTE_KEY]
-            .typed(str)
-            .required_scalar("a string"),
-            data_type=self[ViewerPayloadField.DATA_TYPE]
-            .typed(str)
-            .required_scalar("a string"),
-            path=self[ViewerPayloadField.PATH].typed(str).required_scalar("a string"),
+            route_key=self[ViewerPayloadField.ROUTE_KEY].required_str(),
+            data_type=self[ViewerPayloadField.DATA_TYPE].required_str(),
+            path=self[ViewerPayloadField.PATH].required_str(),
             components=self[ViewerPayloadField.COMPONENTS].required_mapping(),
-            axis_indices=self[ViewerPayloadField.AXIS_INDICES]
-            .typed(int)
-            .required_tuple(),
-            aggregate_axis_indices=self[ViewerPayloadField.AGGREGATE_AXIS_INDICES]
-            .typed(int)
-            .required_tuple(),
+            axis_indices=self[ViewerPayloadField.AXIS_INDICES].required_int_tuple(),
+            aggregate_axis_indices=self[
+                ViewerPayloadField.AGGREGATE_AXIS_INDICES
+            ].required_int_tuple(),
             summary=ViewerPayloadSummary.from_wire_mapping(
                 self[ViewerPayloadField.SUMMARY].required_mapping()
             ),
@@ -360,17 +353,10 @@ class ViewerResponsePayload:
         payload_record_type: type[ViewerWindowPayloadRecord],
     ) -> ViewerWindowLayerPayloads:
         """Decode one layer payload bundle entry."""
-        header = self.layer_descriptor()
         payload_records = self[ViewerLayerField.PAYLOADS].required_sequence()
-        return ViewerWindowLayerPayloads(
-            route_key=header.route_key,
-            title=header.title,
-            mounted=header.mounted,
-            item_count=header.item_count,
-            producer_identities=header.producer_identities,
-            axis_labels=header.axis_labels,
-            stack_axes=header.stack_axes,
-            pending_update=header.pending_update,
+        return project_dataclass(
+            ViewerWindowLayerPayloads,
+            self.layer_descriptor(),
             payloads=tuple(
                 ViewerResponsePayload.from_value(
                     payload_record,
@@ -382,7 +368,6 @@ class ViewerResponsePayload:
 
     def layer_state(self) -> ViewerWindowLayerState:
         """Decode one layer state entry."""
-        header = self.layer_descriptor()
         component_values = self[
             ViewerLayerField.COMPONENT_VALUES
         ].required_mapping_tuple()
@@ -392,41 +377,26 @@ class ViewerResponsePayload:
                 ViewerLayerField.PAYLOAD_SUMMARIES
             ].required_mapping_tuple()
         )
-        return ViewerWindowLayerState(
-            route_key=header.route_key,
-            title=header.title,
-            mounted=header.mounted,
-            item_count=header.item_count,
-            producer_identities=header.producer_identities,
-            data_types=self[ViewerLayerField.DATA_TYPES].typed(str).required_tuple(),
+        return project_dataclass(
+            ViewerWindowLayerState,
+            self.layer_descriptor(),
+            data_types=self[ViewerLayerField.DATA_TYPES].required_str_tuple(),
             component_values=component_values,
             component_value_count=self[ViewerLayerField.COMPONENT_VALUE_COUNT]
             .typed(int)
             .optional(default=len(component_values)),
-            component_values_truncated=self[
-                ViewerLayerField.COMPONENT_VALUES_TRUNCATED
-            ]
-            .typed(bool)
-            .optional()
-            or False,
+            component_values_truncated=bool(
+                self[ViewerLayerField.COMPONENT_VALUES_TRUNCATED].typed(bool).optional()
+            ),
             payload_summaries=payload_summaries,
             payload_summary_count=self[ViewerLayerField.PAYLOAD_SUMMARY_COUNT]
             .typed(int)
             .optional(default=len(payload_summaries)),
-            payload_summaries_truncated=self[
-                ViewerLayerField.PAYLOAD_SUMMARIES_TRUNCATED
-            ]
-            .typed(bool)
-            .optional()
-            or False,
-            axis_labels=header.axis_labels,
-            stack_axes=header.stack_axes,
-            axis_offsets=self[ViewerLayerField.AXIS_OFFSETS]
-            .typed(int)
-            .required_tuple(),
-            scalar_labels=self[ViewerLayerField.SCALAR_LABELS]
-            .typed(str)
-            .required_tuple(),
+            payload_summaries_truncated=bool(
+                self[ViewerLayerField.PAYLOAD_SUMMARIES_TRUNCATED].typed(bool).optional()
+            ),
+            axis_offsets=self[ViewerLayerField.AXIS_OFFSETS].required_int_tuple(),
+            scalar_labels=self[ViewerLayerField.SCALAR_LABELS].required_str_tuple(),
             labels=self[ViewerLayerField.LABELS].required_mapping(),
             axis_component_values=self[
                 ViewerLayerField.AXIS_COMPONENT_VALUES
@@ -439,7 +409,7 @@ class ViewerResponsePayload:
                     ViewerLayerField.ROUTED_COMPONENT_COORDINATES
                 ].required_sequence_tuple()
             ),
-            data_shape=self[ViewerLayerField.DATA_SHAPE].typed(int).required_tuple(),
+            data_shape=self[ViewerLayerField.DATA_SHAPE].required_int_tuple(),
             native_transform=ViewerNativeLayerTransform.from_wire_mapping(
                 self[ViewerLayerField.NATIVE_TRANSFORM].required_mapping()
             ),
@@ -450,12 +420,8 @@ class ViewerResponsePayload:
                     self[ViewerLayerField.NATIVE_INTENSITY].required_mapping()
                 )
             ),
-            visible=self[ViewerLayerField.VISIBLE]
-            .typed(bool)
-            .required_scalar("a boolean"),
-            selected=self[ViewerLayerField.SELECTED]
-            .typed(bool)
-            .required_scalar("a boolean"),
+            visible=self[ViewerLayerField.VISIBLE].required_bool(),
+            selected=self[ViewerLayerField.SELECTED].required_bool(),
             feature_row_count=self[ViewerLayerField.FEATURE_ROW_COUNT]
             .typed(int)
             .optional()
@@ -463,7 +429,6 @@ class ViewerResponsePayload:
             selected_data_indices=self[ViewerLayerField.SELECTED_DATA_INDICES]
             .typed(int)
             .optional_tuple(),
-            pending_update=header.pending_update,
         )
 
 
@@ -475,17 +440,9 @@ class ViewerControlResponsePayload(ViewerResponsePayload):
 
     def __post_init__(self) -> None:
         object.__setattr__(
-            self,
-            "status",
-            self[ViewerControlResponseField.STATUS]
-            .typed(str)
-            .required_scalar("a string"),
+            self, "status", self[ViewerControlResponseField.STATUS].required_str()
         )
 
     def error_message(self) -> str:
         """Return the required error message string."""
-        return (
-            self[ViewerControlResponseField.MESSAGE]
-            .typed(str)
-            .required_scalar("a string")
-        )
+        return self[ViewerControlResponseField.MESSAGE].required_str()

@@ -26,11 +26,9 @@ from zmqruntime import OperationCancellation
 import arraypipe.array_callable.custom_functions.manager as custom_function_manager
 
 
-class FunctionCatalogError(AgentFacingErrorMixin, ValueError):
-    """Base class for function catalog failures intended for agents."""
 
 
-class UnknownFunctionIdError(FunctionCatalogError):
+class UnknownFunctionIdError(AgentFacingErrorMixin, ValueError):
     """Raised when an agent references a function id outside the registry."""
 
     agent_error_code = "unknown_function_id"

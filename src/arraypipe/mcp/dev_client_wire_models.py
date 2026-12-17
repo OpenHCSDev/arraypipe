@@ -263,6 +263,20 @@ def captured_server_stderr_tail(
     return stderr_text[-max_chars:]
 
 
+def _optional_wire_field(
+    tool: Mapping[str, JsonValue],
+    key: str,
+    expected_type: type,
+    expected_label: str,
+) -> JsonValue:
+    value = tool.get(key)
+    if value is not None and not isinstance(value, expected_type):
+        raise McpDevProtocolError(
+            f"MCP tool metadata {key} was not {expected_label} or null."
+        )
+    return value
+
+
 def mcp_tool_metadata_from_wire(
     tool: Mapping[str, JsonValue],
 ) -> McpDevToolMetadata:
@@ -270,36 +284,19 @@ def mcp_tool_metadata_from_wire(
     name = tool.get("name")
     if not isinstance(name, str):
         raise McpDevProtocolError("MCP tool metadata did not contain a string name.")
-    description = tool.get("description")
-    if description is not None and not isinstance(description, str):
-        raise McpDevProtocolError(
-            "MCP tool metadata description was neither a string nor null."
-        )
     input_schema = tool.get("inputSchema")
     if not isinstance(input_schema, Mapping):
         raise McpDevProtocolError(
             "MCP tool metadata did not contain an object inputSchema."
         )
-    title = tool.get("title")
-    if title is not None and not isinstance(title, str):
-        raise McpDevProtocolError("MCP tool metadata title was not a string or null.")
-    annotations = tool.get("annotations")
-    if annotations is not None and not isinstance(annotations, Mapping):
-        raise McpDevProtocolError("MCP tool annotations were not an object or null.")
-    output_schema = tool.get("outputSchema")
-    if output_schema is not None and not isinstance(output_schema, Mapping):
-        raise McpDevProtocolError("MCP tool outputSchema was not an object or null.")
-    meta = tool.get("_meta")
-    if meta is not None and not isinstance(meta, Mapping):
-        raise McpDevProtocolError("MCP tool _meta was not an object or null.")
     return McpDevToolMetadata(
         name=name,
-        description=description,
+        description=cast(str | None, _optional_wire_field(tool, "description", str, "a string")),
         input_schema=cast(JsonValue, input_schema),
-        title=title,
-        annotations=cast(JsonValue, annotations),
-        output_schema=cast(JsonValue, output_schema),
-        meta=cast(JsonValue, meta),
+        title=cast(str | None, _optional_wire_field(tool, "title", str, "a string")),
+        annotations=_optional_wire_field(tool, "annotations", Mapping, "an object"),
+        output_schema=_optional_wire_field(tool, "outputSchema", Mapping, "an object"),
+        meta=_optional_wire_field(tool, "_meta", Mapping, "an object"),
     )
 
 

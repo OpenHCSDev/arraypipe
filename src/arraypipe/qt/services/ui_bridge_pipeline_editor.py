@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import ClassVar
 
+from python_introspect import project_dataclass
+
 from formbridge.bridge.contracts import (
     UiActionProviderIdentity,
     UiOwnedStateSurfaceDeclaration,
@@ -242,12 +244,9 @@ class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
     def _cursor_state(cursor, dirty_from_cursor) -> UiDebugCursorState | None:
         if cursor is None:
             return None
-        return UiDebugCursorState(
-            step_index=cursor.step_index,
-            step_scope_id=cursor.step_scope_id,
-            group_key=cursor.group_key,
-            invocation_key=cursor.invocation_key,
-            pattern_group_identity=cursor.pattern_group_identity,
+        return project_dataclass(
+            UiDebugCursorState,
+            cursor,
             dirty=dirty_from_cursor == cursor,
         )
 
@@ -258,19 +257,12 @@ class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
         summary = context.terminal_summary
         if summary is None:
             return None
-        return UiDebugTerminalSummaryState(
-            debug_session_id=summary.debug_session_id,
+        return project_dataclass(
+            UiDebugTerminalSummaryState,
+            summary,
             dataset_scope_id=summary.subject_id,
-            terminal_status=summary.terminal_status,
             command_type=summary.command_type_name,
-            axis_id=summary.axis_id,
-            snapshot_id=summary.snapshot_id,
-            snapshot_store_ref=summary.snapshot_store_ref,
-            snapshot_store_backend=summary.snapshot_store_backend,
-            step_name=summary.step_name,
-            callable_name=summary.callable_name,
             cursor=self._cursor_state(summary.cursor, None),
-            completed_at_unix=summary.completed_at_unix,
         )
 
     @classmethod
@@ -284,21 +276,14 @@ class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
         cursor_state = cls._cursor_state(context.cursor, None)
         if cursor_state is None:
             raise ValueError("Debug runtime frame cursor projection is required.")
-        return UiDebugRuntimeFrameState(
-            debug_session_id=context.debug_session_id,
-            snapshot_store_ref=context.snapshot_store_ref,
-            snapshot_store_backend=context.snapshot_store_backend,
-            progress_identity=UiProgressIdentityState(
-                execution_id=identity.execution_id,
-                subject_id=identity.subject_id,
-                axis_id=identity.axis_id,
-                step_name=identity.step_name,
-            ),
+        return project_dataclass(
+            UiDebugRuntimeFrameState,
+            context,
+            progress_identity=project_dataclass(UiProgressIdentityState, identity),
             cursor=cursor_state,
             event_type=context.event_type.name,
             step_name=record.step_name,
             callable_name=record.callable_name,
-            snapshot_id=context.snapshot_id,
             timestamp=record.event.timestamp,
         )
 

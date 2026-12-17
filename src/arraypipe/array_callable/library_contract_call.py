@@ -187,16 +187,9 @@ class LibraryContractCall(ContractCall):
         )
 
 
-class RuntimeCallableView(ABC):
-    """Which callable object a runtime invocation calls."""
-
-    @classmethod
-    @abstractmethod
-    def resolve(cls, func: Callable[..., Any]) -> Callable[..., Any]:
-        """Return the callable object selected by this view."""
 
 
-class DecoratedCallableView(RuntimeCallableView):
+class DecoratedCallableView:
     """Call the decorated callable as given."""
 
     @classmethod
@@ -261,7 +254,7 @@ class SignatureFilteredKwargs(RuntimeInvocationKwargPolicy):
 class RuntimeCallablePolicy:
     """Reusable runtime callable invocation semantics."""
 
-    callable_view: type[RuntimeCallableView] = DecoratedCallableView
+    callable_view: type[DecoratedCallableView] = DecoratedCallableView
     kwarg_policy: type[RuntimeInvocationKwargPolicy] = PassThroughKwargs
 
     def contract_invocation(

@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-import os
 import platform
-import subprocess
 from abc import ABC
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -17,7 +15,6 @@ from packaging.version import InvalidVersion, Version
 from PySide6.QtCore import QByteArray, QObject, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
-from PySide6.QtWidgets import QMessageBox
 from zmqruntime.process_launch import BackgroundProcessLaunchPolicy
 
 from arraypipe.application import Application
@@ -27,7 +24,6 @@ from arraypipe.desktop.restart_session import (
     DesktopRestartError,
     DesktopRestartSession,
 )
-from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
 
 _OFFICIAL_RELEASE_HOST = "github.com"
 
@@ -67,15 +63,19 @@ class ExplicitUpdateCheck(DesktopUpdateCheckOrigin):
         del logger
         app_name = Application.active().display_name
         owner.status_message.emit(f"{app_name} update check failed")
-        owner.desktop_update_presenter.show_warning(
-            f"{app_name} could not check the official release service.\n\n{failure.message}"
+        owner.service_adapter.show_warning_dialog(
+            f"{app_name} could not check the official release service.\n\n{failure.message}",
+            title=f"{app_name} Updates",
         )
 
     @classmethod
     def handle_on_update_check_completed(cls, owner, update: DesktopUpdate) -> None:
         app_name = Application.active().display_name
         owner.status_message.emit(f"{app_name} is up to date")
-        owner.desktop_update_presenter.show_up_to_date(update)
+        owner.service_adapter.show_info_dialog(
+            f"{app_name} {update.installed_version} is the latest stable release.",
+            title=f"{app_name} Updates",
+        )
 
 
 class StartupUpdateCheck(DesktopUpdateCheckOrigin):
@@ -113,60 +113,6 @@ class DesktopUpdateCheckFailure:
 
     message: str
     origin: type[DesktopUpdateCheckOrigin]
-
-
-class DesktopUpdateDialogPresenter:
-    """Present update decisions with the application's shared dialog theme."""
-
-    def __init__(
-        self,
-        dialog_service: PyQtServiceAdapter,
-    ) -> None:
-        self._dialog_service = dialog_service
-
-    def show_up_to_date(self, update: DesktopUpdate) -> None:
-        """Report an explicit check that found no newer stable release."""
-        app_name = Application.active().display_name
-        self._dialog_service.create_message_box(
-            icon=QMessageBox.Icon.Information,
-            title=f"{app_name} Updates",
-            text=f"{app_name} {update.installed_version} is the latest stable release.",
-            buttons=QMessageBox.StandardButton.Ok,
-            default_button=QMessageBox.StandardButton.Ok,
-        ).exec()
-
-    def confirm_update(self, update: DesktopUpdate) -> bool:
-        """Ask before saving, closing, and updating the running environment."""
-        app_name = Application.active().display_name
-        response = QMessageBox.StandardButton(
-            self._dialog_service.create_message_box(
-                icon=QMessageBox.Icon.Question,
-                title=f"{app_name} Update Available",
-                text=(
-                    f"{app_name} {update.latest_version} is available "
-                    f"(installed: {update.installed_version}).\n\n"
-                    f"Install the update now? {app_name} will save the complete working "
-                    "session and edit history, close, verify a replacement "
-                    "environment, then switch over and restore the session."
-                ),
-                buttons=(
-                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
-                ),
-                default_button=QMessageBox.StandardButton.Yes,
-            ).exec()
-        )
-        return response == QMessageBox.StandardButton.Yes
-
-    def show_warning(self, message: str) -> None:
-        """Report a user-requested update failure."""
-        app_name = Application.active().display_name
-        self._dialog_service.create_message_box(
-            icon=QMessageBox.Icon.Warning,
-            title=f"{app_name} Updates",
-            text=message,
-            buttons=QMessageBox.StandardButton.Ok,
-            default_button=QMessageBox.StandardButton.Ok,
-        ).exec()
 
 
 def is_official_release_url(
@@ -389,47 +335,26 @@ class DesktopUpdateService(QObject):
         parent_pid: int | None = None,
     ) -> bool:
         """Launch a detached isolated Python update worker waiting for this GUI to exit."""
+        background_spec = BackgroundProcessLaunchPolicy.current().resolve()
+        detached_spec = BackgroundProcessLaunchPolicy.current(detached=True).resolve()
         arguments = [
-            str(worker_document),
-            "--parent-pid",
-            str(os.getpid() if parent_pid is None else parent_pid),
             "--session-directory",
             str(session.directory),
-            "--restart-executable",
-            str(restart_environment.restart_executable),
             "--error-file",
             str(session.update_error_document),
             f"--restore-option={UPDATE_SESSION_ARGUMENT}",
             *extra_arguments,
+            *(
+                f"--restart-argument={argument}"
+                for argument in restart_environment.restart_arguments
+            ),
+            f"--background-creationflags={background_spec.creationflags}",
+            f"--detached-creationflags={detached_spec.creationflags}",
         ]
-        for argument in restart_environment.restart_arguments:
-            arguments.append(f"--restart-argument={argument}")
-        background_spec = BackgroundProcessLaunchPolicy.current().resolve()
-        detached_spec = BackgroundProcessLaunchPolicy.current(detached=True).resolve()
-        arguments.extend(
-            (
-                f"--background-creationflags={background_spec.creationflags}",
-                f"--detached-creationflags={detached_spec.creationflags}",
-            )
-        )
         if background_spec.start_new_session:
             arguments.append("--background-start-new-session")
         if detached_spec.start_new_session:
             arguments.append("--detached-start-new-session")
-        try:
-            worker_executable = BackgroundProcessLaunchPolicy.current(
-                detached=True
-            ).python_executable(
-                str(restart_environment.worker_python_executable)
-            )
-            subprocess.Popen(
-                [worker_executable, "-I", *arguments],
-                close_fds=True,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                **detached_spec.popen_arguments(),
-            )
-        except OSError:
-            return False
-        return True
+        return restart_environment.launch_detached_worker(
+            worker_document, arguments, parent_pid=parent_pid
+        )

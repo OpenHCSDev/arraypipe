@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
 import sys
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -16,6 +18,7 @@ from uuid import uuid4
 from formbridge.selection import AllItems
 from objectstate.object_state import ObjectStateRegistry
 from python_introspect import dataclass_from_mapping, to_jsonable
+from zmqruntime.process_launch import BackgroundProcessLaunchPolicy
 
 from arraypipe.application import Application
 from arraypipe.qt.services.service_adapter import PyQtServiceAdapter
@@ -156,6 +159,38 @@ class DesktopRestartEnvironment:
             restart_executable=restart_executable,
             restart_arguments=restart_arguments,
         )
+
+    def launch_detached_worker(
+        self,
+        worker: Path,
+        extra_arguments: Sequence[str],
+        *,
+        parent_pid: int | None = None,
+    ) -> bool:
+        """Spawn a detached isolated Python worker bound to this restart environment."""
+        policy = BackgroundProcessLaunchPolicy.current(detached=True)
+        command = [
+            policy.python_executable(str(self.worker_python_executable)),
+            "-I",
+            str(worker),
+            "--parent-pid",
+            str(os.getpid() if parent_pid is None else parent_pid),
+            "--restart-executable",
+            str(self.restart_executable),
+            *extra_arguments,
+        ]
+        try:
+            subprocess.Popen(
+                command,
+                close_fds=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                **policy.resolve().popen_arguments(),
+            )
+        except OSError:
+            return False
+        return True
 
 
 @dataclass(frozen=True, slots=True)

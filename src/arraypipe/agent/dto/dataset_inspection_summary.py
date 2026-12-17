@@ -163,6 +163,10 @@ class DatasetInspectionComponentValue:
     declared_in_metadata: bool = False
     observed_in_filenames: bool = False
 
+    @property
+    def display_text(self) -> str:
+        return self.key if self.label is None else f"{self.key} ({self.label})"
+
 
 @dataclass(frozen=True)
 class DatasetInspectionComponentSummary:

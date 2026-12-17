@@ -161,32 +161,6 @@ class CustomFunctionMetadata(FunctionMetadata):
         CustomFunctionRuntimeRegistry.for_metadata(self).require_current()
 
 
-class CustomFunctionCanonicalLookup:
-    """Independent source-lookup capability composed with the registry template."""
-
-    @classmethod
-    def _canonical_metadata_claims(
-        cls,
-        function_id: str,
-        *,
-        catalog_provider: Callable[[bool], Mapping[str, FunctionMetadata]],
-        prepare_catalog: bool = True,
-    ) -> Iterator[FunctionMetadata]:
-        registry_name, _, name = function_id.partition(":")
-        local = None
-        if (
-            registry_name == cls._registry_name
-            and name.isidentifier()
-            and not name.startswith("_")
-        ):
-            local = CustomFunctionRuntimeRegistry.metadata_for_name(name)
-        if local is not None:
-            yield local
-        yield from super()._canonical_metadata_claims(
-            function_id,
-            catalog_provider=catalog_provider,
-            prepare_catalog=prepare_catalog and local is None,
-        )
 
 
 class CustomFunctionLifetime(ABC):

@@ -11,7 +11,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from objectstate import spawn_thread_with_context
 from polystore.filemanager import FileManager
 from polystore.roi import load_rois_from_zip
 from polystore.streaming.identity import (
@@ -397,32 +396,6 @@ class StreamingService:
         raise RuntimeError(
             "Failed to settle streamed updates for "
             f"{request.config.viewer_family.display_name} viewer on port {request.viewer.port}."
-        )
-
-    def _run_streaming_async(
-        self,
-        request: ViewerStreamingContext,
-        *,
-        payload_label: str,
-        thread_prefix: str,
-        action: Callable[[], object],
-    ) -> None:
-        """Run one streaming operation in a worker thread, forwarding failures to UI callbacks."""
-        display_name = request.config.viewer_family.display_name
-
-        def _worker() -> None:
-            try:
-                action()
-            except Exception as error:  # noqa: BLE001 - thread boundary forwards to UI error_callback
-                logger.error(
-                    "Failed to stream %s to %s: %s", payload_label, display_name, error
-                )
-                request.status_callback(f"Error: {error}")
-                request.error_callback(str(error))
-
-        spawn_thread_with_context(
-            _worker,
-            name=f"{thread_prefix}_{request.config.viewer_family.wire_value}",
         )
 
     def stream_images(

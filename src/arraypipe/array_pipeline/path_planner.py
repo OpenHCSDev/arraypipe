@@ -420,7 +420,6 @@ class PathPlanner:
                         self.paths.analysis_results_dir_for(materialized_output_dir)
                     ),
                 )
-                self.plans[step_index].materialization_config = materialization_config
 
         def _build_input_conversion() -> InputConversionPlan | None:
             output_dir = self.paths.input_conversion_output_path(step_index)
@@ -485,7 +484,6 @@ class PathPlanner:
                 output_dir=resolved_path,
                 sub_dir=new_sub_dir,
                 analysis_results_dir=str(resolved_analysis_results_dir),
-                materialization_config=updated_config,
             )
 
     def plan(self) -> dict[int, CompiledStepPlan]:

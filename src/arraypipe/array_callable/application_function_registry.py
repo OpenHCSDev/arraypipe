@@ -39,10 +39,7 @@ from arraypipe.array_callable.catalog_eligibility import (
     _catalog_policy_context,
     _module_in_this_catalog,
 )
-from arraypipe.array_callable.custom_function_runtime import (
-    CustomFunctionCanonicalLookup,
-    CustomFunctionRuntimeRegistry,
-)
+from arraypipe.array_callable.custom_function_runtime import CustomFunctionRuntimeRegistry
 from arraypipe.callable.function_contract_metadata import FunctionContractAttribute
 from arraypipe.array_callable.processing_contracts import (
     FlexibleContract,
@@ -57,6 +54,8 @@ from metaclass_registry import import_module_preserving_root_logging
 
 from arraybridge.types import MemoryType
 from python_introspect import is_declared_public_name
+from collections.abc import Iterator
+from collections.abc import Mapping
 
 logger = logging.getLogger(__name__)
 
@@ -82,11 +81,7 @@ def _registered_wrapper(
         return wrapped
 
 
-class ApplicationFunctionRegistry(
-    CustomFunctionCanonicalLookup,
-    DeclaredCanonicalLookup,
-    LibraryRegistryBase,
-):
+class ApplicationFunctionRegistry(DeclaredCanonicalLookup, LibraryRegistryBase):
     """Registry of the active application's own declared callables."""
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
@@ -552,3 +547,26 @@ class ApplicationFunctionRegistry(
             return summary
 
         return ""
+
+    @classmethod
+    def _canonical_metadata_claims(
+        cls,
+        function_id: str,
+        *,
+        catalog_provider: Callable[[bool], Mapping[str, FunctionMetadata]],
+        prepare_catalog: bool = True,
+    ) -> Iterator[FunctionMetadata]:
+        registry_name, _, name = function_id.partition(":")
+        local = (
+            CustomFunctionRuntimeRegistry.metadata_for_name(name)
+            if registry_name == cls._registry_name and name.isidentifier()
+            else None
+        )
+        if local is not None and not name.startswith("_"):
+            yield local
+            prepare_catalog = False
+        yield from super()._canonical_metadata_claims(
+            function_id,
+            catalog_provider=catalog_provider,
+            prepare_catalog=prepare_catalog,
+        )

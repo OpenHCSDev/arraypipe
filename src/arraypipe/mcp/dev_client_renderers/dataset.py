@@ -476,7 +476,7 @@ def _render_dataset_inspection_components(
         f"- {component.component}: count={component.count} "
         f"source={component.source.value} "
         "values="
-        f"{', '.join(v.key if v.label is None else f'{v.key} ({v.label})' for v in component.values) or '<none>'} "
+        f"{', '.join(v.display_text for v in component.values) or '<none>'} "
         f"truncated={component.truncated_value_count}"
         for component in components
     ]

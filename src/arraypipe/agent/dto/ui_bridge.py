@@ -108,7 +108,7 @@ class UiLiveMeasurementsState(ArrayPipeUiStateSurfaceState):
 
 
 @dataclass(frozen=True, kw_only=True)
-class ObjectStateTokenDatasetScopeIdMixin(ArrayPipeUiStateSurfaceState, ABC):
+class ObjectStateTokenDatasetScopeIdMixin(ArrayPipeUiStateSurfaceState):
     """Shared dataset- and pipeline-scoped UI state surface base."""
 
     __slots__ = ()

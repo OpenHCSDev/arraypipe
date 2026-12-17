@@ -69,7 +69,6 @@ class CompiledStepPlan(StepIndexNameFields):
     input_source: Any = None
     variable_components: Sequence[type[Axis]] | None = None
     group_by: Any = None
-    sequential_processing: Any = None
     sequential_filter_plan: SequentialRuntimeFilterPlan = field(
         default_factory=SequentialRuntimeFilterPlan.disabled
     )
@@ -99,7 +98,6 @@ class CompiledStepPlan(StepIndexNameFields):
     input_conversion: InputConversionPlan | None = None
     input_conversion_config: Any = None
     materialized_output: MaterializedOutputPlan | None = None
-    materialization_config: Any = None
     read_backend: str | None = None
     write_backend: str | None = None
     main_flow_axis_persistence_enabled: bool | None = None
@@ -562,7 +560,6 @@ class CompiledStepPlan(StepIndexNameFields):
         output_dir: str,
         sub_dir: str,
         analysis_results_dir: str,
-        materialization_config: object,
     ) -> None:
         if self.materialized_output is not None:
             self.materialized_output = MaterializedOutputPlan(
@@ -572,7 +569,6 @@ class CompiledStepPlan(StepIndexNameFields):
                 sub_dir=sub_dir,
                 analysis_results_dir=analysis_results_dir,
             )
-            self.materialization_config = materialization_config
 
     def require_write_backend(self) -> str:
         """Return this step's compiled write backend or fail closed."""

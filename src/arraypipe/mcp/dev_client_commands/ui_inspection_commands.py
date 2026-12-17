@@ -19,16 +19,15 @@ from arraypipe.authoring.ui_identities import DatasetListStateSurfaceIdentity
 from arraypipe.mcp.dev_client_call_models import McpDevToolCall
 from arraypipe.mcp.dev_client_cli_options import ui_tool_arguments
 from arraypipe.mcp.dev_client_cli_parsers import add_request_field_option
-from arraypipe.mcp.dev_client_commanding import (
-    UiBridgeCommandSpec,
-    UiRequestCommandSpec,
-)
+from arraypipe.mcp.dev_client_commanding import UiRequestCommandSpec
 from arraypipe.mcp.dev_client_render_options import (
     JsonWidgetTree,
     OutlineWidgetTree,
     WidgetTreeOutputFormat,
 )
 from arraypipe.mcp.dev_client_renderers.ui_bridge import UiSmokeRenderer
+from arraypipe.mcp.dev_client_command_base import McpDevCommandSpec
+from arraypipe.mcp.dev_client_cli_models import add_ui_connection_options
 
 
 class StateSurfaceCommandSpec(UiRequestCommandSpec):
@@ -197,12 +196,12 @@ class WindowSnapshotCommandSpec(UiRequestCommandSpec):
         )
 
 
-class UiSmokeCommandSpec(UiBridgeCommandSpec):
+class UiSmokeCommandSpec(McpDevCommandSpec):
     command = "ui-smoke"
     help = "Call health plus UI bridge status, bridge list, and window list."
 
     def configure_parser(self, parser: argparse.ArgumentParser) -> None:
-        super().configure_parser(parser)
+        add_ui_connection_options(parser)
 
     def calls_from_args(
         self,

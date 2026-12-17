@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -88,37 +86,18 @@ class DesktopSessionRestart:
             )
 
         restart_spec = BackgroundProcessLaunchPolicy.current(detached=True).resolve()
-        worker_policy = BackgroundProcessLaunchPolicy.current(detached=True)
-        arguments = [
-            worker_policy.python_executable(str(self.runtime.worker_python_executable)),
-            "-I",
-            str(worker),
-            "--parent-pid",
-            str(os.getpid() if parent_pid is None else parent_pid),
-            "--restart-executable",
-            str(self.runtime.restart_executable),
-            "--creationflags",
-            str(restart_spec.creationflags),
-        ]
         restart_arguments = (
             *self.runtime.restart_arguments,
             UPDATE_SESSION_ARGUMENT,
             str(self.session.directory),
         )
-        arguments.extend(
-            f"--restart-argument={argument}" for argument in restart_arguments
-        )
+        arguments = [
+            "--creationflags",
+            str(restart_spec.creationflags),
+            *(f"--restart-argument={argument}" for argument in restart_arguments),
+        ]
         if restart_spec.start_new_session:
             arguments.append("--start-new-session")
-        try:
-            subprocess.Popen(
-                arguments,
-                close_fds=True,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                **worker_policy.resolve().popen_arguments(),
-            )
-        except OSError:
-            return False
-        return True
+        return self.runtime.launch_detached_worker(
+            worker, arguments, parent_pid=parent_pid
+        )

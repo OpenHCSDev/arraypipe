@@ -15,11 +15,13 @@ from arraypipe.agent.dto.viewer_measurement_dto import (
     ViewerWindowImageIntensityResult,
     ViewerWindowIntensityWindowRequest,
     ViewerWindowIntensityWindowResult,
+    ViewerWindowMeasurementResultBase,
     ViewerWindowPolylineMeasurementRequest,
     ViewerWindowPolylineMeasurementResult,
     ViewerWindowRegionMeasurementRequest,
     ViewerWindowRegionMeasurementResult,
 )
+from arraypipe.agent.dto.viewer_dto_bases import ViewerWindowErrorResultFactory
 from arraypipe.agent.dto.viewer_sample_roi_dto import (
     ViewerWindowImageSampleRecord,
     ViewerWindowImageSampleRequest,
@@ -113,6 +115,7 @@ _VIEWER_BOUNDARY_ERRORS: tuple[type[Exception], ...] = (
 
 
 ResultT = TypeVar("ResultT")
+ErrorResultT = TypeVar("ErrorResultT", bound=ViewerWindowErrorResultFactory)
 MeasurementRequestT = TypeVar(
     "MeasurementRequestT",
     ViewerWindowPolylineMeasurementRequest,
@@ -120,8 +123,7 @@ MeasurementRequestT = TypeVar(
 )
 MeasurementResultT = TypeVar(
     "MeasurementResultT",
-    ViewerWindowPolylineMeasurementResult,
-    ViewerWindowRegionMeasurementResult,
+    bound=ViewerWindowMeasurementResultBase,
 )
 
 
@@ -166,6 +168,7 @@ class ViewerWindowService:
             return on_error(
                 AgentError.from_exception(f"{error_prefix}_response_invalid", exc)
             )
+
     def image_intensity(
         self,
         request: ViewerWindowImageIntensityRequest,
@@ -191,17 +194,16 @@ class ViewerWindowService:
                         "Native image intensity acknowledgement has no mounted image snapshot."
                     )
                 target.require_mounted_native_intensity()
-            return ViewerWindowImageIntensityResult(
+            return project_dataclass(
+                ViewerWindowImageIntensityResult,
+                state,
                 schema_version=SCHEMA_VERSION,
                 connection=request.connection,
-                observed=state.observed,
                 applied=not state.errors,
                 route_key=target.route_key if target is not None else None,
                 native_intensity=(
                     target.native_intensity if target is not None else None
                 ),
-                errors=state.errors,
-                warnings=state.warnings,
             )
         except _VIEWER_BOUNDARY_ERRORS as exc:
             return ViewerWindowImageIntensityResult.from_error(
@@ -296,11 +298,7 @@ class ViewerWindowService:
         identity_payloads = reader[
             ViewerIntensityWindowField.MATCHED_PAYLOAD_IDENTITIES
         ].required_sequence()
-        route_key = (
-            reader[ViewerIntensityWindowField.ROUTE_KEY]
-            .typed(str)
-            .required_scalar("a string")
-        )
+        route_key = reader[ViewerIntensityWindowField.ROUTE_KEY].required_str()
         axis_indices = reader[
             ViewerIntensityWindowField.AXIS_INDICES
         ].required_axis_indices()
@@ -520,13 +518,12 @@ class ViewerWindowService:
                     areas = self._numeric_metadata(semantic_payloads, "area")
                     perimeters = self._numeric_metadata(semantic_payloads, "perimeter")
                     payload_summaries.append(
-                        ViewerWindowRoiPayloadSummary(
+                        project_dataclass(
+                            ViewerWindowRoiPayloadSummary,
+                            roi_payload,
                             layer_route_key=layer.route_key,
                             layer_title=layer.title,
                             payload_route_key=roi_payload.route_key,
-                            path=roi_payload.path,
-                            components=roi_payload.components,
-                            axis_indices=roi_payload.axis_indices,
                             roi_count=len(semantic_payloads),
                             returned_roi_count=len(semantic_payloads),
                             roi_count_exact=not payload_truncated,
@@ -550,12 +547,12 @@ class ViewerWindowService:
                         )
                     )
 
-        return ViewerWindowRoiSummaryResult(
+        return project_dataclass(
+            ViewerWindowRoiSummaryResult,
+            result,
             schema_version=SCHEMA_VERSION,
-            observed=result.observed,
             route_key=request.route_key,
             axis_indices=request.axis_indices,
-            layer_count=result.layer_count,
             payload_record_count=payload_record_count,
             payload_type_counts=payload_type_counts,
             roi_payload_count=len(payload_summaries),
@@ -566,8 +563,6 @@ class ViewerWindowService:
             returned_roi_member_count=returned_roi_member_count,
             roi_payloads_truncated=not roi_count_exact,
             payloads=tuple(payload_summaries),
-            errors=result.errors,
-            warnings=result.warnings,
         )
 
     @staticmethod
@@ -616,9 +611,12 @@ class ViewerWindowService:
             metadata = {}
         decoded_metadata = _ViewerWindowRoiMetadata.from_mapping(metadata)
         return ViewerWindowRoiExample(
-            type=shape_payload.get("type"), label=decoded_metadata.label,
-            area=decoded_metadata.area, centroid_yx=decoded_metadata.centroid,
-            bbox_yxyx=decoded_metadata.bbox, perimeter=decoded_metadata.perimeter,
+            type=shape_payload.get("type"),
+            label=decoded_metadata.label,
+            area=decoded_metadata.area,
+            centroid_yx=decoded_metadata.centroid,
+            bbox_yxyx=decoded_metadata.bbox,
+            perimeter=decoded_metadata.perimeter,
             source_spatial_shape_yx=decoded_metadata.source_spatial_shape_yx,
         )
 
@@ -690,11 +688,30 @@ class ViewerWindowService:
             ),
         )
 
+    @classmethod
+    def _call_gateway_result(
+        cls,
+        send: Callable[[], JsonObject],
+        decode: Callable[[JsonObject], ErrorResultT],
+        *,
+        error_prefix: str,
+        result_type: type[ErrorResultT],
+        connection: ExecutionConnectionSpec,
+    ) -> ErrorResultT:
+        return cls._call_gateway(
+            send,
+            decode,
+            error_prefix=error_prefix,
+            on_error=lambda error: result_type.from_error(
+                connection=connection, error=error
+            ),
+        )
+
     def window_state(
         self,
         request: ViewerWindowStateRequest,
     ) -> ViewerWindowStateResult:
-        return self._call_gateway(
+        return self._call_gateway_result(
             lambda: self._gateway.window_state(request),
             lambda response: self._state_result_from_response(
                 connection=request.connection,
@@ -702,23 +719,21 @@ class ViewerWindowService:
                 include_response=request.include_response,
             ),
             error_prefix="viewer_window_state",
-            on_error=lambda error: ViewerWindowStateResult.from_error(
-                connection=request.connection, error=error
-            ),
+            result_type=ViewerWindowStateResult,
+            connection=request.connection,
         )
 
     def probe_window(
         self,
         request: ViewerWindowStateRequest,
     ) -> ViewerWindowProbeResult:
-        state = self.window_state(request)
-        return viewer_window_probe_from_state(state)
+        return viewer_window_probe_from_state(self.window_state(request))
 
     def window_payloads(
         self,
         request: ViewerWindowPayloadRequest,
     ) -> ViewerWindowPayloadResult:
-        return self._call_gateway(
+        return self._call_gateway_result(
             lambda: self._gateway.window_payloads(request),
             lambda response: self._payload_result_from_response(
                 connection=request.connection,
@@ -726,9 +741,8 @@ class ViewerWindowService:
                 include_response=request.include_response,
             ),
             error_prefix="viewer_window_payloads",
-            on_error=lambda error: ViewerWindowPayloadResult.from_error(
-                connection=request.connection, error=error
-            ),
+            result_type=ViewerWindowPayloadResult,
+            connection=request.connection,
         )
 
     def presentation(
@@ -749,30 +763,28 @@ class ViewerWindowService:
         self,
         request: ViewerWindowNavigationRequest,
     ) -> ViewerWindowNavigationResult:
-        return self._call_gateway(
+        return self._call_gateway_result(
             lambda: self._gateway.navigate_window(request),
             lambda response: self._navigation_result_from_response(
                 connection=request.connection, request=request, response=response
             ),
             error_prefix="viewer_window_navigation",
-            on_error=lambda error: ViewerWindowNavigationResult.from_error(
-                connection=request.connection, error=error
-            ),
+            result_type=ViewerWindowNavigationResult,
+            connection=request.connection,
         )
 
     def isolate_layers(
         self,
         request: ViewerWindowLayerIsolationRequest,
     ) -> ViewerWindowLayerIsolationResult:
-        return self._call_gateway(
+        return self._call_gateway_result(
             lambda: self._gateway.isolate_layers(request),
             lambda response: self._isolation_result_from_response(
                 request=request, response=response
             ),
             error_prefix="viewer_layer_isolation",
-            on_error=lambda error: ViewerWindowLayerIsolationResult.from_error(
-                connection=request.connection, error=error
-            ),
+            result_type=ViewerWindowLayerIsolationResult,
+            connection=request.connection,
         )
 
     def _isolation_result_from_response(
@@ -793,11 +805,9 @@ class ViewerWindowService:
             )
         reader = ViewerControlResponsePayload(response)
         mounted_layers = tuple(layer for layer in state.layers if layer.mounted)
-        missing_routes = (
-            reader[ViewerLayerIsolationField.MISSING_ROUTE_KEYS]
-            .typed(str)
-            .required_tuple()
-        )
+        missing_routes = reader[
+            ViewerLayerIsolationField.MISSING_ROUTE_KEYS
+        ].required_str_tuple()
         errors = (
             (
                 AgentError(
@@ -814,9 +824,7 @@ class ViewerWindowService:
         return ViewerWindowLayerIsolationResult.from_state(
             connection=request.connection,
             state=state,
-            applied=reader[ViewerLayerIsolationField.APPLIED]
-            .typed(bool)
-            .required_scalar("a boolean"),
+            applied=reader[ViewerLayerIsolationField.APPLIED].required_bool(),
             selected_route_key=request.isolation.selected_route,
             visible_route_keys=tuple(
                 layer.route_key for layer in mounted_layers if layer.visible
@@ -825,9 +833,9 @@ class ViewerWindowService:
                 layer.route_key for layer in mounted_layers if not layer.visible
             ),
             missing_route_keys=missing_routes,
-            changed_route_count=reader[ViewerLayerIsolationField.CHANGED_ROUTE_COUNT]
-            .typed(int)
-            .required_scalar("an integer"),
+            changed_route_count=reader[
+                ViewerLayerIsolationField.CHANGED_ROUTE_COUNT
+            ].required_int(),
             layer_count=len(mounted_layers),
             active_dimension_label_route=state.active_dimension_label_route,
             current_step=state.current_step,
@@ -912,13 +920,13 @@ class ViewerWindowService:
             errors = (error,)
 
         header = reader.window_header()
-        return ViewerWindowStateResult(
+        return project_dataclass(
+            ViewerWindowStateResult,
+            header,
             schema_version=SCHEMA_VERSION,
             connection=connection,
             observed=True,
             errors=errors,
-            viewer=header.viewer,
-            layer_count=header.layer_count,
             layers=tuple(
                 ViewerResponsePayload.from_value(
                     layer_payload,
@@ -942,21 +950,15 @@ class ViewerWindowService:
             ]
             .typed(str)
             .optional(),
-            viewer_ndim=reader[ViewerControlField.VIEWER_NDIM]
-            .typed(int)
-            .required_scalar("an integer"),
-            current_step=reader[ViewerControlField.CURRENT_STEP]
-            .typed(int)
-            .required_tuple(),
-            axis_labels=reader[ViewerControlField.AXIS_LABELS]
-            .typed(str)
-            .required_tuple(),
-            component_group_count=reader[ViewerControlField.COMPONENT_GROUP_COUNT]
-            .typed(int)
-            .required_scalar("an integer"),
-            component_item_count=reader[ViewerControlField.COMPONENT_ITEM_COUNT]
-            .typed(int)
-            .required_scalar("an integer"),
+            viewer_ndim=reader[ViewerControlField.VIEWER_NDIM].required_int(),
+            current_step=reader[ViewerControlField.CURRENT_STEP].required_int_tuple(),
+            axis_labels=reader[ViewerControlField.AXIS_LABELS].required_str_tuple(),
+            component_group_count=reader[
+                ViewerControlField.COMPONENT_GROUP_COUNT
+            ].required_int(),
+            component_item_count=reader[
+                ViewerControlField.COMPONENT_ITEM_COUNT
+            ].required_int(),
             response=response if include_response else {},
         )
 
@@ -1037,12 +1039,12 @@ class ViewerWindowService:
             )
 
         header = reader.window_header()
-        return ViewerWindowPayloadResult(
+        return project_dataclass(
+            ViewerWindowPayloadResult,
+            header,
             schema_version=SCHEMA_VERSION,
             connection=connection,
             observed=True,
-            viewer=header.viewer,
-            layer_count=header.layer_count,
             layers=tuple(
                 ViewerResponsePayload.from_value(
                     layer_payload,

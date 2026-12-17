@@ -40,7 +40,7 @@ from dataclasses import field
 from arraypipe.dataset_sources.source_metadata_filters import normalize_source_binding_values
 from arraypipe.dataset_sources.source_matching import source_filters_match
 from arraypipe.util.source_path_identity import source_path_posix
-from python_introspect import to_jsonable
+from python_introspect import project_dataclass, to_jsonable
 
 
 @global_pipeline_config(
@@ -127,23 +127,18 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
     ) -> CompiledSourceBindingPlan:
         """Freeze these declarations into one step's compiled plan."""
 
-        return CompiledSourceBindingPlan(
-            bindings=(
-                self.binding_declarations
+        return project_dataclass(
+            CompiledSourceBindingPlan,
+            self,
+            bindings=self.binding_declarations
                 if selected_bindings is None
-                else selected_bindings
-            ),
+                else selected_bindings,
             metadata_rules=self.metadata_rule_declarations,
-            match_plan=self.match_plan,
-            metadata_fields=(
-                tuple(self.metadata_fields or ())
+            metadata_fields=tuple(self.metadata_fields or ())
                 if realized_source_metadata is None
                 else self.metadata_fields_for_realized_source_metadata(
                     realized_source_metadata
-                )
-            ),
-            source_stack_components=self.source_stack_components,
-            source_spatial_domain=self.source_spatial_domain,
+                ),
         )
 
     def resolve_defaults(self) -> SourceBindingsConfig:

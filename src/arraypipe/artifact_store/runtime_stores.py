@@ -18,6 +18,7 @@ from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactSpecRef
 from polystore.constants import Backend
 from metaclass_registry.caches import BoundedCache
 from arraypipe.artifacts.kinds import ArtifactType
+from python_introspect import project_dataclass
 
 
 @dataclass(frozen=True)
@@ -114,10 +115,9 @@ class RuntimeValueStore:
         backend: str,
     ) -> StoredRuntimeValue:
         """Record a validated value and its persistence location."""
-        record = StoredRuntimeValue(
-            key=value.key,
-            data=value.data,
-            materialization_source_metadata=value.materialization_source_metadata,
+        record = project_dataclass(
+            StoredRuntimeValue,
+            value,
             location=RuntimeArtifactLocation(path=path, backend=backend),
         )
         existing = self._current_record(value.key)
@@ -142,10 +142,9 @@ class RuntimeValueStore:
         new workspace binding. This method makes that replacement explicit while
         keeping record() strict for accidental duplicate writes.
         """
-        record = StoredRuntimeValue(
-            key=value.key,
-            data=value.data,
-            materialization_source_metadata=value.materialization_source_metadata,
+        record = project_dataclass(
+            StoredRuntimeValue,
+            value,
             location=RuntimeArtifactLocation(path=path, backend=backend),
         )
         self._records_by_location[(value.key, record.location)] = record

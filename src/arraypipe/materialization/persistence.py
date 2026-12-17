@@ -9,8 +9,14 @@ from arraypipe.materialization.contracts import MaterializationSpec
 
 
 
-class FromTableContentsMaterializationSpec(MaterializationSpec):
-    """Shared _from_table_contents override beneath MaterializationSpec."""
+
+
+class TerminalMaterializationSpec(MaterializationSpec):
+    """Retain internal artifacts without declaring an external pipeline export."""
+
+    def filename_qualifier(self, output_plan: ArtifactOutputPlan) -> str | None:
+        """Retain the compiled image role without changing its source address."""
+        return output_plan.retained_filename_qualifier()
 
     def for_participates_in_runtime_export_observation_from_output_specs(self, spec):
         return ()
@@ -34,27 +40,3 @@ class FromTableContentsMaterializationSpec(MaterializationSpec):
         del contents
         return ()
 
-
-class TerminalMaterializationSpec(FromTableContentsMaterializationSpec):
-    """Retain internal artifacts without declaring an external pipeline export."""
-
-    def filename_qualifier(self, output_plan: ArtifactOutputPlan) -> str | None:
-        """Retain the compiled image role without changing its source address."""
-        return output_plan.retained_filename_qualifier()
-
-
-
-class StreamingOnlyMaterializationSpec(FromTableContentsMaterializationSpec):
-    """Prepare viewer outputs without declaring persistent or external exports."""
-
-    def participates_in_persistent_materialization(self) -> bool:
-        return False
-
-    def for_participates_in_persistent_materialization_backend_kwargs(self, persistent_backend_kwargs):
-        return {}
-
-    def for_participates_in_persistent_materialization_materialize_outputs(self, persistent_backend_kwargs):
-        return ()
-
-    def for_participates_in_persistent_materialization_reused_observation(self, owner, outputs, backend, RuntimeArtifactAddress, RuntimeArtifactLocation):
-        return {}

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from arraypipe.context.step_execution_observation import CombinableObservation
+
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -40,6 +42,7 @@ from python_introspect import registered_class_from_key
 @dataclass(frozen=True)
 class VirtualWorkspaceSourceProjectionEntries(
     VirtualWorkspaceSubdirectorySection[SourceProjection],
+    CombinableObservation,
 ):
     """Validated nominal source projections keyed by canonical virtual path."""
 

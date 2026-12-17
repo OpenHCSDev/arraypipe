@@ -16,7 +16,6 @@ from arraypipe.execution.session_events import StatusReported
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.steps.abstract import AbstractStep
 from polystore.constants import Backend
-from arraypipe.source.source_binding_workspace import SourceBindingWorkspaceMaterialization
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -68,10 +67,11 @@ class InputWorkspacePreparationRequest:
 
 
 StepT = TypeVar("StepT", bound=AbstractStep)
+MaterializationT = TypeVar("MaterializationT")
 
 
 @dataclass(frozen=True, slots=True)
-class InputWorkspacePreparationResult(Generic[StepT]):
+class InputWorkspacePreparationResult(Generic[StepT, MaterializationT]):
     """Prepared input workspace plus optional external pipeline import product."""
 
     original_source_root: Path
@@ -79,7 +79,7 @@ class InputWorkspacePreparationResult(Generic[StepT]):
     pipeline_path: Path | None = None
     pipeline_steps: list[StepT] | None = None
     pipeline_config: PipelineConfig | None = None
-    materialization: SourceBindingWorkspaceMaterialization | None = None
+    materialization: MaterializationT | None = None
     pipeline_import_error: PipelineImportDiagnostic | None = None
 
     def __post_init__(self) -> None:
@@ -112,15 +112,6 @@ class InputWorkspacePreparationResult(Generic[StepT]):
             raise TypeError(
                 "InputWorkspacePreparationResult.pipeline_config must be "
                 f"PipelineConfig, got {type(self.pipeline_config).__name__}."
-            )
-        if self.materialization is not None and not isinstance(
-            self.materialization,
-            SourceBindingWorkspaceMaterialization,
-        ):
-            raise TypeError(
-                "InputWorkspacePreparationResult.materialization must be "
-                "InputWorkspaceMaterialization, got "
-                f"{type(self.materialization).__name__}."
             )
 
     def pipeline_path_str(self) -> str | None:

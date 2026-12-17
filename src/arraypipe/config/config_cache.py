@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import (
@@ -16,6 +14,7 @@ from typing import (
 
 from arraypipe.config.config_document import parse_config_document, render_config_document
 from arraypipe.config.pipeline_config import GlobalPipelineConfig
+from arraypipe.util.xdg_paths import atomic_write_bytes
 
 from arraypipe.application import Application
 
@@ -96,46 +95,16 @@ def save_config_sync(config: ConfigT, spec: ConfigCacheSpec[ConfigT]) -> bool:
             f"got {type(config).__name__}."
         )
     try:
-        spec.cache_file.parent.mkdir(parents=True, exist_ok=True)
         payload = render_config_document(
             config,
             expected_config_type=spec.config_type,
         ).encode("utf-8")
-        descriptor, temporary_name = tempfile.mkstemp(
-            prefix=f".{spec.cache_file.name}.",
-            suffix=".tmp",
-            dir=spec.cache_file.parent,
-        )
-        temporary_path = Path(temporary_name)
-        try:
-            with os.fdopen(descriptor, "wb") as stream:
-                stream.write(payload)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary_path, spec.cache_file)
-            _fsync_directory(spec.cache_file.parent)
-        finally:
-            temporary_path.unlink(missing_ok=True)
+        atomic_write_bytes(spec.cache_file, payload, fsync_parent=True)
         logger.debug("Saved %s to %s", spec.config_type.__name__, spec.cache_file)
         return True
     except (OSError, ValueError, TypeError, RuntimeError) as error:
         logger.error("Failed to save config cache %s: %s", spec.cache_file, error)
         return False
-
-
-def _fsync_directory(directory: Path) -> None:
-    """Durably publish a completed atomic replace where the platform permits."""
-
-    try:
-        descriptor = os.open(directory, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        os.fsync(descriptor)
-    except OSError:
-        pass
-    finally:
-        os.close(descriptor)
 
 
 def _establish_global_pipeline_config(config: GlobalPipelineConfig) -> None:

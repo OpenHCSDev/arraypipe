@@ -126,6 +126,47 @@ def add_request_field_option(
     parser.add_argument(*flags, **kwargs)
 
 
+def add_request_field_options(
+    parser: argparse.ArgumentParser,
+    request_type: type,
+    *field_names: str,
+) -> None:
+    """Add standard ``--kebab-case`` CLI options for DTO request fields."""
+    for field_name in field_names:
+        add_request_field_option(
+            parser,
+            request_type,
+            field_name,
+            f"--{field_name.replace('_', '-')}",
+        )
+
+
+def add_bool_flag_pair(
+    parser: argparse._ActionsContainer,
+    *,
+    dest: str,
+    true_flag: str,
+    false_flag: str,
+    default: bool | None,
+    true_help: str | None = None,
+    false_help: str | None = None,
+) -> None:
+    """Add a paired ``--enable`` / ``--disable`` boolean flag pair."""
+    parser.add_argument(
+        true_flag,
+        dest=dest,
+        action="store_true",
+        default=default,
+        help=true_help,
+    )
+    parser.add_argument(
+        false_flag,
+        dest=dest,
+        action="store_false",
+        help=false_help,
+    )
+
+
 def add_component_filter_option(parser: argparse.ArgumentParser) -> None:
     """Add the repeatable ``--filter axis=value`` option for component filters."""
 

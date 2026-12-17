@@ -22,6 +22,7 @@ from arraypipe.dataset_sources.source_metadata import (
     coerce_source_metadata_scalar,
     source_metadata_scalar,
 )
+from arraypipe.util.xdg_paths import json_sha256
 from arraypipe.util.field_spec import FieldSpec
 from arraypipe.dataset_sources.source_binding_plans import CompiledSourceBindingPlan
 from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
@@ -36,8 +37,6 @@ from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
 from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
 from arraypipe.dataset_sources.source_binding_plans import _SourceBindingPlanBase
 from dataclasses import field
-import hashlib
-import json
 from arraypipe.dataset_sources.source_metadata_filters import normalize_source_binding_values
 from arraypipe.dataset_sources.source_matching import source_filters_match
 from arraypipe.util.source_path_identity import source_path_posix
@@ -352,8 +351,7 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
                 "SourceBindingsConfig serialization must produce a mapping, got "
                 f"{type(declaration).__name__}."
             )
-        canonical = json.dumps(declaration, sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return json_sha256(declaration, separators=(",", ":"))
 
     def coerce_metadata(
         self,

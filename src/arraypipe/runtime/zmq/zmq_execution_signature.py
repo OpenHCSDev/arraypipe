@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -11,6 +10,7 @@ from typing import Any
 from arraypipe.config.config_document import parse_config_document
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.debug.debug_runtime import DebugExecutionConfig
+from arraypipe.util.xdg_paths import json_sha256
 from arraypipe.runtime.zmq.zmq_auxiliary_params import (
     TransportRequestItems,
     ZMQAuxiliaryExecutionParams,
@@ -227,8 +227,7 @@ class ZMQExecutionRequestPayload(
             + ((MessageFields.PIPELINE_CODE, self.pipeline_code),)
             + self.config_transport.signature_items(config_params)
         )
-        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return json_sha256(payload, separators=(",", ":"))
 
     def for_request_payload_resolve_request_config(self, pipeline_config: PipelineConfig) -> ExecutionConfigBundle:
         """Handle request_payload presence for ZMQExecutionServer._resolve_request_config."""

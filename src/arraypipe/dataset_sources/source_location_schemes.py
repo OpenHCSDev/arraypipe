@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import hashlib
-import os
-import tempfile
 import urllib.request
 from abc import ABC, abstractmethod
 from pathlib import Path, PureWindowsPath
 from typing import Any, ClassVar
 from urllib.parse import unquote, urlsplit
 
-from arraypipe.util.xdg_paths import XdgAppPaths
+from arraypipe.util.xdg_paths import XdgAppPaths, atomic_write_bytes
 
 
 class SourceLocationScheme(ABC):
@@ -159,15 +157,5 @@ def _materialized_http_source(
     if target.is_file():
         return target
 
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    descriptor, temporary_name = tempfile.mkstemp(dir=cache_dir)
-    temporary_path = Path(temporary_name)
-    try:
-        with os.fdopen(descriptor, "wb") as handle:
-            handle.write(payload)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary_path, target)
-    finally:
-        temporary_path.unlink(missing_ok=True)
+    atomic_write_bytes(target, payload)
     return target

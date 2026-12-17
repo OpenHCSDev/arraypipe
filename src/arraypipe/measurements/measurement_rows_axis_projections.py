@@ -276,17 +276,15 @@ class ColumnarMeasurementRowsAxisProjection(
             values, MeasurementRowAxisField(field_name)
         )
 
-    def project_runtime_slice_index(
+    def _with_slice_index_column(
         self,
-        slice_index: int,
+        projected_values: Sequence[Any],
     ) -> ColumnarRows:
         slice_index_field = MeasurementRowAxisField.SLICE_INDEX.value
         return MeasurementProjectedColumnarRows(
             ColumnarRowColumnOverlay(
                 self.columns,
-                MappingProxyType(
-                    {slice_index_field: (int(slice_index),) * self.rows.row_count()}
-                ),
+                MappingProxyType({slice_index_field: projected_values}),
             ),
             fields=projected_columnar_fields(
                 self.rows,
@@ -296,6 +294,14 @@ class ColumnarMeasurementRowsAxisProjection(
                 self.rows.covers_declared_object_measurement_domain
             ),
             object_row_identity=self.rows.object_row_identity,
+        )
+
+    def project_runtime_slice_index(
+        self,
+        slice_index: int,
+    ) -> ColumnarRows:
+        return self._with_slice_index_column(
+            (int(slice_index),) * self.rows.row_count()
         )
 
     def remap_runtime_slice_indices(
@@ -360,20 +366,7 @@ class ColumnarMeasurementRowsAxisProjection(
                     )
                 remapped_column.append(int(values[row_slice_index]))
             projected_values = remapped_column
-        return MeasurementProjectedColumnarRows(
-            ColumnarRowColumnOverlay(
-                self.columns,
-                MappingProxyType({slice_index_field: projected_values}),
-            ),
-            fields=projected_columnar_fields(
-                self.rows,
-                FieldSpec(slice_index_field, int),
-            ),
-            declared_object_measurement_domain_covered=(
-                self.rows.covers_declared_object_measurement_domain
-            ),
-            object_row_identity=self.rows.object_row_identity,
-        )
+        return self._with_slice_index_column(projected_values)
 
 
 def measurement_rows_with_source_provenance(

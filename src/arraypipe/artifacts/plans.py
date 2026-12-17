@@ -8,8 +8,6 @@ or the invocation's main image flow (``MainFlowTarget``).
 from __future__ import annotations
 
 
-import hashlib
-import json
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -18,6 +16,7 @@ from types import MappingProxyType
 from typing import ClassVar, Self, TypeVar, cast
 
 from arraypipe.artifacts.payloads import ArtifactMaterializationPayload, NamedArtifactPayload, SlicedArtifactPayload
+from arraypipe.util.xdg_paths import json_sha256
 from arraypipe.artifacts.sidecars import ArtifactSidecarRole
 from arraypipe.artifacts.streaming import AutomaticStreaming, ViewerStreaming
 from arraypipe.axes.axis_declarations import Axis
@@ -740,8 +739,7 @@ class ArtifactOutputPlan(
         materialization = self.materialization
         if materialization is None:
             return None
-        payload = json.dumps({'materialization': repr(materialization)}, sort_keys=True)
-        return hashlib.sha256(payload.encode('utf-8')).hexdigest()
+        return json_sha256({"materialization": repr(materialization)})
 
 
 @dataclass(frozen=True)

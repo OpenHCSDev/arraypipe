@@ -32,7 +32,7 @@ from arraypipe.orchestrator.bundle_execution_results import (
     actual_max_workers,
     project_execution_state,
 )
-from arraypipe.execution.bundle_visualizer_lifecycle import (
+from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
     _emit_execution_progress,
     bootstrap_execution_visualizers,
     settle_viewer_state,

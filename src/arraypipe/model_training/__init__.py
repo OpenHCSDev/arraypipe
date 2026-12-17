@@ -153,3 +153,14 @@ __all__ = [
     "adam_warmup_fraction",
     "adam_warmup_steps",
 ]
+
+from arraypipe.model_training.foreign_types import (
+    ForeignPredicate,
+    ForeignTypeIs,
+    finite_float,
+    finite_float_from,
+    foreign_exact_check,
+    foreign_instance_check,
+    foreign_subclass_check,
+    parse_finite_float,
+)

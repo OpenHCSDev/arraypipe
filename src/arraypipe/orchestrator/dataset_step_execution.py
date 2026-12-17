@@ -32,7 +32,7 @@ from arraypipe.orchestrator.bundle_execution_results import (
     _records_with_output,
     _runtime_record_snapshot,
 )
-from arraypipe.execution.bundle_visualizer_lifecycle import (
+from arraypipe.orchestrator.bundle_visualizer_lifecycle import (
     DATASET_STEP_PROGRESS_HEARTBEAT_SECONDS,
     ProgressQueueObserverFields,
     _emit_execution_progress,

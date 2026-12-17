@@ -196,3 +196,15 @@ if __name__ == "__main__":
     test_l2_clean_shell_has_no_pure_array_imports()
     test_l2_remaining_shell_scopes_stay_bounded()
     print("ALL LAYER BOUNDARY INVARIANTS PASSED")
+
+
+def test_l4_training_has_zero_typing_any() -> None:
+    violations: list[str] = []
+    for py_file in sorted((SRC_ROOT / "model_training").rglob("*.py")):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id == "Any":
+                violations.append(f"{py_file.relative_to(SRC_ROOT)}:{getattr(node, 'lineno', 0)}")
+            elif isinstance(node, ast.Attribute) and node.attr == "Any":
+                violations.append(f"{py_file.relative_to(SRC_ROOT)}:{getattr(node, 'lineno', 0)}")
+    assert not violations, f"typing.Any is banned in L4_training: {violations}"

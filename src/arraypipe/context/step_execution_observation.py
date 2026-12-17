@@ -2,35 +2,36 @@
 
 from __future__ import annotations
 
-
-from abc import ABC
-
+from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
+from typing import Self
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
 from arraypipe.artifact_store.runtime_artifact_records import RuntimeArtifactLocation
 from arraypipe.util.post_execute import HookObservations, PostExecuteHook
-from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 
 
+class CombinableObservation(ABC):
+    """Nominal contract for execution-order observation containers supporting combine()."""
 
-
+    @classmethod
+    @abstractmethod
+    def combine(cls, observations: Iterable[Self], /) -> Self:
+        """Combine observations in execution order into one immutable container."""
 
 
 class ObservationMetadataTarget(ABC):
     """Nominal base for metadata target keys recorded in StepExecutionObservation."""
 
     dataset_root: Path
-    artifact_materializations: object
-
-
+    artifact_materializations: tuple[object, ...] | bool | None
 
 
 @dataclass(frozen=True)
-class StepExecutionObservation:
+class StepExecutionObservation(CombinableObservation):
     """Saved outputs and explicitly reused historical outputs from one step."""
 
     materialized_locations_by_address: Mapping[
@@ -46,49 +47,69 @@ class StepExecutionObservation:
     )
 
     source_projection_entries_by_target: Mapping[
-        ObservationMetadataTarget, VirtualWorkspaceSourceProjectionEntries
+        ObservationMetadataTarget, CombinableObservation
     ] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         projections = dict(self.source_projection_entries_by_target)
         if projections:
-            for target, entries in projections.items():
+            for target in projections:
                 if target.artifact_materializations:
                     raise ValueError(
                         "Persisted source projection observations cannot retain image materializations."
                     )
-                if not isinstance(entries, VirtualWorkspaceSourceProjectionEntries):
-                    raise TypeError(
-                        "Persisted source projection observations require typed projection entries."
-                    )
         object.__setattr__(
-            self, "source_projection_entries_by_target", MappingProxyType(projections)
+            self,
+            "materialized_locations_by_address",
+            MappingProxyType(dict(self.materialized_locations_by_address)),
+        )
+        object.__setattr__(
+            self,
+            "runtime_export_paths",
+            tuple(self.runtime_export_paths),
+        )
+        object.__setattr__(
+            self,
+            "sample_numbers_by_export_path",
+            MappingProxyType(
+                {
+                    path: MappingProxyType(
+                        {
+                            channel: tuple(numbers)
+                            for channel, numbers in by_channel.items()
+                        }
+                    )
+                    for path, by_channel in self.sample_numbers_by_export_path.items()
+                }
+            ),
+        )
+        object.__setattr__(
+            self,
+            "source_projection_entries_by_target",
+            MappingProxyType(projections),
         )
 
     @property
     def is_empty(self) -> bool:
-        """Whether this completed output carrier has no facts to transport."""
-        return not (
-            self.materialized_locations_by_address
-            or self.runtime_export_paths
-            or self.hook_observations
-            or self.sample_numbers_by_export_path
-            or self.source_projection_entries_by_target
+        return (
+            not self.materialized_locations_by_address
+            and not self.runtime_export_paths
+            and not self.hook_observations
+            and not self.sample_numbers_by_export_path
+            and not self.source_projection_entries_by_target
         )
 
     @classmethod
-    def empty(cls) -> StepExecutionObservation:
+    def empty(cls) -> Self:
         return cls(MappingProxyType({}))
 
     @classmethod
-    def combine(
-        cls, observations: Iterable[StepExecutionObservation]
-    ) -> StepExecutionObservation:
-        locations: dict = {}
-        paths: list = []
-        hook_observations: list = []
-        sample_numbers: dict = {}
-        source_projections: dict = {}
+    def combine(cls, observations: Iterable[Self], /) -> Self:
+        locations: dict[RuntimeArtifactAddress, tuple[RuntimeArtifactLocation, ...]] = {}
+        paths: list[Path] = []
+        hook_observations: list[HookObservations] = []
+        sample_numbers: dict[Path, Mapping[str, tuple[int, ...]]] = {}
+        source_projections: dict[ObservationMetadataTarget, list[CombinableObservation]] = {}
         for observation in observations:
             for (
                 address,
@@ -114,10 +135,10 @@ class StepExecutionObservation:
             ) in observation.source_projection_entries_by_target.items():
                 source_projections.setdefault(target, []).append(entries)
 
-        combined_projections: dict = {}
+        combined_projections: dict[ObservationMetadataTarget, CombinableObservation] = {}
         if source_projections:
             combined_projections = {
-                target: type(entries[0]).combine(entries)
+                target: entries[0].combine(entries)
                 for target, entries in source_projections.items()
             }
 

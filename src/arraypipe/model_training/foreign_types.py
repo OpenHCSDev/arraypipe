@@ -230,6 +230,12 @@ def _parse_finite_float_str(value: str) -> float | None:
     return parsed if math.isfinite(parsed) else None
 
 
+def parse_optional_int(value: object) -> int | None:
+    """Coerce a finite non-boolean number or numeric string to `int`, else `None`."""
+    parsed = parse_finite_float(value)
+    return int(parsed) if parsed is not None else None
+
+
 @singledispatch
 def finite_float_from(mapping: object, *keys: str) -> float | None:
     """Return the first finite non-boolean float stored under `keys` in `mapping`, else `None`."""
@@ -247,3 +253,13 @@ def _finite_float_from_mapping(
         if parsed is not None:
             return parsed
     return None
+
+
+MISSING_KEY: object = object()
+
+
+def require_mapping_key(value: object, key: str) -> object:
+    """Return `value` unless it is `MISSING_KEY`, raising `KeyError(key)` otherwise."""
+    if value is MISSING_KEY:
+        raise KeyError(key)
+    return value

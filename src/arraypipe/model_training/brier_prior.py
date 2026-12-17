@@ -31,7 +31,7 @@ class KnowabilityTarget:
         return self.target_confidence is not None and self.target_confidence < 1.0
 
 
-def _xlogy(x: float, y: float) -> float:
+def xlogy(x: float, y: float) -> float:
     """Exact `x * log(y)` with `0 * log(0) = 0` and signed infinity at `y = 0, x != 0`."""
     if math.isnan(x) or math.isnan(y):
         return math.nan
@@ -244,7 +244,7 @@ class CalibratedEpistemicPrior:
         for p, y in zip(confidences, outcomes, strict=True):
             q = max(0.0, min(1.0, float(p)))
             hit = max(0.0, min(1.0, float(y)))
-            log_likelihood += float(_xlogy(hit, q) + _xlogy(1.0 - hit, 1.0 - q))
+            log_likelihood += float(xlogy(hit, q) + xlogy(1.0 - hit, 1.0 - q))
             passes += hit
         fails = len(outcomes) - passes
         log_marginal = float(

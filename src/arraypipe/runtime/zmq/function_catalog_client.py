@@ -12,7 +12,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationObservation,
     CustomFunctionRegistrationObservationControlResponse,
     CustomFunctionRegistrationObservationRequest,
-    CustomFunctionRegistrationRequest,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationResult,
 )
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
@@ -146,7 +146,7 @@ class FunctionCatalogExecutionClient(ZMQExecutionClient):
 
     def register_custom_function(
         self,
-        request: CustomFunctionRegistrationRequest,
+        request: CustomFunctionPublicationRequest,
         *,
         operation_deadline: OperationDeadline | None = None,
     ) -> CustomFunctionRegistrationResult:

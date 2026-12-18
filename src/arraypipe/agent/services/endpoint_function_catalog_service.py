@@ -11,7 +11,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationDestinationRequest,
     CustomFunctionRegistrationHandle,
     CustomFunctionRegistrationObservation,
-    CustomFunctionRegistrationRequest,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationResult,
 )
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
@@ -267,13 +267,13 @@ class ZMQFunctionCatalogService(FunctionCatalogServiceABC):
 
     def _register_custom_function_with_write_admission(
         self,
-        request: CustomFunctionRegistrationRequest,
+        request: CustomFunctionPublicationRequest,
         assert_writable: Callable[[object], object],
     ) -> CustomFunctionRegistrationResult:
         """Register source at the endpoint and project ephemeral source locally."""
 
 
-        admitted: CustomFunctionRegistrationRequest = request.admitted(self._path_policy)
+        admitted: CustomFunctionPublicationRequest = request.admitted(self._path_policy)
         endpoint = self._endpoint_for_connection(admitted.connection)
         deadline = OperationDeadline.after_milliseconds(
             endpoint.control_timeout_ms,
@@ -290,7 +290,7 @@ class ZMQFunctionCatalogService(FunctionCatalogServiceABC):
         if admitted.persist:
             assert_writable(destination.storage_dir)
             assert_writable(destination.source_file_path)
-        bound: CustomFunctionRegistrationRequest = replace(
+        bound: CustomFunctionPublicationRequest = replace(
             admitted, server_identity=destination.server_identity
         )
         self.invalidate()

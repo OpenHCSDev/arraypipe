@@ -16,7 +16,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationDestinationRequest,
     CustomFunctionRegistrationHandle,
     CustomFunctionRegistrationObservation,
-    CustomFunctionRegistrationRequest,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationResult,
 )
 from arraypipe.agent.dto.functions import (
@@ -387,7 +387,7 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
 
     def _register_custom_function_with_write_admission(
         self,
-        request: CustomFunctionRegistrationRequest,
+        request: CustomFunctionPublicationRequest,
         assert_writable: Callable[[Path | str], Path],
     ) -> CustomFunctionRegistrationResult:
         request = request.admitted(request.admission_policy or self._path_policy)

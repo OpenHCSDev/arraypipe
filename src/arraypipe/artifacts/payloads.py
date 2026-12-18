@@ -30,6 +30,11 @@ class PayloadShape(KeyedAutoRegistry, registry_key="name"):
     def accepts(cls, value: object) -> bool:
         """Return whether a runtime value has this shape."""
 
+    @classmethod
+    def table_export_records[T](cls, records: tuple[T, ...]) -> tuple[T, ...]:
+        """Non-table payloads do not contribute table export records."""
+        return ()
+
 
 class AnyPayloadShape(PayloadShape):
     name = "any"

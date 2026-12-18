@@ -274,3 +274,8 @@ class TablePayloadShape(PayloadShape):
     @classmethod
     def accepts(cls, value: object) -> bool:
         return is_table_payload(value)
+
+    @classmethod
+    def table_export_records[T](cls, records: tuple[T, ...]) -> tuple[T, ...]:
+        """Every record declared with this table shape can own table exports."""
+        return records

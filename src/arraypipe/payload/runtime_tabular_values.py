@@ -189,7 +189,9 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         """Handle rows presence for CellProfilerObjectMeasurementRowPolicy.object_identity_for_rows."""
         if self.object_row_identity is not None:
             return self.object_row_identity
-        return owner.object_identity_for_label_payload(label_payload)
+        return label_payload.measurement_object_row_identity(
+            MeasurementObjectRowIdentity(type(owner).row_identity)
+        )
 
 
 class StoredColumnsMixin:

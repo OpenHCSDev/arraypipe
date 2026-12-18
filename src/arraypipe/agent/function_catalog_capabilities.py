@@ -166,7 +166,7 @@ class RegisterCustomFunctionCapability(FunctionCatalogCapability):
     input_contract = CustomFunctionRegistrationRequest
     output_contract = CustomFunctionRegistrationResult
     invocation = AgentFromFieldsServiceInvocation(
-        service=lambda context: context.function_catalog,
+        service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.register_custom_function(request),
     )
 
@@ -182,7 +182,7 @@ class ObserveCustomFunctionRegistrationCapability(FunctionCatalogCapability):
     input_contract = CustomFunctionRegistrationHandle
     output_contract = CustomFunctionRegistrationObservation
     invocation = AgentDataclassRequestServiceInvocation(
-        service=lambda context: context.function_catalog,
+        service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.observe_custom_function_registration(
             request
         ),

@@ -173,7 +173,7 @@ class VirtualWorkspaceSourceProjectionEntries(
         missing = saved_set.difference(admitted.entries)
         if missing and reconcile_directory is not None:
             raise MetadataWriteError(
-                f"Saved images lack typed produced addresses: {sorted(missing)!r}."
+                f"Saved images need typed source projections: {sorted(missing)!r}."
             )
         retained = type(self)(
             MappingProxyType(

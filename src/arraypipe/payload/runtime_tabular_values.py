@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from arraypipe.artifacts.payloads import PayloadShape
+from arraypipe.artifacts.payloads import PayloadShape, RecordT
 
 from abc import abstractmethod
 from collections.abc import (
@@ -276,6 +276,6 @@ class TablePayloadShape(PayloadShape):
         return is_table_payload(value)
 
     @classmethod
-    def table_export_records[T](cls, records: tuple[T, ...]) -> tuple[T, ...]:
+    def table_export_records(cls, records: tuple[RecordT, ...]) -> tuple[RecordT, ...]:
         """Every record declared with this table shape can own table exports."""
         return records

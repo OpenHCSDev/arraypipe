@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from arraybridge.decorators import DtypeConversion, DtypeConversionConfig
-from arraypipe.config.config_sections import GlobalConfigSection
+from arraypipe.config.config_sections import CallableConfigSection
 from arraypipe.payload.runtime_plane_projection import RuntimeSliceInvariantValue
 from objectstate import abbreviation
 from python_introspect import AnnotatedDataclassValidationMixin
@@ -18,7 +18,7 @@ class DtypeConfig(
     AnnotatedDataclassValidationMixin,
     RuntimeSliceInvariantValue,
     DtypeConversionConfig,
-    GlobalConfigSection,
+    CallableConfigSection,
 ):
     """Default output dtype policy for memory-type-decorated processing functions."""
 

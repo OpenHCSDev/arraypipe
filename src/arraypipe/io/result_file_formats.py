@@ -27,14 +27,10 @@ class ResultFilePreviewReader(ABC):
     def csv_preview(cls, record, *, max_lines: int, max_bytes: int):
         """Preview the file as text lines plus parsed columns and rows."""
 
-
-class RoiPreviewReader(ResultFilePreviewReader):
-    """A preview reader that can also summarize an ROI archive."""
-
     @classmethod
     @abstractmethod
     def roi_preview(cls, record, *, max_examples: int, max_bytes: int):
-        """Preview the ROIs the archive holds."""
+        """Preview the ROIs an archive holds."""
 
 
 class RoiStreamOpener(ABC):

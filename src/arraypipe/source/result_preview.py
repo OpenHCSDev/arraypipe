@@ -16,7 +16,7 @@ from arraypipe.runtime.viewer.viewer_payload_summary import (
     hashable_json_value,
     semantic_roi_identity_from_metadata,
 )
-from arraypipe.io.result_file_formats import RoiPreviewReader
+from arraypipe.io.result_file_formats import ResultFilePreviewReader
 
 
 @dataclass(frozen=True)
@@ -96,7 +96,7 @@ class DatasetResultFilePreviewTarget:
         )
 
 
-class DatasetResultFilePreviewReader(RoiPreviewReader):
+class DatasetResultFilePreviewReader(ResultFilePreviewReader):
     """Read bounded previews for analysis result files."""
 
     DEFAULT_MAX_LINES = 8

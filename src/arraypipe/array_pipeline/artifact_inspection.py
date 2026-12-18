@@ -5,8 +5,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, ClassVar
 
+from python_introspect import project_dataclass
+
+from arraypipe.array_pipeline.step_plan_components import MaterializedOutputPlan
 from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.array_callable.function_pattern_syntax import FunctionInvocationKey
@@ -55,6 +59,9 @@ class CompiledArtifactStepInspection(StepIndexStepNameMixin):
     """Compiler-owned artifact state for one context and pipeline step."""
 
     context_id: str
+    output_dir: Path | None
+    analysis_results_dir: str | None
+    materialized_output: MaterializedOutputPlan | None
     artifact_inputs: tuple[ArtifactInputPlan, ...]
     artifact_outputs: tuple[ArtifactOutputPlan, ...]
     invocations: tuple[CompiledArtifactInvocationInspection, ...]
@@ -67,11 +74,10 @@ class CompiledArtifactStepInspection(StepIndexStepNameMixin):
         plan: CompiledStepPlan,
     ) -> CompiledArtifactStepInspection:
         pattern = plan.compiled_function_pattern
-        return cls(
+        return project_dataclass(
+            cls,
+            plan,
             context_id=context_id,
-            axis_id=plan.axis_id,
-            step_index=plan.step_index,
-            step_name=plan.step_name,
             artifact_inputs=tuple(plan.artifact_inputs.values()),
             artifact_outputs=tuple(plan.artifact_outputs.values()),
             invocations=(
@@ -91,6 +97,8 @@ class CompiledArtifactInspection:
 
     compile_artifact_id: str
     subject_id: str
+    dataset_roots: tuple[Path, ...]
+    output_dataset_roots: tuple[Path, ...]
     steps: tuple[CompiledArtifactStepInspection, ...]
 
     @classmethod
@@ -108,6 +116,14 @@ class CompiledArtifactInspection:
         return cls(
             compile_artifact_id=compile_artifact_id,
             subject_id=subject_id,
+            dataset_roots=tuple(sorted({
+                context.require_dataset_root()
+                for context in bundle.runtime_contexts.values()
+            })),
+            output_dataset_roots=tuple(sorted({
+                context.require_output_dataset_root()
+                for context in bundle.runtime_contexts.values()
+            })),
             steps=tuple(
                 CompiledArtifactStepInspection.from_step_plan(
                     context_id=context_id,

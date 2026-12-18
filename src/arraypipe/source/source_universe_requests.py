@@ -196,7 +196,7 @@ class SourceUniverseRequest(metaclass=AutoRegisterMeta):
 
     def runtime_universe_state(self) -> SourceUniverseRuntimeState:
         """Return cached source-universe state for this request."""
-        cache = self.context.runtime_source_binding_context_cache
+        cache = RuntimeSourceBindingContextCache.for_context(self.context)
         cached = cache.runtime_universe_state(
             plan=self.plan,
             matching_files=self.matching_files,
@@ -292,7 +292,7 @@ class SourceUniverseRequest(metaclass=AutoRegisterMeta):
     def source_context(self) -> SourcePatternResolutionContext:
         metadata_rules = self.plan.source_binding_plan.metadata_rules
         if self.source_projection is not None:
-            return self.context.runtime_source_binding_context_cache.source_pattern_context(
+            return RuntimeSourceBindingContextCache.for_context(self.context).source_pattern_context(
                 parser=self.context.source_handler.parser,
                 projection=self.source_projection,
                 metadata_rules=metadata_rules,

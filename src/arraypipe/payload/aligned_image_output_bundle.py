@@ -44,6 +44,7 @@ class ImageOutputBundle(AlignedImageStack):
         """Flatten declared inner runtime planes, retaining other named image domains."""
         if any(
             payload.metadata.plane_axis.one_plane_per_runtime_slice
+            and not payload.metadata.persists_whole_image()
             for payload in self.slices
         ):
             return RuntimeSlicePlaneAxis

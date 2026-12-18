@@ -6,7 +6,9 @@ from enum import Enum
 from typing import Self, TypeAlias
 
 from arraypipe.axes.viewer_component_coordinates import ViewerComponentMetadataPayload
-from arraypipe.runtime.viewer.viewer_array_summary import ViewerArrayStatistics, ViewerArrayValueSummary
+from arraypipe.runtime.viewer.viewer_array_summary import (
+    ViewerArrayStatistics, ViewerArrayValueSummary, ViewerShapeCoordinateBounds,
+)
 from arraypipe.runtime.viewer.viewer_measurement_controls import ViewerScalar
 from arraypipe.runtime.viewer.viewer_protocol import (
     VIEWER_FIELD_ABSENT,

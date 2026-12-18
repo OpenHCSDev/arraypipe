@@ -873,6 +873,9 @@ class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
                 ImagePayload,
                 materialization_source_payload,
             ).metadata
+        value = self.invocation.contract.declare_artifact_output(
+            output_plan, value, output_source_payload,
+        )
         saved_value = _save_artifact_value(
             self.group_data.context,
             output_plan,

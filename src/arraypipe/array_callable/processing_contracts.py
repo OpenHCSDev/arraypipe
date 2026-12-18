@@ -9,6 +9,7 @@ policy used by those algorithms live here too.
 from __future__ import annotations
 
 from arraypipe.array_callable.callable_contract import CallableContract
+from arraypipe.artifacts.plans import ArtifactOutputPlan
 from arraypipe.array_callable.callable_declaration_values import (
     CallableDeclaration,
     ProcessingContractBase,
@@ -570,6 +571,13 @@ class Pure3DContract(WholeStackInputContract):
     """Execute a callable once with full image-domain semantics."""
 
     key = "pure_3d"
+
+    @classmethod
+    def declare_artifact_output(
+        cls, output_plan: ArtifactOutputPlan, value: object, source_payload: object,
+    ) -> object:
+        """Declare volume object identity before execution-plane transport is attached."""
+        return output_plan.artifact_type.declare_volume_output(value, source_payload)
 
     @classmethod
     def validate_aligned_stack_slices(

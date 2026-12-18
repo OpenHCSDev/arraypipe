@@ -603,6 +603,15 @@ class CallableContract(
             )
         return resolved
 
+    def declare_artifact_output(
+        self, output_plan: ArtifactOutputPlan, value: object, source_payload: object,
+    ) -> object:
+        """Apply an optional producer contract without requiring one for plain callables."""
+        processing_contract = self.processing_contract
+        if processing_contract is None:
+            return value
+        return processing_contract.declare_artifact_output(output_plan, value, source_payload)
+
     def require_processing_contract(self) -> type[ProcessingContractBase]:
         """Return the declared processing contract or fail at the contract boundary."""
         processing_contract = self.processing_contract

@@ -36,6 +36,11 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
     """Registered runtime artifact payload category."""
 
     __registry_key__ = "value"
+
+    @classmethod
+    def declare_volume_output(cls, value: object, source_payload: object) -> object:
+        """Keep non-label artifacts unchanged by volume object-domain admission."""
+        return value
     __skip_if_no_key__ = True
 
     value: ClassVar[str]

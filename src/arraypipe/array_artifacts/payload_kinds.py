@@ -61,7 +61,7 @@ import numpy as np
 from arraypipe.source.plane_address import PlaneAddress
 from pathlib import Path
 from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
-from arraypipe.payload.runtime_image_values import stack_image_payloads
+from arraypipe.payload.runtime_image_values import ImagePayload, stack_image_payloads
 from arraypipe.payload.runtime_plane_projection import owned_runtime_value
 from arraypipe.payload.image_payload_artifact_ops import (
     SourceContextKind,
@@ -603,6 +603,13 @@ class ObjectLabelsArtifactType(
     """Object-label array artifact type."""
 
     value = "object_labels"
+
+    @classmethod
+    def declare_volume_output(cls, value: object, source_payload: object) -> object:
+        """Declare payload-wide IDs while preserving existing nominal label domains."""
+        return ImagePayload.of(value).object_label_output(
+            source_payload, None, build_request_cls=SourceImageObjectLabelBuildRequest,
+        )
     payload_shape = ObjectLabelValue.payload_shape
     callable_return_slot_requirement = CallableReturnSlotRequirement(
         required_type=ObjectLabelValue,

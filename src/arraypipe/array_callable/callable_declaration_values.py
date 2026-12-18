@@ -9,6 +9,7 @@ from typing import Any, ClassVar, Mapping, Self, TypeVar
 
 from arraybridge import MemoryContractAttribute, MemoryType
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
+from arraypipe.artifacts.plans import ArtifactOutputPlan
 from arraypipe.axes.axis_declarations import AxisRole
 from arraypipe.payload.aligned_image_payload import ImagePayloadConsumption
 from arraypipe.callable.callable_declarations import (
@@ -98,6 +99,13 @@ class ProcessingContractBase(ABC):
     """Nominal contract base implemented by ProcessingContract."""
 
     key: ClassVar[str | None] = None
+
+    @classmethod
+    def declare_artifact_output(
+        cls, output_plan: ArtifactOutputPlan, value: object, source_payload: object,
+    ) -> object:
+        """Retain returned semantics unless this producer declares a narrower domain."""
+        return value
     @classmethod
     def record_collapsed_group(
         cls,

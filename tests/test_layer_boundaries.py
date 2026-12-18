@@ -230,3 +230,50 @@ def test_l4_foreign_types_and_brier_helpers() -> None:
         require_mapping_key(MISSING_KEY, "missing_k")
     assert xlogy(0.0, 0.0) == 0.0
     assert math.isclose(xlogy(2.0, math.e), 2.0)
+
+
+def test_linear_probe_lr_floor_polymorphic_override() -> None:
+    import ast
+    from arraypipe.model_training.brier_prior import (
+        CHANCE_BRIER_ERROR,
+        LinearProbeLrFloorCapability,
+    )
+    from arraypipe.model_training.foreign_types import (
+        foreign_exact_check,
+        foreign_instance_check,
+    )
+
+    class ScaledSenseProbe(LinearProbeLrFloorCapability):
+        @classmethod
+        def derived_linear_probe_lr(
+            cls,
+            *,
+            backbone_lr: float = 0.0,
+            hidden_size: int | None = None,
+            feature_sq_norm: float | None = None,
+            feature_l1_norm: float | None = None,
+        ) -> float:
+            return (CHANCE_BRIER_ERROR / 2.0) * super().derived_linear_probe_lr(
+                backbone_lr=backbone_lr,
+                hidden_size=hidden_size,
+                feature_sq_norm=feature_sq_norm,
+                feature_l1_norm=feature_l1_norm,
+            )
+
+    base_probe = LinearProbeLrFloorCapability()
+    scaled_probe = ScaledSenseProbe()
+    assert scaled_probe.derived_linear_probe_lr(hidden_size=64) == 0.125 * base_probe.derived_linear_probe_lr(hidden_size=64)
+    assert scaled_probe.calibration_head_lr(1e-5, hidden_size=64) < base_probe.calibration_head_lr(1e-5, hidden_size=64)
+    assert scaled_probe.resolved_lr_scale(1e-5, hidden_size=64) < base_probe.resolved_lr_scale(1e-5, hidden_size=64)
+    assert base_probe.adamw_calibration_lr_cap(hidden_size=64) == CHANCE_BRIER_ERROR / 64.0
+
+    is_def = foreign_instance_check(ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    is_coll = foreign_exact_check(ast.Tuple, ast.List, ast.Set)
+    tree = ast.parse("def f(): return [1, 2]")
+    fn = tree.body[0]
+    assert is_def(fn)
+    assert fn.name == "f"
+    ret = fn.body[0]
+    assert isinstance(ret, ast.Return) and ret.value is not None
+    assert is_coll(ret.value)
+    assert len(ret.value.elts) == 2

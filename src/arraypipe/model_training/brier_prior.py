@@ -284,9 +284,8 @@ class ProvidesResolvedLrScale:
 
     lr_scale: ClassVar[float] = UNIT_WEIGHT
 
-    @classmethod
     def resolved_lr_scale(
-        cls,
+        self,
         backbone_lr: float,
         *,
         hidden_size: int | None = None,
@@ -295,11 +294,10 @@ class ProvidesResolvedLrScale:
     ) -> float:
         """Multiplicative LR scale applied to this auxiliary run's parameters."""
         del backbone_lr, hidden_size, feature_sq_norm, feature_l1_norm
-        return float(cls.lr_scale)
+        return float(self.lr_scale)
 
-    @classmethod
     def bound_probed_lr_scale(
-        cls,
+        self,
         probed_scale: float,
         *,
         backbone_lr: float,
@@ -415,7 +413,7 @@ def calibration_lr_scale(
 
 
 
-class LinearProbeLrFloorPolicy(ProvidesResolvedLrScale):
+class LinearProbeLrFloorCapability(ProvidesResolvedLrScale):
     """Cooperative-MI capability deriving the LR floor for zero-init linear probes & `log_vars`.
 
     For a sigmoid linear probe `p = sigmoid(w^T h + b)`, BCE/Brier smoothness is bounded by
@@ -429,14 +427,84 @@ class LinearProbeLrFloorPolicy(ProvidesResolvedLrScale):
     """
 
     @classmethod
-    def resolved_lr_scale(
+    def derived_linear_probe_lr(
+        cls,
+        *,
+        backbone_lr: float = 0.0,
+        hidden_size: int | None = None,
+        feature_sq_norm: float | None = None,
+        feature_l1_norm: float | None = None,
+    ) -> float:
+        """Exact Lipschitz / AdamW unit-logit LR for a zero-init linear probe (overridable by subclasses)."""
+        return derived_linear_probe_lr(
+            backbone_lr=backbone_lr,
+            hidden_size=hidden_size,
+            feature_sq_norm=feature_sq_norm,
+            feature_l1_norm=feature_l1_norm,
+        )
+
+    @classmethod
+    def adamw_calibration_lr_cap(
+        cls,
+        *,
+        hidden_size: int | None = None,
+        feature_l1_norm: float | None = None,
+        beta1: float = 0.9,
+    ) -> float:
+        return adamw_calibration_lr_cap(
+            hidden_size=hidden_size,
+            feature_l1_norm=feature_l1_norm,
+            beta1=beta1,
+        )
+
+    @classmethod
+    def calibration_head_lr(
         cls,
         backbone_lr: float,
         *,
         hidden_size: int | None = None,
         feature_sq_norm: float | None = None,
         feature_l1_norm: float | None = None,
+        beta1: float = 0.9,
     ) -> float:
+        """Critically-damped AdamW `ConfidenceHead` LR dispatching polymorphically through `cls.derived_linear_probe_lr`."""
+        base = float(backbone_lr)
+        floor = cls.derived_linear_probe_lr(
+            backbone_lr=base,
+            hidden_size=hidden_size,
+            feature_sq_norm=feature_sq_norm,
+            feature_l1_norm=feature_l1_norm,
+        )
+        candidate = max(base, floor)
+        if feature_l1_norm is not None or hidden_size is not None:
+            cap = cls.adamw_calibration_lr_cap(
+                hidden_size=hidden_size,
+                feature_l1_norm=feature_l1_norm,
+                beta1=beta1,
+            )
+            return min(candidate, cap)
+        return candidate
+
+    def resolved_lr_scale(
+        self,
+        backbone_lr: float,
+        *,
+        hidden_size: int | None = None,
+        feature_sq_norm: float | None = None,
+        feature_l1_norm: float | None = None,
+    ) -> float:
+        base = float(backbone_lr)
+        calib_scale = (
+            UNIT_WEIGHT
+            if base <= 0.0
+            else self.calibration_head_lr(
+                base,
+                hidden_size=hidden_size,
+                feature_sq_norm=feature_sq_norm,
+                feature_l1_norm=feature_l1_norm,
+            )
+            / base
+        )
         return max(
             super().resolved_lr_scale(
                 backbone_lr,
@@ -444,12 +512,7 @@ class LinearProbeLrFloorPolicy(ProvidesResolvedLrScale):
                 feature_sq_norm=feature_sq_norm,
                 feature_l1_norm=feature_l1_norm,
             ),
-            calibration_lr_scale(
-                backbone_lr,
-                hidden_size=hidden_size,
-                feature_sq_norm=feature_sq_norm,
-                feature_l1_norm=feature_l1_norm,
-            ),
+            calib_scale,
         )
 
 

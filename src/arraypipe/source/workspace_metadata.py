@@ -39,10 +39,10 @@ from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import ViewerSourceHandlerABC
 
 from polystore.constants import Backend
-from arraypipe.source.image_metadata_interfaces import ImageMetadataHandler
+from arraypipe.source.image_metadata_interfaces import GetPixelSizeMetadataHandler
 
 
-class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
+class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBase):
     """
     Metadata handler for the OpenHCS pre-processed format.
 
@@ -745,15 +745,6 @@ class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
         """An OpenHCS handler already reads the workspace metadata document directly."""
         del filemanager
         return (self,), cached_workspace_handler
-
-    def source_voxel_spacing(self) -> SourceVoxelSpacing:
-        return SourceVoxelSpacing.common(self._source_voxel_spacings())
-
-    def get_pixel_size(self) -> float:
-        return SourceVoxelSpacing.require_physical_pixel_size(
-            self._source_voxel_spacings()
-        )
-
 
 
 

@@ -91,11 +91,14 @@ class RuntimeCellSignature(KeyedAutoRegistry, registry_key="wire_kind"):
 
     @classmethod
     def from_cache_payload(cls, payload: object) -> RuntimeCellSignature:
-        kind, value = payload  # type: ignore[misc]
-        member = cls.named(str(kind))
-        if member is None:
-            raise ValueError(f"Unknown runtime cell kind {kind!r}")
-        return member(str(value))
+        match payload:
+            case [str(kind), str(value)]:
+                member = cls.named(kind)
+                if member is None:
+                    raise ValueError(f"Unknown runtime cell kind {kind!r}")
+                return member(value)
+            case _:
+                raise ValueError("Runtime cell cache payload requires kind and value strings.")
 
     @abstractmethod
     def is_missing(self) -> bool:

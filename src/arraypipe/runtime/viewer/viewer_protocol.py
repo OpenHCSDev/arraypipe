@@ -33,6 +33,7 @@ from python_introspect import (
 )
 from python_introspect.validation import validate_annotated_dataclass
 from pydantic import StrictInt
+from pydantic_core import core_schema
 from polystore.backend_registry import register_cleanup_callback
 
 from zmqruntime.config import NonBlankString
@@ -68,10 +69,23 @@ logger = logging.getLogger(__name__)
 register_cleanup_callback(_EXECUTION_OWNED_VIEWER_PROCESSES.stop_all)
 
 
-class ViewerFieldAbsent:
+class ViewerWireField(ABC):
+    """A value that owns its contribution to one wire field."""
+
+    __slots__ = ()
+
+    @abstractmethod
+    def project_wire_field(self, field_name: str) -> JsonObject:
+        """Return the named field, or no field when this value is absent."""
+
+
+class ViewerFieldAbsent(ViewerWireField):
     """An omitted protocol field, distinct from JSON null, false and zero."""
 
     __slots__ = ()
+
+    def project_wire_field(self, field_name: str) -> JsonObject:
+        return {}
 
     def __copy__(self) -> Self:
         return self
@@ -81,8 +95,6 @@ class ViewerFieldAbsent:
 
     @classmethod
     def __get_pydantic_core_schema__(cls, source_type, handler):
-        from pydantic_core import core_schema
-
         return core_schema.is_instance_schema(cls)
 
     @classmethod
@@ -94,14 +106,12 @@ class ViewerFieldAbsent:
 VIEWER_FIELD_ABSENT = ViewerFieldAbsent()
 
 
-class ViewerProjectionRecord(ViewerDeclaredWireValue, Jsonable):
+class ViewerProjectionRecord(ViewerDeclaredWireValue, ViewerWireField, Jsonable):
     """Declaration-derived descent and sparse wire projection for native records."""
 
     @classmethod
     def __get_pydantic_core_schema__(cls, source_type, handler):
         """Use original nested declaration descent before native validation."""
-        from pydantic_core import core_schema
-
         def descend(value):
             if isinstance(value, Mapping):
                 try:
@@ -134,6 +144,9 @@ class ViewerProjectionRecord(ViewerDeclaredWireValue, Jsonable):
     def wire_overrides(self) -> JsonObject:
         """Independent capabilities project only their owned nested records."""
         return {}
+
+    def project_wire_field(self, field_name: str) -> JsonObject:
+        return {field_name: self.to_wire_mapping()}
 
     @staticmethod
     def optional(value: ViewerOptionalT | ViewerFieldAbsent) -> ViewerOptionalT | None:

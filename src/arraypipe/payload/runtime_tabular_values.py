@@ -195,6 +195,8 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
 class StoredColumnsMixin:
     """Expose a private ``_columns`` mapping through the ``columns`` property."""
 
+    _columns: Mapping[str, Sequence[object]]
+
     @property
     def columns(self) -> Mapping[str, Sequence[object]]:
         return self._columns
@@ -202,6 +204,8 @@ class StoredColumnsMixin:
 
 class FieldsColumnarRows(ColumnarRows):
     """Shared fields override beneath ColumnarRows."""
+
+    _fields: tuple[FieldSpec, ...]
 
     @property
     def fields(self) -> tuple[FieldSpec, ...]:

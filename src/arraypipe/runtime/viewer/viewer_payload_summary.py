@@ -99,8 +99,9 @@ class ViewerPayloadSummary(ViewerArrayStatistics):
 
     def wire_overrides(self) -> JsonObject:
         overrides = super().wire_overrides()
-        if self.shape_coordinate_bounds_yx is not VIEWER_FIELD_ABSENT:
-            overrides["shape_coordinate_bounds_yx"] = self.shape_coordinate_bounds_yx.to_wire_mapping()
+        overrides.update(self.shape_coordinate_bounds_yx.project_wire_field(
+            "shape_coordinate_bounds_yx",
+        ))
         return overrides
 
     @property

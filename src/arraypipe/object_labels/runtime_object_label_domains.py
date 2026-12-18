@@ -978,6 +978,11 @@ class ObjectLabelDomainMetadataStrategy(
     def object_label_domain(self) -> ObjectLabelDomain:
         """Return the declared object-label identity domain for the bound value."""
 
+    def declared_plane_domains(self) -> tuple[tuple[int, ...], ...]:
+        """Return the bound label value's declared object IDs in measurement-plane order."""
+        domain = self.object_label_domain()
+        return domain.scope(self.value).plane_domains(domain=domain)
+
 
 class NominalObjectLabelDomainMetadataStrategy(ObjectLabelDomainMetadataStrategy):
     """Use the domain declared by a nominal object-label domain provider."""

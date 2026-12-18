@@ -6,6 +6,7 @@ import csv
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from functools import cached_property
 from types import MappingProxyType
 
 from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddress
@@ -96,7 +97,7 @@ class RuntimeExportExpectation:
         return bool(self.image_output_specs)
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class RuntimeExportObservation:
     """Observed file exports from one runtime execution."""
 
@@ -168,12 +169,7 @@ class RuntimeExportObservation:
         image_outputs = tuple(
             path for path in output_files if _is_image_output_path(path)
         )
-        saved_tables = {
-            Path(location.path): shape
-            for locations in outputs.materialized_locations_by_address.values()
-            for location in locations
-            if (shape := location.saved_table_shape()) is not None
-        }
+        saved_tables = outputs.saved_table_shapes_by_path
         table_shapes = {
             path: saved_tables[path] if path in saved_tables else _table_shape(path)
             for path in table_outputs
@@ -208,8 +204,53 @@ class RuntimeExportObservation:
 
     def matching_table_outputs(self, record: StoredRuntimeValue) -> tuple[Path, ...]:
         """Match tables through the original saved-output address relation."""
-        owned_paths = frozenset(observation_paths_for(self.outputs, record))
-        return tuple(path for path in self.table_outputs if path in owned_paths)
+        positions = self._table_positions_by_path
+        indexes = sorted(
+            index
+            for path in frozenset(observation_paths_for(self.outputs, record))
+            for index in positions.get(path, ())
+        )
+        return tuple(self.table_outputs[index] for index in indexes)
+
+    @cached_property
+    def _output_paths_by_axis(self) -> Mapping[str, tuple[Path, ...]]:
+        paths: dict[str, list[Path]] = {}
+        axes = self.outputs.export_axes_by_path
+        for path in self.output_files:
+            for axis_id in axes.get(path, ()):
+                paths.setdefault(axis_id, []).append(path)
+        return MappingProxyType({axis: tuple(values) for axis, values in paths.items()})
+
+    @cached_property
+    def _table_positions_by_path(self) -> Mapping[Path, tuple[int, ...]]:
+        positions: dict[Path, list[int]] = {}
+        for index, path in enumerate(self.table_outputs):
+            positions.setdefault(path, []).append(index)
+        return MappingProxyType({path: tuple(values) for path, values in positions.items()})
+
+    def for_execution_axis(self, axis_id: str) -> RuntimeExportObservation:
+        """Select numbered/scoped files in their original observation order."""
+        return type(self).from_output_paths(
+            self._output_paths_by_axis.get(axis_id, ()), outputs=self.outputs,
+        )
+
+    def with_runtime_artifact_tables(
+        self, runtime_records_by_axis: Mapping[str, tuple[StoredRuntimeValue, ...]],
+    ) -> RuntimeExportObservation:
+        """Keep table exports owned by the selected runtime artifact records."""
+        paths = tuple(dict.fromkeys(
+            path
+            for records in runtime_records_by_axis.values()
+            for record in records
+            for table_record in record.key.artifact_type.payload_shape.table_export_records((record,))
+            for path in self.matching_table_outputs(table_record)
+        ))
+        return type(self)(
+            table_outputs=paths, image_outputs=self.image_outputs,
+            table_headers_by_path={path: self.table_headers_by_path[path] for path in paths},
+            table_row_counts_by_path={path: self.table_row_counts_by_path[path] for path in paths},
+            output_files=self.output_files, outputs=self.outputs,
+        )
 
 
 def _output_specs_with_options(

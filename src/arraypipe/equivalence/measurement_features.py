@@ -10,10 +10,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import ClassVar
 
-from arraypipe.equivalence.cells import (
-    RuntimeCellSignature,
-    RuntimeCellValueKind,
-)
+from arraypipe.equivalence.cells import RuntimeCellSignature
 from arraypipe.equivalence.keys import RuntimeMeasurementFeatureKey
 from arraypipe.equivalence.measurement_feature_semantics import RuntimeMeasurementFeatureSemanticProfile
 from arraypipe.equivalence.policy import RuntimeEquivalencePolicy
@@ -136,22 +133,12 @@ def split_approximate_numeric_signatures(
     exact: Counter[RuntimeCellSignature] = Counter()
     numbers: list[float] = []
     for signature, count in signatures.items():
-        numeric = finite_signature_number(signature)
+        numeric = signature.finite_numeric_value()
         if numeric is None:
             exact[signature] = count
             continue
         numbers.extend([numeric] * count)
     return exact, tuple(numbers)
-
-def finite_signature_number(signature: RuntimeCellSignature) -> float | None:
-    """Return a finite numeric value carried by a cell signature."""
-    if signature.kind is not RuntimeCellValueKind.NUMBER:
-        return None
-    try:
-        numeric = float(signature.value)
-    except ValueError:
-        return None
-    return numeric if math.isfinite(numeric) else None
 
 def finite_numeric_values_equivalent(
     reference: tuple[float, ...],
@@ -250,26 +237,15 @@ def _sparse_nonfinite_numeric_counters_equivalent(
 ) -> bool:
     if reference == candidate:
         return True
-    if any(not _signature_is_nonfinite_number(signature) for signature in reference):
+    if any(not signature.is_nonfinite_number() for signature in reference):
         return False
-    if any(not _signature_is_nonfinite_number(signature) for signature in candidate):
+    if any(not signature.is_nonfinite_number() for signature in candidate):
         return False
 
     unstable_cap = instability.unstable_cap(sum(reference.values()))
     missing = sum((reference - candidate).values())
     extra = sum((candidate - reference).values())
     return max(missing, extra) <= unstable_cap
-
-def _signature_is_nonfinite_number(signature: RuntimeCellSignature) -> bool:
-    if signature.kind is not RuntimeCellValueKind.NUMBER:
-        return False
-    try:
-        numeric = float(signature.value)
-    except ValueError:
-        return False
-    return not math.isfinite(numeric)
-
-
 
 class SparseNumericCounterToleranceProfile(ABC, metaclass=AutoRegisterMeta):
     """Registered sparse numeric comparison tolerance profile."""
@@ -551,11 +527,11 @@ class SparseObjectBoundaryEquivalence(FeatureReferenceMixin):
         if reference == candidate:
             return True
         if any(
-            signature.kind is not RuntimeCellValueKind.NUMBER for signature in reference
+            not signature.supports_numeric_identity() for signature in reference
         ):
             return False
         if any(
-            signature.kind is not RuntimeCellValueKind.NUMBER for signature in candidate
+            not signature.supports_numeric_identity() for signature in candidate
         ):
             return False
 
@@ -712,7 +688,7 @@ def _numeric_counters_are_binary(
     numbers: set[float] = set()
     for counter in (reference, candidate):
         for signature in counter:
-            numeric = finite_signature_number(signature)
+            numeric = signature.finite_numeric_value()
             if numeric is None:
                 return False
             numbers.add(numeric)

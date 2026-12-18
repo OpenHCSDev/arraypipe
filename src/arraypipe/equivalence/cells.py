@@ -8,7 +8,9 @@ import pickle
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from enum import Enum
+from abc import abstractmethod
+from typing import ClassVar
+from arraypipe.registry import KeyedAutoRegistry
 from functools import lru_cache
 
 import numpy as np
@@ -73,35 +75,109 @@ def semantic_array_shape(value: object) -> tuple[int, ...] | None:
 _NAN_NAN_NAN_ROSTER: tuple[str, ...] = ('nan', '+nan', '-nan')
 
 
-class RuntimeCellValueKind(str, Enum):
-    """Canonical scalar families used for exported table comparison."""
-
-    EMPTY = "empty"
-    NUMBER = "number"
-    TEXT = "text"
-
-
 @dataclass(frozen=True, slots=True)
-class RuntimeCellSignature:
-    """Canonical scalar value for exported table comparison."""
+class RuntimeCellSignature(KeyedAutoRegistry, registry_key="wire_kind"):
+    """One comparison cell; concrete members own missing and numeric semantics."""
 
-    kind: RuntimeCellValueKind
     value: str
+    wire_kind: ClassVar[str]
 
     @property
     def sort_key(self) -> tuple[str, str]:
-        """Return a stable ordering key for mixed scalar families."""
-        return (self.kind.value, self.value)
+        return (self.wire_kind, self.value)
 
     def to_cache_payload(self) -> tuple[str, str]:
-        """Return a pickle/JSON-stable semantic cache payload."""
-        return (self.kind.value, self.value)
+        return (self.wire_kind, self.value)
 
     @classmethod
     def from_cache_payload(cls, payload: object) -> RuntimeCellSignature:
-        """Rebuild a cell signature from a semantic cache payload."""
         kind, value = payload  # type: ignore[misc]
-        return cls(RuntimeCellValueKind(str(kind)), str(value))
+        member = cls.named(str(kind))
+        if member is None:
+            raise ValueError(f"Unknown runtime cell kind {kind!r}")
+        return member(str(value))
+
+    @abstractmethod
+    def is_missing(self) -> bool:
+        """Whether this comparison cell represents an absent measurement."""
+
+    def numeric_value(self) -> float | None:
+        return None
+
+    def finite_numeric_value(self) -> float | None:
+        return None
+
+    def strict_finite_numeric_value(self) -> float | None:
+        return None
+
+    def is_nonfinite_number(self) -> bool:
+        return False
+
+    def supports_numeric_identity(self) -> bool:
+        return False
+
+    def text_value(self) -> str | None:
+        return None
+
+
+class EmptyCellSignature(RuntimeCellSignature):
+    """Empty comparison cell."""
+
+    __slots__ = ()
+    wire_kind = "empty"
+
+    def is_missing(self) -> bool:
+        return True
+
+
+class NumberCellSignature(RuntimeCellSignature):
+    """Numeric comparison cell, retaining NaN, infinity and strict conversions."""
+
+    __slots__ = ()
+    wire_kind = "number"
+
+    def is_missing(self) -> bool:
+        try:
+            return math.isnan(float(self.value))
+        except ValueError:
+            return False
+
+    def numeric_value(self) -> float | None:
+        value = float(self.value)
+        return None if math.isnan(value) else value
+
+    def strict_finite_numeric_value(self) -> float | None:
+        value = float(self.value)
+        return value if math.isfinite(value) else None
+
+    def finite_numeric_value(self) -> float | None:
+        try:
+            return self.strict_finite_numeric_value()
+        except ValueError:
+            return None
+
+    def is_nonfinite_number(self) -> bool:
+        try:
+            return not math.isfinite(float(self.value))
+        except ValueError:
+            return False
+
+    def supports_numeric_identity(self) -> bool:
+        return True
+
+
+class TextCellSignature(RuntimeCellSignature):
+    """Text comparison cell, including text that merely spells a numeric token."""
+
+    __slots__ = ()
+    wire_kind = "text"
+
+    def is_missing(self) -> bool:
+        return False
+
+    def text_value(self) -> str:
+        return self.value
+
 
 
 def runtime_cell_signature(
@@ -111,11 +187,11 @@ def runtime_cell_signature(
     """Return a canonical scalar signature for runtime table comparison."""
     text = value.strip()
     if not text:
-        return RuntimeCellSignature(RuntimeCellValueKind.EMPTY, "")
+        return EmptyCellSignature("")
     try:
         numeric = float(text)
     except ValueError:
-        return RuntimeCellSignature(RuntimeCellValueKind.TEXT, text)
+        return TextCellSignature(text)
     return _runtime_numeric_cell_signature(numeric, policy.numeric_decimal_places)
 
 
@@ -176,22 +252,30 @@ def runtime_numeric_text_value(text: str) -> float | None:
     return float(stripped)
 
 
+def measurement_numeric_runtime_value(
+    value: object,
+    policy: RuntimeEquivalencePolicy,
+) -> float | None:
+    numeric_value = runtime_numeric_text_value(str(value))
+    if numeric_value is None:
+        return None
+    if math.isnan(numeric_value):
+        return None
+    if math.isfinite(numeric_value):
+        return float(round(numeric_value, policy.numeric_decimal_places))
+    return numeric_value
+
+
 def _runtime_numeric_cell_signature(
     numeric: float,
     numeric_decimal_places: int,
 ) -> RuntimeCellSignature:
     if math.isnan(numeric):
-        return RuntimeCellSignature(RuntimeCellValueKind.NUMBER, "nan")
+        return NumberCellSignature("nan")
     if math.isinf(numeric):
-        return RuntimeCellSignature(
-            RuntimeCellValueKind.NUMBER,
-            "inf" if numeric > 0 else "-inf",
-        )
+        return NumberCellSignature("inf" if numeric > 0 else "-inf")
     rounded = round(numeric, numeric_decimal_places)
-    return RuntimeCellSignature(
-        RuntimeCellValueKind.NUMBER,
-        repr(0.0 if rounded == 0 else rounded),
-    )
+    return NumberCellSignature(repr(0.0 if rounded == 0 else rounded))
 
 
 def runtime_measurement_cell_signature(
@@ -204,10 +288,7 @@ def runtime_measurement_cell_signature(
         text = str(value).strip()
         numeric = runtime_numeric_text_value(text)
         if numeric is None:
-            return RuntimeCellSignature(
-                RuntimeCellValueKind.EMPTY if not text else RuntimeCellValueKind.TEXT,
-                text,
-            )
+            return (EmptyCellSignature(text) if not text else TextCellSignature(text))
         return _runtime_numeric_cell_signature(
             numeric,
             policy.numeric_decimal_places,
@@ -215,10 +296,7 @@ def runtime_measurement_cell_signature(
     array_payload = semantic_array_payload(value)
     if array_payload is not None:
         dtype, shape, digest = array_payload[1:]
-        return RuntimeCellSignature(
-            RuntimeCellValueKind.TEXT,
-            f"array:{dtype}:{'x'.join(str(axis) for axis in shape)}:{digest}",
-        )
+        return TextCellSignature(f"array:{dtype}:{'x'.join(str(axis) for axis in shape)}:{digest}")
     if runtime_value_is_mapping(value) or isinstance(value, (tuple, list)):
         value_digest = hashlib.blake2b(
             pickle.dumps(
@@ -227,10 +305,7 @@ def runtime_measurement_cell_signature(
             ),
             digest_size=32,
         )
-        return RuntimeCellSignature(
-            RuntimeCellValueKind.TEXT,
-            f"{type(value).__name__}:{value_digest.hexdigest()}",
-        )
+        return TextCellSignature(f"{type(value).__name__}:{value_digest.hexdigest()}")
     return runtime_cell_signature(str(value), policy)
 
 

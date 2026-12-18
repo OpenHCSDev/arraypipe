@@ -124,6 +124,11 @@ class MeasurementScope(str, Enum):
             return None
         return subject_name
 
+    @property
+    def accepts_aggregate_feature_key(self) -> bool:
+        """Sample and run rows can encode aggregate object features."""
+        return self.is_sample or self.is_run
+
 
 # ---------------------------------------------------------------------------
 # RuntimeMeasurementFeatureRelation family

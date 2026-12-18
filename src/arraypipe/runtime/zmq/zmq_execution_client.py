@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -43,11 +43,14 @@ from zmqruntime.client import EndpointCompatibilityClientABC, EndpointProcess
 from zmqruntime.config import TransportMode
 from zmqruntime.execution import (
     ExecutionClient,
+    ExecutionSubmissionResponse,
+    ExecutionWaitResult,
 )
 from zmqruntime.messages import (
     CancelRequest,
     EndpointLaunch,
     ExecuteRequest,
+    ExecutionRecord,
     PongResponse,
     StatusRequest,
 )
@@ -63,6 +66,7 @@ from arraypipe.config.zmq_config import CheckoutZMQConfig, RetainedSocketRootCon
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
 from collections.abc import Mapping
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQValue
+from arraypipe.execution.execution_state import ExecutionOutputSummary
 
 
 logger = logging.getLogger(__name__)
@@ -203,6 +207,26 @@ class ZMQPipelineRunPhase(Enum):
     WAIT_COMPILE = "wait_compile"
     SUBMIT_EXECUTION = "submit_execution"
     WAIT_EXECUTION = "wait_execution"
+
+
+@dataclass(frozen=True)
+class ZMQCompiledPipelineRun:
+    """Completed compile and execution records for the exact retained artifact."""
+
+    compile_artifact_id: str
+    execution_id: str
+    request: ZMQExecutionRequestBuilder
+    compile_record: ExecutionRecord
+    execution_record: ExecutionRecord
+    completion_observed_at: float
+
+    @property
+    def results_summary(self) -> Mapping[str, object]:
+        return dict(self.execution_record.results_summary or {})
+
+    @property
+    def output_dataset(self) -> ExecutionOutputSummary:
+        return ExecutionOutputSummary.from_results_summary(self.results_summary)
 
 
 class ZMQExecutionClient(
@@ -589,6 +613,29 @@ class ZMQExecutionClient(
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.disconnect()
+
+    def run_compiled_pipeline(self, submission: PipelineExecutionSubmission, *, phase_context: Callable[[ZMQPipelineRunPhase], AbstractContextManager[None]]) -> ZMQCompiledPipelineRun:
+        """Compile and execute the exact retained artifact, observing all four phases."""
+        with phase_context(ZMQPipelineRunPhase.SUBMIT_COMPILE):
+            request = ZMQExecutionRequestBuilder.from_task(submission)
+            compile_response = ExecutionSubmissionResponse.from_wire(self.submit_prepared_pipeline(request.compile_request()))
+        if not compile_response.accepted:
+            raise RuntimeError(compile_response.require_failure_text('ZMQ compile submission'))
+        compile_artifact_id = compile_response.require_execution_id('ZMQ compile submission')
+        with phase_context(ZMQPipelineRunPhase.WAIT_COMPILE):
+            compile_wait_response = self.wait_for_completion(compile_artifact_id, poll_interval=_COMPILED_PIPELINE_POLL_INTERVAL_SECONDS)
+        compile_record = ExecutionWaitResult.from_wire(compile_wait_response).require_completed_execution('ZMQ compilation failed', expected_execution_id=compile_artifact_id)
+        execution_request = request.with_compile_artifact_id(compile_artifact_id)
+        with phase_context(ZMQPipelineRunPhase.SUBMIT_EXECUTION):
+            execution_response = ExecutionSubmissionResponse.from_wire(self.submit_prepared_pipeline(execution_request))
+        if not execution_response.accepted:
+            raise RuntimeError(execution_response.require_failure_text('ZMQ execution submission'))
+        execution_id = execution_response.require_execution_id('ZMQ execution submission')
+        with phase_context(ZMQPipelineRunPhase.WAIT_EXECUTION):
+            completion_response = self.wait_for_completion(execution_id, poll_interval=_COMPILED_PIPELINE_POLL_INTERVAL_SECONDS)
+            completion_observed_at = time.time()
+        execution_record = ExecutionWaitResult.from_wire(completion_response).require_completed_execution('ZMQ execution failed', expected_execution_id=execution_id)
+        return ZMQCompiledPipelineRun(compile_artifact_id=compile_artifact_id, execution_id=execution_id, request=execution_request, compile_record=compile_record, execution_record=execution_record, completion_observed_at=completion_observed_at)
 
 
 def zmq_client_response_view_accepted(response: Mapping[str, ZMQValue]) -> bool:

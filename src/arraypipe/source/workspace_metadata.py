@@ -561,6 +561,14 @@ class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
                     "must be a mapping."
                 )
 
+        subdirectories = dict(
+            WorkspaceMetadataSubdirectories(metadata_document).image_items()
+        )
+        if not subdirectories:
+            raise MetadataNotFoundError(
+                f"No image subdirectories found in metadata for {dataset_root}"
+            )
+
         root = (
             self.at(dataset_root).source_workspace_root()
             if workspace_root is None else workspace_root

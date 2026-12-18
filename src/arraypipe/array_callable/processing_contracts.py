@@ -151,13 +151,13 @@ class ContractCall(ABC):
     """
 
     func: Callable[..., Any]
+    _callable_contract: CallableContract
     image: Any
     plane_projection: RuntimePlaneAxisValueProjection | None = None
 
     @property
-    @abstractmethod
     def callable_contract(self) -> CallableContract:
-        """The compiled callable contract of ``func``."""
+        return self._callable_contract
 
     @property
     @abstractmethod

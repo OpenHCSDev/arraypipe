@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
@@ -45,7 +44,7 @@ def output_relations(
             else default_path_config
         )
         output_root = str(
-            build_output_dataset_root(Path(row.root), path_config)
+            build_output_dataset_root(row.scope.initialized_root, path_config)
         )
         if output_root == row.root:
             continue

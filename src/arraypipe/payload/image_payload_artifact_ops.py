@@ -191,7 +191,7 @@ def contextualize_artifact_output_from_projector(
 
 def normalize_output_from_projector(
     output_plan: ArtifactOutputPlan,
-    value: Any,
+    value: object,
     *,
     source_payload: object,
     plane_projector: RuntimePlaneAxisProjector,

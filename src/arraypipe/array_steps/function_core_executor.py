@@ -214,7 +214,7 @@ class PatternGroupData(FunctionRuntimeProjectionFields, PatternGroupExecutionSco
 def _save_artifact_value(
     context: ExecutingContext,
     output_plan: ArtifactOutputPlan,
-    value: RuntimePayload,
+    value: object,
     source_payload: RuntimePayload,
     *,
     execution_scope: RuntimeExecutionAxisScope,

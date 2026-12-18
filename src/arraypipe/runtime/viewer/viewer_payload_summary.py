@@ -98,11 +98,12 @@ class ViewerPayloadSummary(ViewerArrayStatistics):
                 else self.shape_payload_count)
 
     def wire_overrides(self) -> JsonObject:
-        overrides = super().wire_overrides()
-        overrides.update(self.shape_coordinate_bounds_yx.project_wire_field(
-            "shape_coordinate_bounds_yx",
-        ))
-        return overrides
+        return {
+            **super().wire_overrides(),
+            **self.shape_coordinate_bounds_yx.project_wire_field(
+                "shape_coordinate_bounds_yx",
+            ),
+        }
 
     @property
     def aggregate_values(self) -> Mapping[str, tuple[ViewerComponentValue, ...]]:

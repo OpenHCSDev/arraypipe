@@ -427,6 +427,7 @@ def _mcp_server_health() -> McpServerHealthResult:
         stale_source_paths=tuple(str(source_path) for source_path in stale_source_paths),
         recovery_reason=recovery.reason.name or "",
         reconnect_required=recovery.restart_required,
+        reconnect_owner=recovery.reconnect_owner,
         retry_after_reconnect=recovery.restart_required,
         restart_hint=recovery.hint,
     )

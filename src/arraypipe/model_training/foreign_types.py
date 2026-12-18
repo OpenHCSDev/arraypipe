@@ -63,7 +63,7 @@ _COMMON_BUILTINS: tuple[type, ...] = (
 
 
 def foreign_instance_check(
-    *types: type,
+    *types: type[_T],
     exclude: tuple[type, ...] = (),
 ) -> ForeignPredicate[_T]:
     """Return a singledispatch predicate matching instances of `types` except `exclude`."""
@@ -94,7 +94,7 @@ def foreign_instance_check(
     return cast(ForeignPredicate[_T], _fast_matches)
 
 
-def foreign_exact_check(*types: type) -> ForeignPredicate[_T]:
+def foreign_exact_check(*types: type[_T]) -> ForeignPredicate[_T]:
     """Return a predicate matching objects whose exact runtime class is in `types`."""
     allowed = frozenset(types)
 
@@ -181,7 +181,9 @@ is_mapping_or_text_bytes: ForeignTypeIs[Mapping[str, object] | str | bytes | byt
 is_sequence: ForeignTypeIs[Sequence[object]] = cast(
     ForeignTypeIs[Sequence[object]], foreign_instance_check(Sequence)
 )
-is_non_text_sequence: ForeignPredicate[Sequence[object]] = foreign_instance_check(Sequence, exclude=(str, bytes))
+is_non_text_sequence: ForeignPredicate[Sequence[object]] = foreign_instance_check(
+    cast(type[Sequence[object]], Sequence), exclude=(str, bytes)
+)
 is_sized: ForeignTypeIs[Sized] = cast(ForeignTypeIs[Sized], foreign_instance_check(Sized))
 
 # pathlib & dataclasses

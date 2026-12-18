@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from arraypipe.dataset_sources.source import SourceBindingsDeclaration
 
 from arraypipe.io.virtual_workspace_source_entries import VirtualWorkspaceSourceProjectionEntries
 
@@ -48,7 +47,7 @@ class WorkspaceSourceProjections(DatasetRootFileManagerFields, RuntimeDomainCach
 
     metadata_handler: MetadataHandler
     cache: VirtualWorkspaceSourceProjectionCache | None = None
-    source_bindings: SourceBindingsDeclaration | None = None
+    source_bindings: SourceBindingsConfig | None = None
     _workspace_metadata_handler: WorkspaceMetadataHandler | None = field(
         default=None, init=False, compare=False, repr=False,
     )
@@ -79,7 +78,7 @@ class WorkspaceSourceProjections(DatasetRootFileManagerFields, RuntimeDomainCach
         metadata_handler: MetadataHandler,
         filemanager: FileManager,
         cache: VirtualWorkspaceSourceProjectionCache | None = None,
-        source_bindings: SourceBindingsDeclaration | None = None,
+        source_bindings: SourceBindingsConfig | None = None,
     ) -> WorkspaceSourceProjections:
         """Build projection authority from the dataset-level metadata owners."""
 

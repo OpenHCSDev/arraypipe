@@ -7,7 +7,7 @@ from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.source.plane_address import PlaneAddress
 from arraypipe.source.source_binding_payload import apply_loaded_payload
 
-from arraypipe.dataset_sources.source import SourceBindingsDeclaration
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 
 from arraypipe.axes.axis_declarations import AxisFamily, GridAddressed
 from arraypipe.io.virtual_workspace_metadata_schema import (
@@ -595,7 +595,7 @@ class VirtualWorkspaceSourceProjection:
 
     def filter_by_source_bindings(
         self,
-        source_bindings: SourceBindingsDeclaration,
+        source_bindings: SourceBindingsConfig,
     ) -> VirtualWorkspaceSourceProjection:
         """Filter this prepared projection through declared source-binding filters."""
         if not source_bindings.source_filter_declarations:

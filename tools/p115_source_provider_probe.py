@@ -8,15 +8,17 @@ import openhcs
 import arraypipe
 import numpy as np
 import tifffile
-from polystore.base import storage_registry
+from polystore.base import ensure_storage_registry, storage_registry
 from polystore.filemanager import FileManager
-from arraypipe.dataset_sources.source import DatasetSource, PreparedWorkspaceSource
+from arraypipe.dataset_sources.source import DatasetSource, DeclaredFileSource, PreparedWorkspaceSource
 from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
-from arraypipe.source.source_bindings_source import SourceBindingsSource
 from arraypipe.source.workspace_format import WorkspaceDatasetSource
 
 print('CANDIDATE_KERNEL', arraypipe.__file__, 'APPLICATION', openhcs.__file__, flush=True)
+source_type = DeclaredFileSource.require_registered_source()
+print('COLD_SOURCE', source_type, flush=True)
+ensure_storage_registry()
 manager = FileManager(storage_registry)
 workspace_source = WorkspaceDatasetSource.create(filemanager=manager)
 print('WORKSPACE_SOURCE', type(workspace_source.metadata_handler), workspace_source.source_selection_role(), flush=True)
@@ -26,7 +28,7 @@ root = Path('/home/ts/.cache/agent-scratch/pi-openhcs-api') / f'declared-source-
 root.mkdir(parents=True)
 image = np.arange(64, dtype=np.uint16).reshape(8, 8)
 tifffile.imwrite(root / 'plane.tif', image)
-source = SourceBindingsSource.create(
+source = source_type.create(
     filemanager=manager,
     source_bindings_config=SourceBindingsConfig(bindings=(NamedSourceBinding(alias='DNA'),)),
 )

@@ -416,12 +416,7 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
             assert_writable(path)
             return admission_policy.assert_writable(path)
 
-        registered_functions = manager.register_from_code(
-            request.source_code,
-            persist=request.persist,
-            expected_function_name=request.function_name,
-            write_admission=admit_write,
-        )
+        registered_functions = request.publish(manager, admit_write)
         function_ids = self.function_ids_for_callables(tuple(registered_functions))
         entries: tuple[FunctionCatalogEntry, ...] = tuple(
             self.get(

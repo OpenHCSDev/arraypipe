@@ -752,7 +752,11 @@ class CustomFunctionManager:
 
         return file_path.read_bytes().decode("utf-8")
 
-    def update_custom_function(self, old_name: str, new_code: str) -> str:
+    def update_custom_function(
+        self, old_name: str, new_code: str, *,
+        expected_function_name: str | None = None,
+        write_admission: Callable[[Path], Path] | None = None,
+    ) -> str:
         """
         Atomically update a custom function.
 
@@ -773,6 +777,12 @@ class CustomFunctionManager:
             OSError: If file operations fail
         """
         old_file_path = self.source_path_for_name(self.storage_dir, old_name)
+        if write_admission is not None:
+            if expected_function_name is None:
+                raise ValueError("Write admission requires an explicit replacement name.")
+            write_admission(self.storage_dir)
+            write_admission(old_file_path)
+            write_admission(self.source_path_for_name(self.storage_dir, expected_function_name))
         old_snapshot = self._snapshot_source(old_file_path)
         if old_snapshot is None:
             raise ValueError(f"Custom function '{old_name}' not found")
@@ -784,7 +794,16 @@ class CustomFunctionManager:
         else:
             metadata = self._prepare_source(new_code)
         new_name = metadata.original_name
+        if expected_function_name is not None and new_name != expected_function_name:
+            raise ValidationError(
+                f"Prepared declaration {new_name!r} does not match "
+                f"admitted replacement {expected_function_name!r}."
+            )
         new_file_path = self.source_path_for_name(self.storage_dir, new_name)
+        if write_admission is not None:
+            write_admission(self.storage_dir)
+            write_admission(old_file_path)
+            write_admission(new_file_path)
         temp_path = self._write_temporary_source(new_code)
         try:
             with CustomFunctionRuntimeRegistry.lifecycle():

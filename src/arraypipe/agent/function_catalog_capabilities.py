@@ -21,6 +21,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationObservation,
     CustomFunctionRegistrationRequest,
     CustomFunctionRegistrationResult,
+    CustomFunctionUpdateRequest,
 )
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
 from arraypipe.agent.dto.functions import (
@@ -169,6 +170,21 @@ class RegisterCustomFunctionCapability(FunctionCatalogCapability):
         service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.register_custom_function(request),
     )
+
+
+class UpdateCustomFunctionCapability(RegisterCustomFunctionCapability):
+    wire_name = ToolName("update_custom_function")
+    cli_command = "update-custom-function"
+    title = "Update custom function"
+    description = (
+        "Atomically replaces an existing persisted custom function through "
+        "CustomFunctionManager. Requires old_name, the replacement function_name, "
+        "source_code and the endpoint's exact storage_dir. Both source paths must "
+        "be writable before source evaluation. Uses the existing endpoint process "
+        "and catalog-readiness checks. Preserve uncertain results and observe "
+        "their handle; never replay an update or rename source as a workaround."
+    )
+    input_contract = CustomFunctionUpdateRequest
 
 
 class ObserveCustomFunctionRegistrationCapability(FunctionCatalogCapability):

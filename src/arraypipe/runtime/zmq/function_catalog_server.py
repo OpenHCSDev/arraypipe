@@ -16,6 +16,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationObservationRequest,
     CustomFunctionRegistrationRequest,
     CustomFunctionRegistrationResult,
+    CustomFunctionUpdateRequest,
 )
 from arraypipe.agent.dto.function_catalog_control_dto import (
     FunctionCatalogControlRequest,
@@ -760,6 +761,13 @@ class CustomFunctionRegistrationMessageStrategy(
             return CustomFunctionRegistrationControlResponse(
                 value=CustomFunctionRegistrationResult.uncertain(request, error),
             ).to_control_response()
+
+
+class CustomFunctionUpdateMessageStrategy(CustomFunctionRegistrationMessageStrategy):
+    """Replace source with the shared readiness, admission and recovery protocol."""
+
+    request_type = CustomFunctionUpdateRequest
+    registry_key = request_type.wire_type
 
 
 class CustomFunctionRegistrationObservationMessageStrategy(

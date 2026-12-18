@@ -303,9 +303,9 @@ class ZMQExecutionClient(
                 progress_callback=progress_callback,
                 config=private_config,
             )
-            if not client.connect():
-                raise RuntimeError("The private execution server did not start")
             try:
+                if not client.connect():
+                    raise RuntimeError("The private execution server did not start")
                 yield client
             finally:
                 client.disconnect()

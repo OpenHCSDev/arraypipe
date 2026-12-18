@@ -9,6 +9,7 @@ from arraypipe.agent.dto.functions import (
     FunctionCatalogOperationHandle,
 )
 
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
@@ -18,6 +19,7 @@ from arraypipe.agent.dto.common import SCHEMA_VERSION
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.callable.custom_function_sources import CustomFunctionSource
 from arraypipe.array_callable.custom_functions.manager import CustomFunctionManager
+from arraypipe.array_callable.custom_function_runtime import CustomFunctionRuntimeRegistry
 from zmqruntime.config import TransportMode
 from zmqruntime.messages import ProcessIdentity
 
@@ -138,6 +140,17 @@ class CustomFunctionRegistrationRequest(
             policy.assert_writable(CustomFunctionManager.source_path_for_name(root, self.function_name))
         return replace(self, admission_policy=policy)
 
+    def publish(
+        self, manager: CustomFunctionManager,
+        write_admission: Callable[[Path], Path],
+    ) -> tuple[Callable, ...]:
+        """Publish through the manager after endpoint and path admission."""
+        return tuple(manager.register_from_code(
+            self.source_code, persist=self.persist,
+            expected_function_name=self.function_name,
+            write_admission=write_admission,
+        ))
+
     def require_selected_server_identity(self) -> ProcessIdentity:
         """Project the admitted endpoint owner without claiming local execution.
 
@@ -158,6 +171,57 @@ class CustomFunctionRegistrationRequest(
                 f"but reached {actual!r}; no source was evaluated."
             )
         return actual
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CustomFunctionUpdateRequest(CustomFunctionRegistrationRequest):
+    """Replace one persisted source through the same admitted publication path."""
+
+    old_name: str
+    wire_type = "arraypipe_custom_function_update"
+
+    @classmethod
+    def from_fields(
+        cls, *, old_name: str, source_code: str, function_name: str,
+        storage_dir: str, compact_signature: bool = True,
+        host: str = ExecutionConnectionSpec().host,
+        port: int | None = None, transport_mode: TransportMode | None = None,
+        persistent: bool = ExecutionConnectionSpec().persistent,
+    ) -> Self:
+        """Select both source names without accepting caller-supplied authority."""
+        return cls(
+            old_name=old_name, source_code=source_code, function_name=function_name,
+            storage_dir=storage_dir, compact_signature=compact_signature,
+            connection=ExecutionConnectionSpec.for_endpoint(
+                host=host, port=port, transport_mode=transport_mode, persistent=persistent,
+            ),
+        )
+
+    def admitted(self, policy: AgentPathPolicy) -> Self:
+        if not self.persist:
+            raise ValueError("Custom function updates require persisted source.")
+        admitted = super(CustomFunctionUpdateRequest, self).admitted(policy)
+        policy.assert_writable(CustomFunctionManager.source_path_for_name(
+            Path(self.storage_dir).expanduser(), self.old_name,
+        ))
+        return admitted
+
+    def publish(
+        self, manager: CustomFunctionManager,
+        write_admission: Callable[[Path], Path],
+    ) -> tuple[Callable, ...]:
+        new_name = manager.update_custom_function(
+            self.old_name, self.source_code,
+            expected_function_name=self.function_name,
+            write_admission=write_admission,
+        )
+        source = CustomFunctionSource(
+            new_name, CustomFunctionSource.content_digest(self.source_code.encode("utf-8")),
+        )
+        declaration = CustomFunctionRuntimeRegistry.declaration_for_source(source)
+        if declaration is None:
+            raise RuntimeError("Updated custom source changed before its receipt was read.")
+        return (declaration.metadata.func,)
 
 
 @dataclass(frozen=True, slots=True)

@@ -15,15 +15,15 @@ from collections.abc import Mapping
 from typing import ClassVar
 
 
-class GlobalConfigSection:
+class ConfigSection:
     """A dataclass that becomes a field of the global pipeline config."""
 
     global_config_options: ClassVar[Mapping[str, object]] = {}
 
     @classmethod
-    def declared_sections(cls) -> tuple[type[GlobalConfigSection], ...]:
-        found: list[type[GlobalConfigSection]] = []
-        seen: set[type[GlobalConfigSection]] = set()
+    def declared_sections(cls) -> tuple[type[ConfigSection], ...]:
+        found: list[type[ConfigSection]] = []
+        seen: set[type[ConfigSection]] = set()
         pending = deque(cls.__subclasses__())
         while pending:
             section = pending.popleft()
@@ -34,4 +34,13 @@ class GlobalConfigSection:
         return tuple(found)
 
 
-__all__ = ["GlobalConfigSection"]
+class GlobalConfigSection(ConfigSection):
+    """A domain section registered before kernel sections."""
+
+
+class SourceConfigSection(ConfigSection):
+    """Dataset-source sections registered after core defaults."""
+
+
+class CallableConfigSection(ConfigSection):
+    """Callable defaults registered after dataset-source sections."""

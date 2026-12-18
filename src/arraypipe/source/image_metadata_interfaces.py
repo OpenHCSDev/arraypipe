@@ -187,6 +187,22 @@ class ImageMetadataHandler(MetadataHandler):
 
 
 
+class GetPixelSizeMetadataHandler(ImageMetadataHandler):
+    """Image metadata whose scalar pixel size derives from per-source voxel spacing."""
+
+    @abstractmethod
+    def _source_voxel_spacings(self) -> tuple[SourceVoxelSpacing, ...]:
+        ...
+
+    def source_voxel_spacing(self) -> SourceVoxelSpacing:
+        return SourceVoxelSpacing.common(self._source_voxel_spacings())
+
+    def get_pixel_size(self) -> float:
+        return SourceVoxelSpacing.require_physical_pixel_size(
+            self._source_voxel_spacings()
+        )
+
+
 class DiskImageFileListingMetadataHandler(ImageMetadataHandler):
     """Metadata handler mixin for formats whose images are disk files under the plate root."""
 

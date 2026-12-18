@@ -291,6 +291,7 @@ class RuntimeServerService:
         self, request: RuntimeBootstrapObserveRequest
     ) -> RuntimeBootstrapState:
         handle = request.handle
+        config = handle.launch_plan.transport_config
         for path in handle.launch_plan.writable_paths():
             self._path_policy.assert_writable(path)
         self._path_policy.assert_readable_location(
@@ -302,10 +303,10 @@ class RuntimeServerService:
             .read()
             .statuses
         )
-        endpoint = handle.connection.transport_endpoint(self._config)
+        endpoint = handle.connection.transport_endpoint(config)
         if alive:
             pong = endpoint.ping(
-                self._config, timeout_ms=self._config.server_info_timeout_ms
+                config, timeout_ms=config.server_info_timeout_ms
             )
             if pong is not None:
                 return RuntimeBootstrapState.from_heartbeat(
@@ -324,10 +325,10 @@ class RuntimeServerService:
     ) -> RuntimeBootstrapCloseResult:
         """Admit native lifecycle writes, then close one proven owned incarnation."""
         handle = request.handle
-        config = replace(self._config, server_host=handle.connection.host)
+        config = handle.launch_plan.transport_config
         client = FunctionCatalogExecutionClient.for_connection(handle.connection, config)
-        # Resolve actual transport writes in THIS launch environment, not only
-        # the caller's serialized plan. Never let a forged path admit a lock.
+        # Reproject native writes from the retained configuration before
+        # admission; native reservations still prove the exact process owner.
         for path in client.runtime_launch_plan().transport_write_paths:
             self._path_policy.assert_writable(path)
         for path in handle.launch_plan.writable_paths():

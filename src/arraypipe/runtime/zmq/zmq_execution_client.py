@@ -34,6 +34,7 @@ from arraypipe.array_pipeline.artifact_inspection import (
     CompiledArtifactInspectionResponse,
 )
 from typing_extensions import override
+from metaclass_registry.cache import get_cache_file_path
 from zmqruntime import (
     EndpointApplicationCompatibility,
     OperationDeadline,
@@ -58,7 +59,7 @@ from zmqruntime.startup import (
 )
 from zmqruntime.transport import TransportEndpoint
 
-from arraypipe.config.zmq_config import CheckoutZMQConfig
+from arraypipe.config.zmq_config import CheckoutZMQConfig, RetainedSocketRootConfig
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
 from collections.abc import Mapping
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQValue
@@ -76,6 +77,7 @@ class ExecutionRuntimeLaunchPlan:
     startup_status_file: Path
     application_write_paths: tuple[Path, ...]
     registry_cache_dir: Path
+    transport_config: RetainedSocketRootConfig
     transport_write_paths: tuple[Path, ...]
 
     @classmethod
@@ -86,19 +88,17 @@ class ExecutionRuntimeLaunchPlan:
         application_write_paths: tuple[Path, ...],
     ) -> ExecutionRuntimeLaunchPlan:
         """Project existing destination owners without writing or warming."""
-        from metaclass_registry.cache import get_cache_file_path
-
-
         application = Application.active()
+        transport_config = RetainedSocketRootConfig.capture(config)
         log_file = application.xdg_paths().log_dir(create=False) / (
             f"{application.log_file_prefix('zmq_server_port')}{endpoint.port}_{time.time_ns()}.log"
         )
         declaration = endpoint.transport_mode.declaration
-        ports = endpoint.port_pair(config).ports
+        ports = endpoint.port_pair(transport_config).ports
         sockets = tuple(
             path
             for port in ports
-            if (path := declaration.socket_path(port, config)) is not None
+            if (path := declaration.socket_path(port, transport_config)) is not None
         )
         return cls(
             runtime_dir=application.xdg_paths().data_dir(create=False),
@@ -106,14 +106,16 @@ class ExecutionRuntimeLaunchPlan:
             startup_status_file=log_file.with_suffix(".startup.jsonl"),
             application_write_paths=application_write_paths,
             registry_cache_dir=get_cache_file_path("", create=False),
+            transport_config=transport_config,
             transport_write_paths=(
-                *(declaration.startup_lock_path(port, config) for port in ports),
+                *(declaration.startup_lock_path(port, transport_config) for port in ports),
                 *sockets,
             ),
         )
 
     def writable_paths(self) -> tuple[Path, ...]:
         return (
+            self.transport_config.namespace_root,
             self.runtime_dir,
             self.log_file,
             self.startup_status_file,
@@ -136,11 +138,12 @@ class ExecutionRuntimeLaunchPlan:
         ExecutionClient. This operation consumes its selected paths; it does
         not resolve another launch plan or acquire another transport owner.
         """
+        self.transport_config.require_launch_config(config)
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.log_file.parent.mkdir(parents=True, exist_ok=True)
         self.startup_status_file.unlink(missing_ok=True)
         server_config = replace(
-            config,
+            self.transport_config,
             default_port=endpoint.port,
             persistent=persistent,
             transport_mode=endpoint.transport_mode,

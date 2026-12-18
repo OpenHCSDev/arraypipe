@@ -143,7 +143,7 @@ class ExecutionRuntimeLaunchPlan:
         self.log_file.parent.mkdir(parents=True, exist_ok=True)
         self.startup_status_file.unlink(missing_ok=True)
         server_config = replace(
-            self.transport_config,
+            config.resolved(),
             default_port=endpoint.port,
             persistent=persistent,
             transport_mode=endpoint.transport_mode,
@@ -178,13 +178,17 @@ class ExecutionRuntimeLaunchPlan:
             current_log_level,
         )
         cmd.extend(["--log-level", log_level_name])
+        child_environment = ArrayLibrary.child_environment()
+        child_environment[server_config.socket_root_env] = str(
+            self.transport_config.namespace_root
+        )
         with self.log_file.open("w", encoding="utf-8") as log_stream:
             return subprocess.Popen(
                 cmd,
                 stdout=log_stream,
                 stderr=subprocess.STDOUT,
                 cwd=self.runtime_dir,
-                env=ArrayLibrary.child_environment(),
+                env=child_environment,
                 **launch_policy.popen_arguments(),
             )
 

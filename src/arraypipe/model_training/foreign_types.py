@@ -13,7 +13,7 @@ from functools import singledispatch
 import math
 from pathlib import Path
 import sys
-from typing import Protocol, TypeGuard, TypeVar, cast
+from typing import Protocol, TypeGuard, TypeVar, cast, overload
 
 if sys.version_info >= (3, 13):
     from typing import TypeIs
@@ -21,6 +21,10 @@ else:
     from typing_extensions import TypeIs
 
 _T = TypeVar("_T")
+_T1 = TypeVar("_T1")
+_T2 = TypeVar("_T2")
+_T3 = TypeVar("_T3")
+_T4 = TypeVar("_T4")
 _T_co = TypeVar("_T_co", covariant=True)
 
 _MISSING_TYPE = type(MISSING)
@@ -62,10 +66,59 @@ _COMMON_BUILTINS: tuple[type, ...] = (
 )
 
 
+@overload
 def foreign_instance_check(
-    *types: type[_T],
+    t1: type[_T1],
+    /,
+    *,
     exclude: tuple[type, ...] = (),
-) -> ForeignPredicate[_T]:
+) -> ForeignPredicate[_T1]: ...
+
+
+@overload
+def foreign_instance_check(
+    t1: type[_T1],
+    t2: type[_T2],
+    /,
+    *,
+    exclude: tuple[type, ...] = (),
+) -> ForeignPredicate[_T1 | _T2]: ...
+
+
+@overload
+def foreign_instance_check(
+    t1: type[_T1],
+    t2: type[_T2],
+    t3: type[_T3],
+    /,
+    *,
+    exclude: tuple[type, ...] = (),
+) -> ForeignPredicate[_T1 | _T2 | _T3]: ...
+
+
+@overload
+def foreign_instance_check(
+    t1: type[_T1],
+    t2: type[_T2],
+    t3: type[_T3],
+    t4: type[_T4],
+    /,
+    *,
+    exclude: tuple[type, ...] = (),
+) -> ForeignPredicate[_T1 | _T2 | _T3 | _T4]: ...
+
+
+@overload
+def foreign_instance_check(
+    *types: type,
+    exclude: tuple[type, ...] = (),
+) -> ForeignPredicate[_T]: ...
+
+
+def foreign_instance_check(
+    *types: type,
+    exclude: tuple[type, ...] = (),
+) -> ForeignPredicate[object]:
     """Return a singledispatch predicate matching instances of `types` except `exclude`."""
 
     @singledispatch
@@ -91,17 +144,41 @@ def foreign_instance_check(
             return cached
         return _matches(value)
 
-    return cast(ForeignPredicate[_T], _fast_matches)
+    return cast(ForeignPredicate[object], _fast_matches)
 
 
-def foreign_exact_check(*types: type[_T]) -> ForeignPredicate[_T]:
+@overload
+def foreign_exact_check(t1: type[_T1], /) -> ForeignPredicate[_T1]: ...
+
+
+@overload
+def foreign_exact_check(t1: type[_T1], t2: type[_T2], /) -> ForeignPredicate[_T1 | _T2]: ...
+
+
+@overload
+def foreign_exact_check(
+    t1: type[_T1], t2: type[_T2], t3: type[_T3], /
+) -> ForeignPredicate[_T1 | _T2 | _T3]: ...
+
+
+@overload
+def foreign_exact_check(
+    t1: type[_T1], t2: type[_T2], t3: type[_T3], t4: type[_T4], /
+) -> ForeignPredicate[_T1 | _T2 | _T3 | _T4]: ...
+
+
+@overload
+def foreign_exact_check(*types: type) -> ForeignPredicate[_T]: ...
+
+
+def foreign_exact_check(*types: type) -> ForeignPredicate[object]:
     """Return a predicate matching objects whose exact runtime class is in `types`."""
     allowed = frozenset(types)
 
     def _matches(value: object) -> bool:
         return type(value) in allowed
 
-    return cast(ForeignPredicate[_T], _matches)
+    return cast(ForeignPredicate[object], _matches)
 
 
 def foreign_subclass_check(*bases: type) -> ForeignPredicate[type]:
@@ -182,7 +259,7 @@ is_sequence: ForeignTypeIs[Sequence[object]] = cast(
     ForeignTypeIs[Sequence[object]], foreign_instance_check(Sequence)
 )
 is_non_text_sequence: ForeignPredicate[Sequence[object]] = foreign_instance_check(
-    cast(type[Sequence[object]], Sequence), exclude=(str, bytes)
+    Sequence, exclude=(str, bytes)
 )
 is_sized: ForeignTypeIs[Sized] = cast(ForeignTypeIs[Sized], foreign_instance_check(Sized))
 

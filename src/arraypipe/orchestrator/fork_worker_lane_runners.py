@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import logging
 import threading
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterator, List, cast
 
 from arraypipe.execution.native_threading import configure_native_thread_count
+from arraypipe.orchestrator.execution_result import ExecutionResult
 from arraypipe.orchestrator.worker_commands import (
     PrepareWorker,
     StopWorker,
@@ -12,9 +14,14 @@ from arraypipe.orchestrator.worker_commands import (
 )
 from arraypipe.orchestrator.worker_lane_execution import ExecuteInheritedLane
 from arraypipe.orchestrator.worker_lane_runners import WorkerExecutorResources
-from arraypipe.orchestrator.worker_lanes import ForkInheritedWorkerExecutionState
+from arraypipe.orchestrator.worker_lanes import (
+    ForkInheritedWorkerExecutionState,
+    WorkerLaneExecutionPlan,
+)
 from arraypipe.progress.types import set_progress_queue
 
+
+logger = logging.getLogger(__name__)
 
 
 def _serve_worker(
@@ -68,41 +75,45 @@ class ForkInheritedWorkerLaneRunner:
         self.workers.append(worker)
         return worker
 
-    def run(
+    def iter_lane_results(
         self,
         execution_plan: WorkerLaneExecutionPlan,
-    ) -> Dict[str, ExecutionResult]:
-        active_lanes = execution_plan.active_lane_items()
+    ) -> Iterator[Dict[str, ExecutionResult]]:
+        """Yield completed lanes without choosing their receiving context owner."""
+        active_lanes = cast(
+            list[tuple[str, list[tuple[str, list[str]]]]],
+            execution_plan.active_lane_items(),
+        )
         if len(active_lanes) == 1:
             worker_slot, lane_contexts = active_lanes[0]
-            return self.run_inline_single_lane(
+            yield self.run_inline_single_lane(
                 worker_slot,
                 lane_contexts,
                 execution_plan,
             )
+            return
 
-        for worker_slot, lane_contexts in active_lanes:
-            self.start_worker(
-                worker_slot,
-                ExecuteInheritedLane.for_plan(execution_plan, worker_slot, lane_contexts),
-            )
-
-        execution_results: Dict[str, ExecutionResult] = {}
         lane_errors: list[Exception] = []
+        for worker_slot, lane_contexts in active_lanes:
+            try:
+                self.start_worker(
+                    worker_slot,
+                    ExecuteInheritedLane.for_plan(execution_plan, worker_slot, lane_contexts),
+                )
+            except Exception as exc:
+                logger.exception("Failed to start fork worker lane %s", worker_slot)
+                lane_errors.append(exc)
+                break
+
         for worker in self.workers:
             try:
                 lane_results = worker.result()
-                execution_results.update(lane_results)
-                for result in lane_results.values():
-                    result.runtime_observation.merge_into(
-                        ForkInheritedWorkerExecutionState.require_current().runtime_contexts
-                    )
             except Exception as exc:
                 lane_errors.append(exc)
+            else:
+                yield lane_results
         if lane_errors:
             raise lane_errors[0]
-
-        return execution_results
 
     def cancel(self) -> int:
         """Terminate only processes owned by this runner's active execution."""

@@ -8,12 +8,15 @@ import logging
 import signal
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Mapping, Sequence
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Sequence
 
 from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
-from arraypipe.context.processing_context import CompiledContext
+from arraypipe.context.processing_context import CompiledContext, ExecutingContext
+from arraypipe.execution.cancellation import ExecutionCancelledError
+from arraypipe.orchestrator.execution_result import ExecutionResult
 from arraypipe.orchestrator.worker_lanes import WorkerAssignmentPlan
-from arraypipe.orchestrator.worker_lanes import WorkerLaneContextMap
+from arraypipe.orchestrator.worker_lanes import WorkerLaneContextMap, WorkerLaneExecutionPlan
+from arraypipe.steps.abstract import AbstractStep
 from collections import defaultdict
 
 
@@ -72,7 +75,6 @@ class WorkerExecutorResources(ABC):
     ) -> Dict[str, CompiledContext]:
         """Return the context map consumed by lane planning for this mode."""
 
-    @abstractmethod
     def run_worker_lanes(
         self,
         *,
@@ -80,7 +82,40 @@ class WorkerExecutorResources(ABC):
         worker_lane_execution_plan: WorkerLaneExecutionPlan,
         parent_contexts: Mapping[str, ExecutingContext],
     ) -> Dict[str, ExecutionResult]:
-        """Execute all lane work for this mode."""
+        """Receive every completed batch into the execution's actual parent contexts.
+
+        A failed merge must not prevent draining other lanes or retaining their
+        completed outputs. Modes drain dispatched work before raising a failure.
+        """
+        execution_results: Dict[str, ExecutionResult] = {}
+        lane_errors: list[Exception] = []
+        try:
+            for lane_results in self.iter_worker_lane_results(
+                pipeline_definition=pipeline_definition,
+                worker_lane_execution_plan=worker_lane_execution_plan,
+            ):
+                execution_results.update(lane_results)
+                for result in lane_results.values():
+                    try:
+                        result.runtime_observation.merge_into(parent_contexts)
+                    except Exception as exc:
+                        lane_errors.append(exc)
+        except ExecutionCancelledError:
+            raise
+        except Exception as exc:
+            lane_errors.append(exc)
+        if lane_errors:
+            raise lane_errors[0]
+        return execution_results
+
+    @abstractmethod
+    def iter_worker_lane_results(
+        self,
+        *,
+        pipeline_definition: List[AbstractStep],
+        worker_lane_execution_plan: WorkerLaneExecutionPlan,
+    ) -> Iterator[Dict[str, ExecutionResult]]:
+        """Yield completed batches, draining dispatched lanes before raising."""
 
     def shutdown_executor(self) -> None:
         """Shutdown owned executor resources."""

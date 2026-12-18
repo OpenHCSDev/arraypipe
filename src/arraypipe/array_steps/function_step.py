@@ -10,7 +10,7 @@ from arraypipe.array_callable.function_pattern_normalization import (
     normalize_function_pattern,
     normalize_prepared_function_pattern,
 )
-from arraypipe.config.dtype_config import DtypeConfig
+from arraypipe.config.dtype_config import DtypeConfig, LazyDtypeConfig
 from arraypipe.steps.abstract import AbstractStep
 from objectstate import mark_ui_special_fields, semantic_values_equal
 from python_introspect import callable_declaration_kwargs

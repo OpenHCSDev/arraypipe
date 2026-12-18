@@ -7,15 +7,12 @@ modules their axis family lists in ``extension_modules``.
 """
 from __future__ import annotations
 
-from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
-
-
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from inspect import isabstract
 from pathlib import Path
-from typing import ClassVar, List, Optional, Protocol, Self, Type, Union
+from typing import ClassVar, List, Optional, Type, Union
 
 from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.dataset_sources.discovery import domain_registry_config
@@ -37,6 +34,7 @@ from polystore.virtual_workspace import VirtualWorkspaceBackend
 from python_introspect import AnnotationChoices
 
 from polystore.constants import Backend
+from arraypipe.dataset_sources.source_bindings_config import SourceBindingsConfig
 
 logger = logging.getLogger(__name__)
 
@@ -46,18 +44,6 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-class SourceBindingsDeclaration(Protocol):
-    @property
-    def source_filter_declarations(self) -> tuple[SourceFilterClause, ...]: ...
-    def source_path_filters_match(self, identities: tuple[str, ...]) -> bool: ...
-    """Minimal contract for declared source bindings passed into source selection."""
-
-    @property
-    def is_empty(self) -> bool:
-        ...
-
-    def resolve_defaults(self) -> Self:
-        ...
 
 
 class SourceSelectionRole(ABC):
@@ -294,7 +280,7 @@ class DatasetSourceChoice(ABC):
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingsDeclaration | None,
+        source_bindings: SourceBindingsConfig | None,
         *,
         has_declared_bindings: bool = False,
     ) -> type[DatasetSource]:
@@ -307,7 +293,7 @@ class DatasetSourceChoice(ABC):
         *,
         filemanager: FileManager,
         pattern_format: str | None = None,
-        source_bindings_config: SourceBindingsDeclaration | None = None,
+        source_bindings_config: SourceBindingsConfig | None = None,
     ) -> DatasetSource:
         """Construct the selected source bound to ``root``."""
 
@@ -410,7 +396,7 @@ class DatasetSource(
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingsDeclaration | None,
+        source_bindings: SourceBindingsConfig | None,
         *,
         has_declared_bindings: bool = False,
     ) -> type[DatasetSource]:
@@ -450,7 +436,7 @@ class DatasetSource(
         cls,
         dataset_root: Path,
         filemanager: FileManager,
-        source_bindings_config: Optional[SourceBindingsDeclaration] = None,
+        source_bindings_config: Optional[SourceBindingsConfig] = None,
     ) -> bool:
         """Detect this source through its metadata handler's metadata file.
 
@@ -490,7 +476,7 @@ class DatasetSource(
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingsDeclaration | None,
+        source_bindings: SourceBindingsConfig | None,
     ) -> type[DatasetSource] | None:
         """The first source in detection order that claims ``root``."""
 
@@ -507,7 +493,7 @@ class DatasetSource(
         *,
         filemanager: FileManager,
         pattern_format: Optional[str] = None,
-        source_bindings_config: Optional[SourceBindingsDeclaration] = None,
+        source_bindings_config: Optional[SourceBindingsConfig] = None,
     ) -> DatasetSource:
         """Construct this source from factory inputs."""
         del source_bindings_config
@@ -519,7 +505,7 @@ class DatasetSource(
 
         return False
 
-    def source_bindings_still_required(self) -> Optional[SourceBindingsDeclaration]:
+    def source_bindings_still_required(self) -> Optional[SourceBindingsConfig]:
         """Declarations still required to select from a retained source set."""
         return None
 
@@ -755,7 +741,7 @@ class AutoDetectedSource(DatasetSourceChoice):
         cls,
         root: Path,
         filemanager: FileManager,
-        source_bindings: SourceBindingsDeclaration | None,
+        source_bindings: SourceBindingsConfig | None,
         *,
         has_declared_bindings: bool = False,
     ) -> type[DatasetSource]:

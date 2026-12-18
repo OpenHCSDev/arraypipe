@@ -10,6 +10,7 @@ from typing import ClassVar, cast
 import numpy as np
 from arraypipe.measurements.runtime_measurements import (
     MeasurementRowAxisField,
+    MeasurementRowValueField,
     MeasurementScalarLiteral,
 )
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
@@ -19,6 +20,23 @@ from arraypipe.payload.runtime_tabular_values import (
 )
 from metaclass_registry import AutoRegisterMeta
 
+
+
+def measurement_row_has_long_form_measurement_fields(
+    row: Mapping[str, object],
+) -> bool:
+    """Return whether a row carries long-form measurement feature/value fields."""
+    if any(
+        field in row for field in MeasurementRowAxisField.feature_name_field_names()
+    ) and any(field in row for field in MeasurementRowValueField.field_names()):
+        return True
+    normalized_fields = frozenset(
+        normalize_runtime_identifier(str(field)) for field in row
+    )
+    return bool(
+        normalized_fields
+        & MeasurementRowAxisField.normalized_feature_name_field_names()
+    ) and bool(normalized_fields & MeasurementRowValueField.normalized_field_names())
 
 
 @lru_cache(maxsize=32768)

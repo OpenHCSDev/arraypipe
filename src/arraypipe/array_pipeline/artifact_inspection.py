@@ -66,6 +66,23 @@ class CompiledArtifactStepInspection(StepIndexStepNameMixin):
     artifact_outputs: tuple[ArtifactOutputPlan, ...]
     invocations: tuple[CompiledArtifactInvocationInspection, ...]
 
+    def write_destinations(self) -> tuple[Path, ...]:
+        """This step's execution, checkpoint and invocation output paths."""
+
+        paths: list[str | Path] = [
+            path for path in (self.output_dir, self.analysis_results_dir)
+            if path is not None
+        ]
+        if self.materialized_output is not None:
+            paths.extend(self.materialized_output.write_destinations())
+        for output in (
+            *self.artifact_outputs,
+            *(plan for invocation in self.invocations for plan in invocation.output_plans),
+        ):
+            paths.append(output.path)
+            paths.extend(output.paths_by_group_copy().values())
+        return tuple(Path(path) for path in paths)
+
     @classmethod
     def from_step_plan(
         cls,
@@ -137,25 +154,10 @@ class CompiledArtifactInspection:
     def write_destinations(self) -> tuple[Path, ...]:
         """Execution, checkpoint and artifact destinations in this exact bundle."""
 
-        destinations: list[str | Path] = list(self.output_dataset_roots)
-        for step in self.steps:
-            destinations.extend(
-                path for path in (step.output_dir, step.analysis_results_dir)
-                if path is not None
-            )
-            checkpoint = step.materialized_output
-            if checkpoint is not None:
-                destinations.extend((checkpoint.dataset_root, checkpoint.output_dir))
-                if checkpoint.analysis_results_dir is not None:
-                    destinations.append(checkpoint.analysis_results_dir)
-            for output in (
-                *step.artifact_outputs,
-                *(plan for invocation in step.invocations for plan in invocation.output_plans),
-            ):
-                destinations.append(output.path)
-                if output.paths_by_group is not None:
-                    destinations.extend(output.paths_by_group.values())
-        return tuple(sorted({Path(path) for path in destinations}))
+        return tuple(sorted({
+            *self.output_dataset_roots,
+            *(path for step in self.steps for path in step.write_destinations()),
+        }))
 
     def steps_for_index(
         self,

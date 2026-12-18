@@ -641,7 +641,9 @@ class CompilationDebugConfig(AnnotatedDataclassValidationMixin, Enableable):
 # Inject all accumulated fields at the end of module loading.
 # Use the ObjectState owner that registered the pending field declarations.
 from objectstate.lazy_factory import _inject_all_pending_fields
+import arraypipe.config.dtype_config
 
+_register_declared_global_sections()
 _inject_all_pending_fields()
 
 # The config family is complete here: refuse a field no form control can be built for.

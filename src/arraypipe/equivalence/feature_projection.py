@@ -5,7 +5,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 
-from metaclass_registry.declared_family import DeclaredFamily
+from typing import ClassVar
+
+from arraypipe.registry import KeyedAutoRegistry
 
 from arraypipe.equivalence.keys import (
     RuntimeMeasurementFeatureKey,
@@ -13,7 +15,7 @@ from arraypipe.equivalence.keys import (
     RuntimeMeasurementSourcePair,
     RuntimeMeasurementSubjectKey,
 )
-from arraypipe.equivalence.policy import RuntimeEquivalencePolicy
+from arraypipe.equivalence.policy import RuntimeEquivalencePolicy, RuntimeMeasurementFeatureNameMode
 from arraypipe.equivalence.relationships import (
     RuntimeAggregateFeatureIdentity,
     RuntimeMeasurementNamePartsProjection,
@@ -27,13 +29,13 @@ from arraypipe.payload.runtime_identifier import normalize_runtime_identifier, n
 @dataclass(frozen=True)
 class RuntimeMeasurementNameProjection(
     MeasurementFeatureDialectFields,
-    DeclaredFamily,
+    KeyedAutoRegistry,
     ABC,
-    affix='MeasurementNameProjection',
-    declared_name=None,
+    registry_key='mode',
 ):
     """A normalized field name under one declared equivalence naming mode."""
 
+    mode: ClassVar[RuntimeMeasurementFeatureNameMode]
     known_source_names: tuple[str, ...] = ()
     source_name: str | None = field(default=None, kw_only=True)
 
@@ -45,7 +47,7 @@ class RuntimeMeasurementNameProjection(
         source_name: str | None,
         known_source_names: tuple[str, ...],
     ) -> RuntimeMeasurementNameProjection:
-        member = cls.named(policy.measurement_feature_name_mode.value)
+        member = cls.named(policy.measurement_feature_name_mode)
         if member is None:
             raise ValueError(f'No measurement projection for {policy.measurement_feature_name_mode!r}')
         return member(
@@ -63,12 +65,16 @@ class RuntimeMeasurementNameProjection(
 class FullMeasurementNameProjection(RuntimeMeasurementNameProjection):
     """Keep the complete normalized feature spelling and explicit source."""
 
+    mode = RuntimeMeasurementFeatureNameMode.FULL
+
     def project(self) -> tuple[str, str | None]:
         return self.feature_name, self.source_name
 
 
 class SemanticCoreMeasurementNameProjection(RuntimeMeasurementNameProjection):
     """Project dialect aliases, source qualifiers and directed source pairs."""
+
+    mode = RuntimeMeasurementFeatureNameMode.SEMANTIC_CORE
 
     def project(self) -> tuple[str, str | None]:
         feature_name, field_source_name = RuntimeMeasurementNamePartsProjection.from_feature_name(

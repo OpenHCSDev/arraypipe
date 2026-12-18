@@ -133,6 +133,12 @@ from arraypipe.qt.windows.dual_editor_window import select_step_editor_tab_after
 from arraypipe.qt.windows.dual_editor_window import step_function_scope
 from arraypipe.qt.services.embedded_code_documents import EmbeddedCodeDocumentRegistrationABC
 
+import arraypipe.qt.services.ui_bridge_dataset_manager  # noqa: F401  (provider set)
+import arraypipe.qt.services.ui_bridge_live_overview  # noqa: F401  (provider set)
+import arraypipe.qt.services.ui_bridge_pipeline_editor  # noqa: F401  (provider set)
+import arraypipe.qt.services.ui_bridge_windows  # noqa: F401  (provider set)
+
+
 @dataclass(frozen=True, slots=True)
 class ArrayPipeUiBridgeCompositionRoot:
     """Build an in-process UI bridge service from registered provider sets."""

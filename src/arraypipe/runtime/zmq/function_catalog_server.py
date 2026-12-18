@@ -14,6 +14,7 @@ from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationDestinationRequest,
     CustomFunctionRegistrationObservationControlResponse,
     CustomFunctionRegistrationObservationRequest,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationRequest,
     CustomFunctionRegistrationResult,
     CustomFunctionUpdateRequest,
@@ -737,7 +738,7 @@ class CustomFunctionRegistrationMessageStrategy(
 ):
     """Register custom source through the execution endpoint catalog owner."""
 
-    request_type = CustomFunctionRegistrationRequest
+    request_type: type[CustomFunctionPublicationRequest] = CustomFunctionRegistrationRequest
     registry_key = request_type.wire_type
 
     def _handle(self) -> dict:

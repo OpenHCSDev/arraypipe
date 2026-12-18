@@ -9,6 +9,7 @@ from arraypipe.agent.dto.functions import (
     FunctionCatalogOperationHandle,
 )
 
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from enum import Enum
@@ -36,7 +37,7 @@ class CustomFunctionRegistrationHandle(FunctionCatalogOperationHandle):
     storage_dir: str | None
 
     @classmethod
-    def from_request(cls, request: CustomFunctionRegistrationRequest) -> Self:
+    def from_request(cls, request: CustomFunctionPublicationRequest) -> Self:
         return cls(
             connection=request.connection, server_identity=request.require_selected_server_identity(),
             content_sha256=CustomFunctionSource.content_digest(request.source_code.encode("utf-8")),
@@ -95,11 +96,11 @@ class CustomFunctionRegistrationTargetFields:
 
 
 @dataclass(frozen=True, slots=True)
-class CustomFunctionRegistrationRequest(
+class CustomFunctionPublicationRequest(
     CustomFunctionRegistrationTargetFields,
     FunctionCatalogControlRequestABC,
 ):
-    """Register custom function source through the public custom-function manager."""
+    """Shared source, admission and owner proofs for publication operations."""
 
     source_code: str
     persist: bool = True
@@ -107,49 +108,31 @@ class CustomFunctionRegistrationRequest(
     function_name: str | None = None
     admission_policy: AgentPathPolicy | None = field(default=None, repr=False, compare=False)
 
-    wire_type = "arraypipe_custom_function_register"
-
-    @classmethod
-    def from_fields(
-        cls, *, source_code: str, persist: bool = True,
-        compact_signature: bool = True, function_name: str | None = None,
-        storage_dir: str | None = None, host: str = ExecutionConnectionSpec().host,
-        port: int | None = None, transport_mode: TransportMode | None = None,
-        persistent: bool = ExecutionConnectionSpec().persistent,
-    ) -> Self:
-        """Public boundary: callers cannot supply their own write authority."""
-        return cls(
-            source_code=source_code, persist=persist, compact_signature=compact_signature,
-            function_name=function_name, storage_dir=storage_dir,
-            connection=ExecutionConnectionSpec.for_endpoint(
-                host=host, port=port, transport_mode=transport_mode, persistent=persistent,
-            ),
-        )
+    def require_persisted_source_path(self) -> Path:
+        """Decode the required persistence destination at the request boundary."""
+        if self.function_name is None or self.storage_dir is None:
+            raise ValueError("Persisted registration requires function_name and the endpoint's storage_dir.")
+        root = Path(self.storage_dir).expanduser()
+        if not root.is_absolute():
+            raise ValueError("Custom function storage_dir must be absolute.")
+        return CustomFunctionManager.source_path_for_name(root, self.function_name)
 
     def admitted(self, policy: AgentPathPolicy) -> Self:
         """Admit the exact destination before endpoint dispatch or source evaluation."""
-
         self.connection.require_port("Custom function registration")
         if self.persist:
-            if self.function_name is None or self.storage_dir is None:
-                raise ValueError("Persisted registration requires function_name and the endpoint's storage_dir.")
-            root = Path(self.storage_dir).expanduser()
-            if not root.is_absolute():
-                raise ValueError("Custom function storage_dir must be absolute.")
-            policy.assert_writable(root)
-            policy.assert_writable(CustomFunctionManager.source_path_for_name(root, self.function_name))
+            source_path = self.require_persisted_source_path()
+            policy.assert_writable(source_path.parent)
+            policy.assert_writable(source_path)
         return replace(self, admission_policy=policy)
 
+    @abstractmethod
     def publish(
         self, manager: CustomFunctionManager,
         write_admission: Callable[[Path], Path],
     ) -> tuple[Callable, ...]:
         """Publish through the manager after endpoint and path admission."""
-        return tuple(manager.register_from_code(
-            self.source_code, persist=self.persist,
-            expected_function_name=self.function_name,
-            write_admission=write_admission,
-        ))
+        ...
 
     def require_selected_server_identity(self) -> ProcessIdentity:
         """Project the admitted endpoint owner without claiming local execution.
@@ -173,8 +156,42 @@ class CustomFunctionRegistrationRequest(
         return actual
 
 
+@dataclass(frozen=True, slots=True)
+class CustomFunctionRegistrationRequest(CustomFunctionPublicationRequest):
+    """Register custom function source through the public custom-function manager."""
+
+    wire_type = "arraypipe_custom_function_register"
+
+    @classmethod
+    def from_fields(
+        cls, *, source_code: str, persist: bool = True,
+        compact_signature: bool = True, function_name: str | None = None,
+        storage_dir: str | None = None, host: str = ExecutionConnectionSpec().host,
+        port: int | None = None, transport_mode: TransportMode | None = None,
+        persistent: bool = ExecutionConnectionSpec().persistent,
+    ) -> Self:
+        """Public boundary: callers cannot supply their own write authority."""
+        return cls(
+            source_code=source_code, persist=persist, compact_signature=compact_signature,
+            function_name=function_name, storage_dir=storage_dir,
+            connection=ExecutionConnectionSpec.for_endpoint(
+                host=host, port=port, transport_mode=transport_mode, persistent=persistent,
+            ),
+        )
+
+    def publish(
+        self, manager: CustomFunctionManager,
+        write_admission: Callable[[Path], Path],
+    ) -> tuple[Callable, ...]:
+        return tuple(manager.register_from_code(
+            self.source_code, persist=self.persist,
+            expected_function_name=self.function_name,
+            write_admission=write_admission,
+        ))
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
-class CustomFunctionUpdateRequest(CustomFunctionRegistrationRequest):
+class CustomFunctionUpdateRequest(CustomFunctionPublicationRequest):
     """Replace one persisted source through the same admitted publication path."""
 
     old_name: str
@@ -202,7 +219,7 @@ class CustomFunctionUpdateRequest(CustomFunctionRegistrationRequest):
             raise ValueError("Custom function updates require persisted source.")
         admitted = super(CustomFunctionUpdateRequest, self).admitted(policy)
         policy.assert_writable(CustomFunctionManager.source_path_for_name(
-            Path(self.storage_dir).expanduser(), self.old_name,
+            admitted.require_persisted_source_path().parent, self.old_name,
         ))
         return admitted
 
@@ -248,15 +265,13 @@ class CustomFunctionRegistrationDestination:
     source_file_path: str | None
     server_identity: ProcessIdentity = field(default_factory=ProcessIdentity.current)
 
-    def require_request(self, request: CustomFunctionRegistrationRequest) -> None:
+    def require_request(self, request: CustomFunctionPublicationRequest) -> None:
         """Reject a different native store before sending executable source."""
         if not request.persist:
             return
 
-        expected_root = Path(request.storage_dir).expanduser()
-        expected_file = CustomFunctionManager.source_path_for_name(
-            expected_root, request.function_name,
-        )
+        expected_file = request.require_persisted_source_path()
+        expected_root = expected_file.parent
         if (
             Path(self.storage_dir).resolve(strict=False) != expected_root.resolve(strict=False)
             or self.source_file_path is None
@@ -269,7 +284,7 @@ class CustomFunctionRegistrationDestination:
             )
 
     def require_result(
-        self, request: CustomFunctionRegistrationRequest,
+        self, request: CustomFunctionPublicationRequest,
         result: CustomFunctionRegistrationResult,
     ) -> None:
         """Require the returned mutation receipt to identify the admitted owner."""
@@ -300,7 +315,7 @@ class CustomFunctionRegistrationResult(
 
     @classmethod
     def uncertain_from_agent_error(
-        cls, request: CustomFunctionRegistrationRequest, cause: AgentError,
+        cls, request: CustomFunctionPublicationRequest, cause: AgentError,
     ) -> Self:
         """Preserve an already-projected agent error and recovery identity."""
         handle = CustomFunctionRegistrationHandle.from_request(request)
@@ -314,7 +329,7 @@ class CustomFunctionRegistrationResult(
 
     @classmethod
     def uncertain(
-        cls, request: CustomFunctionRegistrationRequest, error: Exception,
+        cls, request: CustomFunctionPublicationRequest, error: Exception,
     ) -> Self:
         """Preserve the actual cause and same-owner read-only recovery identity."""
         cause = AgentError.from_exception(

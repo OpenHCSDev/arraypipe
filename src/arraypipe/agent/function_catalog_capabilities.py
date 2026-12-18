@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import ClassVar
+
 from arraypipe.agent.capability_declarations import (
     AgentFromFieldsServiceInvocation,
     ProgressAcknowledgedCapability,
@@ -19,6 +21,7 @@ from arraypipe.agent.capability_transport import ToolName
 from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationHandle,
     CustomFunctionRegistrationObservation,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationRequest,
     CustomFunctionRegistrationResult,
     CustomFunctionUpdateRequest,
@@ -164,7 +167,7 @@ class RegisterCustomFunctionCapability(FunctionCatalogCapability):
     )
     mutating = True
     side_effects = ("writes_custom_function_file", "updates_function_registry")
-    input_contract = CustomFunctionRegistrationRequest
+    input_contract: ClassVar[type[CustomFunctionPublicationRequest]] = CustomFunctionRegistrationRequest
     output_contract = CustomFunctionRegistrationResult
     invocation = AgentFromFieldsServiceInvocation(
         service=lambda context: context.endpoint_function_catalog,

@@ -64,7 +64,7 @@ class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
     @classmethod
     def for_suffix_of(cls, file_path: Path) -> type[ResultFileFormat] | None:
         """Return the kind whose suffixes identify the path, if any."""
-        for member in cls.__registry__.values():
+        for member in cls.registered_members():
             if member.names_path(file_path):
                 return member
         return None
@@ -103,7 +103,7 @@ class TextResultFile(ResultFileFormat):
     """A file previewed as text lines."""
 
     name = "TEXT"
-    suffixes = (".txt", ".py", ".md", ".swc")
+    suffixes: ClassVar[tuple[str, ...]] = (".txt", ".py", ".md", ".swc")
 
     @classmethod
     def preview(cls, reader, record, *, max_lines, max_bytes):

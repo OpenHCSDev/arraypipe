@@ -285,7 +285,7 @@ class DatasetManagerOrchestratorCodeDocumentProvider(
 
     def summary(self) -> UiCodeDocumentSummary:
         selected_count = len(self._manager.get_selected_items())
-        total_count = len(self._manager.plates)
+        total_count = len(self._manager.datasets)
         return UiCodeDocumentSummary(
             schema_version=SCHEMA_VERSION,
             identity=self.identity.as_document_identity(),
@@ -319,7 +319,7 @@ class DatasetManagerOrchestratorCodeDocumentProvider(
             )
         try:
             context = self._manager.dataset_document(
-                SelectionScope.named(selection_mode)
+                SelectionScope.named(selection_mode), clean_mode=request.clean
             )
         except _UI_DOCUMENT_ERRORS as exc:
             return self._document_error(

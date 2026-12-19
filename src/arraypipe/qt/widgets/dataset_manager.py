@@ -354,12 +354,15 @@ class ArrayPipeDatasetManagerWidget(
     def dataset_document(
         self,
         selection_mode: type[SelectionScope] = SelectedItems,
+        *,
+        clean_mode: bool = True,
     ) -> DatasetDocument:
         """The dataset code document: the selection, else every dataset."""
         every = tuple(row.scope.scope_id for row in self.datasets)
         scope_ids = selection_mode.pick(self.selection_scope_ids(), every) or every
         return render_dataset_document(
-            self.session, scope_ids, selection_mode=selection_mode
+            self.session, scope_ids, selection_mode=selection_mode,
+            clean_mode=clean_mode,
         )
 
     def code_document_operations(self, scope: DatasetDocumentScope):

@@ -123,6 +123,7 @@ def render_dataset_document(
     scope_ids: tuple[str, ...],
     *,
     selection_mode: type[SelectionScope],
+    clean_mode: bool = True,
 ) -> DatasetDocument:
     payload = DatasetManagerOrchestratorCodePayload.from_values(
         dataset_paths=list(scope_ids),
@@ -135,8 +136,11 @@ def render_dataset_document(
         },
     )
     return DatasetDocument(
-        source=DatasetManagerOrchestratorCodePayload.render(payload),
+        source=DatasetManagerOrchestratorCodePayload.render(
+            payload, clean_mode=clean_mode
+        ),
         payload=payload,
+        clean_mode=clean_mode,
         selection_mode=selection_mode.name,
         selected_scope_ids=tuple(scope_ids),
     )

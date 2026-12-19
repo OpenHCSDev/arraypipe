@@ -9,6 +9,7 @@ from __future__ import annotations
 
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
@@ -27,9 +28,10 @@ class ResultFilePreviewReader(ABC):
     def csv_preview(cls, record, *, max_lines: int, max_bytes: int):
         """Preview the file as text lines plus parsed columns and rows."""
 
-
-
-
+    @classmethod
+    @abstractmethod
+    def roi_preview(cls, record, *, max_examples: int, max_bytes: int):
+        """Preview the ROIs an archive holds."""
 
 
 class RoiStreamOpener(ABC):
@@ -47,6 +49,7 @@ class RoiStreamOpener(ABC):
 class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
     """One kind of result file."""
 
+    __registry__: ClassVar[Mapping[str, type[ResultFileFormat]]]
     name: ClassVar[str | None]
     suffixes: ClassVar[tuple[str, ...]] = ()
 
@@ -102,7 +105,7 @@ class TextResultFile(ResultFileFormat):
     """A file previewed as text lines."""
 
     name = "TEXT"
-    suffixes = (".txt", ".py", ".md", ".swc")
+    suffixes: ClassVar[tuple[str, ...]] = (".txt", ".py", ".md", ".swc")
 
     @classmethod
     def preview(cls, reader, record, *, max_lines, max_bytes):

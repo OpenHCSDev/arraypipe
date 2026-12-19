@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
@@ -34,6 +34,7 @@ from arraypipe.array_pipeline.artifact_inspection import (
     CompiledArtifactInspectionResponse,
 )
 from typing_extensions import override
+from metaclass_registry.cache import get_cache_file_path
 from zmqruntime import (
     EndpointApplicationCompatibility,
     OperationDeadline,
@@ -42,11 +43,14 @@ from zmqruntime.client import EndpointCompatibilityClientABC, EndpointProcess
 from zmqruntime.config import TransportMode
 from zmqruntime.execution import (
     ExecutionClient,
+    ExecutionSubmissionResponse,
+    ExecutionWaitResult,
 )
 from zmqruntime.messages import (
     CancelRequest,
     EndpointLaunch,
     ExecuteRequest,
+    ExecutionRecord,
     PongResponse,
     StatusRequest,
 )
@@ -58,10 +62,11 @@ from zmqruntime.startup import (
 )
 from zmqruntime.transport import TransportEndpoint
 
-from arraypipe.config.zmq_config import CheckoutZMQConfig
+from arraypipe.config.zmq_config import CheckoutZMQConfig, RetainedSocketRootConfig
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG, Application
 from collections.abc import Mapping
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQValue
+from arraypipe.execution.execution_state import ExecutionOutputSummary
 
 
 logger = logging.getLogger(__name__)
@@ -76,6 +81,7 @@ class ExecutionRuntimeLaunchPlan:
     startup_status_file: Path
     application_write_paths: tuple[Path, ...]
     registry_cache_dir: Path
+    transport_config: RetainedSocketRootConfig
     transport_write_paths: tuple[Path, ...]
 
     @classmethod
@@ -86,19 +92,17 @@ class ExecutionRuntimeLaunchPlan:
         application_write_paths: tuple[Path, ...],
     ) -> ExecutionRuntimeLaunchPlan:
         """Project existing destination owners without writing or warming."""
-        from metaclass_registry.cache import get_cache_file_path
-
-
         application = Application.active()
+        transport_config = RetainedSocketRootConfig.capture(config)
         log_file = application.xdg_paths().log_dir(create=False) / (
             f"{application.log_file_prefix('zmq_server_port')}{endpoint.port}_{time.time_ns()}.log"
         )
         declaration = endpoint.transport_mode.declaration
-        ports = endpoint.port_pair(config).ports
+        ports = endpoint.port_pair(transport_config).ports
         sockets = tuple(
             path
             for port in ports
-            if (path := declaration.socket_path(port, config)) is not None
+            if (path := declaration.socket_path(port, transport_config)) is not None
         )
         return cls(
             runtime_dir=application.xdg_paths().data_dir(create=False),
@@ -106,14 +110,16 @@ class ExecutionRuntimeLaunchPlan:
             startup_status_file=log_file.with_suffix(".startup.jsonl"),
             application_write_paths=application_write_paths,
             registry_cache_dir=get_cache_file_path("", create=False),
+            transport_config=transport_config,
             transport_write_paths=(
-                *(declaration.startup_lock_path(port, config) for port in ports),
+                *(declaration.startup_lock_path(port, transport_config) for port in ports),
                 *sockets,
             ),
         )
 
     def writable_paths(self) -> tuple[Path, ...]:
         return (
+            self.transport_config.namespace_root,
             self.runtime_dir,
             self.log_file,
             self.startup_status_file,
@@ -136,11 +142,12 @@ class ExecutionRuntimeLaunchPlan:
         ExecutionClient. This operation consumes its selected paths; it does
         not resolve another launch plan or acquire another transport owner.
         """
+        self.transport_config.require_launch_config(config)
         self.runtime_dir.mkdir(parents=True, exist_ok=True)
         self.log_file.parent.mkdir(parents=True, exist_ok=True)
         self.startup_status_file.unlink(missing_ok=True)
         server_config = replace(
-            config,
+            config.resolved(),
             default_port=endpoint.port,
             persistent=persistent,
             transport_mode=endpoint.transport_mode,
@@ -175,13 +182,17 @@ class ExecutionRuntimeLaunchPlan:
             current_log_level,
         )
         cmd.extend(["--log-level", log_level_name])
+        child_environment = ArrayLibrary.child_environment()
+        child_environment[server_config.socket_root_env] = str(
+            self.transport_config.namespace_root
+        )
         with self.log_file.open("w", encoding="utf-8") as log_stream:
             return subprocess.Popen(
                 cmd,
                 stdout=log_stream,
                 stderr=subprocess.STDOUT,
                 cwd=self.runtime_dir,
-                env=ArrayLibrary.child_environment(),
+                env=child_environment,
                 **launch_policy.popen_arguments(),
             )
 
@@ -196,6 +207,26 @@ class ZMQPipelineRunPhase(Enum):
     WAIT_COMPILE = "wait_compile"
     SUBMIT_EXECUTION = "submit_execution"
     WAIT_EXECUTION = "wait_execution"
+
+
+@dataclass(frozen=True)
+class ZMQCompiledPipelineRun:
+    """Completed compile and execution records for the exact retained artifact."""
+
+    compile_artifact_id: str
+    execution_id: str
+    request: ZMQExecutionRequestBuilder
+    compile_record: ExecutionRecord
+    execution_record: ExecutionRecord
+    completion_observed_at: float
+
+    @property
+    def results_summary(self) -> Mapping[str, object]:
+        return dict(self.execution_record.results_summary or {})
+
+    @property
+    def output_dataset(self) -> ExecutionOutputSummary:
+        return ExecutionOutputSummary.from_results_summary(self.results_summary)
 
 
 class ZMQExecutionClient(
@@ -272,9 +303,9 @@ class ZMQExecutionClient(
                 progress_callback=progress_callback,
                 config=private_config,
             )
-            if not client.connect():
-                raise RuntimeError("The private execution server did not start")
             try:
+                if not client.connect():
+                    raise RuntimeError("The private execution server did not start")
                 yield client
             finally:
                 client.disconnect()
@@ -582,6 +613,29 @@ class ZMQExecutionClient(
 
     def __exit__(self, exc_type, exc_val, exc_tb):
         self.disconnect()
+
+    def run_compiled_pipeline(self, submission: PipelineExecutionSubmission, *, phase_context: Callable[[ZMQPipelineRunPhase], AbstractContextManager[None]]) -> ZMQCompiledPipelineRun:
+        """Compile and execute the exact retained artifact, observing all four phases."""
+        with phase_context(ZMQPipelineRunPhase.SUBMIT_COMPILE):
+            request = ZMQExecutionRequestBuilder.from_task(submission)
+            compile_response = ExecutionSubmissionResponse.from_wire(self.submit_prepared_pipeline(request.compile_request()))
+        if not compile_response.accepted:
+            raise RuntimeError(compile_response.require_failure_text('ZMQ compile submission'))
+        compile_artifact_id = compile_response.require_execution_id('ZMQ compile submission')
+        with phase_context(ZMQPipelineRunPhase.WAIT_COMPILE):
+            compile_wait_response = self.wait_for_completion(compile_artifact_id, poll_interval=_COMPILED_PIPELINE_POLL_INTERVAL_SECONDS)
+        compile_record = ExecutionWaitResult.from_wire(compile_wait_response).require_completed_execution('ZMQ compilation failed', expected_execution_id=compile_artifact_id)
+        execution_request = request.with_compile_artifact_id(compile_artifact_id)
+        with phase_context(ZMQPipelineRunPhase.SUBMIT_EXECUTION):
+            execution_response = ExecutionSubmissionResponse.from_wire(self.submit_prepared_pipeline(execution_request))
+        if not execution_response.accepted:
+            raise RuntimeError(execution_response.require_failure_text('ZMQ execution submission'))
+        execution_id = execution_response.require_execution_id('ZMQ execution submission')
+        with phase_context(ZMQPipelineRunPhase.WAIT_EXECUTION):
+            completion_response = self.wait_for_completion(execution_id, poll_interval=_COMPILED_PIPELINE_POLL_INTERVAL_SECONDS)
+            completion_observed_at = time.time()
+        execution_record = ExecutionWaitResult.from_wire(completion_response).require_completed_execution('ZMQ execution failed', expected_execution_id=execution_id)
+        return ZMQCompiledPipelineRun(compile_artifact_id=compile_artifact_id, execution_id=execution_id, request=execution_request, compile_record=compile_record, execution_record=execution_record, completion_observed_at=completion_observed_at)
 
 
 def zmq_client_response_view_accepted(response: Mapping[str, ZMQValue]) -> bool:

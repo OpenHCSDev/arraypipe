@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from arraypipe.artifacts.payloads import PayloadShape
+from arraypipe.artifacts.payloads import PayloadShape, RecordT
 
 from abc import abstractmethod
 from collections.abc import (
@@ -13,7 +13,7 @@ from collections.abc import (
 )
 from dataclasses import asdict, dataclass, is_dataclass
 from enum import Enum
-from typing import Any
+from typing import Any, TypeAlias
 
 import numpy as np
 from arraypipe.util.field_spec import FieldSpec
@@ -23,6 +23,8 @@ from python_introspect import JsonValue, to_jsonable
 
 import arraypipe.payload.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
 
+
+ColumnValues: TypeAlias = Sequence[object] | np.ndarray
 
 
 class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
@@ -61,7 +63,7 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         )
 
     @staticmethod
-    def column_array(values: Sequence[object]) -> np.ndarray:
+    def column_array(values: ColumnValues) -> np.ndarray:
         """Retain each declared column cell as one atomic array entry.
 
         Native one-dimensional arrays already carry that representation. Other
@@ -128,7 +130,7 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         """Return whether this payload already spans its declared object domain."""
         return False
 
-    def column_values(self, column: str) -> Sequence[object]:
+    def column_values(self, column: str) -> ColumnValues:
         """Return one named column from this nominal columnar payload."""
         columns = self.columns
         if isinstance(columns, Mapping):
@@ -137,17 +139,17 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
 
     def column_value_segments(
         self, column: str
-    ) -> Iterable[tuple[int, Sequence[object]]]:
+    ) -> Iterable[tuple[int, ColumnValues]]:
         """Read the current physical segments of one column in row order."""
         yield 0, self.column_values(column)
 
-    def bounded_column_values(self, column: str, row_stop: int) -> Sequence[object]:
+    def bounded_column_values(self, column: str, row_stop: int) -> ColumnValues:
         """Read a prefix without requiring whole-column admission."""
         return self.column_values(column)[:row_stop]
 
     def columnar_row_batches(
         self,
-    ) -> Iterable[tuple[int, Mapping[str, Sequence[object]]]]:
+    ) -> Iterable[tuple[int, Mapping[str, ColumnValues]]]:
         """Read correlated column batches at the current payload epoch."""
         yield self.row_count(), {
             str(column): self.column_values(str(column)) for column in self.columns
@@ -189,28 +191,42 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         """Handle rows presence for CellProfilerObjectMeasurementRowPolicy.object_identity_for_rows."""
         if self.object_row_identity is not None:
             return self.object_row_identity
-        return owner.object_identity_for_label_payload(label_payload)
+        return label_payload.measurement_object_row_identity(
+            MeasurementObjectRowIdentity(type(owner).row_identity)
+        )
 
 
 class StoredColumnsMixin:
     """Expose a private ``_columns`` mapping through the ``columns`` property."""
 
+    _columns: Mapping[str, ColumnValues]
+
     @property
-    def columns(self) -> Mapping[str, Sequence[object]]:
+    def columns(self) -> Mapping[str, ColumnValues]:
         return self._columns
 
 
-@dataclass(slots=True)
-class FilteredColumnarRows(StoredColumnsMixin, ColumnarRows):
-    """Columnar rows filtered by one boolean row mask."""
+class FieldsColumnarRows(ColumnarRows):
+    """Shared fields override beneath ColumnarRows."""
 
     _fields: tuple[FieldSpec, ...]
-    _columns: Mapping[str, Sequence[object]]
-    object_row_identity: MeasurementObjectRowIdentity | None = None
 
     @property
     def fields(self) -> tuple[FieldSpec, ...]:
         return self._fields
+
+
+class FieldsStoredColumnsRows(StoredColumnsMixin, FieldsColumnarRows):
+    """Columnar rows backed by private ``_columns`` and ``_fields`` attributes."""
+
+
+@dataclass(slots=True)
+class FilteredColumnarRows(FieldsStoredColumnsRows):
+    """Columnar rows filtered by one boolean row mask."""
+
+    _fields: tuple[FieldSpec, ...]
+    _columns: Mapping[str, ColumnValues]
+    object_row_identity: MeasurementObjectRowIdentity | None = None
 
     def __post_init__(self) -> None:
         self.validate_fields()
@@ -266,3 +282,8 @@ class TablePayloadShape(PayloadShape):
     @classmethod
     def accepts(cls, value: object) -> bool:
         return is_table_payload(value)
+
+    @classmethod
+    def table_export_records(cls, records: tuple[RecordT, ...]) -> tuple[RecordT, ...]:
+        """Every record declared with this table shape can own table exports."""
+        return records

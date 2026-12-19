@@ -1229,6 +1229,15 @@ class Session:
     ) -> None:
         """Submit an ordinary execution and keep what was submitted, for evidence."""
 
+        inspection = self.compiled_inspection(request.scope_id)
+        if inspection is None:
+            raise RuntimeError(f"No compiled inspection for {request.scope_id}")
+        if inspection.compile_artifact_id != compile_artifact_id:
+            raise RuntimeError(
+                f"Compiled inspection {inspection.compile_artifact_id} does not "
+                f"describe the submitted artifact {compile_artifact_id}"
+            )
+        self.dataset_access.admit_compiled_plan(inspection)
         client = self.client.require_client()
         prepared = ZMQExecutionRequestBuilder.from_task(
             request.submission(

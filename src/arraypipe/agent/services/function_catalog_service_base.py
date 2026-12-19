@@ -10,7 +10,7 @@ from pathlib import Path
 from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationHandle,
     CustomFunctionRegistrationObservation,
-    CustomFunctionRegistrationRequest,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationResult,
 )
 from arraypipe.agent.dto.functions import (
@@ -92,7 +92,7 @@ class FunctionCatalogServiceABC(ABC):
 
     def register_custom_function(
         self,
-        request: CustomFunctionRegistrationRequest,
+        request: CustomFunctionPublicationRequest,
     ) -> CustomFunctionRegistrationResult:
         """Register one custom declaration through this catalog authority."""
         return self._register_custom_function_with_write_admission(
@@ -102,7 +102,7 @@ class FunctionCatalogServiceABC(ABC):
     @abstractmethod
     def _register_custom_function_with_write_admission(
         self,
-        request: CustomFunctionRegistrationRequest,
+        request: CustomFunctionPublicationRequest,
         assert_writable: Callable[[Path | str], Path],
     ) -> CustomFunctionRegistrationResult:
         """Execute custom-function registration using the base write-admission gate."""

@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 from arraypipe.object_labels.label_declarations import ObjectLabelRepresentation
+from arraypipe.object_labels.label_measurement_contracts import (
+    LabelAxisKeyT,
+    LabelDomainAxisKeyProvider,
+    LabelLocationPlaneProvider,
+    LabelValueT,
+)
 from arraypipe.object_labels.object_label_domain_strategies import ObjectLabelIdDomainStrategy
 from arraypipe.payload.runtime_plane_projection import (
     NoPlaneAxis,
@@ -352,22 +358,22 @@ class ObjectLabelDomainScope(KeyedAutoRegistry, registry_key="name"):
     @classmethod
     def location_measurement_plane_domains(
         cls,
-        rows: Any,
-        domain: Any,
+        rows: LabelLocationPlaneProvider[LabelValueT, ObjectLabelDomain],
+        domain: ObjectLabelDomain,
     ) -> tuple[tuple[object, tuple[int, ...]], ...]:
-        """Return plane-domain pairs for object-location measurement rows."""
-        return rows._plane_label_plane_domains(domain)
+        """Return plane-domain pairs supplied by the location-row contract."""
+        return rows.plane_label_plane_domains(domain)
 
     @classmethod
     def label_domain_axis_key(
         cls,
-        schema: Any,
-        label_payload: Any,
+        schema: LabelDomainAxisKeyProvider[LabelValueT, LabelAxisKeyT],
+        label_payload: LabelValueT,
         *,
-        axis_key: Any,
-    ) -> Any:
-        """Return the nominal axis key for this label domain scope."""
-        return schema._plane_label_domain_axis_key(label_payload, axis_key=axis_key)
+        axis_key: tuple[object, ...],
+    ) -> LabelAxisKeyT:
+        """Return the nominal axis key supplied by the measurement schema."""
+        return schema.plane_label_domain_axis_key(label_payload, axis_key=axis_key)
 
     @classmethod
     def child_object_numbers_by_label_id(
@@ -465,7 +471,7 @@ class PayloadLabelScope(ObjectLabelDomainScope):
     @classmethod
     def location_measurement_plane_domains(
         cls,
-        rows,
+        rows: LabelLocationPlaneProvider[LabelValueT, ObjectLabelDomain],
         domain: ObjectLabelDomain,
     ) -> tuple[tuple[object, tuple[int, ...]], ...]:
         object_ids = domain.explicit_id_domain()
@@ -479,13 +485,13 @@ class PayloadLabelScope(ObjectLabelDomainScope):
     @classmethod
     def label_domain_axis_key(
         cls,
-        schema,
-        label_payload,
+        schema: LabelDomainAxisKeyProvider[LabelValueT, LabelAxisKeyT],
+        label_payload: LabelValueT,
         *,
-        axis_key,
-    ):
+        axis_key: tuple[object, ...],
+    ) -> LabelAxisKeyT:
         del label_payload, axis_key
-        return schema._payload_label_domain_axis_key()
+        return schema.payload_label_domain_axis_key()
 
     @classmethod
     def child_object_numbers_by_label_id(
@@ -977,6 +983,11 @@ class ObjectLabelDomainMetadataStrategy(
     @abstractmethod
     def object_label_domain(self) -> ObjectLabelDomain:
         """Return the declared object-label identity domain for the bound value."""
+
+    def declared_plane_domains(self) -> tuple[tuple[int, ...], ...]:
+        """Return the bound label value's declared object IDs in measurement-plane order."""
+        domain = self.object_label_domain()
+        return domain.scope(self.value).plane_domains(domain=domain)
 
 
 class NominalObjectLabelDomainMetadataStrategy(ObjectLabelDomainMetadataStrategy):

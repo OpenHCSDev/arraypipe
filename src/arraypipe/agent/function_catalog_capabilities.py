@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import ClassVar
+
 from arraypipe.agent.capability_declarations import (
     AgentFromFieldsServiceInvocation,
     ProgressAcknowledgedCapability,
@@ -19,8 +21,10 @@ from arraypipe.agent.capability_transport import ToolName
 from arraypipe.agent.dto.custom_function_registration_dto import (
     CustomFunctionRegistrationHandle,
     CustomFunctionRegistrationObservation,
+    CustomFunctionPublicationRequest,
     CustomFunctionRegistrationRequest,
     CustomFunctionRegistrationResult,
+    CustomFunctionUpdateRequest,
 )
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
 from arraypipe.agent.dto.functions import (
@@ -163,12 +167,27 @@ class RegisterCustomFunctionCapability(FunctionCatalogCapability):
     )
     mutating = True
     side_effects = ("writes_custom_function_file", "updates_function_registry")
-    input_contract = CustomFunctionRegistrationRequest
+    input_contract: ClassVar[type[CustomFunctionPublicationRequest]] = CustomFunctionRegistrationRequest
     output_contract = CustomFunctionRegistrationResult
     invocation = AgentFromFieldsServiceInvocation(
-        service=lambda context: context.function_catalog,
+        service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.register_custom_function(request),
     )
+
+
+class UpdateCustomFunctionCapability(RegisterCustomFunctionCapability):
+    wire_name = ToolName("update_custom_function")
+    cli_command = "update-custom-function"
+    title = "Update custom function"
+    description = (
+        "Atomically replaces an existing persisted custom function through "
+        "CustomFunctionManager. Requires old_name, the replacement function_name, "
+        "source_code and the endpoint's exact storage_dir. Both source paths must "
+        "be writable before source evaluation. Uses the existing endpoint process "
+        "and catalog-readiness checks. Preserve uncertain results and observe "
+        "their handle; never replay an update or rename source as a workaround."
+    )
+    input_contract = CustomFunctionUpdateRequest
 
 
 class ObserveCustomFunctionRegistrationCapability(FunctionCatalogCapability):
@@ -182,7 +201,7 @@ class ObserveCustomFunctionRegistrationCapability(FunctionCatalogCapability):
     input_contract = CustomFunctionRegistrationHandle
     output_contract = CustomFunctionRegistrationObservation
     invocation = AgentDataclassRequestServiceInvocation(
-        service=lambda context: context.function_catalog,
+        service=lambda context: context.endpoint_function_catalog,
         method=lambda service, request: service.observe_custom_function_registration(
             request
         ),

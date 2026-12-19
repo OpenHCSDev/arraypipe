@@ -12,6 +12,15 @@ from arraypipe.object_labels.runtime_object_label_domains import ObjectLabelDoma
 
 
 @dataclass(frozen=True)
+class ObjectMeasurementValueRow:
+    """Nominal long-form object measurement row."""
+
+    object_label: int
+    feature_name: str
+    result_value: float
+
+
+@dataclass(frozen=True)
 class ObjectLabelMeasurementValues:
     """Numeric measurements bound to explicit object-label identities."""
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import zipfile
 from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass, is_dataclass
+from dataclasses import dataclass, is_dataclass
 from pathlib import Path
 
 from polystore.roi import ROI, ROIShape, load_rois_from_zip
@@ -199,13 +199,13 @@ class DatasetResultFilePreviewReader(ResultFilePreviewReader):
     @classmethod
     def _semantic_rois(cls, rois: Sequence[ROI]) -> tuple[ROI, ...]:
         """Collapse archive members that represent one semantic ROI."""
-        unique = {}
+        unique: dict[object, ROI] = {}
         for roi in rois:
             unique.setdefault(cls._semantic_roi_identity(roi), roi)
         return tuple(unique.values())
 
     @staticmethod
-    def _semantic_roi_identity(roi: ROI):
+    def _semantic_roi_identity(roi: ROI) -> object:
         metadata = roi.metadata
         if metadata:
             return semantic_roi_identity_from_metadata(metadata)
@@ -215,14 +215,14 @@ class DatasetResultFilePreviewReader(ResultFilePreviewReader):
         )
 
     @staticmethod
-    def _roi_shape_identity(shape: ROIShape):
-        if not is_dataclass(shape):
+    def _roi_shape_identity(shape: ROIShape) -> object:
+        if not is_dataclass(type(shape)):
             return hashable_json_value(to_jsonable(shape.shape_type.value))
         return hashable_json_value(
             to_jsonable(
                 {
                     "shape_type": shape.shape_type.value,
-                    "fields": asdict(shape),
+                    "fields": shape,
                 }
             )
         )

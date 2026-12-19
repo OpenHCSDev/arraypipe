@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from functools import cached_property
 from types import MappingProxyType
 from typing import Self
 
@@ -149,3 +150,24 @@ class StepExecutionObservation(CombinableObservation):
             MappingProxyType(sample_numbers),
             MappingProxyType(combined_projections),
         )
+
+    @cached_property
+    def export_axes_by_path(self) -> Mapping[Path, frozenset[str]]:
+        """Index saved scopes once; explicit exporter numbering takes precedence."""
+        axes: dict[Path, set[str]] = {}
+        for address, locations in self.materialized_locations_by_address.items():
+            for location in locations:
+                axes.setdefault(Path(location.path), set()).add(address.key.scope.axis_id)
+        for path, numbers in self.sample_numbers_by_export_path.items():
+            axes[path] = set(numbers)
+        return MappingProxyType({path: frozenset(values) for path, values in axes.items()})
+
+    @cached_property
+    def saved_table_shapes_by_path(self) -> Mapping[Path, tuple[tuple[str, ...], int]]:
+        """The writer's table-shape observations, indexed once for every projection."""
+        return MappingProxyType({
+            Path(location.path): shape
+            for locations in self.materialized_locations_by_address.values()
+            for location in locations
+            if (shape := location.saved_table_shape()) is not None
+        })

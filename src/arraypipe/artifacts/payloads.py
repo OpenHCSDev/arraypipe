@@ -16,6 +16,7 @@ from typing import Any, ClassVar, TypeVar
 from arraypipe.registry import KeyedAutoRegistry
 
 PreviewT = TypeVar("PreviewT")
+RecordT = TypeVar("RecordT")
 
 
 
@@ -29,6 +30,11 @@ class PayloadShape(KeyedAutoRegistry, registry_key="name"):
     @abstractmethod
     def accepts(cls, value: object) -> bool:
         """Return whether a runtime value has this shape."""
+
+    @classmethod
+    def table_export_records(cls, records: tuple[RecordT, ...]) -> tuple[RecordT, ...]:
+        """Non-table payloads do not contribute table export records."""
+        return ()
 
 
 class AnyPayloadShape(PayloadShape):

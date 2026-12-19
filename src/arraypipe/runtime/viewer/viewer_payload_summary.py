@@ -6,7 +6,9 @@ from enum import Enum
 from typing import Self, TypeAlias
 
 from arraypipe.axes.viewer_component_coordinates import ViewerComponentMetadataPayload
-from arraypipe.runtime.viewer.viewer_array_summary import ViewerArrayStatistics, ViewerArrayValueSummary
+from arraypipe.runtime.viewer.viewer_array_summary import (
+    ViewerArrayStatistics, ViewerArrayValueSummary, ViewerShapeCoordinateBounds,
+)
 from arraypipe.runtime.viewer.viewer_measurement_controls import ViewerScalar
 from arraypipe.runtime.viewer.viewer_protocol import (
     VIEWER_FIELD_ABSENT,
@@ -96,10 +98,12 @@ class ViewerPayloadSummary(ViewerArrayStatistics):
                 else self.shape_payload_count)
 
     def wire_overrides(self) -> JsonObject:
-        overrides = super().wire_overrides()
-        if self.shape_coordinate_bounds_yx is not VIEWER_FIELD_ABSENT:
-            overrides["shape_coordinate_bounds_yx"] = self.shape_coordinate_bounds_yx.to_wire_mapping()
-        return overrides
+        return {
+            **super().wire_overrides(),
+            **self.shape_coordinate_bounds_yx.project_wire_field(
+                "shape_coordinate_bounds_yx",
+            ),
+        }
 
     @property
     def aggregate_values(self) -> Mapping[str, tuple[ViewerComponentValue, ...]]:

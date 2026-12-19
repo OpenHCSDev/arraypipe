@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeVar
 
+from arraypipe.array_pipeline.artifact_inspection import CompiledArtifactInspection
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.runtime.zmq.zmq_execution_submission import ZMQExecutionRequestBuilder
 from zmqruntime.messages import ExecutionRecord, PongResponse
@@ -91,6 +92,18 @@ class DatasetAccess(ABC):
                 *(path.parent for path in workspace_metadata_config().managed_paths(root)),
             }
         )
+
+    def admit_compiled_plan(
+        self, inspection: CompiledArtifactInspection,
+    ) -> tuple[Path, ...]:
+        """Authorize every write destination before this bundle is submitted."""
+
+        destinations = inspection.write_destinations()
+        for path in destinations:
+            if not path.is_absolute():
+                raise ValueError(f"Compiled output needs an absolute address: {path}")
+            self.require_writable(path)
+        return destinations
 
     @abstractmethod
     def require_writable(self, path: Path) -> Path: ...

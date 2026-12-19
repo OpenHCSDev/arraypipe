@@ -1,0 +1,168 @@
+"""Dataset source for image folders described by source-binding declarations."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from arraypipe.dataset_sources.source import (
+    DeclaredFileSource,
+    DiskOnlyDatasetSource,
+    ProjectsDeclaredSourceBindingsDatasetSource,
+)
+from arraypipe.dataset_sources.source_bindings_config import (
+    SourceBindingsConfig,
+    source_bindings_defaults_to_base,
+)
+from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
+from arraypipe.io.virtual_workspace_metadata_schema import FIELDS
+from arraypipe.source.source_binding_workspace import (
+    SourceBindingWorkspaceProjector,
+    materialize_source_binding_workspace,
+)
+from arraypipe.source.source_workspace_projection import (
+    SourceSchemaFilenameParser,
+    VirtualWorkspaceSourceProjection,
+)
+from arraypipe.source.workspace_metadata import (
+    WorkspaceMetadataBackedSource,
+    WorkspaceMetadataHandler,
+)
+from polystore.constants import Backend
+from polystore.filemanager import FileManager
+
+
+class SourceBindingsSource(
+    WorkspaceMetadataBackedSource,
+    DeclaredFileSource,
+    DiskOnlyDatasetSource,
+    ProjectsDeclaredSourceBindingsDatasetSource,
+):
+    """Handler for ordinary image folders using source-binding declarations."""
+
+    source_name = "source_bindings"
+
+    @classmethod
+    def source_selection_guidance(cls) -> str:
+        """Describe the declared-file source's supported input domain."""
+        return (
+            "Use for arbitrary ordinary image files whose selection, semantic aliases, "
+            "and filename metadata are declared by SourceBindingsConfig. Parser-like "
+            "vendor filenames may still use this fallback when the format-specific "
+            "owner declares its complete metadata contract mandatory and that contract "
+            "is unsatisfied. Do not replace a valid native layout or supported "
+            "structured container with this fallback."
+        )
+
+    @classmethod
+    def create(
+        cls,
+        *,
+        filemanager: FileManager,
+        pattern_format: str | None = None,
+        source_bindings_config: SourceBindingsConfig | None = None,
+    ) -> SourceBindingsSource:
+        if source_bindings_config is None:
+            raise ValueError(
+                "SourceBindingsSource requires SourceBindingsConfig declarations."
+            )
+        return cls(
+            filemanager,
+            source_bindings_config=source_bindings_config,
+            pattern_format=pattern_format,
+        )
+
+    def __init__(
+        self,
+        filemanager: FileManager,
+        source_bindings_config: SourceBindingsConfig,
+        pattern_format: str | None = None,
+    ):
+        source_bindings_config = source_bindings_defaults_to_base(source_bindings_config)
+        if source_bindings_config.is_empty:
+            raise ValueError(
+                "SourceBindingsSource requires non-empty SourceBindingsConfig declarations."
+            )
+        parser = SourceSchemaFilenameParser(filemanager, pattern_format)
+        super().__init__(
+            parser=parser,
+            metadata_handler=WorkspaceMetadataHandler(filemanager),
+        )
+        self._source_bindings_config = source_bindings_config
+        self._projector = SourceBindingWorkspaceProjector(
+            source_bindings=source_bindings_config,
+            parser=parser,
+        )
+
+    @classmethod
+    def detect(
+        cls,
+        dataset_root: Path,
+        filemanager: FileManager,
+        source_bindings_config: SourceBindingsConfig | None = None,
+    ) -> bool:
+        del dataset_root, filemanager, source_bindings_config
+        return False
+
+    def _replay_persisted_workspace(
+        self,
+        dataset_root: Path,
+        filemanager: FileManager,
+    ) -> bool:
+        """Replay a persisted projection only when physical sources are absent."""
+        if self._list_source_files(dataset_root, filemanager):
+            return False
+        metadata_path = dataset_root / WorkspaceMetadataHandler.METADATA_FILENAME
+        if not filemanager.exists(str(metadata_path), Backend.DISK.value):
+            return False
+        metadata = self.metadata_handler.at(dataset_root).source_workspace_metadata_document()
+        workspace_metadata = self.metadata_handler.at(dataset_root).workspace_mapping_metadata()
+        if workspace_metadata is None:
+            return False
+        if workspace_metadata.get(FIELDS.SOURCE_BINDINGS_DECLARATION_IDENTITY) != (
+            self._source_bindings_config.declaration_identity()
+        ):
+            return False
+        if VirtualWorkspaceSourceProjection.from_workspace_metadata_if_available(
+            dataset_root, metadata
+        ) is None:
+            return False
+        self._register_virtual_workspace_backend(dataset_root, filemanager)
+        return True
+
+    def initialize_workspace(
+        self,
+        dataset_root: str | Path,
+        filemanager: FileManager,
+    ) -> Path:
+        """Rebuild declarations and physical sources on explicit initialization."""
+        dataset_root = Path(dataset_root)
+        self.dataset_root = dataset_root
+        if self._replay_persisted_workspace(dataset_root, filemanager):
+            return dataset_root
+        materialize_source_binding_workspace(
+            dataset_root,
+            dataset_root,
+            self._source_bindings_config,
+            filemanager=filemanager,
+            source_backend=Backend.DISK,
+            workspace_backend=Backend.DISK,
+            source_files=self._list_source_files(dataset_root, filemanager),
+            parser=self.parser,
+        )
+        self.metadata_handler = WorkspaceMetadataHandler(filemanager)
+        self._register_virtual_workspace_backend(dataset_root, filemanager)
+        return dataset_root
+
+    def _list_source_files(
+        self,
+        dataset_root: Path,
+        filemanager: FileManager,
+    ) -> tuple[Path, ...]:
+        managed_paths = workspace_metadata_config().managed_paths(dataset_root)
+        return tuple(
+            Path(path)
+            for path in filemanager.list_files(
+                dataset_root, Backend.DISK.value, recursive=True
+            )
+            if Path(path) not in managed_paths
+        )

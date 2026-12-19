@@ -5,16 +5,14 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Self
+from typing import ClassVar, Self
 
 from objectstate import get_base_type_for_lazy
+from objectstate.lazy_factory import inherited_none_defaults
+from arraypipe.config.config_sections import SourceConfigSection
 
 from arraypipe.config.input_source import InputSource
-from arraypipe.config.pipeline_config import (
-    Enableable,
-    global_pipeline_config,
-    register_config_section_module,
-)
+from python_introspect import Enableable
 from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
@@ -43,13 +41,8 @@ from arraypipe.util.source_path_identity import source_path_posix
 from python_introspect import project_dataclass, to_jsonable
 
 
-@global_pipeline_config(
-    inherit_as_none=False,
-    preview_label="SRC",
-    abbreviation="src",
-)
 @dataclass(frozen=True)
-class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBase):
+class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBase, SourceConfigSection):
     """Canonical pipeline declaration for selecting and naming dataset sources.
 
     Normal dataset initialization resolves these bindings over exact planes emitted
@@ -58,6 +51,10 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
     or singleton. Conflicting dataset, plane, or component identities fail
     explicitly instead of being selected by a fallback.
     """
+
+    global_config_options: ClassVar[Mapping[str, object]] = {
+        "inherit_as_none": False, "preview_label": "SRC", "abbreviation": "src",
+    }
 
     source_filters: tuple[SourceFilterClause, ...] = ()
     image_plane_sources: tuple[ImagePlaneSource, ...] = ()
@@ -442,16 +439,17 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
         return self.compiled_plan(selected_bindings=bindings)
 
 
-@global_pipeline_config(
-    preview_label="STEP_SRC",
-    abbreviation="step_src",
-)
+@inherited_none_defaults
 @dataclass(frozen=True)
 class StepSourceBindingsConfig(
     SourceBindingsConfig,
     Enableable,
 ):
     """Step-local source-binding config inheriting pipeline/plate defaults."""
+
+    global_config_options: ClassVar[Mapping[str, object]] = {
+        "inherit_as_none": False, "preview_label": "STEP_SRC", "abbreviation": "step_src",
+    }
 
     enabled: bool = False
     """Whether this step uses source-binding resolution instead of the prior step image stack."""
@@ -484,12 +482,3 @@ def source_bindings_defaults_to_base(
 
 EMPTY_SOURCE_BINDINGS = StepSourceBindingsConfig()
 """A step that binds no sources: every field at its declared default."""
-
-register_config_section_module(__name__)
-
-if TYPE_CHECKING:
-    class LazySourceBindingsConfig(SourceBindingsConfig):
-        pass
-
-    class LazyStepSourceBindingsConfig(StepSourceBindingsConfig):
-        pass

@@ -180,6 +180,14 @@ class MaterializedOutputPlan(OutputDirBackendMixin):
 
     analysis_results_dir: str | None
 
+    def write_destinations(self) -> tuple[Path, ...]:
+        """The checkpoint's storage root and optional analysis directory."""
+
+        paths = (Path(self.dataset_root), self.output_dir)
+        if self.analysis_results_dir is None:
+            return paths
+        return (*paths, Path(self.analysis_results_dir))
+
     def for_plan_main_flow_materialization_summary(self):
         """Handle plan presence for _main_flow_materialization_summary."""
         return None if self.analysis_results_dir is None else str(self.analysis_results_dir)

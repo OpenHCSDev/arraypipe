@@ -5,8 +5,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, ClassVar
 
+from python_introspect import project_dataclass
+
+from arraypipe.array_pipeline.step_plan_components import MaterializedOutputPlan
 from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan
 from arraypipe.artifacts.specs import ArtifactSpec
 from arraypipe.array_callable.function_pattern_syntax import FunctionInvocationKey
@@ -55,9 +59,29 @@ class CompiledArtifactStepInspection(StepIndexStepNameMixin):
     """Compiler-owned artifact state for one context and pipeline step."""
 
     context_id: str
+    output_dir: Path | None
+    analysis_results_dir: str | None
+    materialized_output: MaterializedOutputPlan | None
     artifact_inputs: tuple[ArtifactInputPlan, ...]
     artifact_outputs: tuple[ArtifactOutputPlan, ...]
     invocations: tuple[CompiledArtifactInvocationInspection, ...]
+
+    def write_destinations(self) -> tuple[Path, ...]:
+        """This step's execution, checkpoint and invocation output paths."""
+
+        paths: list[str | Path] = [
+            path for path in (self.output_dir, self.analysis_results_dir)
+            if path is not None
+        ]
+        if self.materialized_output is not None:
+            paths.extend(self.materialized_output.write_destinations())
+        for output in (
+            *self.artifact_outputs,
+            *(plan for invocation in self.invocations for plan in invocation.output_plans),
+        ):
+            paths.append(output.path)
+            paths.extend(output.paths_by_group_copy().values())
+        return tuple(Path(path) for path in paths)
 
     @classmethod
     def from_step_plan(
@@ -67,11 +91,10 @@ class CompiledArtifactStepInspection(StepIndexStepNameMixin):
         plan: CompiledStepPlan,
     ) -> CompiledArtifactStepInspection:
         pattern = plan.compiled_function_pattern
-        return cls(
+        return project_dataclass(
+            cls,
+            plan,
             context_id=context_id,
-            axis_id=plan.axis_id,
-            step_index=plan.step_index,
-            step_name=plan.step_name,
             artifact_inputs=tuple(plan.artifact_inputs.values()),
             artifact_outputs=tuple(plan.artifact_outputs.values()),
             invocations=(
@@ -91,6 +114,8 @@ class CompiledArtifactInspection:
 
     compile_artifact_id: str
     subject_id: str
+    dataset_roots: tuple[Path, ...]
+    output_dataset_roots: tuple[Path, ...]
     steps: tuple[CompiledArtifactStepInspection, ...]
 
     @classmethod
@@ -108,6 +133,14 @@ class CompiledArtifactInspection:
         return cls(
             compile_artifact_id=compile_artifact_id,
             subject_id=subject_id,
+            dataset_roots=tuple(sorted({
+                context.require_dataset_root()
+                for context in bundle.runtime_contexts.values()
+            })),
+            output_dataset_roots=tuple(sorted({
+                context.require_output_dataset_root()
+                for context in bundle.runtime_contexts.values()
+            })),
             steps=tuple(
                 CompiledArtifactStepInspection.from_step_plan(
                     context_id=context_id,
@@ -117,6 +150,14 @@ class CompiledArtifactInspection:
                 for _step_index, plan in sorted(context.step_plans.items())
             ),
         )
+
+    def write_destinations(self) -> tuple[Path, ...]:
+        """Execution, checkpoint and artifact destinations in this exact bundle."""
+
+        return tuple(sorted({
+            *self.output_dataset_roots,
+            *(path for step in self.steps for path in step.write_destinations()),
+        }))
 
     def steps_for_index(
         self,

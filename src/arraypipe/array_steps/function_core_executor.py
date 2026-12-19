@@ -214,7 +214,7 @@ class PatternGroupData(FunctionRuntimeProjectionFields, PatternGroupExecutionSco
 def _save_artifact_value(
     context: ExecutingContext,
     output_plan: ArtifactOutputPlan,
-    value: RuntimePayload,
+    value: object,
     source_payload: RuntimePayload,
     *,
     execution_scope: RuntimeExecutionAxisScope,
@@ -873,10 +873,13 @@ class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
                 ImagePayload,
                 materialization_source_payload,
             ).metadata
+        declared_value = self.invocation.contract.declare_artifact_output(
+            output_plan, value, output_source_payload,
+        )
         saved_value = _save_artifact_value(
             self.group_data.context,
             output_plan,
-            value,
+            declared_value,
             output_source_payload,
             execution_scope=self.group_data.axis_scope,
             group_key=self.group_key,

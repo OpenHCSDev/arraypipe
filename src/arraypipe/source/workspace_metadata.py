@@ -39,10 +39,10 @@ from polystore.filemanager import FileManager
 from polystore.streaming.viewer_transport import ViewerSourceHandlerABC
 
 from polystore.constants import Backend
-from arraypipe.source.image_metadata_interfaces import ImageMetadataHandler
+from arraypipe.source.image_metadata_interfaces import GetPixelSizeMetadataHandler
 
 
-class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
+class WorkspaceMetadataHandler(GetPixelSizeMetadataHandler, WorkspaceMetadataBase):
     """
     Metadata handler for the OpenHCS pre-processed format.
 
@@ -561,6 +561,14 @@ class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
                     "must be a mapping."
                 )
 
+        subdirectories = dict(
+            WorkspaceMetadataSubdirectories(metadata_document).image_items()
+        )
+        if not subdirectories:
+            raise MetadataNotFoundError(
+                f"No image subdirectories found in metadata for {dataset_root}"
+            )
+
         root = (
             self.at(dataset_root).source_workspace_root()
             if workspace_root is None else workspace_root
@@ -738,15 +746,13 @@ class WorkspaceMetadataHandler(ImageMetadataHandler, WorkspaceMetadataBase):
         del filemanager
         return (self,), cached_workspace_handler
 
-    def source_voxel_spacing(self) -> SourceVoxelSpacing:
-        return SourceVoxelSpacing.common(self._source_voxel_spacings())
-
-    def get_pixel_size(self) -> float:
-        return SourceVoxelSpacing.require_physical_pixel_size(
-            self._source_voxel_spacings()
-        )
 
 
+class WorkspaceMetadataBackedSource:
+    """Shared metadata handler for workspace-backed dataset sources."""
+
+    metadata_handler: WorkspaceMetadataHandler
+    metadata_handler_class = WorkspaceMetadataHandler
 
 
 _WORKSPACE_METADATA_REQUIRED_FIELDS = (

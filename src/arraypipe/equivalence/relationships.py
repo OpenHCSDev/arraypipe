@@ -137,6 +137,29 @@ class RuntimeMeasurementNamePartsProjection:
             return "_".join(prefix), source_name
         return None
 
+    @lru_cache(maxsize=65536)
+    def semantic_feature_and_source(self) -> tuple[str, str | None]:
+        """Project the semantic core of these dialect-bound feature parts."""
+        aggregate = RuntimeAggregateFeatureIdentity.from_parts(self.parts, self.dialect)
+        if aggregate is not None:
+            feature_name, source_name = type(self).from_feature_name(
+                aggregate.feature_name, self.dialect,
+                known_source_names=self.known_source_names,
+            ).semantic_feature_and_source()
+            feature_parts = tuple(part for part in feature_name.split('_') if part)
+            if feature_parts:
+                return '_'.join((aggregate.aggregate, *aggregate.object_name_parts, *feature_parts)), source_name
+        projection = self.strip_category_prefix_for_core()
+        direct_alias = self.dialect.feature_part_aliases().get(projection.parts)
+        if direct_alias is not None:
+            return '_'.join(direct_alias), None
+        source_feature = projection.source_feature_name_and_source()
+        if source_feature is not None:
+            return source_feature
+        parts, source_names = projection.source_qualifier_tokens()
+        core_parts = type(self)(parts, self.dialect, self.known_source_names).semantic_core_parts()
+        return '_'.join(core_parts), '__'.join(source_names) if source_names else None
+
 
 @dataclass(frozen=True)
 class RuntimeAggregateFeatureIdentity:

@@ -9,9 +9,10 @@ import shutil
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Self
 
 import zmq
+from python_introspect import project_dataclass
 from zmqruntime.execution.config import ExecutionTransportConfig
 
 from arraypipe.util.import_authority import RuntimeImportAuthority
@@ -66,3 +67,25 @@ class CheckoutZMQConfig(ExecutionTransportConfig):
         config = self.resolved()
         declared = os.environ.get(config.socket_root_env)
         return Path(declared) if declared else config.checkout_socket_root()
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RetainedSocketRootConfig(CheckoutZMQConfig):
+    """Transport configuration retaining the namespace selected at launch."""
+
+    namespace_root: Path
+
+    @classmethod
+    def capture(cls, config: CheckoutZMQConfig) -> Self:
+        resolved = config.resolved()
+        return project_dataclass(
+            cls, resolved, namespace_root=resolved.socket_root().absolute()
+        )
+
+    def socket_root(self) -> Path:
+        return self.namespace_root
+
+    def require_launch_config(self, config: CheckoutZMQConfig) -> None:
+        """Require the requested configuration to match the admitted launch."""
+        if type(self).capture(config) != self:
+            raise ValueError("Runtime configuration differs from its admitted launch plan")

@@ -27,6 +27,7 @@ from arraypipe.payload.runtime_plane_projection import (
 from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
+    ColumnValues,
     FilteredColumnarRows,
     MeasurementObjectRowIdentity,
 )
@@ -78,7 +79,7 @@ class MeasurementTable(
     measurement_feature_owner: type[RuntimeMeasurementFeatureOwner] | None = None
 
     @property
-    def columns(self) -> Any:
+    def columns(self) -> Mapping[str, ColumnValues]:
         return self.rows.columns
 
     @property
@@ -902,7 +903,7 @@ def measurement_axis_integer_value(
 
 
 def measurement_axis_integer_domain(
-    values: Sequence[object], axis: MeasurementRowAxisField
+    values: ColumnValues, axis: MeasurementRowAxisField
 ) -> tuple[int, ...]:
     """Return the present integer domain for one row-axis value vector."""
     if isinstance(values, np.ndarray) and values.size == 0:

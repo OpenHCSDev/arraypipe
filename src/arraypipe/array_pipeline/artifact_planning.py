@@ -86,7 +86,7 @@ def materialization_for_artifact(
     input_ref = spec.ref().for_plan_type(ArtifactInputPlan)
     if (
         input_ref in frozenset(future_input_refs)
-        and not strategy.materializes_consumed_outputs()
+        and not strategy.materializes_consumed_outputs
     ):
         return None
     return strategy.materialization()

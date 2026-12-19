@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from arraypipe.dataset_sources.source import SourceBindingsDeclaration
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -27,7 +26,7 @@ class VirtualWorkspaceSourceProjectionCacheEntry:
     ] = field(default_factory=dict, compare=False, repr=False)
 
     def accepted_for(
-        self, source_bindings: SourceBindingsDeclaration,
+        self, source_bindings: SourceBindingsConfig,
     ) -> VirtualWorkspaceSourceProjectionCacheEntry:
         """Bind prepared-source admission to its document and declarations."""
         if self.projection is None:
@@ -89,7 +88,7 @@ class VirtualWorkspaceSourceProjectionCache:
         dataset_root: Path,
         metadata: WorkspaceMetadataPayload,
         *,
-        source_bindings: SourceBindingsDeclaration | None = None,
+        source_bindings: SourceBindingsConfig | None = None,
     ) -> VirtualWorkspaceSourceProjection | None:
         dataset_key = str(dataset_root)
         cached = self.projections_by_dataset_root.get(dataset_key)

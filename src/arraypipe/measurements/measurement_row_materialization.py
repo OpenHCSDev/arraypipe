@@ -26,6 +26,7 @@ from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneAxisValueProjection
 from arraypipe.payload.runtime_tabular_values import (
     ColumnarRows,
+    ColumnValues,
     DeclaredObjectMeasurementDomainFields,
     MeasurementObjectRowIdentity,
     measurement_row_mapping,
@@ -38,7 +39,7 @@ from metaclass_registry.strategies import NominalTypeStrategyFamilyMixin
 from enum import Enum
 
 
-def columnar_row_values(rows: ColumnarRows, column: str) -> Sequence[object]:
+def columnar_row_values(rows: ColumnarRows, column: str) -> ColumnValues:
     """Return one column from a nominal columnar payload."""
     return rows.column_values(column)
 
@@ -95,7 +96,7 @@ class DeclaredObjectMeasurementDomainFlagColumnarRows(
 ):
     """Columnar measurement rows declaring object-domain coverage via a boolean field."""
 
-    columns: Mapping[str, Sequence[Any]]
+    columns: Mapping[str, ColumnValues]
     _: KW_ONLY
     fields: tuple[FieldSpec, ...] = ()
 
@@ -174,7 +175,7 @@ class MeasurementProjectedColumnarRows(
                 )
             numpy_indices = np.asarray(selected_indices, dtype=np.intp)
 
-            def selected_values(field_spec: FieldSpec) -> Sequence[Any]:
+            def selected_values(field_spec: FieldSpec) -> ColumnValues:
                 values = rows.column_values(field_spec.name)
                 if isinstance(values, np.ndarray):
                     return values[numpy_indices]

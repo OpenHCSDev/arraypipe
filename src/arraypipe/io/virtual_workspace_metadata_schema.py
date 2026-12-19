@@ -97,6 +97,22 @@ class WorkspaceMetadataSubdirectories:
             items.append((str(name), subdirectory))
         return tuple(items)
 
+    def image_items(self) -> tuple[tuple[str, WorkspaceSubdirectoryPayload], ...]:
+        """Exclude explicitly empty pixel inventories, not incomplete image records.
+
+        Results-only directories publish all three empty image views. Missing or
+        nonempty views remain image candidates and retain normal validation.
+        """
+        return tuple(
+            (name, subdirectory)
+            for name, subdirectory in self.items()
+            if not (
+                subdirectory.get(FIELDS.IMAGE_FILES) == []
+                and not VirtualWorkspaceMapping.from_subdirectory(subdirectory).has_entries
+                and subdirectory.get(FIELDS.SOURCE_PROJECTION) == []
+            )
+        )
+
     def values(self) -> tuple[WorkspaceSubdirectoryPayload, ...]:
         return tuple(subdirectory for _, subdirectory in self.items())
 

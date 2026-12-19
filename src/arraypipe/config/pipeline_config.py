@@ -15,14 +15,16 @@ import inspect
 import sys as _sys
 from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional, List, Annotated, ClassVar, TypeVar
+from typing import Any, Optional, List, Annotated, ClassVar, TypeVar
 from enum import Enum
 from arraypipe.axes.axis_declarations import (
     Axis,
     AxisFamily,
     GroupingDeclaration,
 )
-from arraypipe.config.config_sections import GlobalConfigSection
+from arraypipe.config.config_sections import (
+    CallableConfigSection, ConfigSection, GlobalConfigSection, SourceConfigSection,
+)
 from arraypipe.config.input_source import InputSource, ReadPreviousStep
 from arraypipe.config.streaming_config_base import (
     PartitionFilterConfig,
@@ -328,13 +330,15 @@ class GlobalPipelineConfig(AnnotatedDataclassValidationMixin):
 _registered_global_sections: set[type] = set()
 
 
-def _register_declared_global_sections() -> None:
-    """Register every declared GlobalConfigSection once in base-before-subclass order."""
+def _register_declared_global_sections(
+    section_family: type[ConfigSection] = GlobalConfigSection,
+) -> None:
+    """Register the declared assembly phase in base-before-subclass order."""
     pending = {
         injection.config_class
         for injection in _pending_injections.get(GlobalPipelineConfig, ())
     }
-    for section in GlobalConfigSection.declared_sections():
+    for section in section_family.declared_sections():
         if section in _registered_global_sections or section in pending:
             continue
         if get_base_type_for_lazy(section) is not None:
@@ -641,7 +645,13 @@ class CompilationDebugConfig(AnnotatedDataclassValidationMixin, Enableable):
 # Inject all accumulated fields at the end of module loading.
 # Use the ObjectState owner that registered the pending field declarations.
 from objectstate.lazy_factory import _inject_all_pending_fields
+import arraypipe.dataset_sources.source_bindings_config
 
+_register_declared_global_sections(SourceConfigSection)
+
+import arraypipe.config.dtype_config
+
+_register_declared_global_sections(CallableConfigSection)
 _inject_all_pending_fields()
 
 # The config family is complete here: refuse a field no form control can be built for.
@@ -692,30 +702,16 @@ set_base_config_type(GlobalPipelineConfig)
 import objectstate.lazy_factory as _lazy_factory
 from python_introspect import register_namespace_provider
 
-_extra_config_section_modules: list[str] = []
-
-
-def register_config_section_module(module_name: str) -> None:
-    """Register a late-imported config section module and inject its global fields."""
-    if module_name not in _extra_config_section_modules:
-        _extra_config_section_modules.append(module_name)
-    _inject_all_pending_fields()
-    require_stated_field_types(GlobalPipelineConfig)
-
-
 def _config_type_namespace() -> dict[str, object]:
     namespace: dict[str, object] = {
         **vars(_lazy_factory),
         **vars(_sys.modules[__name__]),
     }
-    for module_name in (
-        "arraypipe.config.streaming_config_base",
+    for module_name in dict.fromkeys((
+        *(section.__module__ for section in ConfigSection.declared_sections()),
         *_active_domain_config_modules(),
-        *_extra_config_section_modules,
-    ):
-        module = _sys.modules.get(module_name)
-        if module is not None:
-            namespace.update(vars(module))
+    )):
+        namespace.update(vars(_sys.modules[module_name]))
     return namespace
 
 
@@ -760,6 +756,3 @@ def get_all_streaming_ports(
         ports.extend(port + i for i in range(num_ports_per_type))
 
     return ports
-
-if TYPE_CHECKING:
-    global_pipeline_config: Any

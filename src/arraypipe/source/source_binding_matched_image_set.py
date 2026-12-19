@@ -255,7 +255,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
             tuple(dict.fromkeys(anchors)),
             binding=binding,
             source_universe=source_universe,
-            compatible_source_candidates=candidates,
+            compatible_candidates=candidates,
         )
 
     def _expand_single_alias(
@@ -264,7 +264,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         *,
         binding: NamedSourceBinding,
         source_universe: Sequence[SourceCandidatePath],
-        compatible_source_candidates: Sequence[SourceCandidatePath] | None = None,
+        compatible_candidates: Sequence[SourceCandidatePath] | None = None,
     ) -> tuple[SourceCandidatePath, ...]:
         compatible_anchors = compatible_source_candidates(
             anchors,
@@ -279,8 +279,8 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
         anchor_identities = frozenset(
             self._source_image_set_identity(anchor) for anchor in anchors
         )
-        if compatible_source_candidates is None:
-            compatible_source_candidates = (
+        if compatible_candidates is None:
+            compatible_candidates = (
                 compatible_source_candidates(
                     source_universe,
                     bindings=(binding,),
@@ -289,7 +289,7 @@ class SourceBindingMatchedImageSet(SourceIdentityResolutionContext):
             )
         return tuple(
             candidate
-            for candidate in compatible_source_candidates
+            for candidate in compatible_candidates
             if SourceImageSetIdentityCompatibility.any_match(
                 frozenset((self._source_image_set_identity(candidate),)),
                 anchor_identities,

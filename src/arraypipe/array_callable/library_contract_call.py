@@ -46,10 +46,6 @@ class LibraryContractCall(ContractCall):
         self._callable_contract = CallableContract.from_callable(func)
 
     @property
-    def callable_contract(self) -> CallableContract:
-        return self._callable_contract
-
-    @property
     def parameters(self) -> Mapping[str, inspect.Parameter]:
 
         return CallableDeclaration.callable_signature(self.func).parameters

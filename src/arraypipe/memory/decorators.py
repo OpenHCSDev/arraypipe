@@ -430,6 +430,9 @@ def _strip_unowned_semantic_controls(wrapped: Any, contract: Any) -> None:
     )
     if len(filtered_parameters) != len(signature.parameters):
         wrapped.__signature__ = signature.replace(parameters=filtered_parameters)
+        # ArrayBridge's extra help describes the control just removed here.
+        # Keep the author's documentation, not the broader wrapper's addendum.
+        wrapped.__doc__ = inspect.unwrap(wrapped).__doc__
 
 
 memory_types = _with_callable_metadata(_arraybridge.memory_types)

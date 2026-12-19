@@ -106,20 +106,41 @@ MetadataValueT = TypeVar("MetadataValueT")
 
 
 
-@dataclass(slots=True)
-class ImagePayloadMetadata(
-    SourceImageProvenanceFields,
-    SourceSpatialDomainFields,
-    SourceVoxelSpacingFields,
-    PlaneMetadata,
-):
-    """Generic source-image metadata that should travel with runtime pixels."""
+@dataclass
+class ImageIntensityMetadataFields:
+    """Intensity facts whose declared defaults represent missing metadata."""
+
+    __slots__ = ()
 
     intensity_scale: float | None = None
     source_dtype: str | None = None
     unit_interval_intensity: ImageUnitIntervalIntensityMetadata | None = None
     source_plane_intensity_scales: tuple[float | None, ...] = ()
     source_plane_dtypes: tuple[str | None, ...] = ()
+
+    def _missing_intensity_fields(
+        self,
+        source: ImageIntensityMetadataFields,
+    ) -> dict[str, object]:
+        return {
+            field_info.name: (
+                getattr(source, field_info.name)
+                if (value := getattr(self, field_info.name)) == field_info.default
+                else value
+            )
+            for field_info in fields(ImageIntensityMetadataFields)
+        }
+
+
+@dataclass(slots=True)
+class ImagePayloadMetadata(
+    ImageIntensityMetadataFields,
+    SourceImageProvenanceFields,
+    SourceSpatialDomainFields,
+    SourceVoxelSpacingFields,
+    PlaneMetadata,
+):
+    """Generic source-image metadata that should travel with runtime pixels."""
 
     physical_border_edges_yx: PhysicalBorderEdgesYX = None
     mask_defines_border: bool | None = None
@@ -836,15 +857,6 @@ class ImagePayloadMetadata(
             axes=axes,
             plane_axis=plane_axis,
         )
-
-    def _missing_intensity_fields(
-        self,
-        source: ImagePayloadMetadata,
-    ) -> dict[str, Any]:
-        return {
-            field_info.name: getattr(self, field_info.name) or getattr(source, field_info.name)
-            for field_info in fields
-        }
 
     def with_missing_intensity_from(
         self,

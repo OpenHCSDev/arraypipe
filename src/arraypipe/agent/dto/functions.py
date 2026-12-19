@@ -8,10 +8,11 @@ from arraypipe.agent.dto.function_parameter_dto import (
     FunctionRuntimeContractSummary,
 )
 
-from abc import ABC
+from abc import ABC, update_abstractmethods
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
+from inspect import isabstract
 from typing import Any, ClassVar, Generic, Self, TypeVar
 
 from arraypipe.agent.dto.common import SCHEMA_VERSION
@@ -43,7 +44,8 @@ class FunctionCatalogControlRequestABC(ABC):
     """This request's control message type on the execution-server wire."""
 
     def __init_subclass__(cls) -> None:
-        if "wire_type" not in cls.__dict__:
+        update_abstractmethods(cls)
+        if not isabstract(cls) and "wire_type" not in cls.__dict__:
             raise TypeError(
                 f"{cls.__name__} must declare its function-catalog wire_type."
             )

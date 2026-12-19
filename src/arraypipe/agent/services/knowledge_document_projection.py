@@ -253,12 +253,17 @@ def _render_config_reference(config_name: str) -> tuple[str, ...]:
     )
 
 
+def config_reference_directive_name() -> str:
+    """The active application's configuration-reference RST directive."""
+    return f"{Application.active().name}-config-reference"
+
+
 def expand_config_reference_directives(
     lines: tuple[str, ...],
 ) -> tuple[str, ...]:
     """Expand declared config-reference directives for non-Sphinx consumers."""
 
-    directive = f"{Application.active().name}-config-reference"
+    directive = config_reference_directive_name()
     directive_pattern = re.compile(
         rf"\.\.\s+{re.escape(directive)}::(?:\s+(?P<config_name>\S+))?\s*"
     )

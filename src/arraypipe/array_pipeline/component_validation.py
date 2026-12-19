@@ -128,34 +128,10 @@ class ValidationResult:
             missing_keys = pattern_keys_set - available_keys_set
 
             if missing_keys:
-                # Try numeric conversion for better error reporting
-                try:
-                    available_numeric = {
-                        str(int(float(k)))
-                        for k in available_keys
-                        if str(k).replace(".", "").isdigit()
-                    }
-                    pattern_numeric = {
-                        str(int(float(k)))
-                        for k in pattern_keys
-                        if str(k).replace(".", "").isdigit()
-                    }
-                    missing_numeric = (pattern_numeric - available_numeric) | {
-                        key for key in missing_keys
-                        if not key.replace(".", "").isdigit()
-                    }
-
-                    if missing_numeric:
-                        return cls.failed(
-                            f"Function pattern keys {sorted(missing_numeric)} not found in available "
-                            f"{group_by.name} components {sorted(available_numeric)} for step '{step_name}'"
-                        )
-                except (ValueError, TypeError):
-                    # Fall back to string comparison
-                    return cls.failed(
-                        f"Function pattern keys {sorted(missing_keys)} not found in available "
-                        f"{group_by.name} components {sorted(available_keys_set)} for step '{step_name}'"
-                    )
+                return cls.failed(
+                    f"Function pattern keys {sorted(missing_keys)} not found in available "
+                    f"{group_by.name} components {sorted(available_keys_set)} for step '{step_name}'"
+                )
 
             return cls.ok()
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.application.import_authority import RuntimeImportAuthority
+
 from typing import ClassVar, cast
 
 import logging
@@ -414,6 +416,7 @@ def _mcp_server_health() -> McpServerHealthResult:
         started_at_unix=MCP_SERVER_IMPORTED_AT_UNIX,
         service=f"{_active_app().name}.mcp",
         application_version=_active_app().version,
+        application_import_root=str(_active_app().import_authority().current().import_root),
         packaged_resources_ready=not missing_packaged_resource_paths,
         packaged_resource_count=len(MCP_SERVER_PACKAGED_RESOURCE_PATHS),
         missing_packaged_resource_paths=tuple(
@@ -885,3 +888,23 @@ def _mcp_server_stale_error(tool_name: str) -> JsonValue:
             restart_hint=recovery.hint or "",
         )
     )
+
+
+def require_mcp_server_import_authority(
+    health: McpServerHealthResult,
+    authority: RuntimeImportAuthority,
+) -> None:
+    """Require an MCP child to use the parent's application and SDK imports."""
+    child_import_root = Path(health.application_import_root).resolve()
+    if child_import_root != authority.import_root:
+        raise RuntimeError(
+            "MCP child imported a different application root: "
+            f"parent={authority.import_root} child={child_import_root}"
+        )
+    expected_server_source = Path(__file__).resolve()
+    server_source = Path(health.server_source_path).resolve()
+    if server_source != expected_server_source:
+        raise RuntimeError(
+            "MCP child imported a different SDK server: "
+            f"parent={expected_server_source} child={server_source}"
+        )

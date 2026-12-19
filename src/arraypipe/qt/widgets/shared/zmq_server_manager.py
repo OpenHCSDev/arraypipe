@@ -532,7 +532,7 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
     def refresh_launching_viewers_only(self) -> None:
         if self._lifecycle_state.is_cleaning_up():
             return
-        self.render_endpoint_snapshot(self._endpoint_snapshot)
+        self.render_endpoint_snapshot(self.endpoint_snapshot)
 
     def _progress_renderer_update_execution_server_item(
         self,

@@ -140,7 +140,10 @@ class ValidationResult:
                         for k in pattern_keys
                         if str(k).replace(".", "").isdigit()
                     }
-                    missing_numeric = pattern_numeric - available_numeric
+                    missing_numeric = (pattern_numeric - available_numeric) | {
+                        key for key in missing_keys
+                        if not key.replace(".", "").isdigit()
+                    }
 
                     if missing_numeric:
                         return cls.failed(

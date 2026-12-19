@@ -924,7 +924,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
                 f"Using filename parsing cache for {axis.name}: {len(all_components)} components"
             )
 
-        if component_filter:
+        if component_filter is not None:
             str_component_filter = {str(c) for c in component_filter}
             selected_components = [
                 comp for comp in all_components if comp in str_component_filter
@@ -1263,7 +1263,7 @@ def pipeline_compilation_coordinator_compile_pipelines(orchestrator: Compilation
             resolved_axis_filter: Optional[List[Union[str, int]]] = (
                 list(axis_filter) if axis_filter is not None else None
             )
-        elif axis_filter:
+        elif axis_filter is not None:
             resolved_axis_filter = [
                 value for value in configured_values if value in axis_filter
             ]

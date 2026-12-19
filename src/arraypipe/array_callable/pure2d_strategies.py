@@ -362,8 +362,6 @@ class AlignedImageStackPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator):
 class RuntimeArrayPure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregator):
     """Stack nominal runtime array payloads through their concrete array data."""
 
-    value_type = None
-
     def supports(self) -> bool:
         return super().supports() or self.owns_mixed_values()
 

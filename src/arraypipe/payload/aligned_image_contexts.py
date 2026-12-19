@@ -89,7 +89,7 @@ class ImagePayloadStackComposition(ABC):
                 )
             else:
                 main_data_stack = metadata_mode.compose_source_binding_payloads(
-                    payloads, main_data_stack, ImagePayloadBundleContext,
+                    payloads, None, ImagePayloadBundleContext,
                 )
         return main_data_stack
 

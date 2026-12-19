@@ -573,14 +573,14 @@ class SourceImageProvenance(
         file_values.update(
             (
                 (
-                    dialect.source_measurement_field(
-                        image_subject, FieldSpec(field, str)
-                    ).name,
+                    dialect.for_subject(image_subject)
+                    .source_measurement_field(FieldSpec(field, str))
+                    .name,
                     value,
                 )
-                for field, value in dialect.source_image_file_values(
-                    Path(self.source_path), name
-                ).items()
+                for field, value in dialect.for_source_image(name)
+                .file_values(Path(self.source_path))
+                .items()
             )
         )
 

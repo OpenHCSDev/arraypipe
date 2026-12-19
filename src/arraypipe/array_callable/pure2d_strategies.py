@@ -10,9 +10,8 @@ import numpy as np
 from arraypipe.measurements.concatenated_columnar_rows import ConcatenatedColumnarRows
 from arraypipe.measurements.measurement_row_materialization import MeasurementRowsAxisProjection
 from arraypipe.measurements.runtime_spatial_grid import SpatialGrid
-from arraypipe.object_labels.object_label_variants import ObjectLabelSet
 from arraypipe.object_labels.runtime_object_label_aggregation import ObjectLabelPure2DSliceAggregator
-from arraypipe.object_labels.runtime_object_labels import ObjectLabelPayload
+from arraypipe.object_labels.runtime_object_labels import ObjectLabelValue
 from arraypipe.payload.aligned_image_stacks import AlignedImageStack
 from arraypipe.payload.produced_image_stacks import (
     ImagePayloadSliceStack,
@@ -363,8 +362,6 @@ class AlignedImageStackPure2DOutputAggregator(Pure2DAuxiliaryOutputAggregator):
 class RuntimeArrayPure2DAuxiliaryOutputAggregator(Pure2DAuxiliaryOutputAggregator):
     """Stack nominal runtime array payloads through their concrete array data."""
 
-    value_type = None
-
     def supports(self) -> bool:
         return super().supports() or self.owns_mixed_values()
 
@@ -434,12 +431,10 @@ class ImageMetadataPayloadPure2DAuxiliaryOutputAggregator(
 
 
 
-class ObjectLabelSetPure2DAuxiliaryOutputAggregator(RuntimeArrayPure2DAuxiliaryOutputAggregator):
+class ObjectLabelValuePure2DAuxiliaryOutputAggregator(RuntimeArrayPure2DAuxiliaryOutputAggregator):
     """Register native object-label values for PURE_2D auxiliary aggregation."""
 
-    value_type = ObjectLabelPayload
-
-    value_type = ObjectLabelSet
+    value_type = ObjectLabelValue
 
     def _accepts_mixed_value(self, value: Any) -> bool:
         return isinstance(value, self.value_type)

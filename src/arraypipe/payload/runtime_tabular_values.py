@@ -13,7 +13,7 @@ from collections.abc import (
 )
 from dataclasses import asdict, dataclass, is_dataclass
 from enum import Enum
-from typing import Any
+from typing import Any, TypeAlias
 
 import numpy as np
 from arraypipe.util.field_spec import FieldSpec
@@ -23,6 +23,8 @@ from python_introspect import JsonValue, to_jsonable
 
 import arraypipe.payload.numpy_jsonable  # noqa: F401  (numpy values in to_jsonable)
 
+
+ColumnValues: TypeAlias = Sequence[object] | np.ndarray
 
 
 class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
@@ -61,7 +63,7 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         )
 
     @staticmethod
-    def column_array(values: Sequence[object]) -> np.ndarray:
+    def column_array(values: ColumnValues) -> np.ndarray:
         """Retain each declared column cell as one atomic array entry.
 
         Native one-dimensional arrays already carry that representation. Other
@@ -128,7 +130,7 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
         """Return whether this payload already spans its declared object domain."""
         return False
 
-    def column_values(self, column: str) -> Sequence[object]:
+    def column_values(self, column: str) -> ColumnValues:
         """Return one named column from this nominal columnar payload."""
         columns = self.columns
         if isinstance(columns, Mapping):
@@ -137,17 +139,17 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
 
     def column_value_segments(
         self, column: str
-    ) -> Iterable[tuple[int, Sequence[object]]]:
+    ) -> Iterable[tuple[int, ColumnValues]]:
         """Read the current physical segments of one column in row order."""
         yield 0, self.column_values(column)
 
-    def bounded_column_values(self, column: str, row_stop: int) -> Sequence[object]:
+    def bounded_column_values(self, column: str, row_stop: int) -> ColumnValues:
         """Read a prefix without requiring whole-column admission."""
         return self.column_values(column)[:row_stop]
 
     def columnar_row_batches(
         self,
-    ) -> Iterable[tuple[int, Mapping[str, Sequence[object]]]]:
+    ) -> Iterable[tuple[int, Mapping[str, ColumnValues]]]:
         """Read correlated column batches at the current payload epoch."""
         yield self.row_count(), {
             str(column): self.column_values(str(column)) for column in self.columns
@@ -197,10 +199,10 @@ class ColumnarRows(RuntimeSliceProjectableValue, Jsonable):
 class StoredColumnsMixin:
     """Expose a private ``_columns`` mapping through the ``columns`` property."""
 
-    _columns: Mapping[str, Sequence[object]]
+    _columns: Mapping[str, ColumnValues]
 
     @property
-    def columns(self) -> Mapping[str, Sequence[object]]:
+    def columns(self) -> Mapping[str, ColumnValues]:
         return self._columns
 
 
@@ -223,7 +225,7 @@ class FilteredColumnarRows(FieldsStoredColumnsRows):
     """Columnar rows filtered by one boolean row mask."""
 
     _fields: tuple[FieldSpec, ...]
-    _columns: Mapping[str, Sequence[object]]
+    _columns: Mapping[str, ColumnValues]
     object_row_identity: MeasurementObjectRowIdentity | None = None
 
     def __post_init__(self) -> None:

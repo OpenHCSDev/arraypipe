@@ -46,14 +46,6 @@ class KeyedAutoRegistry(ABC, metaclass=AutoRegisterMeta):
         """Return the member registered under ``name``, or ``None`` if unknown."""
         return cast(type[_KeyedRegistryT] | None, cls.__registry__.get(name))
 
-    @classmethod
-    def registered_members(cls: type[_KeyedRegistryT]) -> tuple[type[_KeyedRegistryT], ...]:
-        """Return all concrete members registered on this family."""
-        return tuple(
-            cast(type[_KeyedRegistryT], member)
-            for member in cls.__registry__.values()
-        )
-
 
 class NominalTypeKeyedRegistry(
     NominalTypeKeyedStrategyMixin, ABC, metaclass=AutoRegisterMeta

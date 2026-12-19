@@ -9,6 +9,7 @@ from __future__ import annotations
 
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
@@ -48,6 +49,7 @@ class RoiStreamOpener(ABC):
 class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
     """One kind of result file."""
 
+    __registry__: ClassVar[Mapping[str, type[ResultFileFormat]]]
     name: ClassVar[str | None]
     suffixes: ClassVar[tuple[str, ...]] = ()
 
@@ -64,7 +66,7 @@ class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
     @classmethod
     def for_suffix_of(cls, file_path: Path) -> type[ResultFileFormat] | None:
         """Return the kind whose suffixes identify the path, if any."""
-        for member in cls.registered_members():
+        for member in cls.__registry__.values():
             if member.names_path(file_path):
                 return member
         return None

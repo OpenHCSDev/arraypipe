@@ -70,6 +70,7 @@ class McpServerHealthResult(McpServerRecoveryResultFields, AgentTimedStatusEnvel
 
     service: str
     application_version: str
+    application_import_root: str
     packaged_resources_ready: bool
     packaged_resource_count: int
     missing_packaged_resource_paths: tuple[str, ...]

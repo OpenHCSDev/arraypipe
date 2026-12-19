@@ -1212,7 +1212,7 @@ def _pipeline_compilation_coordinator_log_path_planning_summary(compiled_context
 
 
 def _pipeline_compilation_coordinator_calculate_worker_assignments(axis_ids: list[str], num_workers: int) -> dict[str, list[str]]:
-    """Assign compiled context keys to stable worker slots."""
+    """Assign partition identities to stable worker slots."""
     if num_workers <= 0:
         raise ValueError(f"num_workers must be >= 1, got {num_workers}")
     if len(set(axis_ids)) != len(axis_ids):
@@ -1364,7 +1364,7 @@ def pipeline_compilation_coordinator_compile_pipelines(orchestrator: Compilation
             axis_values_to_process,
         )
         worker_assignments = _pipeline_compilation_coordinator_calculate_worker_assignments(
-            list(compiled_contexts.keys()),
+            list(CompiledExecutionBundle.context_axis_ids(compiled_contexts)),
             num_workers,
         )
         runtime_environment = debug_execution_policy.compiled_runtime_environment(

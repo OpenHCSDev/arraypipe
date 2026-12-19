@@ -136,11 +136,18 @@ class CompiledExecutionBundle:
     def axis_ids(self) -> tuple[str, ...]:
         """Return the context-owned multiprocessing-axis identities."""
 
+        return self.context_axis_ids(self.runtime_contexts)
+
+    @staticmethod
+    def context_axis_ids(
+        runtime_contexts: Mapping[str, CompiledContext],
+    ) -> tuple[str, ...]:
+        """Return the distinct partition identities declared by the contexts."""
         return tuple(
             sorted(
                 {
                     context.require_axis_id()
-                    for context in self.runtime_contexts.values()
+                    for context in runtime_contexts.values()
                 }
             )
         )

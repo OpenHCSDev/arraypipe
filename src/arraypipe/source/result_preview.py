@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import zipfile
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, is_dataclass
 from pathlib import Path
 
 from polystore.roi import ROI, ROIShape, load_rois_from_zip
@@ -216,6 +216,8 @@ class DatasetResultFilePreviewReader(ResultFilePreviewReader):
 
     @staticmethod
     def _roi_shape_identity(shape: ROIShape) -> object:
+        if not is_dataclass(type(shape)):
+            return hashable_json_value(to_jsonable(shape.shape_type.value))
         return hashable_json_value(
             to_jsonable(
                 {

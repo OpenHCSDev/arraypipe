@@ -135,7 +135,9 @@ class ViewerWindowCloseRequest(ViewerWindowControlRequest):
 class ViewerWindowSnapshotRequest(
     WindowSnapshotCaptureSpec, ViewerWindowControlRequest
 ):
-    output_dir_path: str = str(agent_default_window_snapshot_dir())
+    output_dir_path: str = field(
+        default_factory=lambda: str(agent_default_window_snapshot_dir())
+    )
     frame_condition: WindowSnapshotFrameCondition = (
         WindowSnapshotFrameCondition.RENDER_COMPLETE
     )

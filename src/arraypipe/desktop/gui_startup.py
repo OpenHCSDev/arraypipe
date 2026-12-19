@@ -402,5 +402,4 @@ def run_gui_startup(spec: GuiStartupAppSpec) -> int | None:
         progress.fail(f"{spec.display_name} could not start.", traceback.format_exc())
         raise
     finally:
-        output_mirror.stop()
         progress.close_unless_failed()

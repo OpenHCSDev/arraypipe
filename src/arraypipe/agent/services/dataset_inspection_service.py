@@ -25,7 +25,10 @@ from arraypipe.agent.services.dataset_inspection_components import (
     backend_names,
     build_component_summaries,
 )
-from arraypipe.agent.services.dataset_inspection_core import _DATASET_INSPECTION_ERRORS
+from arraypipe.agent.services.dataset_inspection_core import (
+    DatasetSourceInspector,
+    _DATASET_INSPECTION_ERRORS,
+)
 from arraypipe.agent.services.dataset_inspection_policies import (
     DatasetInspectionParseCoverage,
     DatasetInspectionText,

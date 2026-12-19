@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from arraypipe.application.import_authority import RuntimeImportAuthority
+from arraypipe.util.import_authority import RuntimeImportAuthority
 
 from typing import ClassVar, cast
 

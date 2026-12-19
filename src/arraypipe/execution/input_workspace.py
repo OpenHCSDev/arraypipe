@@ -15,6 +15,8 @@ from arraypipe.config.pipeline_config import PipelineConfig
 from arraypipe.execution.session_events import StatusReported
 from arraypipe.dataset_sources.workspace_metadata_config import workspace_metadata_config
 from arraypipe.steps.abstract import AbstractStep
+from arraypipe.io.pipeline_document import PipelineDocument, PipelineDocumentCodec
+from arraypipe.util.vfs_protocol import FileManagerLike
 from polystore.constants import Backend
 
 
@@ -58,10 +60,18 @@ class InputWorkspacePreparationRequest:
         """The requested workspace root, or the one the preparer derives from the imported pipeline."""
         return self.workspace_root if self.workspace_root is not None else preparer.source_workspace_root(pipeline_path)
 
-    def save_generated_pipeline_source(self, filemanager, pipeline_steps) -> None:
-        """Save the generated pipeline source when the request asked for it."""
+    def save_generated_pipeline_source(
+        self,
+        filemanager: FileManagerLike,
+        pipeline_document: PipelineDocument,
+    ) -> None:
+        """Render and save the requested pipeline document as Python source."""
         if self.generated_source_path is not None:
-            filemanager.save(pipeline_steps, self.generated_source_path, Backend.DISK.value)
+            filemanager.save(
+                PipelineDocumentCodec.render(pipeline_document),
+                self.generated_source_path,
+                Backend.DISK.value,
+            )
 
 
 

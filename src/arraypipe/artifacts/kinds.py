@@ -535,7 +535,9 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         return input_specs
 
     @classmethod
-    def answer_is_relationship_artifact[T](cls, ref: T) -> tuple[T, ...]:
+    def answer_is_relationship_artifact(
+        cls, ref: _ArtifactOptionT
+    ) -> tuple[_ArtifactOptionT, ...]:
         """Answer is_relationship_artifact branch on arraypipe.artifacts.kinds.ArtifactType."""
         return ()
 
@@ -544,7 +546,9 @@ class ArtifactType(ABC, metaclass=AutoRegisterMeta):
         raise ValueError(f'NamedSourceBinding primary-plane projections require an image artifact kind, got {cls.__name__}.')
 
     @classmethod
-    def for_is_measurement_artifact_measurement_refs[T](cls, ref: T) -> tuple[T, ...]:
+    def for_is_measurement_artifact_measurement_refs(
+        cls, ref: _ArtifactOptionT
+    ) -> tuple[_ArtifactOptionT, ...]:
         """Answer is_measurement_artifact branch for DebugArtifactRefProjection.measurement_refs."""
         return ()
 

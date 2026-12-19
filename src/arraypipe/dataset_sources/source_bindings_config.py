@@ -57,10 +57,26 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
     }
 
     source_filters: tuple[SourceFilterClause, ...] = ()
+    """Filters limiting the source universe before named bindings are resolved."""
+
     image_plane_sources: tuple[ImagePlaneSource, ...] = ()
+    """Exact image-plane source records available for source-binding resolution."""
+
     imported_metadata_tables: tuple[ImportedMetadataTable, ...] = ()
+    """External metadata tables joined to source records before matching."""
+
     grouping_metadata_fields: tuple[str, ...] = ()
+    """Metadata field names used to partition matched sources into execution groups."""
+
     source_voxel_spacing: SourceVoxelSpacing = field(default_factory=SourceVoxelSpacing)
+    """Source-pixel spacing in z/y/x array order (or y/x for 2D).
+
+    Configured values use micrometers by default. External importers may retain
+    dimensionless relative spacing explicitly; that does not calibrate physical
+    measurements. Omit values when unknown. Anisotropic coordinates are valid,
+    but scalar physical-pixel-size functions require isotropic X/Y calibration.
+    """
+
     def __post_init__(self) -> None:
         self._normalize_source_bindings_fields()
 
@@ -170,22 +186,6 @@ class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBas
         """Return ``(pipeline_bindings, step_bindings)`` when this config is shown in the editor."""
         del pipeline_source_bindings
         return self, empty_step_bindings
-
-    """Filters limiting the source universe before named bindings are resolved."""
-
-    """Exact image-plane source records available for source-binding resolution."""
-
-    """External metadata tables joined to source records before matching."""
-
-    """Metadata field names used to partition matched sources into execution groups."""
-
-    """Source-pixel spacing in z/y/x array order (or y/x for 2D).
-
-    Configured values use micrometers by default. External importers may retain
-    dimensionless relative spacing explicitly; that does not calibrate physical
-    measurements. Omit values when unknown. Anisotropic coordinates are valid,
-    but scalar physical-pixel-size functions require isotropic X/Y calibration.
-    """
 
     def _normalize_source_bindings_fields(self) -> None:
         self._normalize_common_fields()

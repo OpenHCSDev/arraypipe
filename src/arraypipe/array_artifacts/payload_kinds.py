@@ -1073,7 +1073,9 @@ class MeasurementsArtifactType(NominalPayloadKind, MeasurementBearingArtifactTyp
         records.extend(owner.artifact_input_records(storage_plan.name, MeasurementsArtifactType) if match_group else owner._artifact_input(storage_plan.name, MeasurementsArtifactType).all_records(owner.request.context.runtime_value_store))
 
     @classmethod
-    def for_is_measurement_artifact_measurement_refs[T](cls, ref: T) -> tuple[T, ...]:
+    def for_is_measurement_artifact_measurement_refs(
+        cls, ref: _ArtifactOptionT
+    ) -> tuple[_ArtifactOptionT, ...]:
         return (ref,)
 
     @classmethod
@@ -1123,7 +1125,9 @@ class RelationshipsArtifactType(DatabaseExportableInputArtifactKind, ObjectLinea
         return declarations[0].projects_parent_child_measurements()
 
     @classmethod
-    def answer_is_relationship_artifact[T](cls, ref: T) -> tuple[T, ...]:
+    def answer_is_relationship_artifact(
+        cls, ref: _ArtifactOptionT
+    ) -> tuple[_ArtifactOptionT, ...]:
         return (ref,)
 
 

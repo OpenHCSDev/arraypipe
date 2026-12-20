@@ -168,7 +168,7 @@ class ViewerNavigationControlOptions(ViewerRouteAxisFields, ViewerNavigationSele
     def for_request_apply_prepared(self, layer, server, refresh_overlay: bool) -> None:
         """Handle request presence for navigation control apply_prepared."""
         if self.data_index is not None:
-            server.result_selection_controller.select(layer, self.data_index)
+            server.result_selection_controller.for_layer(layer).select(self.data_index)
         if refresh_overlay:
             server.display_pipeline.dimension_label_overlay.refresh()
         if self.data_index is not None:

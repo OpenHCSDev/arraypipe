@@ -7,7 +7,6 @@ from typing import ClassVar
 
 from arraypipe.application import Application
 from arraypipe.registry import KeyedAutoRegistry
-from arraypipe.session.session import Session
 
 
 class AgentProfile(KeyedAutoRegistry, registry_key="application"):
@@ -25,7 +24,6 @@ class AgentProfile(KeyedAutoRegistry, registry_key="application"):
     local_domain_guidance: ClassVar[str] = ""
     """Domain operating guidance appended to the local server instructions."""
 
-    session_type: ClassVar[type[Session]] = Session
     source_package_names: ClassVar[tuple[str, ...]] = ("arraypipe",)
     mcp_server_profile_module: ClassVar[str | None] = None
     authoring_context_modules: ClassVar[tuple[str, ...]] = (

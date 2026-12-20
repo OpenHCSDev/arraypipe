@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from functools import cached_property
 from pathlib import Path
+from typing import ClassVar
 
 from arraypipe.agent.path_policy import AgentPathPolicy, AgentPathPolicyError
-from arraypipe.agent.profile import AgentProfile
 from arraypipe.agent.services.architecture_projection_service import (
     ArchitectureProjectionService,
 )
@@ -633,6 +633,8 @@ class AgentContext:
     before first use.
     """
 
+    session_type: ClassVar[type[Session]] = Session
+
     @cached_property
     def artifact_plan_service(self) -> ArtifactPlanInspectionService:
         return ArtifactPlanInspectionService(
@@ -665,7 +667,7 @@ class AgentContext:
     def session(self) -> Session:
         """The headless session every session tool acts on."""
 
-        return AgentProfile.active().session_type(
+        return self.session_type(
             transport_config=self.session_transport_config,
             global_config=GlobalPipelineConfig(),
             main_thread=self.main_thread,

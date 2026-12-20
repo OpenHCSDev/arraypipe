@@ -6,6 +6,7 @@ import inspect
 from collections import Counter, OrderedDict, defaultdict
 from abc import abstractmethod
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from typing import Any, ClassVar, Iterable, Mapping, Optional
 
 from arraypipe.artifacts.main_flow_specs import ArtifactSpecAccumulator
@@ -364,6 +365,11 @@ class ArtifactGraph:
     def output_storage_keys(self) -> OrderedDict[ArtifactSpecRef, str]:
         """Return collision-safe storage keys for exact output declarations."""
 
+        return self._output_storage_key_index.copy()
+
+    @cached_property
+    def _output_storage_key_index(self) -> OrderedDict[ArtifactSpecRef, str]:
+        """Admit storage-key collisions once for this immutable producer graph."""
         output_refs = tuple(self.outputs)
         name_counts = Counter(ref.name for ref in output_refs)
         storage_keys = OrderedDict(
@@ -395,7 +401,7 @@ class ArtifactGraph:
     def require_output_storage_key(self, ref: ArtifactSpecRef) -> str:
         """Return the storage key derived for one exact output declaration."""
 
-        storage_key = self.output_storage_keys().get(ref)
+        storage_key = self._output_storage_key_index.get(ref)
         if storage_key is None:
             raise KeyError(f"Artifact graph has no output declaration {ref!r}.")
         return storage_key
@@ -457,11 +463,7 @@ class ArtifactGraph:
         values: Iterable[Optional[str]],
     ) -> tuple[Optional[str], ...]:
         """Return unique group keys while preserving declaration order."""
-        unique: list[Optional[str]] = []
-        for value in values:
-            if value not in unique:
-                unique.append(value)
-        return tuple(unique)
+        return tuple(dict.fromkeys(values))
 
     def for_graph_admit_artifact_graphs(self):
         """Handle graph presence for ResolvedPipelineDefinition._admit_artifact_graphs."""

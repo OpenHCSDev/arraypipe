@@ -320,6 +320,7 @@ class Application(ProcessDeclaration["Application"]):
             cls.ui_bridge_descriptor_file_variable(),
             cls.ui_bridge_descriptor_directory_variable(),
             cls.ui_config_cache_file_variable(),
+            cls.zmq_config.socket_root_env,
         )
 
     @classmethod

@@ -1,6 +1,6 @@
 """Pipelines for arrays."""
 
-__version__ = "0.50.12"
+__version__ = "0.50.13"
 
 # A child process inherits its parent's application before any kernel module
 # loads: kernel modules read the active application while they import.

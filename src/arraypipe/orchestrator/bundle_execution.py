@@ -51,6 +51,7 @@ from arraypipe.progress.types import (
     ProgressQueue,
     SuccessProgressPhase,
     SuccessProgressStatus,
+    progress_queue_scope,
     set_progress_queue,
 )
 from arraypipe.steps.abstract import AbstractStep
@@ -294,174 +295,171 @@ def execute_bundle_request(
         orchestrator._execution_cancellation.finish(cancellation)
         raise
 
-    set_progress_queue(validated.progress_queue)
     try:
-        with ExitStack() as framework_resources, ExitStack() as runtime_scopes:
-            executing_contexts = {
-                context_key: request.create_execution_context(context, runtime_scopes)
-                for context_key, context in validated.compiled_contexts.items()
-            }
-            orchestrator._state = OrchestratorExecuting
-            logger.info(
-                f"Starting execution for {len(validated.compiled_contexts)} axis values "
-                f"with max_workers={validated.actual_max_workers}."
-            )
-
-            execution_bundle = request.execution_bundle
-            execution_results = BundleExecutionResults()
-            dataset_runtime_observation = RuntimeExecutionObservation()
-            requires_worker_pool = _requires_worker_pool(validated)
+        with progress_queue_scope(validated.progress_queue):
             try:
-                if not requires_worker_pool:
-                    execution_results = BundleExecutionResults(
-                        {
-                            axis_id: ExecutionSucceeded(axis_id=axis_id)
-                            for axis_id in execution_bundle.axis_ids
-                        }
-                    )
-                    cancellation.raise_if_requested("before dataset execution")
-                    dataset_result = execute_dataset_scoped_steps(
-                        executing_contexts,
-                        progress_queue=validated.progress_queue,
-                        progress_context=validated,
-                        completion_selection=request.completion_selection,
-                        executor_resources=None,
-                    )
-                    dataset_runtime_observation = dataset_result.runtime_observation
-                    dataset_result.project_dataset_outcome(execution_results)
-                else:
-                    executor_resources = worker_executor_factory_create(request.log_file_base, validated.progress_queue, cancellation, 
-                        runtime_environment=validated.runtime_environment,
-                        actual_max_workers=validated.actual_max_workers,
-                        prepared_worker_runner=request.prepared_worker_runner,
+                with ExitStack() as framework_resources, ExitStack() as runtime_scopes:
+                    executing_contexts = {
+                        context_key: request.create_execution_context(context, runtime_scopes)
+                        for context_key, context in validated.compiled_contexts.items()
+                    }
+                    orchestrator._state = OrchestratorExecuting
+                    logger.info(
+                        f"Starting execution for {len(validated.compiled_contexts)} axis values "
+                        f"with max_workers={validated.actual_max_workers}."
                     )
 
-                    framework_resources.callback(
-                        executor_resources.release_parent_runtime_resources,
-                        request.execution_bundle,
-                    )
-                    executor_resources.install_execution_bundle(execution_bundle)
-                    orchestrator._executor_resources = executor_resources
+                    execution_bundle = request.execution_bundle
+                    execution_results = BundleExecutionResults()
+                    dataset_runtime_observation = RuntimeExecutionObservation()
+                    requires_worker_pool = _requires_worker_pool(validated)
                     try:
-                        with executor_resources.execution_context():
-                            worker_assignment_plan = executor_resources.plan_worker_lanes(
-                                actual_max_workers=validated.actual_max_workers,
-                                execution_bundle=execution_bundle,
-                                worker_assignments=execution_bundle.worker_assignments,
-                            )
-                            worker_lane_execution_plan = validated.worker_lane_execution_plan(
-                                request=request,
-                                worker_assignment_plan=worker_assignment_plan,
-                            )
-                            lane_results = executor_resources.run_worker_lanes(
-                                pipeline_definition=validated.pipeline_definition,
-                                worker_lane_execution_plan=worker_lane_execution_plan,
-                                parent_contexts=executing_contexts,
-                            )
-                            # Lanes finish in any order; results follow the compiled axis order.
+                        if not requires_worker_pool:
                             execution_results = BundleExecutionResults(
                                 {
-                                    axis_id: lane_results[axis_id]
-                                    for axis_id in sorted(
-                                        lane_results,
-                                        key=execution_bundle.axis_ids.index,
-                                    )
+                                    axis_id: ExecutionSucceeded(axis_id=axis_id)
+                                    for axis_id in execution_bundle.axis_ids
                                 }
                             )
-                            for result in execution_results.values():
-                                result.raise_if_cancelled()
-                            cancellation.raise_if_requested("after worker execution")
-                            if execution_results.is_success():
-                                dataset_result = execute_dataset_scoped_steps(
-                                    executing_contexts,
-                                    progress_queue=validated.progress_queue,
-                                    progress_context=validated,
-                                    completion_selection=request.completion_selection,
-                                    executor_resources=(
-                                        executor_resources
-                                        if validated.actual_max_workers > 1
-                                        else None
-                                    ),
-                                )
-                                dataset_runtime_observation = (
-                                    dataset_result.runtime_observation
-                                )
-                                dataset_result.project_dataset_outcome(
-                                    execution_results
-                                )
-                            executor_resources.shutdown_executor()
-                    except BrokenProcessPool as exc:
-                        logger.warning(
-                            "ORCHESTRATOR: Executor context exit failed due to broken process "
-                            f"pool (workers were killed externally): {exc}"
-                        )
-                        if not execution_results or execution_results.is_success():
-                            # A failed dataset-scoped partition/finalizer after successful axes
-                            # must not become a successful pipeline without its output.
-                            raise
-                    finally:
-                        executor_resources.clear_execution_bundle()
-                        orchestrator._executor_resources = None
+                            cancellation.raise_if_requested("before dataset execution")
+                            dataset_result = execute_dataset_scoped_steps(
+                                executing_contexts,
+                                progress_queue=validated.progress_queue,
+                                progress_context=validated,
+                                completion_selection=request.completion_selection,
+                                executor_resources=None,
+                            )
+                            dataset_runtime_observation = dataset_result.runtime_observation
+                            dataset_result.project_dataset_outcome(execution_results)
+                        else:
+                            executor_resources = worker_executor_factory_create(request.log_file_base, validated.progress_queue, cancellation, 
+                                runtime_environment=validated.runtime_environment,
+                                actual_max_workers=validated.actual_max_workers,
+                                prepared_worker_runner=request.prepared_worker_runner,
+                            )
 
+                            framework_resources.callback(
+                                executor_resources.release_parent_runtime_resources,
+                                request.execution_bundle,
+                            )
+                            executor_resources.install_execution_bundle(execution_bundle)
+                            orchestrator._executor_resources = executor_resources
+                            try:
+                                with executor_resources.execution_context():
+                                    worker_assignment_plan = executor_resources.plan_worker_lanes(
+                                        actual_max_workers=validated.actual_max_workers,
+                                        execution_bundle=execution_bundle,
+                                        worker_assignments=execution_bundle.worker_assignments,
+                                    )
+                                    worker_lane_execution_plan = validated.worker_lane_execution_plan(
+                                        request=request,
+                                        worker_assignment_plan=worker_assignment_plan,
+                                    )
+                                    lane_results = executor_resources.run_worker_lanes(
+                                        pipeline_definition=validated.pipeline_definition,
+                                        worker_lane_execution_plan=worker_lane_execution_plan,
+                                        parent_contexts=executing_contexts,
+                                    )
+                                    # Lanes finish in any order; results follow the compiled axis order.
+                                    execution_results = BundleExecutionResults(
+                                        {
+                                            axis_id: lane_results[axis_id]
+                                            for axis_id in sorted(
+                                                lane_results,
+                                                key=execution_bundle.axis_ids.index,
+                                            )
+                                        }
+                                    )
+                                    for result in execution_results.values():
+                                        result.raise_if_cancelled()
+                                    cancellation.raise_if_requested("after worker execution")
+                                    if execution_results.is_success():
+                                        dataset_result = execute_dataset_scoped_steps(
+                                            executing_contexts,
+                                            progress_queue=validated.progress_queue,
+                                            progress_context=validated,
+                                            completion_selection=request.completion_selection,
+                                            executor_resources=(
+                                                executor_resources
+                                                if validated.actual_max_workers > 1
+                                                else None
+                                            ),
+                                        )
+                                        dataset_runtime_observation = (
+                                            dataset_result.runtime_observation
+                                        )
+                                        dataset_result.project_dataset_outcome(
+                                            execution_results
+                                        )
+                                    executor_resources.shutdown_executor()
+                            except BrokenProcessPool as exc:
+                                logger.warning(
+                                    "ORCHESTRATOR: Executor context exit failed due to broken process "
+                                    f"pool (workers were killed externally): {exc}"
+                                )
+                                if not execution_results or execution_results.is_success():
+                                    # A failed dataset-scoped partition/finalizer after successful axes
+                                    # must not become a successful pipeline without its output.
+                                    raise
+                            finally:
+                                executor_resources.clear_execution_bundle()
+                                orchestrator._executor_resources = None
+
+                        if execution_results.is_success():
+                            PostExecuteHook.run_all(
+                                executing_contexts,
+                                execution_results,
+                                dataset_runtime_observation,
+                            )
+                    finally:
+                        WorkspaceMetadataTarget.finalize_completed_dataset(
+                            executing_contexts,
+                            runtime_observations=(
+                                RuntimeExecutionObservation.from_completed_outputs(
+                                    executing_contexts
+                                ),
+                            ),
+                        )
                 if execution_results.is_success():
-                    PostExecuteHook.run_all(
-                        executing_contexts,
-                        execution_results,
-                        dataset_runtime_observation,
+                    viewer_states_by_port = settle_viewer_state(
+                        visualizers,
+                        progress_queue=validated.progress_queue,
+                        progress_context=validated,
                     )
-            finally:
-                WorkspaceMetadataTarget.finalize_completed_dataset(
-                    executing_contexts,
-                    runtime_observations=(
-                        RuntimeExecutionObservation.from_completed_outputs(
-                            executing_contexts
-                        ),
+                else:
+                    viewer_states_by_port = MappingProxyType({})
+                project_execution_state(orchestrator, execution_results)
+                if execution_results.is_success():
+                    _emit_execution_progress(
+                        progress_queue=validated.progress_queue,
+                        progress_context=validated,
+                        step_name="pipeline",
+                        phase=SuccessProgressPhase,
+                        status=SuccessProgressStatus,
+                        completed=len(validated.pipeline_definition),
+                        total=len(validated.pipeline_definition),
+                        percent=100.0,
+                    )
+                return BundleExecutionResults(
+                    execution_results,
+                    extras=BundleExecutionExtras(
+                        viewer_states_by_port=viewer_states_by_port,
+                        runtime_observation=dataset_runtime_observation,
                     ),
+                    executed_contexts=executing_contexts,
                 )
-        if execution_results.is_success():
-            viewer_states_by_port = settle_viewer_state(
-                visualizers,
-                progress_queue=validated.progress_queue,
-                progress_context=validated,
-            )
-        else:
-            viewer_states_by_port = MappingProxyType({})
-        project_execution_state(orchestrator, execution_results)
-        if execution_results.is_success():
-            _emit_execution_progress(
-                progress_queue=validated.progress_queue,
-                progress_context=validated,
-                step_name="pipeline",
-                phase=SuccessProgressPhase,
-                status=SuccessProgressStatus,
-                completed=len(validated.pipeline_definition),
-                total=len(validated.pipeline_definition),
-                percent=100.0,
-            )
-        return BundleExecutionResults(
-            execution_results,
-            extras=BundleExecutionExtras(
-                viewer_states_by_port=viewer_states_by_port,
-                runtime_observation=dataset_runtime_observation,
-            ),
-            executed_contexts=executing_contexts,
-        )
-    except ExecutionCancelledError:
-        orchestrator._state = OrchestratorReady
-        logger.info("Compiled bundle execution cancelled")
-        raise
-    except Exception as exc:
-        orchestrator._state = OrchestratorExecFailed
-        logger.error(f"Failed to execute compiled bundle: {exc}")
-        raise
-    finally:
-        try:
-            stop_execution_visualizers(visualizers)
-        finally:
-            try:
-                set_progress_queue(None)
+            except ExecutionCancelledError:
+                orchestrator._state = OrchestratorReady
+                logger.info("Compiled bundle execution cancelled")
+                raise
+            except Exception as exc:
+                orchestrator._state = OrchestratorExecFailed
+                logger.error(f"Failed to execute compiled bundle: {exc}")
+                raise
             finally:
-                orchestrator._execution_cancellation.finish(cancellation)
+                stop_execution_visualizers(visualizers)
+    finally:
+        orchestrator._execution_cancellation.finish(cancellation)
 
 
 def validate_bundle_execution(

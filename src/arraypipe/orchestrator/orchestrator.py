@@ -72,7 +72,7 @@ from arraypipe.progress.types import (
     LoggedProgressQueue,
     ProgressExecutionContext,
     ProgressQueue,
-    set_progress_queue,
+    progress_queue_scope,
 )
 from arraypipe.source.source_binding_context import SourceBindingContext
 from arraypipe.steps.abstract import AbstractStep
@@ -552,15 +552,14 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
         resolved_config: GlobalPipelineConfig,
     ) -> Dict[str, ExecutionResult]:
         """Compile ``steps`` and execute them over this dataset in this process."""
-        progress_queue = LoggedProgressQueue()
-        set_progress_queue(progress_queue)
-        bundle = self.compile_pipelines(steps, resolved_config=resolved_config)
-        return self.execute_compiled_bundle(
-            bundle,
-            progress_queue=progress_queue,
-            progress_context=self.progress_context(),
-            max_workers=resolved_config.num_workers,
-        )
+        with progress_queue_scope(LoggedProgressQueue()) as progress_queue:
+            bundle = self.compile_pipelines(steps, resolved_config=resolved_config)
+            return self.execute_compiled_bundle(
+                bundle,
+                progress_queue=progress_queue,
+                progress_context=self.progress_context(),
+                max_workers=resolved_config.num_workers,
+            )
 
     def execute_compiled_bundle(
         self,

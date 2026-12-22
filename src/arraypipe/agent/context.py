@@ -84,7 +84,7 @@ from collections.abc import Iterator
 from objectstate import set_global_config
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.array_pipeline.artifact_declarations import MissingArtifactInputError
-from arraypipe.progress.types import ProgressEvent, ProgressQueue, set_progress_queue
+from arraypipe.progress.types import ProgressEvent, ProgressQueue, progress_queue_scope
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 from formbridge.contracts import AgentWarning
 from arraypipe.agent.dto.execution_artifact_plan_dto import (
@@ -154,8 +154,7 @@ def _compile_inspection_in_process(
             EndpointStartupPhase.PREPARING_CAPABILITIES,
             "Compiling declared pipeline artifacts on the original main thread",
         ).publish()
-        set_progress_queue(progress_queue)
-        try:
+        with progress_queue_scope(progress_queue):
             execution_bundle = orchestrator.compile_pipelines(
                 pipeline_definition=pipeline_document.pipeline_steps,
                 partition_values=list(axis_filter) or None,
@@ -171,8 +170,6 @@ def _compile_inspection_in_process(
                     orchestrator.source_workspace_projection()
                 ),
             )
-        finally:
-            set_progress_queue(None)
     except Exception:
         EndpointStartupStatus(
             EndpointStartupPhase.FAILED,

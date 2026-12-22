@@ -15,7 +15,7 @@ from arraypipe.array_pipeline.compiled_execution import CompiledExecutionBundle
 from arraypipe.execution.execution_state import ExecutionOutputSummary
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.orchestrator.compiled_invocation import CompiledBundleInvocation, CompiledInvocation
-from arraypipe.progress.types import ExecutionSubjectIdentityMixin, set_progress_queue
+from arraypipe.progress.types import ExecutionSubjectIdentityMixin, progress_queue_scope
 from arraypipe.runtime.zmq.zmq_execution_signature import ExecutionConfigBundle
 from arraypipe.runtime.zmq.zmq_progress import (
     ZMQCompileProgressHeartbeat,
@@ -171,16 +171,15 @@ class ZMQCompilationRequest(ExecutionIdSubjectIdMixin, PipelineCompilation):
         if self.resolved_config is None:
             raise ValueError("Fresh compilation requires resolved configuration.")
 
-        set_progress_queue(self.compiler_progress_queue)
-        try:
-            with ZMQCompileProgressHeartbeat(
+        with (
+            progress_queue_scope(self.compiler_progress_queue),
+            ZMQCompileProgressHeartbeat(
                 progress_emitter=self.progress_emitter,
                 step_count=len(self.pipeline_steps),
                 interval_seconds=self.compile_heartbeat_interval_seconds,
-            ):
-                invocation = self.compile_invocation()
-        finally:
-            set_progress_queue(None)
+            ),
+        ):
+            invocation = self.compile_invocation()
 
         execution_bundle = invocation.execution_bundle
         compiled_contexts = execution_bundle.runtime_contexts

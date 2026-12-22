@@ -9,9 +9,10 @@ import os
 import threading
 import time
 from abc import ABC, abstractmethod
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field, fields
 from dataclasses import replace as dataclass_replace
-from collections.abc import Mapping
 from typing import Any, ClassVar, Self
 
 from arraypipe.registry import KeyedAutoRegistry
@@ -473,6 +474,18 @@ def set_progress_queue(progress_queue: ProgressQueue | None) -> None:
 
     global _progress_queue
     _progress_queue = progress_queue
+
+
+@contextmanager
+def progress_queue_scope(progress_queue: ProgressQueue) -> Iterator[ProgressQueue]:
+    """Install ``progress_queue`` for this scope and restore the previous queue on exit."""
+
+    previous = _progress_queue
+    set_progress_queue(progress_queue)
+    try:
+        yield progress_queue
+    finally:
+        set_progress_queue(previous)
 
 
 def emit_event(event: ProgressEvent) -> None:

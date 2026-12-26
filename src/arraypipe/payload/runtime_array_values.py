@@ -192,14 +192,14 @@ def mask_array(mask: Any) -> Any:
 
 
 def is_array_payload(data: object) -> bool:
-    """Return whether ArrayPipe or ArrayBridge owns this array payload type."""
+    """Return whether ArrayPipe or ArrayBridge owns this concrete array payload."""
     if isinstance(data, RuntimeArrayPayload):
         return True
     try:
         detect_memory_type(data)
     except ValueError:
         return False
-    return True
+    return ArrayGeometry.from_declared(data) is not None
 
 
 class ArrayPayloadShape(PayloadShape):

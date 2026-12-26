@@ -242,6 +242,19 @@ class ContractProbe:
     stack_result_rank: int | None
     spatial_rank: int
 
+    @property
+    def preserves_stack_rank(self) -> bool:
+        """Whether the stack output retains at least one axis above plane rank."""
+        return (
+            self.stack_result_rank is not None
+            and self.stack_result_rank > self.spatial_rank
+        )
+
+    @property
+    def collapses_stack_to_plane(self) -> bool:
+        """Whether the stack output collapsed the leading stack axis to plane rank."""
+        return self.stack_result_rank == self.spatial_rank
+
 
 class ProcessingContract(ProcessingContractBase, KeyedAutoRegistry, registry_key="key"):
     """How one callable executes over its main-flow image stack."""
@@ -680,7 +693,7 @@ class FlexibleContract(Pure2DContract):
         return (
             probe.works_on_stack
             and probe.works_on_plane
-            and probe.stack_result_rank != probe.spatial_rank
+            and probe.preserves_stack_rank
         )
 
     @classmethod
@@ -753,7 +766,7 @@ class VolumetricToSliceContract(WholeStackInputContract):
         return (
             probe.works_on_stack
             and probe.works_on_plane
-            and probe.stack_result_rank == probe.spatial_rank
+            and probe.collapses_stack_to_plane
         )
 
     @classmethod

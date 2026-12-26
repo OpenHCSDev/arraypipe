@@ -807,10 +807,9 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
 
         source_paths = {
             Path(source_file)
-            for source_file in (
-                inspect.getsourcefile(LibraryRegistryBase),
-                inspect.getsourcefile(type(self)),
-            )
+            for owner in (*type(self).__mro__, ProcessingContract)
+            if owner is not object
+            for source_file in (inspect.getsourcefile(owner),)
             if source_file is not None
         }
         return {

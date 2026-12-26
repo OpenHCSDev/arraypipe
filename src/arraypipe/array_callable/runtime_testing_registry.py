@@ -30,7 +30,7 @@ from arraypipe.array_callable.unified_registry import (
     LibraryRegistryBase,
     _set_registry_runtime_parameter_exclusions,
 )
-from arraypipe.payload.runtime_array_values import is_array_payload
+from arraypipe.payload.runtime_array_values import array_geometry, is_array_payload
 from arraypipe.payload.runtime_output_matching import split_runtime_output
 
 logger = logging.getLogger(__name__)
@@ -76,10 +76,11 @@ class RuntimeTestingRegistryBase(LibraryRegistryBase):
         func: Callable,
     ) -> Tuple[type[ProcessingContract] | None, bool]:
         """Return the contract whose declaration explains the probe outcome."""
+        spatial_rank = self.probe_spatial_rank()
         test_3d, test_2d = self.create_test_arrays()
 
-        def test_function(test_array):
-            """Test one array call and retain only valid main-flow outputs."""
+        def test_function(test_array: Any) -> int | None:
+            """Test one array call and return its spatial main-flow output rank."""
             try:
                 result = func(test_array)
             except Exception as exc:
@@ -88,25 +89,24 @@ class RuntimeTestingRegistryBase(LibraryRegistryBase):
                     func,
                     exc,
                 )
-                return False, None
-            if self._main_array_output(result) is None:
-                return False, None
-            return True, result
+                return None
+            main_output = self._main_array_output(result)
+            if main_output is None:
+                return None
+            rank = array_geometry(main_output).ndim
+            return rank if rank >= spatial_rank else None
 
-        works_3d, result_3d = test_function(test_3d)
-        works_2d, _ = test_function(test_2d)
-        main_output = None if result_3d is None else self._main_array_output(result_3d)
+        stack_rank = test_function(test_3d)
+        plane_rank = test_function(test_2d)
         contract = ProcessingContract.for_probe(
             ContractProbe(
-                works_on_stack=works_3d,
-                works_on_plane=works_2d,
-                stack_result_rank=(
-                    None if main_output is None else len(main_output.shape)
-                ),
-                spatial_rank=self.probe_spatial_rank(),
+                works_on_stack=stack_rank is not None,
+                works_on_plane=plane_rank is not None,
+                stack_result_rank=stack_rank,
+                spatial_rank=spatial_rank,
             )
         )
-        return contract, works_3d or works_2d
+        return contract, contract is not None
 
     @staticmethod
     def _main_array_output(result: Any) -> Any | None:

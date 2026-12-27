@@ -4,42 +4,48 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "arraypipe version to publish from its annotated v* tag"
+        required: true
+        type: string
 
-permissions:
-  contents: write
-  id-token: write
+concurrency:
+  group: publish-${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.release_version) || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   build-and-publish:
-    name: Build and publish to PyPI
+    name: Verify tag, build, and publish to PyPI
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
     environment:
       name: pypi
       url: https://pypi.org/p/arraypipe
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/v{0}', inputs.release_version) || github.ref }}
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      - name: Verify release tag and main ancestry
-        run: |
-          declared_version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/arraypipe/__init__.py)
-          test "$GITHUB_REF_NAME" = "v$declared_version"
-          git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-      - name: Build package
-        run: |
-          python -m pip install --upgrade pip build twine
-          python -m build
-          twine check dist/*
-      - name: Publish to PyPI
-        uses: pypa/gh-action-pypi-publish@release/v1
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+
+      - name: Verify immutable release tag and exact-commit CI evidence
+        id: verify
+        uses: OpenHCSDev/release-ops/actions/verify-release-commit@344e8c67fddb3553e465f52e7c98586b7153bd37
         with:
-          files: dist/*
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          release_version: ${{ inputs.release_version }}
+          required_workflows: '["CI"]'
+          github_token: ${{ github.token }}
+
+      - name: Build, validate, create GitHub Release, and publish via Trusted Publishing
+        uses: OpenHCSDev/release-ops/actions/publish-pure-pypi@344e8c67fddb3553e465f52e7c98586b7153bd37
+        with:
+          release_tag: ${{ steps.verify.outputs.release_tag }}
+          github_token: ${{ github.token }}

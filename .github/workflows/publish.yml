@@ -32,20 +32,20 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/v{0}', inputs.release_version) || github.ref }}
 
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
       - name: Verify immutable release tag and exact-commit CI evidence
         id: verify
-        uses: OpenHCSDev/release-ops/actions/verify-release-commit@344e8c67fddb3553e465f52e7c98586b7153bd37
+        uses: OpenHCSDev/release-ops/actions/verify-release-commit@e651ee5ac1f5bec8edbf024370113663ce2844e9
         with:
           release_version: ${{ inputs.release_version }}
           required_workflows: '["CI"]'
           github_token: ${{ github.token }}
 
       - name: Build, validate, create GitHub Release, and publish via Trusted Publishing
-        uses: OpenHCSDev/release-ops/actions/publish-pure-pypi@344e8c67fddb3553e465f52e7c98586b7153bd37
+        uses: OpenHCSDev/release-ops/actions/publish-pure-pypi@e651ee5ac1f5bec8edbf024370113663ce2844e9
         with:
           release_tag: ${{ steps.verify.outputs.release_tag }}
           github_token: ${{ github.token }}

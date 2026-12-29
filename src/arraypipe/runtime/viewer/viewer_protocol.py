@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
+from python_introspect.nominal import OmittedWireValue
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
@@ -79,28 +80,14 @@ class ViewerWireField(ABC):
         """Return the named field, or no field when this value is absent."""
 
 
-class ViewerFieldAbsent(ViewerWireField):
+class ViewerFieldAbsent(OmittedWireValue, ViewerWireField):
     """An omitted protocol field, distinct from JSON null, false and zero."""
 
     __slots__ = ()
 
     def project_wire_field(self, field_name: str) -> JsonObject:
+        del field_name
         return {}
-
-    def __copy__(self) -> Self:
-        return self
-
-    def __deepcopy__(self, memo) -> Self:
-        return self
-
-    @classmethod
-    def __get_pydantic_core_schema__(cls, source_type, handler):
-        return core_schema.is_instance_schema(cls)
-
-    @classmethod
-    def __get_pydantic_json_schema__(cls, schema, handler):
-        # Absence is legal only as an omitted field, never as a JSON value.
-        return {"not": {}}
 
 
 VIEWER_FIELD_ABSENT = ViewerFieldAbsent()

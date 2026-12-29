@@ -25,10 +25,33 @@ from pyqt_reactive.widgets.shared import (
     TreeSyncAdapter,
     ZMQServerBrowserWidgetABC,
 )
+from formbridge.remote_host import (
+    DiscoveryAnswer,
+    DiscoveryUnanswered,
+    HeldHostRow,
+    HostChoiceRow,
+    LocalHostRow,
+    PeersFoundAnswer,
+)
+from metaclass_registry.mro_dispatch import MroDispatch, handles
+from objectstate import spawn_thread_with_context
+from pyqt_reactive.widgets.shared.remote_host_switcher import QtHostPickerHost
 from pyqt_reactive.widgets.shared.zmq_server_browser_widget import (
     EndpointStartupTreeItemPresentation,
 )
-from PySide6.QtCore import QMetaObject, Qt, QTimer, Signal, Slot
+from zmqruntime import TransportMode
+from zmqruntime.remote_access import (
+    AskedPeerProfile,
+    DiscoveredPeer,
+    EndpointRoute,
+    HeldUiProfiles,
+    ReachedRoute,
+    ResolvedRoute,
+    TailnetPeerDiscovery,
+    UiConnectionProfile,
+)
+from arraypipe.application import Application
+from PySide6.QtCore import QMetaObject, QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import QTreeWidgetItem
 from zmqruntime.progress import EventRegistryMutation
 from zmqruntime.viewer_state import ViewerState, ViewerStateManager
@@ -175,6 +198,182 @@ class LaunchingViewerServerInfo(EndpointPortProviderABC):
 logger = logging.getLogger(__name__)
 
 
+
+class _ProfileRouteScanTarget(MroDispatch):
+    """Nominal ``EndpointRoute`` -> scan host projection."""
+
+    @classmethod
+    def host_for(cls, profile: UiConnectionProfile) -> str:
+        route: EndpointRoute = profile.route
+        handler = cls.handler_for(type(route))
+        resolved_host: str = handler(_PROFILE_ROUTE_SCAN_TARGET, route, profile)
+        return resolved_host
+
+    @handles(ResolvedRoute)
+    def resolved_dns_host(
+        self,
+        _route: ResolvedRoute,
+        profile: UiConnectionProfile,
+    ) -> str:
+        return profile.endpoint.host
+
+    @handles(ReachedRoute)
+    def pinned_route_address(
+        self,
+        route: ReachedRoute,
+        _profile: UiConnectionProfile,
+    ) -> str:
+        return str(route.address)
+
+
+_PROFILE_ROUTE_SCAN_TARGET = _ProfileRouteScanTarget()
+
+
+class _ManagerHostSelection(MroDispatch):
+    """Nominal ``HostChoiceRow`` dispatch retargeting ``ZmqManagerHostPicker``."""
+
+    @classmethod
+    def apply(cls, choice: HostChoiceRow, picker: ZmqManagerHostPicker) -> None:
+        handler = cls.handler_for(type(choice))
+        handler(_MANAGER_HOST_SELECTION, choice, picker)
+
+    @handles(LocalHostRow)
+    def select_local(
+        self,
+        _choice: LocalHostRow,
+        picker: ZmqManagerHostPicker,
+    ) -> None:
+        picker.restore_local_scan_host()
+
+    @handles(HeldHostRow)
+    def select_held(
+        self,
+        choice: HeldHostRow,
+        picker: ZmqManagerHostPicker,
+    ) -> None:
+        picker.open_connection_profile(choice.profile)
+
+
+_MANAGER_HOST_SELECTION = _ManagerHostSelection()
+
+
+class ZmqManagerHostPicker(QObject, QtHostPickerHost):
+    """Dedicated ``QtHostPickerHost`` controller retargeting ``ZMQServerManagerWidget``."""
+
+    _host_discovery_answered = Signal(object)
+    _peer_profile_answered = Signal(object)
+
+    def __init__(
+        self,
+        manager: ZMQServerManagerWidget,
+        *,
+        config: CheckoutZMQConfig,
+        ports_to_scan: Sequence[int],
+    ) -> None:
+        super().__init__(manager)
+        self._manager = manager
+        self._local_zmq_config = config
+        self._local_ports_to_scan = tuple(ports_to_scan)
+        self._host_discovery_answered.connect(
+            self._apply_discovery_answer,
+            type=Qt.ConnectionType.QueuedConnection,
+        )
+        self._peer_profile_answered.connect(
+            self._apply_asked_peer_profile,
+            type=Qt.ConnectionType.QueuedConnection,
+        )
+
+    def set_local_declaration(
+        self,
+        *,
+        config: CheckoutZMQConfig,
+        ports_to_scan: Sequence[int],
+    ) -> None:
+        self._local_zmq_config = config
+        self._local_ports_to_scan = tuple(ports_to_scan)
+
+    def local_host_row(self) -> LocalHostRow:
+        return self._manager.local_host_row(title=self.local_host_title)
+
+    def _peer_discovery_service(self) -> TailnetPeerDiscovery:
+        app_name = Application.active().name
+        return TailnetPeerDiscovery(
+            service_namespace=app_name,
+            remote_cli=f"{app_name}-service",
+            unit_label="live servers",
+        )
+
+    def profile_store(self) -> HeldUiProfiles:
+        app = Application.active()
+        return HeldUiProfiles(
+            service_namespace=app.name,
+            state_root=app.xdg_paths().config_dir() / "remote_connector",
+        )
+
+    def restore_local_scan_host(self) -> None:
+        self._manager.replace_scan_declaration(
+            scan_service=self._manager._execution_scan_service(self._local_zmq_config),
+            ports_to_scan=list(self._local_ports_to_scan),
+        )
+        self.hide_active_switchers()
+
+    def open_connection_profile(self, profile: UiConnectionProfile) -> None:
+        target_host = _ProfileRouteScanTarget.host_for(profile)
+        self._manager.switch_scan_host(
+            host=target_host,
+            ports_to_scan=list(self._local_ports_to_scan),
+            transport_mode=TransportMode.TCP,
+        )
+        self.hide_active_switchers()
+
+    def open_held_profile(self, path: Path) -> None:
+        try:
+            profile = UiConnectionProfile.read(path)
+        except (OSError, ValueError) as error:
+            self.show_host_warning(f"Could not read profile {path.name}: {error}")
+            return
+        self.open_connection_profile(profile)
+
+    def open_host(self, choice: HostChoiceRow) -> None:
+        _ManagerHostSelection.apply(choice, self)
+
+    @Slot(object)
+    def _apply_discovery_answer(self, answer: DiscoveryAnswer) -> None:
+        self.discovery_answered(answer)
+
+    @Slot(object)
+    def _apply_asked_peer_profile(self, asked: AskedPeerProfile) -> None:
+        self.present_asked_peer(asked)
+
+    def discover_hosts(self) -> None:
+        discovery = self._peer_discovery_service()
+
+        def _probe_peers() -> None:
+            try:
+                found = discovery.discover()
+            except (OSError, RuntimeError, ValueError) as error:
+                self._host_discovery_answered.emit(DiscoveryUnanswered(reason=str(error)))
+                return
+            self.found_peers = found
+            self._host_discovery_answered.emit(PeersFoundAnswer(found=found))
+
+        spawn_thread_with_context(_probe_peers, name="zmq-host-discovery")
+
+    def ask_peer_for_profile(self, found: DiscoveredPeer) -> None:
+        discovery = self._peer_discovery_service()
+        store = self.profile_store()
+
+        def _request_offer() -> None:
+            try:
+                asked = discovery.ask_and_hold(found, store)
+            except (OSError, RuntimeError, ValueError) as error:
+                self._host_discovery_answered.emit(DiscoveryUnanswered(reason=str(error)))
+                return
+            self._peer_profile_answered.emit(asked)
+
+        spawn_thread_with_context(_request_offer, name="zmq-peer-offer")
+
+
 class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
     """ArrayPipe adapter for generic ZMQ browser UI + execution progress semantics."""
 
@@ -234,11 +433,17 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
         title: str = "ZMQ Servers",
         parent=None,
     ):
+        self.host_picker = ZmqManagerHostPicker(
+            self,
+            config=config,
+            ports_to_scan=ports_to_scan,
+        )
         super().__init__(
             ports_to_scan=ports_to_scan,
             title=title,
             color_scheme=color_scheme,
             scan_service=self._execution_scan_service(config),
+            host_picker=self.host_picker,
             parent=parent,
         )
 
@@ -285,6 +490,10 @@ class ZMQServerManagerWidget(UiLiveOverviewWidget, ZMQServerBrowserWidgetABC):
     ) -> None:
         """Apply one resolved transport config to browser and progress clients."""
 
+        self.host_picker.set_local_declaration(
+            config=config,
+            ports_to_scan=ports_to_scan,
+        )
         self.replace_scan_declaration(
             scan_service=self._execution_scan_service(config),
             ports_to_scan=ports_to_scan,

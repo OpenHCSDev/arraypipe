@@ -38,14 +38,14 @@ jobs:
 
       - name: Verify immutable release tag and exact-commit CI evidence
         id: verify
-        uses: OpenHCSDev/release-ops/actions/verify-release-commit@4105aa9993670dbf84d03fafd3d01e39028570a1
+        uses: OpenHCSDev/release-ops/actions/verify-release-commit@fab29bb9555252dd97e1ea2389da31c8d89f9df1
         with:
           release_version: ${{ inputs.release_version }}
           required_workflows: '["CI"]'
           github_token: ${{ github.token }}
 
       - name: Build, validate, create GitHub Release, and publish via Trusted Publishing
-        uses: OpenHCSDev/release-ops/actions/publish-pure-pypi@4105aa9993670dbf84d03fafd3d01e39028570a1
+        uses: OpenHCSDev/release-ops/actions/publish-pure-pypi@fab29bb9555252dd97e1ea2389da31c8d89f9df1
         with:
           release_tag: ${{ steps.verify.outputs.release_tag }}
           github_token: ${{ github.token }}

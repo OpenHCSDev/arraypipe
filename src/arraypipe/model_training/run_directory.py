@@ -1,14 +1,15 @@
-"""The model-training axis family and its dataset: one model's run directory.
+"""In-place run/workspace directories as ArrayPipe dataset sources.
 
-One dataset is one model being trained: its run directory holds the model's
-inputs, the outputs each training stage writes, and the completion records that
-let a rerun skip finished stages. A session batch over several run directories
-trains several models.
+An in-place directory source needs no image dimensions or virtual-workspace
+relocation; it is initialized in place on disk, and a campaign over several
+directories partitions across them.
 """
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from pathlib import Path
+from typing import ClassVar
 
 from arraypipe.axes.axis_declarations import Axis, AxisFamily, LabelValued, PartitionAxis
 from arraypipe.dataset_sources.interfaces import MetadataHandler
@@ -27,25 +28,20 @@ class ModelTraining(AxisFamily):
         name = "model"
 
 
-
-
 class ModelRunMetadata(MetadataHandler):
-    """A run directory's metadata: its components, with no image facts."""
+    """An in-place workspace directory's metadata: its components, with no image facts."""
 
-    def find_metadata_file(self):
+    def find_metadata_file(self) -> Path:
         return Path(self.dataset_root) / "model_run.json"
 
-    def component_value_set(self):
+    def component_value_set(self) -> MetadataComponentValueSet:
         return MetadataComponentValueSet.from_partial(())
 
 
-class ModelRunSource(NoLocalMetadataSourceRole, DiskOnlyDatasetSource):
-    """One model's run directory, read and written in place on disk."""
+class InPlaceDirectorySource(NoLocalMetadataSourceRole, DiskOnlyDatasetSource):
+    """Shared base for disk-backed directory workspaces read and written in place."""
 
-    role_name = "model_run"
-    source_name = "model_run"
-    metadata_handler_class = ModelRunMetadata
-    default_for_axis_family = ModelTraining
+    metadata_handler_class: ClassVar[type[MetadataHandler]] = ModelRunMetadata
 
     @property
     def root_dir(self) -> str:
@@ -54,11 +50,24 @@ class ModelRunSource(NoLocalMetadataSourceRole, DiskOnlyDatasetSource):
     @classmethod
     def create(cls, *, filemanager, pattern_format=None, source_bindings_config=None):
         del filemanager, pattern_format, source_bindings_config
-        return cls(None, ModelRunMetadata())
+        return cls(None, cls.metadata_handler_class())
 
-    def initialize_workspace(self, dataset_root, filemanager):
+    def initialize_workspace(self, dataset_root, filemanager) -> Path:
         del filemanager
         return Path(dataset_root)
+
+    @abstractmethod
+    def axis_values(self, input_dir, filemanager, axes):
+        """Return discovered axis value tuples for ``input_dir``."""
+
+
+class ModelRunSource(InPlaceDirectorySource):
+    """One model's run directory, read and written in place on disk."""
+
+    role_name = "model_run"
+    source_name = "model_run"
+    metadata_handler_class = ModelRunMetadata
+    default_for_axis_family = ModelTraining
 
     def axis_values(self, input_dir, filemanager, axes):
         del filemanager

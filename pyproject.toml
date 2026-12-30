@@ -40,6 +40,10 @@ qt = [
     "PySide6>=6.5",
     "pyqt-reactive>=0.11.0",
 ]
+# Optional Textual terminal widgets and reactive forms (arraypipe.textual).
+textual = [
+    "textual>=0.80.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/OpenHCSDev/arraypipe"
@@ -51,4 +55,4 @@ path = "src/arraypipe/__init__.py"
 packages = ["src/arraypipe"]
 
 [tool.nominal-refactor-advisor]
-public-modules = ["arraypipe.array_callable.runtime_testing_registry"]
+public-modules = ["arraypipe.array_callable.runtime_testing_registry", "arraypipe.textual"]

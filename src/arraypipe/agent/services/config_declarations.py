@@ -29,7 +29,6 @@ class AgentConfigDeclaration(ABC, metaclass=AutoRegisterMeta):
     config_type: ClassVar[type]
     aliases: ClassVar[tuple[str, ...]] = ()
     authoring_path: ClassVar[str] = "ConfigPatch.values"
-    draftable: ClassVar[bool] = True
 
     @classmethod
     def accepted_names(cls) -> tuple[str, ...]:
@@ -63,17 +62,25 @@ class AgentConfigDeclaration(ABC, metaclass=AutoRegisterMeta):
 
     @classmethod
     def answer_draftable(cls) -> tuple[type[AgentConfigDeclaration], ...]:
-        """The declarations an agent may draft a config from: this one."""
+        """The declarations an agent may draft a config from (empty for reference-only schemas)."""
+        return ()
+
+
+class DraftableAgentConfigDeclaration(AgentConfigDeclaration):
+    """Schema declaration from which MCP agents can create and mutate config drafts."""
+
+    @classmethod
+    def answer_draftable(cls) -> tuple[type[AgentConfigDeclaration], ...]:
         return (cls,)
 
 
-class GlobalPipelineAgentConfigDeclaration(AgentConfigDeclaration):
+class GlobalPipelineAgentConfigDeclaration(DraftableAgentConfigDeclaration):
     config_name = GlobalPipelineConfig.__name__
     config_type = GlobalPipelineConfig
     aliases = ("global",)
 
 
-class PipelineAgentConfigDeclaration(AgentConfigDeclaration):
+class PipelineAgentConfigDeclaration(DraftableAgentConfigDeclaration):
     config_name = PipelineConfig.__name__
     config_type = PipelineConfig
     aliases = ("pipeline",)
@@ -82,15 +89,10 @@ class PipelineAgentConfigDeclaration(AgentConfigDeclaration):
 class FunctionStepAgentConfigDeclaration(AgentConfigDeclaration):
     """Project step config keys directly from the FunctionStep base signature."""
 
-    draftable = False
     config_name = FunctionStep.__name__
     config_type = FunctionStep
     aliases = ("step", "function_step")
     authoring_path = "FunctionStepAddRequest.step_config_overrides"
-
-    @classmethod
-    def answer_draftable(cls) -> tuple[type[AgentConfigDeclaration], ...]:
-        return ()
 
     @classmethod
     def reflected_fields(cls) -> tuple[ConfigFieldSchema, ...]:

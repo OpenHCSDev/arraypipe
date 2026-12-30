@@ -3,6 +3,8 @@ from __future__ import annotations
 from abc import ABC
 from typing import ClassVar, TypeAlias
 
+from metaclass_registry import AutoRegisterMeta
+
 from arraypipe.agent.dto.config import ConfigFieldSchema
 from arraypipe.agent.profile import AgentProfile
 from arraypipe.agent.services.config_schema_inspection import (
@@ -10,11 +12,9 @@ from arraypipe.agent.services.config_schema_inspection import (
     _function_step_config_field_schema,
 )
 from arraypipe.agent.services.config_schema_types import _dataclass_schema_types
+from arraypipe.array_steps.function_step import FunctionStep
 from arraypipe.config.pipeline_config import GlobalPipelineConfig, PipelineConfig
 from arraypipe.steps.abstract import AbstractStep
-from arraypipe.array_steps.function_step import FunctionStep
-from metaclass_registry import AutoRegisterMeta
-
 
 AgentConfig: TypeAlias = GlobalPipelineConfig | PipelineConfig
 

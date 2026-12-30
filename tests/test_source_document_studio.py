@@ -18,9 +18,9 @@ from PySide6.QtWidgets import QApplication
 from arraypipe.agent.services.config_declarations import AgentConfigDeclaration
 from arraypipe.qt.studio import QtSourceDocumentStudioWindow
 from arraypipe.studio import SourceDocumentController
-from arraypipe.textual import (
+from arraypipe.textual import TextualSourceDocumentStudioApp
+from formbridge.textual import (
     TextualDeclaredMemberSequenceGroup,
-    TextualSourceDocumentStudioApp,
 )
 
 MAIN_PAGE = FormPage("Main")

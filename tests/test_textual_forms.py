@@ -15,7 +15,7 @@ from objectstate import ObjectState, set_base_config_type
 from textual.app import App, ComposeResult
 from zmqruntime.remote_access import DiscoveredPeer, HeldUiProfiles
 
-from arraypipe.textual import (
+from formbridge.textual import (
     TextualChoicesEditor,
     TextualDeclaredForm,
     TextualDeclaredMemberGroup,

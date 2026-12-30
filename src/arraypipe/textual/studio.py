@@ -18,8 +18,8 @@ from arraypipe.studio.controller import (
     SourceDocumentController,
     SourceDocumentStudioUiMixin,
 )
-from arraypipe.textual.declared_form import TextualDeclaredForm
-from arraypipe.textual.remote_host_switcher import TextualHostSwitcher
+from formbridge.textual.declared_form import TextualDeclaredForm
+from formbridge.textual.remote_host_switcher import TextualHostSwitcher
 
 
 

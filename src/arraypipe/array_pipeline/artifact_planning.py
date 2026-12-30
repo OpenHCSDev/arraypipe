@@ -51,6 +51,7 @@ from arraypipe.array_pipeline.step_dependencies import (
     UnresolvedStepInput,
 )
 
+from arraypipe.dataset_sources.discovery import load_domain_extensions
 from arraypipe.artifacts.kinds import ArtifactType, ArtifactTypeStrategyMatchMixin, DefaultPrimaryPlaneArtifactType
 from metaclass_registry.strategies import MostDerivedContextStrategyMixin
 
@@ -78,6 +79,7 @@ def materialization_for_artifact(
     """Preserve explicit contracts and materialize unconsumed nominal outputs."""
     if spec.materialization is not None:
         return spec.materialization
+    load_domain_extensions()
     strategy = AutomaticArtifactOutputMaterializationStrategy.for_context(
         spec.artifact_type,
         required=False,

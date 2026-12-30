@@ -1,10 +1,15 @@
 """Nominal runtime plane projection semantics."""
 
 from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import numpy as np
 from abc import ABC
 from abc import abstractmethod
 from dataclasses import dataclass, replace
-import numpy as np
+from arraypipe.payload.runtime_array_values import _is_numpy_ndarray, _np
 from arraybridge.devices import Device
 from arraypipe.axes.axis_declarations import AxisFamily, ColourAxis
 from arraypipe.artifacts.payloads import SlicedArtifactPayload
@@ -295,7 +300,7 @@ class RuntimeSliceProjectableValue(SlicedArtifactPayload):
     def profile_payload_fields(self, prefix: str) -> dict[str, Any]:
         """Return cheap payload shape/size fields for runtime profiling."""
         data = self.array_data
-        data_array = data if isinstance(data, np.ndarray) else None
+        data_array = data if _is_numpy_ndarray(data) else None
         return {
             f"{prefix}_type": type(data).__name__,
             f"{prefix}_shape": None if data_array is None else data_array.shape,
@@ -946,7 +951,7 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
             value_name="MeasureImageAreaOccupied binary image payload",
         )
         return tuple(
-            np.asarray(
+            _np().asarray(
                 slice_projection.value_for_slice(
                     image,
                     RuntimePlaneAxisValueProjection.from_selected_plane(
@@ -1000,7 +1005,7 @@ class RuntimePlaneAxis(KeyedAutoRegistry, registry_key="name"):
             owner.plane_axis_for_output_context(context)
             for _payload, context in projected_outputs
         }
-        if len(declared_axes) != 1 or len({tuple(np.shape(item)) for item in data}) != 1:
+        if len(declared_axes) != 1 or len({tuple(_np().shape(item)) for item in data}) != 1:
             return None
         return cls.for_one_plane_per_source_binding_copy_projected_output_stack(
             payloads, memory_type, device, bundle_context_cls, stack_image_payloads_fn
@@ -1662,7 +1667,7 @@ class NoPlaneAxis(RuntimePlaneAxis):
     def can_contextualize_label_output_plane(cls, labels: Any) -> bool:
         return (
             not labels.metadata.persists_whole_image()
-            and np.ndim(labels.dense_label_array()) >= 3
+            and _np().ndim(labels.dense_label_array()) >= 3
         )
 
     @classmethod
@@ -1783,7 +1788,7 @@ class NoPlaneAxis(RuntimePlaneAxis):
                 "MeasureImageAreaOccupied requires a declared source-binding "
                 "axis for multiple binary-image rows."
             )
-        return (np.asarray(image.data),)
+        return (_np().asarray(image.data),)
 
     @classmethod
     def gray_to_color_parent_image(

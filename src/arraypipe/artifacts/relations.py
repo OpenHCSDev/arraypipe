@@ -8,6 +8,7 @@ from typing import ClassVar
 from arraypipe.artifacts.kinds import ArtifactType
 from arraypipe.artifacts.plans import ArtifactInputPlan, ArtifactOutputPlan, ArtifactPlan, ArtifactSpecRef
 from arraypipe.axes.component_group_scope import ComponentGroupScope
+from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.registry import KeyedAutoRegistry
 
 
@@ -19,6 +20,11 @@ class ArtifactSpecRelation(KeyedAutoRegistry, registry_key="relation_key"):
     relation preserves dependency provenance without changing runtime scope.
     """
 
+    __registry_config__ = domain_registry_config(
+        key_attribute="relation_key",
+        registry_name="artifact_spec_relations",
+        discovery_package="arraypipe.array_artifacts",
+    )
     relation_key: ClassVar[str | None] = None
     source_plan_type: ClassVar[type[ArtifactPlan]] = ArtifactPlan
     """The plan role the source artifact must be declared in."""

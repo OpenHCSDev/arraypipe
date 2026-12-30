@@ -9,7 +9,21 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from typing import Any, Self
 
-import numpy as np
+import sys
+from typing import TYPE_CHECKING, TypeGuard
+
+if TYPE_CHECKING:
+    import numpy as np
+
+
+def _np():
+    import numpy as np
+    return np
+
+
+def _is_numpy_ndarray(value: object) -> TypeGuard[np.ndarray]:
+    np_mod = sys.modules.get("numpy")
+    return np_mod is not None and isinstance(value, np_mod.ndarray)
 from arraybridge import ArrayGeometry, ArrayPayload, detect_memory_type
 
 
@@ -64,9 +78,9 @@ class RuntimeArrayPayload(ArrayPayload, DebugShapeProvider, ABC):
     def array_ufunc_result(self, result: Any) -> Any:
         if isinstance(result, tuple):
             return tuple(self.array_ufunc_result(item) for item in result)
-        if isinstance(result, np.ndarray) and np.issubdtype(result.dtype, np.bool_):
+        if _is_numpy_ndarray(result) and _np().issubdtype(result.dtype, _np().bool_):
             return result
-        if isinstance(result, np.ndarray):
+        if _is_numpy_ndarray(result):
             return self.with_data(result)
         return result
 
@@ -74,7 +88,7 @@ class RuntimeArrayPayload(ArrayPayload, DebugShapeProvider, ABC):
         facts = [f"shape={self.shape!r}"]
         dtype: str | None = None
         payload_data = self.array_payload_data()
-        if isinstance(payload_data, np.ndarray):
+        if _is_numpy_ndarray(payload_data):
             dtype = str(payload_data.dtype)
             facts.append(f"dtype={dtype!r}")
         return facts, dtype
@@ -82,23 +96,23 @@ class RuntimeArrayPayload(ArrayPayload, DebugShapeProvider, ABC):
     def debug_shape(self) -> tuple[tuple[int, ...] | None, str | None]:
         shape = tuple(int(axis_size) for axis_size in self.shape)
         payload_data = self.array_payload_data()
-        dtype = str(payload_data.dtype) if isinstance(payload_data, np.ndarray) else None
+        dtype = str(payload_data.dtype) if _is_numpy_ndarray(payload_data) else None
         return shape, dtype
 
     def compare_array_payload(self, other: Any, ufunc: Any) -> Any:
-        return ufunc(np.asarray(self), runtime_array_operand(other))
+        return ufunc(_np().asarray(self), runtime_array_operand(other))
 
     def __lt__(self, other: Any) -> Any:
-        return self.compare_array_payload(other, np.less)
+        return self.compare_array_payload(other, _np().less)
 
     def __le__(self, other: Any) -> Any:
-        return self.compare_array_payload(other, np.less_equal)
+        return self.compare_array_payload(other, _np().less_equal)
 
     def __gt__(self, other: Any) -> Any:
-        return self.compare_array_payload(other, np.greater)
+        return self.compare_array_payload(other, _np().greater)
 
     def __ge__(self, other: Any) -> Any:
-        return self.compare_array_payload(other, np.greater_equal)
+        return self.compare_array_payload(other, _np().greater_equal)
 
     def __array_ufunc__(
         self,
@@ -131,7 +145,7 @@ class RuntimeArrayPayload(ArrayPayload, DebugShapeProvider, ABC):
             f"{prefix}_nbytes": (
                 None
                 if shape is None
-                else int(np.prod(shape)) * np.dtype(self.dtype).itemsize
+                else int(_np().prod(shape)) * _np().dtype(self.dtype).itemsize
             ),
         }
 
@@ -154,9 +168,8 @@ class DataBackedRuntimeArrayPayload(RuntimeArrayPayload):
         return self.data.dtype
 
     def __array__(self, dtype: Any | None = None) -> Any:
-        import numpy as np
 
-        return np.asarray(self.data, dtype=dtype)
+        return _np().asarray(self.data, dtype=dtype)
 
     def array_payload_data(self) -> Any:
         return self.data
@@ -168,7 +181,10 @@ class DataBackedRuntimeArrayPayload(RuntimeArrayPayload):
         return len(self.data)
 
 
-RuntimeArrayData = RuntimeArrayPayload | np.ndarray
+if TYPE_CHECKING:
+    RuntimeArrayData = RuntimeArrayPayload | np.ndarray
+else:
+    RuntimeArrayData = RuntimeArrayPayload
 
 
 def runtime_array_operand(value: object) -> Any:
@@ -188,7 +204,7 @@ def array_geometry(value: object) -> ArrayGeometry:
 def mask_array(mask: Any) -> Any:
     """Return the concrete array of a mask given as an array or array payload."""
     operand = runtime_array_operand(mask)
-    return operand if is_array_payload(operand) else np.asarray(operand)
+    return operand if is_array_payload(operand) else _np().asarray(operand)
 
 
 def is_array_payload(data: object) -> bool:
@@ -211,7 +227,7 @@ class ArrayPayloadShape(PayloadShape):
 
 
 def _ndarray_debug_value_facts(value: object) -> list[str] | None:
-    if not isinstance(value, np.ndarray):
+    if not _is_numpy_ndarray(value):
         return None
     return [f"shape={value.shape!r}", f"dtype={str(value.dtype)!r}"]
 
@@ -219,7 +235,7 @@ def _ndarray_debug_value_facts(value: object) -> list[str] | None:
 def _ndarray_debug_shape(
     value: object,
 ) -> tuple[tuple[int, ...] | None, str | None] | None:
-    if not isinstance(value, np.ndarray):
+    if not _is_numpy_ndarray(value):
         return None
     return tuple(int(axis_size) for axis_size in value.shape), str(value.dtype)
 

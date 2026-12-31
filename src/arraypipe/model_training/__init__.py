@@ -3,10 +3,16 @@
 from arraypipe.model_training.autograd import BackwardGraph, GradientUpdate, MicrobatchAutograd
 from arraypipe.model_training.interrupt import restore_keyboard_interrupt
 from arraypipe.model_training.pass_clock import (
+    CANONICAL_SENSE_TOKENS,
+    CpuPassClock,
+    HeldPassClock,
     HeldPassStopwatch,
     LivePassClock,
     LivePassStopwatch,
+    MIN_POSITIVE_PASS_MS,
     PassClock,
+    PassInterval,
+    PassIntervalEnd,
 )
 from arraypipe.model_training.record_history import (
     HistoryExtent,
@@ -98,7 +104,13 @@ __all__ = [
     "HistoryExtent",
     "HistorySummary",
     "HistorySummarySource",
+    "CANONICAL_SENSE_TOKENS",
+    "CpuPassClock",
+    "HeldPassClock",
     "LivePassClock",
+    "MIN_POSITIVE_PASS_MS",
+    "PassInterval",
+    "PassIntervalEnd",
     "LivePassStopwatch",
     "LiveTrainingStage",
     "MicrobatchAutograd",

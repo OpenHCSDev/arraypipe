@@ -158,6 +158,100 @@ def test_phase5f_lr_schedules_and_state() -> None:
     assert abs(LrScheduleState(decays_used=2, adaptive_scale=0.8).multiplier(0.5) - 0.2) < 1e-12
 
 
+
+
+
+def test_unified_calibrated_pass_clock_roofline_and_held_backend_delegation() -> None:
+    import pytest
+    from arraypipe.model_training.pass_clock import (
+        CpuPassClock,
+        HeldPassClock,
+        PassClock,
+        PassInterval,
+        PassIntervalEnd,
+    )
+
+    clock = CpuPassClock()
+    # 1. Fail loud on uncalibrated estimate without live capture and on invalid hardware intervals
+    with pytest.raises(RuntimeError):
+        clock.estimate_pass_ms(pass_units=1.0)
+    with pytest.raises(ValueError):
+        PassIntervalEnd(-0.5)
+    with pytest.raises(ValueError):
+        PassIntervalEnd(float("nan"))
+
+    # 2. Unclean (JIT-compiling) or sub-pass intervals never poison _ema_ms_per_pass
+    jit_val = clock.record_and_measure(PassIntervalEnd(60_000.0, clean=False), pass_units=1.0, tokens=64)
+    assert jit_val == 60_000.0
+    assert not clock.is_calibrated()
+    sub_val = clock.record_and_measure(PassIntervalEnd(8.0, clean=True), pass_units=2.0 / 12.0, tokens=512)
+    assert not clock.is_calibrated()
+    assert sub_val > 0.0
+
+    # 3. Roofline token normalization: B=27, T=256 (6912 tokens) @ 135.0 ms -> 1.25 ms/canonical-64tok-pass,
+    #    matching B=128, T=64 (8192 tokens) @ 160.0 ms -> 1.25 ms/canonical-64tok-pass!
+    is_inf = [False]
+    PassClock.set_inference_predicate(lambda: is_inf[0])
+    try:
+        # Autograd forward (1.6x slower: 2.00 ms canonical) calibrates False slot first
+        est_grad = clock.record_and_measure(PassIntervalEnd(216.0, clean=True), pass_units=1.0, tokens=6912)
+        assert abs(est_grad - 2.0) < 1e-3
+        # Once clean inference (no_grad) calibrates (1.25 ms canonical), BOTH inference and autograd read 1.25 ms
+        is_inf[0] = True
+        est_inf_a = clock.record_and_measure(PassIntervalEnd(135.0, clean=True), pass_units=1.0, tokens=6912)
+        est_inf_b = clock.record_and_measure(PassIntervalEnd(160.0, clean=True), pass_units=1.0, tokens=8192)
+        assert abs(est_inf_a - 1.25) < 1e-3
+        assert abs(est_inf_b - 1.25) < 1e-3
+        is_inf[0] = False
+        assert abs(clock.estimate_pass_ms(pass_units=1.0) - 1.25) < 1e-3
+        assert abs(clock.estimate_pass_ms(pass_units=3.5) - 4.375) < 1e-3
+    finally:
+        PassClock.set_inference_predicate(lambda: True)
+
+    # 4. HeldPassClock delegates to the active custom backend clock and replays identically
+    class _FixedBackendClock(PassClock):
+        def __init__(self) -> None:
+            super().__init__()
+            self.calls = 0
+
+        def _open_interval(self) -> PassInterval:
+            self.calls += 1
+            clock_calls = self.calls
+
+            class _FixedInterval(PassInterval):
+                def __init__(self) -> None:
+                    self._excluded_ns = 0
+
+                def capture_end(self) -> PassIntervalEnd:
+                    return PassIntervalEnd(4.0 + float(clock_calls), clean=True)
+
+            return _FixedInterval()
+
+    backend = _FixedBackendClock()
+    prev = PassClock.active_clock()
+    PassClock.install(backend)
+    try:
+        held = HeldPassClock()
+        with held.active():
+            r1 = PassClock.stopwatch().row_elapsed_ms(
+                executed_steps=12, num_layers=12, row_tokens=64, batch_rows=1, calibrate_tokens=64
+            )
+            r2 = PassClock.stopwatch().row_elapsed_ms(
+                executed_steps=24, num_layers=12, row_tokens=64, batch_rows=1, calibrate_tokens=0
+            )
+        assert backend.calls == 2
+        with held.active():
+            replay1 = PassClock.stopwatch().row_elapsed_ms(
+                executed_steps=12, num_layers=12, row_tokens=64, batch_rows=1, calibrate_tokens=64
+            )
+            replay2 = PassClock.stopwatch().row_elapsed_ms(
+                executed_steps=24, num_layers=12, row_tokens=64, batch_rows=1, calibrate_tokens=0
+            )
+        assert (replay1, replay2) == (r1, r2)
+    finally:
+        PassClock.install(prev)
+
+
 if __name__ == "__main__":
     test_training_loop_retry_telemetry_and_stop()
     test_step_history_and_pass_clock()
@@ -216,3 +310,4 @@ def test_forgetting_curve_and_brier_prior_and_foreign_types() -> None:
     assert parse_finite_float("2.25") == 2.25
     assert finite_float_from({"x": 1.5}, "x") == 1.5
     assert callable(http_request_bytes) and callable(http_json_value)
+    test_unified_calibrated_pass_clock_roofline_and_held_backend_delegation()

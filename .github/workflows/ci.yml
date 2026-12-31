@@ -23,5 +23,5 @@ jobs:
       ratchet_roots: "src tests"
       typing_any_mode: "ratchet"
       install_extras: "dev,mcp,qt"
-      docs_extras: "docs,mcp"
+      docs_extras: "docs,mcp,qt"
       headless_qt: true

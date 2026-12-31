@@ -13,7 +13,7 @@
       {
         "path": "pyproject.toml",
         "role": "Declares package metadata, dependencies, and optional mcp, qt, dev, and docs extras.",
-        "sha256": "8a49f29e0f1223286ac7e5f9047785107d773fde4ff553623086e05f4eb58c26"
+        "sha256": "8af1bfb5845df5d7b9a15d8ee3d7999e51d2608ede7a7dda646b2115267159ca"
       }
     ],
     "diataxis": "explanation",

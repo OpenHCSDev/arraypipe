@@ -79,11 +79,8 @@ class DatasetFileInventory:
             )
         )
         if path_config is None:
-            result_inventory = DatasetResultFileInventory.from_handler(
-                dataset_root=dataset_root,
-                metadata_handler=handler.metadata_handler,
-                parser=handler.parser,
-            )
+            result_inventory = DatasetResultFileInventory.from_directories(
+                dataset_root=dataset_root, result_directories=handler.metadata_handler.at(dataset_root).analysis_result_directories(), parser=handler.parser)
         else:
             result_inventory = (
                 DatasetResultFileInventory.from_handler_and_configured_output_root(

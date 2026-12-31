@@ -101,11 +101,11 @@ class SemanticCoreMeasurementNameProjection(RuntimeMeasurementNameProjection):
         return canonical_feature_name, directed_source_name
 
 
-class RuntimeMeasurementFeatureProjection(RuntimeMeasurementFeatureKeySourceContext):
-    """The source context itself projects its qualified feature key."""
+class RuntimeLongFormMeasurementFeatureProjection(RuntimeMeasurementFeatureKeySourceContext):
+    """Long-form fields already carry their feature identity without suffix stripping."""
 
     def subject_feature_name(self, feature_name: str) -> str:
-        return self.subject.for_subject_strip_subject_suffix_feature_name(feature_name)
+        return feature_name
 
     def key(self) -> RuntimeMeasurementFeatureKey | None:
         aggregate_key = self.aggregate_key()
@@ -147,10 +147,3 @@ class RuntimeMeasurementFeatureProjection(RuntimeMeasurementFeatureKeySourceCont
             RuntimeMeasurementSubjectKey(scope=MeasurementScope.OBJECT, name=aggregate.object_name),
             feature_name, source_name, self.policy.measurement_dialect, aggregate.aggregate,
         )
-
-
-class RuntimeLongFormMeasurementFeatureProjection(RuntimeMeasurementFeatureProjection):
-    """Long-form fields already carry their feature identity without suffix stripping."""
-
-    def subject_feature_name(self, feature_name: str) -> str:
-        return feature_name

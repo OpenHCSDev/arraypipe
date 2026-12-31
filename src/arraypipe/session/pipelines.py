@@ -94,11 +94,6 @@ class PipelineObjectStateBinding:
 
         return self._steps()
 
-    def update_steps(self, steps: list[FunctionStep]) -> None:
-        """Synchronize this dataset's authoritative complete step declaration."""
-
-        self._synchronize_steps(steps)
-
     def replace_step(
         self,
         current_step: FunctionStep,

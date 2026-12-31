@@ -458,28 +458,6 @@ class MaterializationSpec(ArtifactMaterializationPayload):
         return tuple((Path(output.path) for output in outputs))
 
 
-def tabular_field_names_from_options(
-    options: Sequence[FileOutputOptions],
-    *,
-    primary: int = 0,
-) -> tuple[str, ...]:
-    """Return declared tabular fields from writer options, primary first."""
-    if not options:
-        return ()
-    output_tuple = tuple(options)
-    ordered_options = (
-        output_tuple[primary : primary + 1]
-        + output_tuple[:primary]
-        + output_tuple[primary + 1 :]
-    )
-    for output_options in ordered_options:
-        if (
-            output_options.handle_tabular_field_names_from_options()
-        ):
-            return tuple(output_options.fields)
-    return ()
-
-
 class MaterializationSpecFormatter(SourceFormatter):
     priority = 110
 

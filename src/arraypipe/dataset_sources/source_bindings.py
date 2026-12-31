@@ -22,7 +22,6 @@ from arraypipe.dataset_sources.source_binding_roles import (
     SourceProjectionRole,
     SourceSetRole,
 )
-from arraypipe.dataset_sources.source_matching import source_component_metadata_values
 from arraypipe.dataset_sources.source_metadata import (
     SourceMetadataFields,
     SourceMetadataMapping,
@@ -441,7 +440,7 @@ class NamedSourceBinding(SourceAssignmentBase):
         for metadata in realized_source_metadata:
             if not self.matches_realized_source_metadata(metadata):
                 continue
-            values.extend(source_component_metadata_values(metadata, component))
+            values.extend(SourceMetadataFields.component_values(metadata, component))
         return tuple(dict.fromkeys(values))
 
     def _declared_component_values(

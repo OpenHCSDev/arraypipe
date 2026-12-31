@@ -122,28 +122,6 @@ class FunctionMetadata:
     def require_current_declaration(self) -> None:
         """Validate declaration lifetimes specialized by metadata owners."""
 
-    @classmethod
-    def from_cache_entry(
-        cls,
-        name: str,
-        cached_data: dict,
-        func: Callable,
-        contract: type[ProcessingContract],
-        registry: LibraryRegistryBase,
-    ) -> FunctionMetadata:
-        """Reconstruct from a cache entry, deriving fields from the dataclass."""
-        return cls(
-            name=name,
-            func=func,
-            contract=contract,
-            registry=registry,
-            module=cached_data.get("module", ""),
-            doc=cached_data.get("doc", ""),
-            tags=cached_data.get("tags", []),
-            original_name=cached_data.get("original_name", name),
-            memory_type=cached_data.get("memory_type", registry.get_memory_type()),
-        )
-
     @property
     def display_name(self) -> str:
         """Human-readable function name for catalogs and selectors."""
@@ -769,8 +747,9 @@ class LibraryRegistryBase(ABC, metaclass=AutoRegisterMeta):
 
             final_func = self.reconstruct_cached_callable(func, contract)
 
-            metadata = FunctionMetadata.from_cache_entry(
-                func_name, cached_data, final_func, contract, self,
+            metadata = FunctionMetadata(
+                name=func_name, func=final_func, contract=contract, registry=self, module=cached_data.get('module', ''), doc=cached_data.get('doc', ''),
+                tags=cached_data.get('tags', []), original_name=cached_data.get('original_name', func_name), memory_type=cached_data.get('memory_type', self.get_memory_type()),
             )
             functions[func_name] = metadata
 
@@ -913,17 +892,12 @@ class ImportedLibraryRegistry(LibraryRegistryBase):
     module_patterns: ClassVar[tuple[str, ...]]
 
     @property
-    def version_import(self) -> str:
-        """The package whose ``__version__`` keys the cache: the catalogued one."""
-        return self.library_import
-
-    @property
     def library_object(self) -> ModuleType:
         return import_module_preserving_root_logging(self.library_import)
 
     @property
     def library_version(self) -> str:
-        return import_module_preserving_root_logging(self.version_import).__version__
+        return import_module_preserving_root_logging(self.library_import).__version__
 
     def is_library_available(self) -> bool:
         try:

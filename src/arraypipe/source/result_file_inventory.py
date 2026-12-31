@@ -172,20 +172,6 @@ class DatasetResultFileInventory(DatasetRecordInventory[DatasetResultFileRecord]
         )
 
     @classmethod
-    def from_handler(
-        cls,
-        *,
-        dataset_root: Path,
-        metadata_handler: MetadataHandler,
-        parser,
-    ) -> DatasetResultFileInventory:
-        return cls.from_directories(
-            dataset_root=dataset_root,
-            result_directories=metadata_handler.at(dataset_root).analysis_result_directories(),
-            parser=parser,
-        )
-
-    @classmethod
     def from_configured_output_root(
         cls,
         *,

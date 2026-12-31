@@ -68,6 +68,10 @@ class CheckoutZMQConfig(ExecutionTransportConfig):
         declared = os.environ.get(config.socket_root_env)
         return Path(declared) if declared else config.checkout_socket_root()
 
+    def with_default_port(self, default_port: int) -> Self:
+        """Project this checkout ZMQ config onto an isolated default port."""
+        return project_dataclass(type(self), self, default_port=default_port)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RetainedSocketRootConfig(CheckoutZMQConfig):

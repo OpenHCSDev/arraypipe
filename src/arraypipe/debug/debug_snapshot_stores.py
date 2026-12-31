@@ -70,20 +70,6 @@ class DebugSession(
     def with_command(self, command_type: type[DebugCommandType]) -> DebugSession:
         return replace(self, command_type=command_type)
 
-    def with_snapshot_store(
-        self,
-        *,
-        snapshot_store_ref: str | None,
-        snapshot_store_backend: str | None,
-        axis_id: str | None = None,
-    ) -> DebugSession:
-        return replace(
-            self,
-            axis_id=self.axis_id if axis_id is None else axis_id,
-            snapshot_store_ref=snapshot_store_ref,
-            snapshot_store_backend=snapshot_store_backend,
-        )
-
     def with_cursor(self, cursor: DebugCursor) -> DebugSession:
         return replace(self, cursor=cursor)
 

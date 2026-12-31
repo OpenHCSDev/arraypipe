@@ -27,7 +27,6 @@ from arraypipe.agent.dto.runtime_bootstrap_dto import (
     RuntimeServerInfo,
     RuntimeServerScanRequest,
     RuntimeServerScanResult,
-    unreachable_runtime_server_info,
 )
 from arraypipe.agent.dto.runtime_execution_status_dto import (
     RuntimeExecutionStatus,
@@ -379,22 +378,14 @@ class RuntimeServerService:
                     port=pong.port,
                 )
         except RuntimeServerWrongKindError as exc:
-            return unreachable_runtime_server_info(
-                connection=connection,
-                error=AgentError.from_exception(
-                    "runtime_server_wrong_type",
-                    exc,
-                    hint=self._gateway.kind_hint,
-                ),
+            return RuntimeServerInfo(
+                schema_version=SCHEMA_VERSION, connection=connection, reachable=False,
+                errors=(AgentError.from_exception('runtime_server_wrong_type', exc, hint=self._gateway.kind_hint),),
             )
         except _RUNTIME_GATEWAY_ERRORS as exc:
-            return unreachable_runtime_server_info(
-                connection=connection,
-                error=AgentError.from_exception(
-                    "runtime_server_unreachable",
-                    exc,
-                    hint=self._gateway.kind_hint,
-                ),
+            return RuntimeServerInfo(
+                schema_version=SCHEMA_VERSION, connection=connection, reachable=False,
+                errors=(AgentError.from_exception('runtime_server_unreachable', exc, hint=self._gateway.kind_hint),),
             )
         return RuntimeServerInfo.from_pong(
             connection=connection,

@@ -26,7 +26,6 @@ from arraypipe.payload.runtime_plane_projection import (
 from arraypipe.dataset_sources.source_bindings import SOURCE_BINDING_ALIAS_METADATA_FIELD
 from arraypipe.source.source_image_identity import SourceImageIdentity
 from arraypipe.dataset_sources.source_matching import (
-    source_component_metadata_values,
     source_metadata_value,
     source_metadata_values_equal,
 )
@@ -269,9 +268,7 @@ class VirtualWorkspaceLookupView:
         metadata = self.source_metadata()
         if metadata is None:
             return ()
-        return source_component_metadata_values(
-            metadata, AxisFamily.active().partition_axis()
-        )
+        return SourceMetadataFields.component_values(metadata, AxisFamily.active().partition_axis())
 
     def belongs_to_axis(self, axis_id: str) -> bool:
         """Return whether this virtual path belongs to ``axis_id``."""
@@ -587,10 +584,7 @@ class VirtualWorkspaceSourceProjection:
         return tuple(dict.fromkeys(
             value
             for path in self.relative_virtual_paths()
-            for value in source_component_metadata_values(
-                self.for_virtual_path(path).source_metadata() or {},
-                component,
-            )
+            for value in SourceMetadataFields.component_values(self.for_virtual_path(path).source_metadata() or {}, component)
         ))
 
     def filter_by_source_bindings(

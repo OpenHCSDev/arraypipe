@@ -26,7 +26,6 @@ from arraypipe.dataset_sources.source_matching import (
     metadata_from_rules,
     overlay_source_metadata,
     semantic_source_metadata_value,
-    source_component_metadata_values,
     source_metadata_component,
     source_metadata_values_equal,
     with_source_component_metadata,
@@ -783,7 +782,7 @@ class SourceBindingWorkspaceProjector:
         metadata: SourceMetadataMapping,
         selector: ComponentSelector,
     ) -> bool:
-        values = source_component_metadata_values(metadata, selector.component)
+        values = SourceMetadataFields.component_values(metadata, selector.component)
         return not values or any(
             source_metadata_values_equal(value, selector.value) for value in values
         )

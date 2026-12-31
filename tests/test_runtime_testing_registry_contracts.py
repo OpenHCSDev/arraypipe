@@ -31,7 +31,7 @@ class _ValidPyclesperantoArray:
         self.shape = shape
 
 
-class _DummyRuntimeRegistry(RuntimeTestingRegistryBase):
+class _PyclesperantoContractRegistry(RuntimeTestingRegistryBase):
     MODULES_TO_SCAN = []
     MEMORY_TYPE = "pyclesperanto"
     FLOAT_DTYPE = np.float32
@@ -60,7 +60,7 @@ def test_is_array_payload_rejects_degenerate_device_array_and_dtype_descriptor()
 
 
 def test_runtime_testing_registry_rejects_degenerate_device_outputs_and_scalar_or_1d_reductions() -> None:
-    registry = object.__new__(_DummyRuntimeRegistry)
+    registry = object.__new__(_PyclesperantoContractRegistry)
 
     def pointlist_to_labelled_spots(src):
         del src

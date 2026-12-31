@@ -14,7 +14,6 @@ from arraypipe.dataset_sources.source_binding_roles import (
     SourceArtifactRole,
 )
 from arraypipe.dataset_sources.source_matching import (
-    source_component_metadata_values,
     source_metadata_component,
     source_metadata_values_equal,
     with_declared_source_metadata,
@@ -397,10 +396,7 @@ class SourceProjectionMetadataSerializer:
                     value,
                 )
             )
-            provenance_values = source_component_metadata_values(
-                declared_metadata,
-                component,
-            )
+            provenance_values = SourceMetadataFields.component_values(declared_metadata, component)
             if conflicts_with_address and not any(
                 source_metadata_values_equal(source_value, normalized_value)
                 for source_value in provenance_values

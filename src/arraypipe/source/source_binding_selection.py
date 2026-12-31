@@ -79,17 +79,6 @@ class SourceBindingMatchResolution:
             reason="exactly one selector binding matched the anchor",
         )
 
-    @classmethod
-    def deferred_to_runtime(
-        cls,
-        *,
-        reason: str,
-    ) -> SourceBindingMatchResolution:
-        return cls(
-            binding=None,
-            reason=reason,
-        )
-
     def require_binding(self) -> NamedSourceBinding:
         if self.binding is None:
             raise RuntimeError(
@@ -97,19 +86,9 @@ class SourceBindingMatchResolution:
             )
         return self.binding
 
-    def metadata_image_set_key(
-        self,
-        selector: object,
-        metadata: object,
-        *,
-        allow_missing: bool,
-    ) -> object | None:
-        """Resolve the image-set key when statically bound, else return ``None``."""
-        if self.binding is None:
-            return None
-        return selector._metadata_image_set_key(
-            metadata, binding=self.binding, allow_missing=allow_missing
-        )
+    def for_binding_deduplicate_matched_image_sets(self, metadata, owner: MetadataMatchedImageSetAnchorPatternPolicy, source_context: SourcePatternResolutionContext):
+        """Handle binding presence for MetadataMatchedImageSetAnchorPatternPolicy._deduplicate_matched_image_sets."""
+        return None if self.binding is None else owner._metadata_image_set_key(metadata, binding=self.binding, allow_missing=source_context.has_virtual_source_workspace)
 
 
 class SourceBoundAnchorPatternPolicy(
@@ -367,11 +346,7 @@ class MetadataMatchedImageSetAnchorPatternPolicy(MatchedImageSetAnchorPatternPol
                 selector_bindings=selector_bindings,
                 source_context=source_context,
             )
-            key = binding.metadata_image_set_key(
-                self,
-                metadata,
-                allow_missing=source_context.has_virtual_source_workspace,
-            )
+            key = binding.for_binding_deduplicate_matched_image_sets(metadata, self, source_context)
             if key is None:
                 return list(compatible)
             if key in seen:
@@ -399,12 +374,7 @@ class MetadataMatchedImageSetAnchorPatternPolicy(MatchedImageSetAnchorPatternPol
         if len(matches) > 1 and source_context.has_virtual_source_workspace:
             return SourceBindingMatchResolution.matched(matches[0])
         if len(matches) == 0 and source_context.has_virtual_source_workspace:
-            return SourceBindingMatchResolution.deferred_to_runtime(
-                reason=(
-                    "virtual source workspace did not expose enough selector "
-                    "metadata to bind this anchor to one alias"
-                )
-            )
+            return SourceBindingMatchResolution(binding=None, reason='virtual source workspace did not expose enough selector metadata to bind this anchor to one alias')
         if len(matches) != 1:
             raise ValueError(
                 "METADATA source binding expected exactly one alias match for "

@@ -98,19 +98,6 @@ from metaclass_registry.strategies import (
 )
 
 
-def _tiff_stack_slice_path(
-    paths: PathHelper,
-    options: TiffStackOptions,
-    *,
-    index: int,
-    slice_count: int,
-) -> str:
-    return paths.patterned_output_path(
-        options.slice_pattern,
-        index=index,
-        preserve_single_source_output=slice_count == 1,
-    )
-
 
 def tiff_stack_slice_payload_authority_slices(
     materialization_input: MaterializationInput,
@@ -854,12 +841,7 @@ def _write_tiff_stack(
 
     outs: list[Output] = []
     for i, arr in enumerate(slices):
-        filename = _tiff_stack_slice_path(
-            paths,
-            options,
-            index=i,
-            slice_count=len(slices),
-        )
+        filename = paths.patterned_output_path(options.slice_pattern, index=i, preserve_single_source_output=len(slices) == 1)
         out_arr = tiff_array_value_output_array(arr, options)
         outs.append(
             Output.from_metadata(

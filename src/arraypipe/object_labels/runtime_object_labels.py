@@ -272,12 +272,7 @@ class ObjectLabelVariantData:
     ) -> ObjectLabelVariantData:
         """Project every present variant onto one declared label plane."""
         return self.project(
-            lambda labels: self.project_label_data_plane(
-                labels,
-                plane_axis=plane_axis,
-                plane_index=plane_index,
-                plane_count=plane_count,
-            )
+            lambda labels: object_label_project_plane(labels, plane_index, plane_count=plane_count)
         )
 
     def project_planes(
@@ -288,21 +283,6 @@ class ObjectLabelVariantData:
             lambda labels: object_label_project_planes(
                 labels, plane_indices, plane_count=plane_count,
             )
-        )
-
-    @staticmethod
-    def project_label_data_plane(
-        labels: ObjectLabelData,
-        *,
-        plane_axis: type[RuntimePlaneAxis],
-        plane_index: int,
-        plane_count: int,
-    ) -> ObjectLabelData:
-        """Project one object-label variant through nominal plane semantics."""
-        return object_label_project_plane(
-            labels,
-            plane_index,
-            plane_count=plane_count,
         )
 
 

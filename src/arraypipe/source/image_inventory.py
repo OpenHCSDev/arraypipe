@@ -157,12 +157,9 @@ class DatasetImageInventory(DatasetRecordInventory[DatasetImageRecord]):
             all_subdirs=all_subdirs,
         )
         records = tuple(
-            cls._record_unprojected(
-                dataset_root=dataset_root,
-                image_file=image_file,
-                handler=handler,
-                filemanager=filemanager,
-                backend=backend,
+            cls._build_record(
+                dataset_root=dataset_root, image_file=image_file, full_virtual_path=str(dataset_root / image_file), filemanager=filemanager, backend=backend,
+                source_ref=SourcePixelRef(backend=backend, backend_address=image_file), resolved_metadata=cls._parsed_image_metadata(handler, image_file), source_projection=None,
             )
             for image_file in image_files
         )
@@ -270,27 +267,6 @@ class DatasetImageInventory(DatasetRecordInventory[DatasetImageRecord]):
             source_ref=source_ref,
             resolved_metadata=resolved_metadata,
             source_projection=entry.source_projection(),
-        )
-
-    @classmethod
-    def _record_unprojected(
-        cls,
-        *,
-        dataset_root: Path,
-        image_file: str,
-        handler: DatasetSource,
-        filemanager: FileManager,
-        backend: str,
-    ) -> DatasetImageRecord:
-        return cls._build_record(
-            dataset_root=dataset_root,
-            image_file=image_file,
-            full_virtual_path=str(dataset_root / image_file),
-            filemanager=filemanager,
-            backend=backend,
-            source_ref=SourcePixelRef(backend=backend, backend_address=image_file),
-            resolved_metadata=cls._parsed_image_metadata(handler, image_file),
-            source_projection=None,
         )
 
     @staticmethod

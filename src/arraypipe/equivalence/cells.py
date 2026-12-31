@@ -281,37 +281,6 @@ def _runtime_numeric_cell_signature(
     return NumberCellSignature(repr(0.0 if rounded == 0 else rounded))
 
 
-def runtime_measurement_cell_signature(
-    value: object,
-    policy: RuntimeEquivalencePolicy,
-) -> RuntimeCellSignature:
-    """Project one runtime measurement payload into a cell signature directly."""
-    value = canonical_scalar(value)
-    if value is None or isinstance(value, (str, bool, int, float)):
-        text = str(value).strip()
-        numeric = runtime_numeric_text_value(text)
-        if numeric is None:
-            return (EmptyCellSignature(text) if not text else TextCellSignature(text))
-        return _runtime_numeric_cell_signature(
-            numeric,
-            policy.numeric_decimal_places,
-        )
-    array_payload = semantic_array_payload(value)
-    if array_payload is not None:
-        dtype, shape, digest = array_payload[1:]
-        return TextCellSignature(f"array:{dtype}:{'x'.join(str(axis) for axis in shape)}:{digest}")
-    if runtime_value_is_mapping(value) or isinstance(value, (tuple, list)):
-        value_digest = hashlib.blake2b(
-            pickle.dumps(
-                measurement_table_cell_payload(value),
-                protocol=pickle.HIGHEST_PROTOCOL,
-            ),
-            digest_size=32,
-        )
-        return TextCellSignature(f"{type(value).__name__}:{value_digest.hexdigest()}")
-    return runtime_cell_signature(str(value), policy)
-
-
 def runtime_measurement_cell_is_present(value: object) -> bool:
     """Return presence semantics for one runtime measurement cell payload."""
     value = canonical_scalar(value)

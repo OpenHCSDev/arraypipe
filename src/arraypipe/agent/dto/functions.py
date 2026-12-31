@@ -9,7 +9,7 @@ from arraypipe.agent.dto.function_parameter_dto import (
 )
 
 from abc import ABC, update_abstractmethods
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 from inspect import isabstract
@@ -195,13 +195,13 @@ class FunctionCatalogEntry(FunctionIdentity, ImportPathRef):
         self,
         *,
         signature: str,
-        summary_view: Any,
+        bound_summary: Callable[[str], str],
     ) -> FunctionCatalogEntry:
         """Return a search-projection copy with bounded signature and summary."""
         return replace(
             self,
             signature=signature,
-            summary=None if self.summary is None else summary_view.bounded(self.summary),
+            summary=None if self.summary is None else bound_summary(self.summary),
         )
 
 

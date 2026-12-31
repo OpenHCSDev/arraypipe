@@ -311,22 +311,7 @@ class ExecutionStopped(ExecutionResult):
         context_key: str,
         runtime_observations: Sequence[object],
     ) -> ExecutionStopped:
-        return self.at_combination(
-            context_key,
-            RuntimeExecutionObservation(contexts=tuple(runtime_observations)),
-        )
-
-    def at_combination(
-        self,
-        context_key: str,
-        runtime_observation: RuntimeExecutionObservation,
-    ) -> ExecutionStopped:
-        """Attribute this stop to one compiled context with the axis's records."""
-        return replace(
-            self,
-            failed_combination=context_key,
-            runtime_observation=runtime_observation,
-        )
+        return replace(self, failed_combination=context_key, runtime_observation=RuntimeExecutionObservation(contexts=tuple(runtime_observations)))
 
 
 @dataclass(frozen=True, kw_only=True)

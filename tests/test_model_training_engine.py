@@ -207,7 +207,7 @@ def test_forgetting_curve_and_brier_prior_and_foreign_types() -> None:
     assert EVEN_ODDS == 0.5
     prior = CalibratedEpistemicPrior()
     assert prior.derived_boundary_weights() == (0.5, 1.0)
-    assert issubclass(CalibrationInputs, CalibratedEpistemicPrior)
+    assert CalibrationInputs().derived_boundary_weights() == (0.5, 1.0)
     assert is_dict({"a": 1}) and not is_dict([1])
     assert is_list([1]) and not is_list({"a": 1})
     assert finite_float(3.5) == 3.5

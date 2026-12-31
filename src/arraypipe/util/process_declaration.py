@@ -79,14 +79,7 @@ class ProcessDeclaration(Generic[DeclaredType]):
     def from_declaration_name(cls, declaration_name: str) -> type[ProcessDeclaration]:
         """The member ``declaration_name`` spells, importing its declaring module."""
 
-        base = cls.declaring_base()
-        module_name, _, qualname = declaration_name.partition(":")
-        member: object = importlib.import_module(module_name)
-        for part in qualname.split("."):
-            member = getattr(member, part)
-        if not (isinstance(member, type) and issubclass(member, base)):
-            raise TypeError(f"{declaration_name!r} does not name a {base.__qualname__}.")
-        return member
+        return resolve_subclass_declaration(cls.declaring_base(), declaration_name)
 
     @classmethod
     def inherit(cls) -> None:
@@ -129,3 +122,21 @@ class ProcessDeclaration(Generic[DeclaredType]):
                 f"<{base.__qualname__}>.activate_entry_point() before the kernel is used."
             )
         return member
+
+
+def resolve_subclass_declaration(
+    base: type[DeclaredType],
+    declaration_name: str,
+) -> type[DeclaredType]:
+    """Import ``module:qualname`` and verify that it subclasses ``base``."""
+    module_name, _sep, qualname = declaration_name.partition(":")
+    if not (module_name.strip() and qualname.strip()):
+        raise ValueError(
+            f"{declaration_name!r} must use 'package.module:ClassName' syntax."
+        )
+    member: object = importlib.import_module(module_name.strip())
+    for part in qualname.strip().split("."):
+        member = getattr(member, part)
+    if not (isinstance(member, type) and issubclass(member, base)):
+        raise TypeError(f"{declaration_name!r} does not name a {base.__qualname__}.")
+    return member

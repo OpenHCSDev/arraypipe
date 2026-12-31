@@ -85,8 +85,15 @@ class RuntimeArtifactDynamicComponentTarget(RuntimeArtifactQueryTarget):
         )
 
     def matches(self, record: StoredRuntimeValue) -> bool:
-        return record.key.scope.matches_dynamic_artifact_target(
-            self, record.location, RuntimeArtifactLocation
+        return record.key.scope.matches_dynamic_artifact_path(
+            self.input_plan.group_scope.component,
+            lambda value_text: bool(
+                record.location
+                == RuntimeArtifactLocation(
+                    path=self.input_plan.path_for_runtime_query(value_text),
+                    backend=self.backend,
+                )
+            ),
         )
 
 

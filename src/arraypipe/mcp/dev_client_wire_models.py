@@ -15,6 +15,7 @@ from arraypipe.util.diagnostics import ExceptionDiagnosticFields
 from arraypipe.agent.dto.mcp import McpFailurePayload
 from arraypipe.agent.path_policy import AgentPathPolicy
 from arraypipe.application import Application
+from arraypipe.axes.axis_declarations import AxisFamily
 from arraypipe.execution.native_threading import native_thread_count_environment_keys
 from arraypipe.mcp.bootstrap import mcp_verbose_environment_variable
 from arraypipe.util.process_environment import ProcessEnvironment
@@ -111,10 +112,6 @@ class McpDevServerSpec:
     surface_profile: LocalCapabilitySurfaceProfile = field(
         default_factory=FullLocalCapabilitySurfaceProfile
     )
-    mcp_environment_keys: ClassVar[tuple[str, ...]] = (
-        mcp_verbose_environment_variable(),
-    )
-
     def environment(self) -> dict[str, str]:
         """Environment entries inherited by the fresh MCP subprocess."""
         return (
@@ -122,7 +119,14 @@ class McpDevServerSpec:
                 os.environ,
                 include_graphical_session=True,
                 additional_keys=(
-                    *self.mcp_environment_keys,
+                    Application.activation_variable,
+                    AxisFamily.activation_variable,
+                    "PYTHONPATH",
+                    "PYTHONSAFEPATH",
+                    "XDG_CACHE_HOME",
+                    "XDG_CONFIG_HOME",
+                    "XDG_DATA_HOME",
+                    mcp_verbose_environment_variable(),
                     *AgentPathPolicy.environment_keys(),
                     *Application.active().mcp_child_environment_keys(),
                     *ProcessEnvironment.child_process_environment_keys(),

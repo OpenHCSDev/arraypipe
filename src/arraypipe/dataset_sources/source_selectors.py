@@ -8,11 +8,11 @@ from typing import Annotated, Any
 from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.dataset_sources.source_matching import (
     semantic_source_metadata_value,
-    source_component_metadata_values,
     source_filters_match,
     source_metadata_values_equal,
 )
 from arraypipe.dataset_sources.source_metadata import (
+    SourceMetadataFields,
     SourceMetadataMapping,
     SourceMetadataScalar,
     source_metadata_scalar,
@@ -141,7 +141,7 @@ class SourceSelector:
             any(
                 source_metadata_values_equal(value, selector.value)
                 for metadata in candidates
-                for value in source_component_metadata_values(metadata, selector.component)
+                for value in SourceMetadataFields.component_values(metadata, selector.component)
             )
             for selector in self.components
         ) and all(

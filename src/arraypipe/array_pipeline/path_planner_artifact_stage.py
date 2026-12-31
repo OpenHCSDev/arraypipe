@@ -769,13 +769,7 @@ class PathPlannerArtifactStage:
                 component_scopes=component_scopes,
                 consumer_variable_components=consumer_variable_components.as_tuple(),
             )
-        return InvocationArtifactInputEdgePlan.from_compiled_projection(
-            key=input_edge_key,
-            spec=input_spec,
-            storage_plan=storage_plan,
-            projection=projection,
-            main_flow_projection=main_flow_projection,
-        )
+        return InvocationArtifactInputEdgePlan(key=input_edge_key, spec=input_spec, storage_plan=storage_plan, projection=projection, main_flow_projection=main_flow_projection)
 
     @staticmethod
     def require_relation_source_scope(

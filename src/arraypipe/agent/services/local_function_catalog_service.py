@@ -674,7 +674,7 @@ class LocalFunctionCatalogService(FunctionCatalogServiceABC):
                     parameters=documentation.parameter_specs(),
                     compact_entry=entry.with_compact_presentation(
                         signature=CompactSignature.render(signature, entry.name),
-                        summary_view=CompactSummary,
+                        bound_summary=CompactSummary.bounded,
                     ),
                 )
             )

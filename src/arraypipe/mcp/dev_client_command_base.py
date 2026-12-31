@@ -427,6 +427,17 @@ class CapabilityBackedCommandSpec(McpDevCommandSpec):
             return command_spec_type()
         return generated_mcp_dev_command_spec_for_capability(capability)
 
+    @classmethod
+    def require_command_for_capability(
+        cls,
+        capability: type[AgentCapabilityDeclaration],
+    ) -> str:
+        if spec := cls.for_capability_name(capability.name or ""):
+            return spec.command
+        raise AssertionError(
+            f"MCP dev client exposes no command for {capability.__name__}."
+        )
+
     def parser_help(self) -> str:
         return self.help or self._require_capability().title
 

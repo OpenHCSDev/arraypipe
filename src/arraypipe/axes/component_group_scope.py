@@ -895,25 +895,15 @@ class RuntimeExecutionAxisScope:
         resolved_component = AxisFamily.active().require(component)
         return resolved_component.handle_value_text_for_component(self)
 
-    def matches_dynamic_artifact_target(
+    def matches_dynamic_artifact_path(
         self,
-        target: Any,
-        location: object,
-        location_cls: type[Any],
+        expected_component: type[Axis] | None,
+        matches_value_text: Callable[[str], bool],
     ) -> bool:
-        """Whether this scope matches ``target``'s group component and artifact location."""
-        if (
-            self.component is not target.input_plan.group_scope.component
-            or self.value_text is None
-        ):
+        """Whether this scope matches ``expected_component`` and ``matches_value_text``."""
+        if self.component is not expected_component or self.value_text is None:
             return False
-        return bool(
-            location
-            == location_cls(
-                path=target.input_plan.path_for_runtime_query(self.value_text),
-                backend=target.backend,
-            )
-        )
+        return matches_value_text(self.value_text)
 
     @property
     def has_fixed_components(self) -> bool:

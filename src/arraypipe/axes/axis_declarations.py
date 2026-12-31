@@ -36,6 +36,11 @@ class AxisDeclarationMeta(JsonableTypeMeta):
         """Decode one boundary key for this declaration class."""
         return default_decoder(cls, key)
 
+    def resolve_annotation_choices(cls, factory):
+        """Build form choice metadata for ``type[cls]`` annotations when enumerable."""
+        del factory
+        return None
+
     def __init__(cls, name, bases, namespace, **kwargs) -> None:
         # Declarations are checked once the class is complete. Raising from
         # ``__init_subclass__`` would leave a half-built ABC subclass whose
@@ -411,6 +416,16 @@ class GroupingDeclaration(ABC, metaclass=AxisDeclarationMeta):
         del default_decoder
         return AxisFamily.active().grouping_named(str(key))
 
+    @classmethod
+    def resolve_annotation_choices(cls, factory):
+        """Build form choice metadata for ``type[GroupingDeclaration]`` annotations."""
+        return factory(cls)
+
+    @classmethod
+    def active_family_choices(cls) -> tuple[object, ...]:
+        """Return active-family grouping declarations admissible for ``type[cls]``."""
+        return tuple(choice for choice in AxisFamily.active().grouping_choices() if issubclass(choice, cls))
+
 class Axis(GroupingDeclaration):
     """One declared axis. Subclasses are nested in an :class:`AxisFamily`."""
 
@@ -462,6 +477,11 @@ class Axis(GroupingDeclaration):
     @classmethod
     def grouping_axes(cls) -> tuple[type[Axis], ...]:
         return (cls,)
+
+    @classmethod
+    def active_family_choices(cls) -> tuple[object, ...]:
+        """Return active-family axes admissible for ``type[cls]``."""
+        return tuple(axis for axis in AxisFamily.active().axes if issubclass(axis, cls))
 
     @classmethod
     def has_role(cls, role: type[AxisRole]) -> bool:

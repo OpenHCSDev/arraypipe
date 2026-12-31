@@ -12,6 +12,7 @@ from __future__ import annotations
 import inspect
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from arraypipe.application import Application
@@ -370,9 +371,7 @@ class Session:
 
         self.require_definition_mutation_allowed(scope_id)
         self.apply_dataset_configs({scope_id: document.pipeline_config})
-        PipelineObjectStateBinding.for_dataset(
-            scope_id, register=False
-        ).update_steps(list(document.pipeline_steps))
+        PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps(list(document.pipeline_steps))
         PipelineObjectStateBinding.for_dataset(scope_id).commit()
         self.pipeline_changed(scope_id)
         self.publish(
@@ -461,10 +460,9 @@ class Session:
         active = self.debug_sessions.get(scope_id)
         if active is not None:
             context = notification.debug_context
-            self.debug_sessions[scope_id] = active.with_snapshot_store(
-                snapshot_store_ref=context.snapshot_store_ref,
-                snapshot_store_backend=context.snapshot_store_backend,
-                axis_id=notification.progress_event.axis_id,
+            self.debug_sessions[scope_id] = replace(
+                active, axis_id=notification.progress_event.for_progress_event_record_debug_snapshot(active),
+                snapshot_store_ref=context.snapshot_store_ref, snapshot_store_backend=context.snapshot_store_backend,
             ).with_cursor(context.cursor)
         self.publish(DebugSnapshotAvailable(notification))
 
@@ -491,10 +489,9 @@ class Session:
         active = self.debug_sessions.get(scope_id)
         summary = self.debug_terminal_summaries.get(scope_id)
         if active is not None:
-            self.debug_sessions[scope_id] = active.with_snapshot_store(
-                snapshot_store_ref=context.snapshot_store_ref,
+            self.debug_sessions[scope_id] = replace(
+                active, axis_id=event.for_event_inspect_debug_snapshot(active), snapshot_store_ref=context.snapshot_store_ref,
                 snapshot_store_backend=context.snapshot_store_backend,
-                axis_id=event.axis_id,
             ).with_cursor(context.cursor)
         elif summary is not None and summary.debug_session_id == context.debug_session_id:
             self.inspected_debug_sessions.pop(scope_id, None)
@@ -762,10 +759,7 @@ class Session:
         path = self.dataset_access.require_writable(Path(export_path))
         if path.exists():
             raise FileExistsError(f"Runtime observation export path already exists: {path}")
-        return ZMQAuxiliaryExecutionParams.for_observation_export(
-            export_path=path,
-            export_scope=scope,
-        )
+        return ZMQAuxiliaryExecutionParams(runtime_observation_export_path=path, runtime_observation_export_scope=scope)
 
     def stop_execution(self, force: bool | None = None) -> None:
         self.execution_state, force_kill = self.execution_state.stop_request(force)
@@ -1423,9 +1417,7 @@ class Session:
         label = f"add step {edited_step.name}"
         with self._atomic_pipeline_step_mutation(scope_id, label) as steps:
             ScopeTokenService.transfer_token(scope_id, staged_step, edited_step)
-            PipelineObjectStateBinding.for_dataset(
-                scope_id, register=False
-            ).update_steps([*steps, edited_step])
+            PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps([*steps, edited_step])
             ObjectStateRegistry.record_snapshot(label, staged_scope_id)
         self.publish(StatusReported(f"Added new step: {edited_step.name}"))
 
@@ -1446,9 +1438,7 @@ class Session:
         self.require_definition_mutation_allowed(scope_id)
         steps = self.pipeline_steps(scope_id)
         steps.insert(to_index, steps.pop(from_index))
-        PipelineObjectStateBinding.for_dataset(scope_id, register=False).update_steps(
-            steps
-        )
+        PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps(steps)
         ObjectStateRegistry.record_snapshot("reorder steps", scope_id=scope_id)
         self.pipeline_changed(scope_id)
 
@@ -1465,9 +1455,7 @@ class Session:
             for step in new_steps:
                 ScopeTokenService.ensure_token(scope_id, step)
             steps[index:index] = new_steps
-            PipelineObjectStateBinding.for_dataset(
-                scope_id, register=False
-            ).update_steps(steps)
+            PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps(steps)
 
     def delete_steps(self, scope_id: str, step_scope_ids: Iterable[str]) -> None:
         doomed = set(step_scope_ids)
@@ -1480,17 +1468,13 @@ class Session:
         ):
             for step_scope_id in doomed:
                 ObjectStateRegistry.unregister_scope_and_descendants(step_scope_id)
-            PipelineObjectStateBinding.for_dataset(
-                scope_id, register=False
-            ).update_steps(kept)
+            PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps(kept)
 
     def set_pipeline(self, scope_id: str, steps: list[FunctionStep]) -> None:
         """Replace one dataset's pipeline steps."""
 
         self.require_definition_mutation_allowed(scope_id)
-        PipelineObjectStateBinding.for_dataset(scope_id, register=False).update_steps(
-            list(steps)
-        )
+        PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps(list(steps))
         self.pipeline_changed(scope_id)
 
     def pipeline_changed(self, scope_id: str) -> None:
@@ -1539,9 +1523,7 @@ class Session:
         if steps is not None:
             if not steps:
                 raise RuntimeError(f"Pipeline import produced no steps for {scope_id}.")
-            PipelineObjectStateBinding.for_dataset(
-                scope_id, register=False
-            ).update_steps(list(steps))
+            PipelineObjectStateBinding.for_dataset(scope_id, register=False)._synchronize_steps(list(steps))
             self.publish(
                 StatusReported(
                     f"Imported {len(steps)} step(s) for {self.dataset_name(scope_id)}"

@@ -188,19 +188,6 @@ class GenericFilenameParser(ABC):
 
         return AxisFamily.active().named(component_name)
 
-    def bind_component_values(
-        self,
-        component_values: Mapping[str, FilenameParseValue],
-        *,
-        extension: str | None = None,
-    ) -> FilenameParseResult:
-        """Bind an external component mapping before filename construction."""
-
-        return FilenameParseResult.from_wire_mapping(
-            component_values,
-            extension=extension or self.DEFAULT_EXTENSION,
-        )
-
     def bind_declared_values(
         self,
         component_values: Iterable[tuple[type[Axis], FilenameParseValue]],

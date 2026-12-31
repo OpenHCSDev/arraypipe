@@ -394,6 +394,14 @@ class ProgressEvent(ProgressScopeFields, TaskProgress):
         """Handle event presence for _ArrayPipeProjectionAdapter.state_idle_from_events."""
         return self.worker_assignments is not None or self.phase.handle_for_event_state_idle_from_events
 
+    def for_event_inspect_debug_snapshot(self, active):
+        """Handle event presence for Session.inspect_debug_snapshot."""
+        return active.axis_id if self.axis_id is None else self.axis_id
+
+    def for_progress_event_record_debug_snapshot(self, active):
+        """Handle notification.progress_event presence for Session.record_debug_snapshot."""
+        return active.axis_id if self.axis_id is None else self.axis_id
+
 
 class ProgressContextPayload(ABC, metaclass=AutoRegisterMeta):
     """One typed entry of ``ProgressEvent.context``, stored under its key.

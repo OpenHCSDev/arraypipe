@@ -433,32 +433,6 @@ class ArtifactGraph:
         )
 
     @staticmethod
-    def _require_output_group_values(
-        output_ref: ArtifactSpecRef,
-        groups: Iterable[Optional[str]],
-    ) -> tuple[Optional[str], ...]:
-        """Return one declared output's validated unique group keys."""
-
-        if isinstance(groups, (str, bytes)):
-            raise TypeError(
-                f"Artifact output groups for {output_ref!r} must be an iterable "
-                "of string or None keys, not a string."
-            )
-        try:
-            group_values = tuple(groups)
-        except TypeError as exc:
-            raise TypeError(
-                f"Artifact output groups for {output_ref!r} must be iterable."
-            ) from exc
-        for group in group_values:
-            if group is not None and not isinstance(group, str):
-                raise TypeError(
-                    f"Artifact output groups for {output_ref!r} require string "
-                    f"or None keys, got {type(group).__name__}."
-                )
-        return ArtifactGraph.unique_preserving_order(group_values)
-
-    @staticmethod
     def unique_preserving_order(
         values: Iterable[Optional[str]],
     ) -> tuple[Optional[str], ...]:

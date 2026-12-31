@@ -160,7 +160,7 @@ class FunctionOutputIdentityFormattingBase:
         component_values = dict(self.filename_values)
         extension = self.extension
         try:
-            bound = parser.bind_component_values(component_values, extension=extension)
+            bound = FilenameParseResult.from_wire_mapping(component_values, extension=extension or parser.DEFAULT_EXTENSION)
             filename = parser.construct_filename(bound)
             if self.filename_qualifier is None:
                 return filename

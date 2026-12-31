@@ -30,6 +30,18 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "mcp>=1.28,<2",
+    "tomlkit>=0.13.3",
+]
+docs = [
+    "docutils>=0.20",
+    "sphinx>=8.0",
+    "sphinx-rtd-theme>=3.0",
+    "mcp>=1.28,<2",
+    "tomlkit>=0.13.3",
+]
 # The MCP transports an application's agent server runs on (arraypipe.mcp).
 mcp = [
     "mcp>=1.28,<2",
@@ -51,4 +63,33 @@ path = "src/arraypipe/__init__.py"
 packages = ["src/arraypipe"]
 
 [tool.nominal-refactor-advisor]
-public-modules = ["arraypipe.array_callable.runtime_testing_registry"]
+public-modules = [
+    "arraypipe.agent.sphinx_ext",
+    "arraypipe.array_callable.runtime_testing_registry",
+    "arraypipe.mcp.installed_smoke",
+    "arraypipe.mcp.kernel_smoke_app",
+    "arraypipe.qt.installed_smoke",
+]
+
+[tool.release-ops.test-slop]
+strict_by_default = true
+
+[tool.release-ops.harness]
+probe_commands = [
+    "{python} -m arraypipe.mcp.installed_smoke --forbid-import-root {forbid_import_root} --evidence-directory {evidence_dir}",
+]
+
+[tool.release-ops.docs]
+doc_root = "docs/source"
+audit_root = "docs/audits"
+require_audit = true
+require_quadrants = true
+project_title = "ArrayPipe"
+activate_module = "arraypipe.mcp.kernel_smoke_app"
+sphinx_extensions = ["arraypipe.agent.sphinx_ext"]
+
+[tool.release-ops.website]
+display_title = "ArrayPipe"
+tagline = "Domain-agnostic dataflow compiler, runtime, and MCP agent control surface over arrays with declared axes."
+docs_url = "https://openhcsdev.github.io/arraypipe/"
+github_repo = "OpenHCSDev/arraypipe"

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import importlib.util
 import json
+from pathlib import Path
 from abc import ABC
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass, replace
@@ -9,7 +11,8 @@ from typing import Self, TypeVar, cast, get_args
 
 from arraypipe.agent.capabilities import get_agent_capability
 from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
-from arraypipe.agent.dto.mcp import McpBoundaryFailure, McpFailurePayload
+from arraypipe.agent.dto.mcp import McpBoundaryFailure, McpFailurePayload, McpServerHealthResult
+from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.mcp.dev_client_wire_models import (
     McpDevClientPhase,
     McpDevPayloadFailure,
@@ -91,6 +94,17 @@ class McpDevToolResult:
         """Require the requested nominal member, not an external raw receipt."""
         payload = self.decoded_for_rendering().first_decoded_payload()
         return payload if isinstance(payload, output_contract) else None
+
+    def require_decoded_payload(
+        self,
+        output_contract: type[DeclaredPayloadT],
+    ) -> DeclaredPayloadT:
+        """Return the decoded nominal contract payload or raise McpDevProtocolError."""
+        if payload := self.decoded_payload_as(output_contract):
+            return payload
+        raise McpDevProtocolError(
+            f"MCP tool {self.tool!r} omitted {output_contract.__name__}: {self.diagnostic_errors()}"
+        )
 
     def diagnostic_errors(self) -> tuple[AgentError, ...]:
         errors = tuple(
@@ -202,6 +216,17 @@ class McpDevToolBatchResponse(McpDevResponse):
             (result for result in self.results if result.tool == capability.name), None
         )
         return None if result is None else result.first_decoded_payload()
+
+    def require_payload_for(
+        self,
+        capability: type[AgentCapabilityDeclaration],
+        output_contract: type[DeclaredPayloadT],
+    ) -> DeclaredPayloadT:
+        """Return the decoded nominal output contract for one capability in the batch."""
+        for item in self.results:
+            if item.tool == capability.name:
+                return item.require_decoded_payload(output_contract)
+        raise McpDevProtocolError(f"MCP batch response omitted {capability.name!r}.")
 
     def diagnostic_errors(self) -> tuple[AgentError | McpDevTransportFailure, ...]:
         return (
@@ -334,3 +359,27 @@ def _boundary_agent_errors(value: Mapping) -> tuple[AgentError, ...]:
 @_agent_errors.register(tuple)
 def _sequence_agent_errors(value) -> tuple[AgentError, ...]:
     return tuple(error for child in value for error in _agent_errors(child))
+
+
+def require_mcp_server_import_authority(
+    health: McpServerHealthResult,
+    authority: RuntimeImportAuthority,
+) -> None:
+    """Require an MCP child to use the parent's application and SDK imports."""
+    child_import_root = Path(health.application_import_root).resolve()
+    if child_import_root != authority.import_root:
+        raise RuntimeError(
+            "MCP child imported a different application root: "
+            f"parent={authority.import_root} child={child_import_root}"
+        )
+    server_spec = importlib.util.find_spec("arraypipe.mcp.server")
+    origin = server_spec.origin if server_spec else ""
+    if not origin:
+        raise RuntimeError("Cannot locate arraypipe.mcp.server module spec.")
+    expected_server_source = Path(origin).resolve()
+    server_source = Path(health.server_source_path).resolve()
+    if server_source != expected_server_source:
+        raise RuntimeError(
+            "MCP child imported a different SDK server: "
+            f"parent={expected_server_source} child={server_source}"
+        )

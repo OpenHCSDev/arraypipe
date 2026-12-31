@@ -1,0 +1,198 @@
+[
+  {
+    "audience": [
+      "application authors",
+      "scientific Python developers"
+    ],
+    "authority": [
+      {
+        "path": "src/arraypipe/__init__.py",
+        "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
+        "sha256": "0999a48b99769b6f291601f6e2443b39cb9405b2550e4ef5657aa47334ec16ba"
+      },
+      {
+        "path": "pyproject.toml",
+        "role": "Declares package metadata, dependencies, and optional mcp, qt, dev, and docs extras.",
+        "sha256": "01d6cf07bb36f61ded3b40f30dc292902296b7bc687269e6451fb99abf3ab9f1"
+      }
+    ],
+    "diataxis": "explanation",
+    "disposition": "keep",
+    "findings": [],
+    "path": "README.md",
+    "source_sha256": "a0db5c9adabe0d0c7d851a440d0bdead28c5c4b139f5f3dac4a0a040336d2af4",
+    "user_need": "Understand ArrayPipe's scope, package installation, and repository entry points.",
+    "validation": [
+      "release-ops validate-docs --require-audit --require-quadrants"
+    ]
+  },
+  {
+    "audience": [
+      "downstream application maintainers",
+      "contributors"
+    ],
+    "authority": [
+      {
+        "path": "src/arraypipe/application.py",
+        "role": "Declares the Application process declaration shared across downstream applications.",
+        "sha256": "620b39e10286866cc275b3728262d0647988fbcf0dfbf4baddf26e98c5a7f9dd",
+        "symbols": [
+          "Application"
+        ]
+      }
+    ],
+    "diataxis": "explanation",
+    "disposition": "keep",
+    "findings": [],
+    "path": "docs/source/index.rst",
+    "source_sha256": "51612dceb2bb1588910a31610081e9a6c6a4f0ae675613ed7341eacf9f1aef6b",
+    "user_need": "Navigate directly to ArrayPipe's tutorial, how-to, explanation, and reference pages.",
+    "validation": [
+      "release-ops build-docs"
+    ]
+  },
+  {
+    "audience": [
+      "new ArrayPipe application authors"
+    ],
+    "authority": [
+      {
+        "path": "src/arraypipe/application.py",
+        "role": "Owns Application activation and qualified_name exercised in Step 1.",
+        "sha256": "8225d40ccc934e752d594f1fa69e1bd530f70f52a3d0f7caf8f689dfac55a91f",
+        "symbols": [
+          "Application",
+          "SourceCheckout"
+        ]
+      },
+      {
+        "path": "src/arraypipe/config/pipeline_config.py",
+        "role": "Owns GlobalPipelineConfig and PipelineConfig instantiated in Step 2.",
+        "sha256": "5fee6b280063144fff60f90895de0072edb316f3cb092254277a56608b70d48d",
+        "symbols": [
+          "GlobalPipelineConfig"
+        ]
+      }
+    ],
+    "diataxis": "tutorial",
+    "disposition": "keep",
+    "findings": [],
+    "path": "docs/source/tutorials/declare_an_application.rst",
+    "source_sha256": "db5e9b25c49e50a706278d4ce0e3422c7170166e286d73ebd23b7e09906f1564",
+    "user_need": "Declare and activate a working Application and AxisFamily with RuntimeImportAuthority and CheckoutZMQConfig.",
+    "validation": [
+      "release-ops validate-docs --require-audit --require-quadrants"
+    ]
+  },
+  {
+    "audience": [
+      "CI engineers",
+      "Studio application maintainers"
+    ],
+    "authority": [
+      {
+        "path": "src/arraypipe/mcp/installed_smoke.py",
+        "role": "Implements the headless stdio MCP protocol and capability-surface verifier.",
+        "sha256": "9d2c5e06c536ffdf1497ace93639c82eceb0c84491022baddaf9c923b2abbd3f",
+        "symbols": [
+          "run_installed_mcp_smoke",
+          "activate_smoke_application"
+        ]
+      },
+      {
+        "path": "src/arraypipe/qt/installed_smoke.py",
+        "role": "Implements the painted ArrayPipeQtApp + UiBridge + McpDevClient Studio smoke harness.",
+        "sha256": "e67994b4dadd320027fb278978f94e795a7f7da70aa94a59d89da90f10ae3389",
+        "symbols": [
+          "run_installed_gui_smoke",
+          "resolve_qt_app_class"
+        ]
+      }
+    ],
+    "diataxis": "how-to",
+    "disposition": "keep",
+    "findings": [],
+    "path": "docs/source/how_to/smoke_test_studio_and_mcp.rst",
+    "source_sha256": "287023953fcc35b3e453f797eb97edaed0c1c4a7ff07f13ad15624b6e401a640",
+    "user_need": "Run wheel-origin headless MCP and painted Qt Studio smoke acceptance probes.",
+    "validation": [
+      "release-ops smoke-installed",
+      "release-ops validate-docs"
+    ]
+  },
+  {
+    "audience": [
+      "kernel contributors",
+      "system architects"
+    ],
+    "authority": [
+      {
+        "path": "tests/test_layer_boundaries.py",
+        "role": "Enforces the four-layer dependency boundaries described in the architecture explanation.",
+        "sha256": "93306d022b9c33bd437fc8fb5892071b683a53083868742124aeb37b3f34b0d0",
+        "symbols": [
+          "test_l1_kernel_has_no_upward_or_heavy_imports",
+          "test_l4_training_has_no_l3_array_or_heavy_imports"
+        ]
+      },
+      {
+        "path": "src/arraypipe/util/process_declaration.py",
+        "role": "Implements environment-inherited ProcessDeclaration activation across child processes.",
+        "sha256": "708169b4867d6ca618e651c7617f636aa7717fbc1d08a9fa572340f49016b82b",
+        "symbols": [
+          "ProcessDeclaration"
+        ]
+      }
+    ],
+    "diataxis": "explanation",
+    "disposition": "keep",
+    "findings": [],
+    "path": "docs/source/explanation/four_layer_architecture.rst",
+    "source_sha256": "85accc889e6bde25f2c64eec2ead9e75d0783598642c180be9c82a5e78854b28",
+    "user_need": "Understand why ArrayPipe enforces four import layers and inherits Application across subprocesses.",
+    "validation": [
+      "pytest tests/test_layer_boundaries.py"
+    ]
+  },
+  {
+    "audience": [
+      "application developers",
+      "MCP client integrators"
+    ],
+    "authority": [
+      {
+        "path": "src/arraypipe/config/zmq_config.py",
+        "role": "Declares CheckoutZMQConfig projected into the transport reference table.",
+        "sha256": "0061f0f2f784a14f0b175fc83c22472c0d40b4c204b924f213f17852b897748a",
+        "symbols": [
+          "CheckoutZMQConfig"
+        ]
+      },
+      {
+        "path": "src/arraypipe/qt/config.py",
+        "role": "Declares BaseUIConfig projected into the Studio configuration reference table.",
+        "sha256": "9a4585f2c6139836a686d9f1267760a228e8d9572f270eb97e0940a418242e6c",
+        "symbols": [
+          "BaseUIConfig"
+        ]
+      },
+      {
+        "path": "src/arraypipe/agent/sphinx_ext.py",
+        "role": "Projects GlobalPipelineConfig, PipelineConfig, and FunctionStep sections via arraypipe-config-reference.",
+        "sha256": "982df76d84682273cdbd53acc56a23aff66ad0aeb3d15112b96b86cd0e595fe5",
+        "symbols": [
+          "setup"
+        ]
+      }
+    ],
+    "diataxis": "reference",
+    "disposition": "keep",
+    "findings": [],
+    "path": "docs/source/reference/kernel_and_agent_contracts.rst",
+    "source_sha256": "8e2fc18b8bb4b3a6b7d5bb79b6c74f8d98df3dd6e21e0527e9c733a5010cf667",
+    "user_need": "Look up exact fields and registered members of transport, UI, health, smoke, knowledge, and pipeline config types.",
+    "validation": [
+      "release-ops build-docs"
+    ]
+  }
+]

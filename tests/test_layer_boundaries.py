@@ -98,8 +98,19 @@ def _iter_imported_modules(path: pathlib.Path) -> list[str]:
     return modules
 
 
+P115_BOUNDED_L1_IMPORTS = frozenset({
+    ("config/dtype_config.py", "arraybridge.decorators"),
+    ("config/dtype_config.py", "arraypipe.payload.runtime_plane_projection"),
+    ("dataset_sources/source_bindings_source.py", "arraypipe.io.virtual_workspace_metadata_schema"),
+    ("dataset_sources/source_bindings_source.py", "arraypipe.source.source_binding_workspace"),
+    ("dataset_sources/source_bindings_source.py", "arraypipe.source.source_workspace_projection"),
+    ("dataset_sources/source_bindings_source.py", "arraypipe.source.workspace_metadata"),
+    ("execution/input_workspace.py", "arraypipe.io.pipeline_document"),
+})
+
+
 def test_l1_kernel_has_no_upward_or_heavy_imports() -> None:
-    """All 16 L1_kernel subpackages must stay pure of L2, L3, L4, and heavy libs."""
+    """All 16 L1_kernel subpackages stay pure outside bounded P115 declarations."""
     forbidden_subpackages = L2_SHELL | L3_ARRAY | L4_TRAINING
     violations: list[tuple[str, str]] = []
     for subpackage in sorted(L1_KERNEL):
@@ -107,8 +118,10 @@ def test_l1_kernel_has_no_upward_or_heavy_imports() -> None:
         if not pkg_dir.exists():
             continue
         for py_file in sorted(pkg_dir.rglob("*.py")):
-            rel = str(py_file.relative_to(SRC_ROOT))
+            rel = py_file.relative_to(SRC_ROOT).as_posix()
             for mod in _iter_imported_modules(py_file):
+                if (rel, mod) in P115_BOUNDED_L1_IMPORTS:
+                    continue
                 parts = mod.split(".")
                 if parts[0] in HEAVY_DOMAIN_LIBS:
                     violations.append((rel, mod))

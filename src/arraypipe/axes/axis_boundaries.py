@@ -13,16 +13,27 @@ from dataclasses import dataclass
 from arraypipe.axes.axis_declarations import (
     AxisDeclarationMeta,
     AxisFamily,
+    GroupingDeclaration,
 )
 from metaclass_registry import AutoRegisterMeta
-from python_introspect import AnnotationChoices, registered_class_from_key
-
+from python_introspect import AnnotationChoices, registered_class_from_key, to_jsonable
+from python_introspect.choices import type_annotation_choices
 
 
 @dataclass(frozen=True)
 class _AxisDeclarationChoices(AnnotationChoices):
     def label(self, choice: object) -> str:
-        return choice.name  # type: ignore[attr-defined]
+        return str(to_jsonable(choice))
+
+
+@dataclass(frozen=True)
+class _TargetAxisDeclarationChoices(_AxisDeclarationChoices):
+    """Choices derived polymorphically from a ``type[GroupingDeclaration]`` target."""
+
+    target: type[GroupingDeclaration]
+
+    def choices(self) -> tuple[object, ...]:
+        return self.target.active_family_choices()
 
 
 @dataclass(frozen=True)
@@ -47,6 +58,12 @@ class GroupingChoices(_AxisDeclarationChoices):
 
     def choices(self) -> tuple[object, ...]:
         return AxisFamily.active().grouping_choices()
+
+
+@type_annotation_choices.register(AxisDeclarationMeta)
+def _choices_for_axis_declaration(target: AxisDeclarationMeta) -> AnnotationChoices | None:
+    """Resolve active-family choices for ``type[Axis]`` and ``type[GroupingDeclaration]``."""
+    return target.resolve_annotation_choices(_TargetAxisDeclarationChoices)
 
 
 @registered_class_from_key.register(AxisDeclarationMeta)

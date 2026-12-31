@@ -440,13 +440,6 @@ def semantic_source_metadata_value(
     return None if component is None else source_component_metadata_value(metadata, component)
 
 
-def source_component_metadata_values(
-    metadata: SourceMetadataMapping,
-    component: type[Axis],
-) -> tuple[str, ...]:
-    """Return all metadata values that semantically describe a component."""
-    return SourceMetadataFields.component_values(metadata, component)
-
 
 def with_source_component_metadata(
     metadata: SourceMetadataMapping,

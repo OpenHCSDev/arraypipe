@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 
 from arraypipe.agent.dto.common import (
     SCHEMA_VERSION,
@@ -27,7 +28,7 @@ from zmqruntime.messages import (
 )
 from zmqruntime.startup import EndpointStartupPhase, EndpointStartupStatus
 
-from formbridge.contracts import AgentCliArgumentSpec, AgentError, AgentResultEnvelope
+from formbridge.contracts import AgentCliArgumentSpec, AgentResultEnvelope
 from arraypipe.application import ACTIVE_APPLICATION_ZMQ_CONFIG
 
 
@@ -71,6 +72,21 @@ class RuntimeServerInfo(ExecutionConnectionFields, SchemaVersionedErrorsFields):
             uptime=pong.uptime,
             log_file_path=pong.log_file_path,
         )
+
+    def require_ready_log_file(self) -> Path:
+        """Return the readable, non-empty log file advertised by a ready server."""
+        if not self.reachable or not self.ready:
+            raise AssertionError(f"Installed execution server is not ready: {self}")
+        if not self.log_file_path:
+            raise AssertionError("Installed execution server advertised no log file.")
+        log_path = Path(self.log_file_path).resolve()
+        if not log_path.is_file():
+            raise AssertionError(
+                f"Installed execution server log is not readable: {log_path}"
+            )
+        if log_path.stat().st_size <= 0:
+            raise AssertionError(f"Installed execution server log is empty: {log_path}")
+        return log_path
 
 
 @dataclass(frozen=True, slots=True)
@@ -291,14 +307,3 @@ class RuntimeBootstrapCloseResult(AgentResultEnvelope):
     outcome: EndpointShutdownResult
 
 
-def unreachable_runtime_server_info(
-    *,
-    connection: ExecutionConnectionSpec,
-    error: AgentError,
-) -> RuntimeServerInfo:
-    return RuntimeServerInfo(
-        schema_version=SCHEMA_VERSION,
-        connection=connection,
-        reachable=False,
-        errors=(error,),
-    )

@@ -42,10 +42,7 @@ class SourceComponentMetadataStemAuthority:
         }
         return Path(
             self.parser.construct_filename(
-                self.parser.bind_component_values(
-                    component_values,
-                    extension=str(metadata["extension"]),
-                )
+                FilenameParseResult.from_wire_mapping(component_values, extension=str(metadata['extension']) or self.parser.DEFAULT_EXTENSION)
             )
         ).stem
 

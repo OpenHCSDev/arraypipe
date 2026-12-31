@@ -100,27 +100,9 @@ class RuntimePure2DSliceBatchRequest(
         """Number of slice invocations in this batch."""
         return len(self.slices_2d)
 
-    def execute_one(self, slice_index: int) -> RuntimeSliceResultT:
-        """Execute one slice through the runtime-owned invocation path."""
-        return self.execute_one_with_kwargs(slice_index, self.kwargs)
-
     def execute_each(self) -> list[RuntimeSliceResultT]:
         """Execute every slice of this batch, one invocation per slice."""
-        return [self.execute_one(slice_index) for slice_index in range(self.slice_count)]
-
-    def execute_one_with_kwargs(
-        self,
-        slice_index: int,
-        kwargs: Mapping[str, RuntimeKwargValueT],
-    ) -> RuntimeSliceResultT:
-        """Execute one slice through the callable's declared runtime contract."""
-        return self.execute_slice(
-            self.func,
-            self.slices_2d[slice_index],
-            kwargs,
-            slice_index,
-            self.slice_count,
-        )
+        return [self.execute_slice(self.func, self.slices_2d[slice_index], self.kwargs, slice_index, self.slice_count) for slice_index in range(self.slice_count)]
 
 
 

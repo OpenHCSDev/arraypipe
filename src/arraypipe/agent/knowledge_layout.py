@@ -42,6 +42,16 @@ class KnowledgeLayoutBase(ABC):
         """Resolve Python source references against the owning checkout or install."""
         return knowledge_root.resolve()
 
+    def verify_installed_smoke_layout(
+        self,
+        *,
+        package_path: Path,
+        forbidden_root: Path,
+    ) -> tuple[bool, Path]:
+        """Return ``(require_non_empty_catalog, knowledge_root)`` for installed smoke runs."""
+        del forbidden_root
+        return (False, package_path.parent)
+
     @abstractmethod
     def source_paths(self, manifest_path: Path | None = None) -> tuple[Path, ...]:
         """Return every declared knowledge source path tracked for freshness."""
@@ -140,6 +150,23 @@ class KnowledgeLayout(KnowledgeLayoutBase):
 
     def manifest_path(self) -> Path:
         return self.repo_root() / self.manifest_relative_path
+
+    def verify_installed_smoke_layout(
+        self,
+        *,
+        package_path: Path,
+        forbidden_root: Path,
+    ) -> tuple[bool, Path]:
+        del package_path
+        resolved_root = self.repo_root().resolve()
+        if resolved_root == forbidden_root.resolve():
+            raise AssertionError(
+                f"Knowledge root resolved to forbidden source checkout: {resolved_root}"
+            )
+        manifest = self.manifest_path()
+        if not manifest.is_file():
+            raise AssertionError(f"Packaged knowledge manifest is missing: {manifest}")
+        return (True, resolved_root)
 
     def is_packaged(self, root: Path) -> bool:
         return root.resolve() == self.packaged_root.resolve()

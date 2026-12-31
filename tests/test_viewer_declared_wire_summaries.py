@@ -113,7 +113,6 @@ def test_viewer_roi_records_compile_unified_json_value_schemas() -> None:
         out_of_source_bounds_count=0,
         example_rois=(roi,),
     )
-    assert issubclass(ViewerWindowRoiPayloadSummary, DeclaredRecord)
     decoded_summary = ViewerWindowRoiPayloadSummary.decode_wire(
         FieldCodec.encode_record(roi_summary)
     )

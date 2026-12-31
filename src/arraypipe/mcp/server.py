@@ -248,14 +248,6 @@ class UiBridgeConnectionToolArgs:
         )
 
 
-MCP_SERVER_INSTRUCTIONS = CapabilityTransport.LOCAL_STDIO.server_instructions()
-
-
-MCP_HOSTED_SERVER_INSTRUCTIONS = (
-    CapabilityTransport.HOSTED_STREAMABLE_HTTP.server_instructions()
-)
-
-
 class McpInvocationOutcome(str, Enum):
     """Transport-neutral result observed for one MCP capability invocation."""
 
@@ -888,23 +880,3 @@ def _mcp_server_stale_error(tool_name: str) -> JsonValue:
             restart_hint=recovery.hint or "",
         )
     )
-
-
-def require_mcp_server_import_authority(
-    health: McpServerHealthResult,
-    authority: RuntimeImportAuthority,
-) -> None:
-    """Require an MCP child to use the parent's application and SDK imports."""
-    child_import_root = Path(health.application_import_root).resolve()
-    if child_import_root != authority.import_root:
-        raise RuntimeError(
-            "MCP child imported a different application root: "
-            f"parent={authority.import_root} child={child_import_root}"
-        )
-    expected_server_source = Path(__file__).resolve()
-    server_source = Path(health.server_source_path).resolve()
-    if server_source != expected_server_source:
-        raise RuntimeError(
-            "MCP child imported a different SDK server: "
-            f"parent={expected_server_source} child={server_source}"
-        )

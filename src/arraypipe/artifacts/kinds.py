@@ -15,6 +15,7 @@ import inspect
 from pathlib import Path
 from typing import Any, ClassVar, TypeVar
 
+from arraypipe.dataset_sources.discovery import domain_registry_config
 from metaclass_registry import AutoRegisterMeta
 
 from arraypipe.artifacts.payloads import AnyPayloadShape, NamedArtifactPayload, PayloadShape, SlicedArtifactPayload
@@ -35,7 +36,11 @@ class CallableReturnSlotRequirement:
 class ArtifactType(ABC, metaclass=AutoRegisterMeta):
     """Registered runtime artifact payload category."""
 
-    __registry_key__ = "value"
+    __registry_config__ = domain_registry_config(
+        key_attribute="value",
+        registry_name="artifact_types",
+        discovery_package="arraypipe.array_artifacts",
+    )
 
     @classmethod
     def declare_volume_output(cls, value: object, source_payload: object) -> object:

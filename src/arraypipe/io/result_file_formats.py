@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.registry import KeyedAutoRegistry
 
 class ResultFilePreviewReader(ABC):
@@ -49,6 +50,11 @@ class RoiStreamOpener(ABC):
 class ResultFileFormat(KeyedAutoRegistry, registry_key="name"):
     """One kind of result file."""
 
+    __registry_config__ = domain_registry_config(
+        key_attribute="name",
+        registry_name="result_file_formats",
+        discovery_package="arraypipe.io",
+    )
     __registry__: ClassVar[Mapping[str, type[ResultFileFormat]]]
     name: ClassVar[str | None]
     suffixes: ClassVar[tuple[str, ...]] = ()

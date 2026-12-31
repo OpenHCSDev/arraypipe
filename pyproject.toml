@@ -18,7 +18,7 @@ dependencies = [
     "metaclass-registry>=0.5.8",
     "objectstate>=5.0.9",
     "polystore>=0.7.1",
-    "pycodify>=0.3.0",
+    "pycodify>=0.4.0",
     "python-introspect>=0.6.2",
     "pyzmq>=26.0.0",
     "zmqruntime>=0.8.2",
@@ -93,3 +93,9 @@ display_title = "ArrayPipe"
 tagline = "Domain-agnostic dataflow compiler, runtime, and MCP agent control surface over arrays with declared axes."
 docs_url = "https://openhcsdev.github.io/arraypipe/"
 github_repo = "OpenHCSDev/arraypipe"
+
+[tool.release-ops.android]
+title = "ArrayPipe Studio"
+package_name = "arraypipestudio"
+package_domain = "org.openhcsdev"
+formgen_config = "arraypipe.config.pipeline_config:PipelineConfig"

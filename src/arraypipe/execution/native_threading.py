@@ -7,7 +7,6 @@ from abc import abstractmethod
 from typing import ClassVar
 
 from arraypipe.registry import KeyedAutoRegistry
-from threadpoolctl import threadpool_limits
 
 _NATIVE_THREAD_COUNT_ENVIRONMENT_VARIABLES = (
     "OMP_NUM_THREADS",
@@ -52,6 +51,8 @@ def configure_native_thread_environment(thread_count: int) -> None:
 
 def configure_native_thread_count(thread_count: int) -> None:
     """Configure future and already-loaded native runtimes for one process."""
+
+    from threadpoolctl import threadpool_limits
 
     configure_native_thread_environment(thread_count)
     threadpool_limits(limits=thread_count)

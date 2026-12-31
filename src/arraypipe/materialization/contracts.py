@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arraypipe.dataset_sources.discovery import load_domain_extensions
+
 from pycodify import FormatContext, SourceFormatter, SourceFragment, imported_name, to_source
 
 import logging
@@ -303,6 +305,8 @@ class MaterializationSpec(ArtifactMaterializationPayload):
             if isinstance(opt, dict):
                 raise TypeError("dict-based materialization options are not supported")
             option_type = opt.__class__
+            if option_type not in _WRITERS_BY_OPTIONS:
+                load_domain_extensions()
             if option_type not in _WRITERS_BY_OPTIONS:
                 raise ValueError(
                     f"No writer registered for options type {option_type.__name__}. "

@@ -47,6 +47,7 @@ def domain_registry_config(
     key_attribute: str,
     registry_name: str,
     skip_if_no_key: bool = True,
+    discovery_package: str = _KERNEL_PACKAGE,
     **kwargs: Any,
 ) -> RegistryConfig:
     """Registry configuration for a kernel family that domains extend."""
@@ -58,7 +59,7 @@ def domain_registry_config(
         key_attribute=key_attribute,
         skip_if_no_key=skip_if_no_key,
         registry_name=registry_name,
-        discovery_package=_KERNEL_PACKAGE,
+        discovery_package=discovery_package,
         discovery_function=_discover_kernel_and_domain,
         **kwargs,
     )

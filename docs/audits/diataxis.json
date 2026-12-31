@@ -8,12 +8,12 @@
       {
         "path": "src/arraypipe/__init__.py",
         "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
-        "sha256": "0999a48b99769b6f291601f6e2443b39cb9405b2550e4ef5657aa47334ec16ba"
+        "sha256": "582037d6845eed9c973000784359cfefa30dac04196345d132ba1333c3a60222"
       },
       {
         "path": "pyproject.toml",
         "role": "Declares package metadata, dependencies, and optional mcp, qt, dev, and docs extras.",
-        "sha256": "8af1bfb5845df5d7b9a15d8ee3d7999e51d2608ede7a7dda646b2115267159ca"
+        "sha256": "0c364bdb9dd4bb86178cd1bb786cb503522e7c8a5b8ba3be24a65a31a0f9382d"
       }
     ],
     "diataxis": "explanation",
@@ -162,7 +162,7 @@
       {
         "path": "src/arraypipe/config/zmq_config.py",
         "role": "Declares CheckoutZMQConfig projected into the transport reference table.",
-        "sha256": "0061f0f2f784a14f0b175fc83c22472c0d40b4c204b924f213f17852b897748a",
+        "sha256": "7683e902649b2350801b597f1aad2e58e511473633bb6e036714b59c6ec1d08d",
         "symbols": [
           "CheckoutZMQConfig"
         ]

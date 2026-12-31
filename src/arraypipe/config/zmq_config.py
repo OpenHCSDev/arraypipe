@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Self
 
-import zmq
+import sys
+
+_POSIX_IPC_PATH_MAX_LEN = 103 if sys.platform == "darwin" else 107
 from python_introspect import project_dataclass
 from zmqruntime.execution.config import ExecutionTransportConfig
 
@@ -52,10 +54,10 @@ class CheckoutZMQConfig(ExecutionTransportConfig):
     def require_bindable_address(cls, url: str) -> None:
         """Refuse an IPC address the operating system cannot bind."""
         scheme, _, path = url.partition("://")
-        if scheme == "ipc" and len(os.fsencode(path)) > zmq.IPC_PATH_MAX_LEN:
+        if scheme == "ipc" and len(os.fsencode(path)) > _POSIX_IPC_PATH_MAX_LEN:
             raise ValueError(
                 f"Socket path {path} is {len(os.fsencode(path))} bytes; the limit "
-                f"is {zmq.IPC_PATH_MAX_LEN}. Set {cls.socket_root_env} to a shorter "
+                f"is {_POSIX_IPC_PATH_MAX_LEN}. Set {cls.socket_root_env} to a shorter "
                 "directory (a private server takes its directory from TMPDIR)."
             )
 

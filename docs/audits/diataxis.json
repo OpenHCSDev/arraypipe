@@ -35,7 +35,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Declares the Application process declaration shared across downstream applications.",
-        "sha256": "99292d1e560e633fe096e6d6c88d275d2af314c677535cd8dfe43e3b18908d3f",
+        "sha256": "620b39e10286866cc275b3728262d0647988fbcf0dfbf4baddf26e98c5a7f9dd",
         "symbols": [
           "Application"
         ]
@@ -59,7 +59,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Owns Application activation and qualified_name exercised in Step 1.",
-        "sha256": "99292d1e560e633fe096e6d6c88d275d2af314c677535cd8dfe43e3b18908d3f",
+        "sha256": "8225d40ccc934e752d594f1fa69e1bd530f70f52a3d0f7caf8f689dfac55a91f",
         "symbols": [
           "Application",
           "SourceCheckout"
@@ -68,7 +68,7 @@
       {
         "path": "src/arraypipe/config/pipeline_config.py",
         "role": "Owns GlobalPipelineConfig and PipelineConfig instantiated in Step 2.",
-        "sha256": "c2d02b8e0294c6648cc5020b8af7f70d240b5cb0f7ebc4c95cc34bc3c6bd786d",
+        "sha256": "5fee6b280063144fff60f90895de0072edb316f3cb092254277a56608b70d48d",
         "symbols": [
           "GlobalPipelineConfig"
         ]
@@ -93,7 +93,7 @@
       {
         "path": "src/arraypipe/mcp/installed_smoke.py",
         "role": "Implements the headless stdio MCP protocol and capability-surface verifier.",
-        "sha256": "19589434279c2927e39589ab64dedfb1b347468e396bf2680b6379005641219b",
+        "sha256": "ed05a0eda7e686fffd8018b2b6e4451ef350a9eff955ed013b04027691d77f32",
         "symbols": [
           "run_installed_mcp_smoke",
           "activate_smoke_application"
@@ -102,7 +102,7 @@
       {
         "path": "src/arraypipe/qt/installed_smoke.py",
         "role": "Implements the painted ArrayPipeQtApp + UiBridge + McpDevClient Studio smoke harness.",
-        "sha256": "817536471eaa5ee9efe3a3a9d21da5d74d2eeed2caac2fdff52e23bbe6b4780b",
+        "sha256": "e67994b4dadd320027fb278978f94e795a7f7da70aa94a59d89da90f10ae3389",
         "symbols": [
           "run_installed_gui_smoke",
           "resolve_qt_app_class"
@@ -129,7 +129,7 @@
       {
         "path": "tests/test_layer_boundaries.py",
         "role": "Enforces the four-layer dependency boundaries described in the architecture explanation.",
-        "sha256": "4c25377775a6f828199bceab3e031aaaac2cc8974db7797aaf892f3fa66bd556",
+        "sha256": "ea266c28b5b328b1a3288bef692f138031e9d3be06aa0f348ceead4918485d47",
         "symbols": [
           "test_l1_kernel_has_no_upward_or_heavy_imports"
         ]
@@ -137,7 +137,7 @@
       {
         "path": "src/arraypipe/util/process_declaration.py",
         "role": "Implements environment-inherited ProcessDeclaration activation across child processes.",
-        "sha256": "9a5272abf7f0fa7631f7525726f719ad78800132db329f6913e57b0bc95ef110",
+        "sha256": "708169b4867d6ca618e651c7617f636aa7717fbc1d08a9fa572340f49016b82b",
         "symbols": [
           "ProcessDeclaration"
         ]
@@ -162,7 +162,7 @@
       {
         "path": "src/arraypipe/config/zmq_config.py",
         "role": "Declares CheckoutZMQConfig projected into the transport reference table.",
-        "sha256": "8dadbc388a1d70ced5eb7595dc2004c00c00918d22be4df57c5f400312508e83",
+        "sha256": "0061f0f2f784a14f0b175fc83c22472c0d40b4c204b924f213f17852b897748a",
         "symbols": [
           "CheckoutZMQConfig"
         ]
@@ -170,7 +170,7 @@
       {
         "path": "src/arraypipe/qt/config.py",
         "role": "Declares BaseUIConfig projected into the Studio configuration reference table.",
-        "sha256": "a1ef9dd6421682e94778d4d5c3d5a45ac94c624286834d617e62d803006fa1ae",
+        "sha256": "9a4585f2c6139836a686d9f1267760a228e8d9572f270eb97e0940a418242e6c",
         "symbols": [
           "BaseUIConfig"
         ]
@@ -178,7 +178,7 @@
       {
         "path": "src/arraypipe/agent/sphinx_ext.py",
         "role": "Projects GlobalPipelineConfig, PipelineConfig, and FunctionStep sections via arraypipe-config-reference.",
-        "sha256": "e7674d4f2c48a02556223df026c15406db746944bf0d629e38c558393da2c7a5",
+        "sha256": "982df76d84682273cdbd53acc56a23aff66ad0aeb3d15112b96b86cd0e595fe5",
         "symbols": [
           "setup"
         ]

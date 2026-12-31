@@ -113,7 +113,7 @@
     "disposition": "keep",
     "findings": [],
     "path": "docs/source/how_to/smoke_test_studio_and_mcp.rst",
-    "source_sha256": "c97dcfe4cb23e34026f13d1978a197deb016624f32755db9abd712900a75776e",
+    "source_sha256": "3620d684e70e29dccc42e59c789ac7c157c0c6e1fa1aec3938ad0b9571d8ed85",
     "user_need": "Run wheel-origin headless MCP and painted Qt Studio smoke acceptance probes.",
     "validation": [
       "release-ops smoke-installed",

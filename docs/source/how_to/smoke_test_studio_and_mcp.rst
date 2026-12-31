@@ -12,10 +12,10 @@ Run ``python -m arraypipe.mcp.installed_smoke`` from an isolated working directo
 
    from pathlib import Path
    from arraypipe.mcp.installed_smoke import (
-       ArrayPipeKernelSmokeApp,
        activate_smoke_application,
        build_parser,
    )
+   from arraypipe.mcp.kernel_smoke_app import ArrayPipeKernelSmokeApp
 
    parser = build_parser()
    parsed = parser.parse_args(["--forbid-import-root", str(Path("/tmp/source-checkout"))])

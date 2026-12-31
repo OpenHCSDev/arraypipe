@@ -324,6 +324,11 @@ class GlobalPipelineConfig(AnnotatedDataclassValidationMixin):
     # plugin_settings: Dict[str, Any] = field(default_factory=dict) # For plugin-specific settings
 
 
+    @classmethod
+    def lazy_config(cls, **kwargs: object) -> GlobalPipelineConfig:
+        """Construct an override-only lazy ``PipelineConfig`` instance without dynamic imports."""
+        return PipelineConfig(**kwargs)
+
 # PipelineConfig will be created automatically by the injection system
 # (GlobalPipelineConfig → PipelineConfig by removing "Global" prefix)
 

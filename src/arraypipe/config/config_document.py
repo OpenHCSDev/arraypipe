@@ -35,7 +35,7 @@ def parse_config_document(
     expected_config_type: type[ConfigT],
 ) -> ConfigT:
     """Execute Python source and read its canonical config assignment."""
-    config = ConfigDocument.from_source(source).config
+    config = ConfigDocument.from_source(source, extra_constructors=(expected_config_type,)).config
     _require_config_type(config, expected_config_type)
     return cast(ConfigT, config)
 

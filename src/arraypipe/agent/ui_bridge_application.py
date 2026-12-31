@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import make_dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import ClassVar, Annotated
 
 from formbridge.bridge.application import UiBridgeApplication
 from formbridge.bridge.dto import UiBridgeConnectionFields
@@ -93,7 +93,7 @@ class ApplicationUiBridgeApplication(UiBridgeApplication):
     descriptor, and environment bindings derive from ``Application.active()``.
     """
 
-    protocol_version = None
+    protocol_version: ClassVar[str | None] = None
     endpoint_application = FromActiveApplication(
         lambda app: app.endpoint_application()
     )

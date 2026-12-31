@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from dataclasses import dataclass, replace
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from arraypipe.array_callable.callable_contract import CallableContract
@@ -17,7 +17,7 @@ from arraypipe.array_callable.function_reference import (
     function_reference,
     with_raw_function_reference,
 )
-from arraypipe.array_callable.registry_service import RegistryService
+from arraypipe.array_callable.registry_service import RegistryService, get_function
 from arraypipe.array_steps.function_step import FunctionStep
 
 import arraypipe.array_callable.pycodify_formatters
@@ -26,11 +26,25 @@ from python_introspect import Enableable
 
 
 
+def approved_function_step_symbols() -> dict[str, Callable[..., object]]:
+    """Return ``get_function`` plus registered catalog callables for static pipeline decoding."""
+    approved: dict[str, Callable[..., object]] = {"get_function": get_function}
+    for meta in RegistryService.get_all_functions_with_metadata().values():
+        fn_name = getattr(meta.func, "__name__", "")
+        if fn_name:
+            approved[fn_name] = meta.func
+    return approved
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PipelineStepsDocument(SourceDocument):
     """The steps of one pipeline, saved as a Python file that assigns them."""
 
     pipeline_steps: list[FunctionStep]
+
+    @classmethod
+    def approved_source_symbols(cls) -> Mapping[str, Callable[..., object]]:
+        return approved_function_step_symbols()
 
 
 class FunctionStepTransportAuthority:

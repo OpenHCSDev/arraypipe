@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority
+from arraypipe.array_callable.function_step_transport import FunctionStepTransportAuthority, approved_function_step_symbols
 from arraypipe.array_steps.function_step import FunctionStep
 from pycodify import SourceDocument
 
@@ -19,6 +19,10 @@ class FunctionStepDocument(SourceDocument):
     HEADER = "# Function Step"
 
     step: FunctionStep
+
+    @classmethod
+    def approved_source_symbols(cls) -> Mapping[str, Callable[..., object]]:
+        return approved_function_step_symbols()
 
     @classmethod
     def from_value(cls, step: FunctionStep) -> FunctionStepDocument:

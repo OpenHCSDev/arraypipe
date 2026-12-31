@@ -36,12 +36,11 @@ from arraypipe.mcp.dev_client_models import (
     require_mcp_server_import_authority,
 )
 from arraypipe.mcp.dev_client_sessions import McpDevStdioSession
-from arraypipe.mcp.kernel_smoke_app import activate_default_kernel_smoke
+from arraypipe.mcp.kernel_smoke_app import ArrayPipeSmokeAxisFamily, activate_default_kernel_smoke
 from arraypipe.mcp.dev_client_wire_models import (
     McpDevServerSpec,
     mcp_tool_metadata_from_wire,
 )
-from arraypipe.model_training.run_directory import ModelTraining
 
 PayloadT = TypeVar("PayloadT")
 _PROTOCOL_CALL_TIMEOUT_SECONDS = 120.0
@@ -111,11 +110,11 @@ def activate_smoke_application(app_spec: str) -> type[Application]:
             importlib.import_module(cleaned)
         active = Application.active()
         if not AxisFamily.active_or_none():
-            ModelTraining.activate()
+            ArrayPipeSmokeAxisFamily.activate()
         return active
     if existing := Application.active_or_none():
         if not AxisFamily.active_or_none():
-            ModelTraining.activate()
+            ArrayPipeSmokeAxisFamily.activate()
         return existing
     return activate_default_kernel_smoke()
 

@@ -14,7 +14,7 @@ Every child worker, execution server, and MCP subprocess verifies that it import
    from typing import ClassVar
    from zmqruntime.config import NonBlankString
    from arraypipe.application import Application, SourceCheckout
-   from arraypipe.model_training.run_directory import ModelTraining
+   from arraypipe.mcp.kernel_smoke_app import ArrayPipeSmokeAxisFamily
    from arraypipe.config.zmq_config import CheckoutZMQConfig
    from arraypipe.util.import_authority import RuntimeImportAuthority
 
@@ -36,12 +36,12 @@ Every child worker, execution server, and MCP subprocess verifies that it import
        distribution = SourceCheckout()
        zmq_config = DemoZMQConfig()
        mcp_module_name = "arraypipe.mcp"
-       function_library_package = "arraypipe.model_training"
-       native_function_package = "arraypipe.model_training"
+       function_library_package = "arraypipe.mcp"
+       native_function_package = "arraypipe.mcp"
        execution_launcher_module = "arraypipe.mcp"
 
    DemoApp.activate()
-   ModelTraining.activate()
+   ArrayPipeSmokeAxisFamily.activate()
    assert Application.active() is DemoApp
    assert DemoApp.qualified_name("health_check") == "demo_app_health_check"
 

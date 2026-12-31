@@ -16,10 +16,10 @@ dependencies = [
     "arraybridge>=0.5.5",
     "formbridge>=0.4.3",
     "metaclass-registry>=0.5.8",
-    "objectstate>=5.0.8",
+    "objectstate>=5.0.9",
     "polystore>=0.7.1",
-    "pycodify>=0.2.3",
-    "python-introspect>=0.5.4",
+    "pycodify>=0.3.0",
+    "python-introspect>=0.6.2",
     "pyzmq>=26.0.0",
     "zmqruntime>=0.8.2",
     "dill>=0.4.0",
@@ -50,7 +50,7 @@ mcp = [
 # Optional PySide6 / pyqt-reactive desktop widgets and dialogs (arraypipe.qt).
 qt = [
     "PySide6>=6.5",
-    "pyqt-reactive>=0.12.1",
+    "pyqt-reactive>=0.12.2",
 ]
 
 [project.urls]

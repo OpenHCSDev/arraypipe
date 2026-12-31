@@ -13,7 +13,7 @@
       {
         "path": "pyproject.toml",
         "role": "Declares package metadata, dependencies, and optional mcp, qt, dev, and docs extras.",
-        "sha256": "01d6cf07bb36f61ded3b40f30dc292902296b7bc687269e6451fb99abf3ab9f1"
+        "sha256": "8af1bfb5845df5d7b9a15d8ee3d7999e51d2608ede7a7dda646b2115267159ca"
       }
     ],
     "diataxis": "explanation",
@@ -78,7 +78,7 @@
     "disposition": "keep",
     "findings": [],
     "path": "docs/source/tutorials/declare_an_application.rst",
-    "source_sha256": "db5e9b25c49e50a706278d4ce0e3422c7170166e286d73ebd23b7e09906f1564",
+    "source_sha256": "3114f1a59ec3d01eca8ec3a24f4ab3119d87916582ed5ce270aee5f17c3190e9",
     "user_need": "Declare and activate a working Application and AxisFamily with RuntimeImportAuthority and CheckoutZMQConfig.",
     "validation": [
       "release-ops validate-docs --require-audit --require-quadrants"
@@ -93,7 +93,7 @@
       {
         "path": "src/arraypipe/mcp/installed_smoke.py",
         "role": "Implements the headless stdio MCP protocol and capability-surface verifier.",
-        "sha256": "9d2c5e06c536ffdf1497ace93639c82eceb0c84491022baddaf9c923b2abbd3f",
+        "sha256": "ed05a0eda7e686fffd8018b2b6e4451ef350a9eff955ed013b04027691d77f32",
         "symbols": [
           "run_installed_mcp_smoke",
           "activate_smoke_application"
@@ -129,10 +129,9 @@
       {
         "path": "tests/test_layer_boundaries.py",
         "role": "Enforces the four-layer dependency boundaries described in the architecture explanation.",
-        "sha256": "93306d022b9c33bd437fc8fb5892071b683a53083868742124aeb37b3f34b0d0",
+        "sha256": "ea266c28b5b328b1a3288bef692f138031e9d3be06aa0f348ceead4918485d47",
         "symbols": [
-          "test_l1_kernel_has_no_upward_or_heavy_imports",
-          "test_l4_training_has_no_l3_array_or_heavy_imports"
+          "test_l1_kernel_has_no_upward_or_heavy_imports"
         ]
       },
       {
@@ -148,8 +147,8 @@
     "disposition": "keep",
     "findings": [],
     "path": "docs/source/explanation/four_layer_architecture.rst",
-    "source_sha256": "85accc889e6bde25f2c64eec2ead9e75d0783598642c180be9c82a5e78854b28",
-    "user_need": "Understand why ArrayPipe enforces four import layers and inherits Application across subprocesses.",
+    "source_sha256": "178816300e0516017fe3767c79c2df85730259c8f7ceba1bf3450dc147b3f2d7",
+    "user_need": "Understand why ArrayPipe enforces three import layers and inherits Application across subprocesses.",
     "validation": [
       "pytest tests/test_layer_boundaries.py"
     ]

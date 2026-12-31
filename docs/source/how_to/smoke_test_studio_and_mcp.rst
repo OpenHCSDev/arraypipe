@@ -19,7 +19,7 @@ Run ``python -m arraypipe.mcp.installed_smoke`` from an isolated working directo
 
    parser = build_parser()
    parsed = parser.parse_args(["--forbid-import-root", str(Path("/tmp/source-checkout"))])
-   app_cls = activate_smoke_application("arraypipe.mcp.installed_smoke:ArrayPipeKernelSmokeApp")
+   app_cls = activate_smoke_application("arraypipe.mcp.kernel_smoke_app:ArrayPipeKernelSmokeApp")
    assert app_cls is ArrayPipeKernelSmokeApp
    assert parsed.forbid_import_root == Path("/tmp/source-checkout")
 

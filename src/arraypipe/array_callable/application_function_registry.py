@@ -256,8 +256,14 @@ class ApplicationFunctionRegistry(DeclaredCanonicalLookup, LibraryRegistryBase):
 
     @property
     def module_patterns(self) -> tuple[str, ...]:
-        """The application's package namespace."""
-        return (Application.active().name,)
+        """Root Python packages owned by the active application."""
+        active = Application.active()
+        roots = (
+            active.import_authority().package_name,
+            active.native_function_package.split(".", 1)[0],
+            active.name,
+        )
+        return tuple(dict.fromkeys(part for part in roots if part))
 
     def _discover_functions_in_modules(
         self, modules: List[tuple[str, Any]]

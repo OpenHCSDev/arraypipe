@@ -14,6 +14,7 @@ from arraypipe.agent.services.knowledge_document_projection import (
     expand_config_reference_directives,
 )
 from arraypipe.application import Application, InstalledDistribution
+from arraypipe.array_callable.application_function_registry import ApplicationFunctionRegistry
 from arraypipe.mcp.installed_smoke import (
     assert_not_source_checkout_import,
     run_installed_mcp_smoke,
@@ -80,11 +81,24 @@ def test_importing_smoke_modules_preserves_preactivated_application() -> None:
         native_function_package = "arraypipe.mcp"
         execution_launcher_module = "arraypipe.mcp"
 
+    class DownstreamSmokeRegistry(ApplicationFunctionRegistry):
+        pass
+
     try:
         DownstreamSmokeTestApp.activate()
         importlib.reload(kernel_smoke_mod)
         importlib.reload(mcp_smoke_mod)
         importlib.reload(qt_smoke_mod)
         assert Application.active() is DownstreamSmokeTestApp
+        reg = DownstreamSmokeRegistry()
+        assert "arraypipe" in reg.module_patterns
+        assert reg.owns_module("arraypipe.mcp.server")
+        parsed = qt_smoke_mod.build_parser(
+            default_app_spec="arraypipe.mcp.kernel_smoke_app:ArrayPipeKernelSmokeApp",
+            default_qt_app_spec="arraypipe.qt.app:ArrayPipeQtApp",
+        ).parse_args(
+            ["--forbid-import-root", "/tmp/no-src", "--evidence-directory", "/tmp/ev"]
+        )
+        assert parsed.qt_app == "arraypipe.qt.app:ArrayPipeQtApp"
     finally:
         activate_default_kernel_smoke()

@@ -909,16 +909,21 @@ def run_installed_gui_smoke(
     return result
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(
+    *,
+    default_app_spec: str = "",
+    default_qt_app_spec: str = "",
+) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--application",
-        default="",
+        default=default_app_spec,
         help="Optional Application module or 'module:Class' activated before GUI setup.",
     )
     parser.add_argument(
         "--qt-app",
-        required=True,
+        required=not bool(default_qt_app_spec),
+        default=default_qt_app_spec,
         help="ArrayPipeQtApp subclass specification ('package.module:QtAppClass').",
     )
     parser.add_argument(
@@ -943,15 +948,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--app-arg",
         dest="app_args",
         action="append",
-        default=[],
+        default=None,
         help="Optional extra CLI argument forwarded to the Qt application constructor.",
     )
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    default_app_spec: str = "",
+    default_qt_app_spec: str = "",
+    default_app_argv: Sequence[str] = (),
+) -> int:
     faulthandler.enable()
-    args = build_parser().parse_args(argv)
+    args = build_parser(
+        default_app_spec=default_app_spec,
+        default_qt_app_spec=default_qt_app_spec,
+    ).parse_args(argv)
+    effective_app_argv = (
+        tuple(default_app_argv) if args.app_args is None else tuple(args.app_args)
+    )
     original_cwd = Path.cwd()
     evidence_dir = args.evidence_directory.resolve()
     with tempfile.TemporaryDirectory(prefix="arraypipe-installed-gui-") as tmp_dir:
@@ -964,7 +981,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 forbidden_root=args.forbid_import_root,
                 timeout_seconds=args.timeout_seconds,
                 app_spec=args.application,
-                app_argv=tuple(args.app_args),
+                app_argv=effective_app_argv,
             )
             payload = result.payload(working_directory=work_dir)
         finally:

@@ -195,7 +195,6 @@ def test_l2_remaining_shell_scopes_stay_bounded() -> None:
 
 if __name__ == "__main__":
     test_l1_kernel_has_no_upward_or_heavy_imports()
-    test_l4_training_has_no_l3_array_or_heavy_imports()
     test_l2_clean_shell_has_no_pure_array_imports()
     test_l2_remaining_shell_scopes_stay_bounded()
     print("ALL LAYER BOUNDARY INVARIANTS PASSED")

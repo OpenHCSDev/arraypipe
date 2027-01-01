@@ -14,7 +14,7 @@ from inspect import isabstract
 from pathlib import Path
 from typing import ClassVar, List, Optional, Type, Union
 
-from arraypipe.axes.axis_declarations import AxisFamily
+from arraypipe.axes.axis_declarations import Axis, AxisFamily
 from arraypipe.dataset_sources.discovery import domain_registry_config
 from arraypipe.dataset_sources.filename_parser import FilenameParser, FilenameParserCapability
 from arraypipe.dataset_sources.interfaces import MetadataHandler

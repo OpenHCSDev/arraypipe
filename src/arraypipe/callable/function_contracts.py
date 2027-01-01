@@ -123,7 +123,7 @@ def _artifact_spec_from_output_declaration(
     )
 
 
-def _artifact_spec_from_input_declaration(
+def normalize_input_artifact_spec(
     spec: str | ArtifactSpec,
 ) -> ArtifactSpec:
     """Normalize one input declaration into an ArtifactSpec."""
@@ -160,7 +160,7 @@ def artifact_inputs(*input_specs: str | ArtifactSpec) -> Callable[[F], F]:
 
     def decorator(func: F) -> F:
         artifact_specs = ArtifactSpecCollection(
-            _artifact_spec_from_input_declaration(spec) for spec in input_specs
+            normalize_input_artifact_spec(spec) for spec in input_specs
         ).specs
         vars(func)[FunctionContractAttribute.artifact_inputs] = artifact_specs
         add_parameter_exclusions(

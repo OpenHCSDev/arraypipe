@@ -8,12 +8,12 @@
       {
         "path": "src/arraypipe/__init__.py",
         "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
-        "sha256": "28939047b9fa5f87b9d9964adc784f4f4af7285853abd14e707436ca09886bec"
+        "sha256": "43136575cd8ddb463ad1f99125d29b12a930adcb45bb2e8439a9f4b40a734c7e"
       },
       {
         "path": "pyproject.toml",
         "role": "Declares package metadata, dependencies, and optional mcp, qt, dev, and docs extras.",
-        "sha256": "c67cc80ed528679caef1fcf32d3488da06376ff148df3849b04be3645e23d030"
+        "sha256": "ac9e97f46e7ff69cd21bfe2b1b97f4d709e6ae9de0a35c02c2bf5b66e32267c7"
       }
     ],
     "diataxis": "explanation",

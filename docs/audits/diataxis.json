@@ -35,7 +35,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Declares the Application process declaration shared across downstream applications.",
-        "sha256": "6b4dbaa617940e19c9dc381b54615f4c9e9e39a6d8451e50f7abe14f9975739b",
+        "sha256": "5ab24b9824ccc3fb3d0ea762a3427733aa4cd1fdf234a5123fb3abe25c9628c0",
         "symbols": [
           "Application"
         ]
@@ -59,7 +59,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Owns Application activation and qualified_name exercised in Step 1.",
-        "sha256": "6b4dbaa617940e19c9dc381b54615f4c9e9e39a6d8451e50f7abe14f9975739b",
+        "sha256": "8ddada24c62f0f012e52b8b2613cde1791c993d8ddb086f62837c747ace0e1d4",
         "symbols": [
           "Application",
           "SourceCheckout"
@@ -68,7 +68,7 @@
       {
         "path": "src/arraypipe/config/pipeline_config.py",
         "role": "Owns GlobalPipelineConfig and PipelineConfig instantiated in Step 2.",
-        "sha256": "484ab17c7c5097890a95a9ddd1c90104d48644a8c0dfec7285e239c6726b5df4",
+        "sha256": "5fee6b280063144fff60f90895de0072edb316f3cb092254277a56608b70d48d",
         "symbols": [
           "GlobalPipelineConfig"
         ]
@@ -93,7 +93,7 @@
       {
         "path": "src/arraypipe/mcp/installed_smoke.py",
         "role": "Implements the headless stdio MCP protocol and capability-surface verifier.",
-        "sha256": "19589434279c2927e39589ab64dedfb1b347468e396bf2680b6379005641219b",
+        "sha256": "ed05a0eda7e686fffd8018b2b6e4451ef350a9eff955ed013b04027691d77f32",
         "symbols": [
           "run_installed_mcp_smoke",
           "activate_smoke_application"
@@ -102,7 +102,7 @@
       {
         "path": "src/arraypipe/qt/installed_smoke.py",
         "role": "Implements the painted ArrayPipeQtApp + UiBridge + McpDevClient Studio smoke harness.",
-        "sha256": "25050ae6533fc770d41f806dac43dd48d8d3bd619b95bb40dc6b2ebb209d30ba",
+        "sha256": "e67994b4dadd320027fb278978f94e795a7f7da70aa94a59d89da90f10ae3389",
         "symbols": [
           "run_installed_gui_smoke",
           "resolve_qt_app_class"
@@ -129,7 +129,7 @@
       {
         "path": "tests/test_layer_boundaries.py",
         "role": "Enforces the four-layer dependency boundaries described in the architecture explanation.",
-        "sha256": "4c25377775a6f828199bceab3e031aaaac2cc8974db7797aaf892f3fa66bd556",
+        "sha256": "ea266c28b5b328b1a3288bef692f138031e9d3be06aa0f348ceead4918485d47",
         "symbols": [
           "test_l1_kernel_has_no_upward_or_heavy_imports"
         ]
@@ -137,7 +137,7 @@
       {
         "path": "src/arraypipe/util/process_declaration.py",
         "role": "Implements environment-inherited ProcessDeclaration activation across child processes.",
-        "sha256": "7486460956339258515c3cf1502b8a1ef97398413d4349380e086bf494004761",
+        "sha256": "2087b95f682115268b54e973ac91c99a8ef4457677d923e6215e02470e687be0",
         "symbols": [
           "Process"
         ]
@@ -147,7 +147,7 @@
     "disposition": "keep",
     "findings": [],
     "path": "docs/source/explanation/four_layer_architecture.rst",
-    "source_sha256": "178816300e0516017fe3767c79c2df85730259c8f7ceba1bf3450dc147b3f2d7",
+    "source_sha256": "a73d7216a9870e665acac30980d81ead44abb9b5896d423e0cc6332eeb313c9b",
     "user_need": "Understand why ArrayPipe enforces three import layers and inherits Application across subprocesses.",
     "validation": [
       "pytest tests/test_layer_boundaries.py"
@@ -162,7 +162,7 @@
       {
         "path": "src/arraypipe/config/zmq_config.py",
         "role": "Declares CheckoutZMQConfig projected into the transport reference table.",
-        "sha256": "840af46d9a9fb663c8d5c4737f3968e210cea0ecbef52a24a8406afb4a9e9cb3",
+        "sha256": "7683e902649b2350801b597f1aad2e58e511473633bb6e036714b59c6ec1d08d",
         "symbols": [
           "CheckoutZMQConfig"
         ]
@@ -170,7 +170,7 @@
       {
         "path": "src/arraypipe/qt/config.py",
         "role": "Declares BaseUIConfig projected into the Studio configuration reference table.",
-        "sha256": "a1ef9dd6421682e94778d4d5c3d5a45ac94c624286834d617e62d803006fa1ae",
+        "sha256": "9a4585f2c6139836a686d9f1267760a228e8d9572f270eb97e0940a418242e6c",
         "symbols": [
           "BaseUIConfig"
         ]
@@ -178,7 +178,7 @@
       {
         "path": "src/arraypipe/agent/sphinx_ext.py",
         "role": "Projects GlobalPipelineConfig, PipelineConfig, and FunctionStep sections via arraypipe-config-reference.",
-        "sha256": "e7674d4f2c48a02556223df026c15406db746944bf0d629e38c558393da2c7a5",
+        "sha256": "982df76d84682273cdbd53acc56a23aff66ad0aeb3d15112b96b86cd0e595fe5",
         "symbols": [
           "setup"
         ]

@@ -74,6 +74,7 @@ from arraypipe.mcp.dev_client_models import (
 )
 from arraypipe.mcp.installed_smoke import (
     InstalledSmokePackageIdentity,
+    activate_smoke_application,
     assert_not_source_checkout_import,
 )
 from arraypipe.qt.app import ArrayPipeQtApp
@@ -742,6 +743,7 @@ def run_installed_gui_smoke(
     evidence_directory: Path,
     forbidden_root: Path,
     timeout_seconds: float,
+    app_spec: str = "",
     app_argv: Sequence[str] = (),
 ) -> InstalledGuiSmokeResult:
     """Exercise installed Studio GUI readiness, packaged MCP control, and shutdown."""
@@ -751,8 +753,8 @@ def run_installed_gui_smoke(
     journal = InstalledGuiSmokeEvidenceJournal(evidence_directory)
     journal.record(InstalledGuiSmokePhase.VALIDATING_PACKAGE)
 
+    active_app = activate_smoke_application(app_spec)
     qt_app_cls = resolve_qt_app_class(qt_app_spec)
-    active_app = Application.active()
     os.environ.update({active_app.environment_variable("CPU_ONLY"): "true"})
 
     authority = active_app.import_authority().current()
@@ -842,7 +844,7 @@ def run_installed_gui_smoke(
                     deadline=deadline,
                     journal=journal,
                 )
-            except Exception as error:  # noqa: BLE001
+            except (AssertionError, LookupError, OSError, RuntimeError, TimeoutError, TypeError, ValueError) as error:
                 completion.failed.emit(error)
                 return
             completion.succeeded.emit(live_result)
@@ -907,11 +909,21 @@ def run_installed_gui_smoke(
     return result
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(
+    *,
+    default_app_spec: str = "",
+    default_qt_app_spec: str = "",
+) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--application",
+        default=default_app_spec,
+        help="Optional Application module or 'module:Class' activated before GUI setup.",
+    )
+    parser.add_argument(
         "--qt-app",
-        required=True,
+        required=not bool(default_qt_app_spec),
+        default=default_qt_app_spec,
         help="ArrayPipeQtApp subclass specification ('package.module:QtAppClass').",
     )
     parser.add_argument(
@@ -936,15 +948,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--app-arg",
         dest="app_args",
         action="append",
-        default=[],
+        default=None,
         help="Optional extra CLI argument forwarded to the Qt application constructor.",
     )
     return parser
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    default_app_spec: str = "",
+    default_qt_app_spec: str = "",
+    default_app_argv: Sequence[str] = (),
+) -> int:
     faulthandler.enable()
-    args = build_parser().parse_args(argv)
+    args = build_parser(
+        default_app_spec=default_app_spec,
+        default_qt_app_spec=default_qt_app_spec,
+    ).parse_args(argv)
+    effective_app_argv = (
+        tuple(default_app_argv) if args.app_args is None else tuple(args.app_args)
+    )
     original_cwd = Path.cwd()
     evidence_dir = args.evidence_directory.resolve()
     with tempfile.TemporaryDirectory(prefix="arraypipe-installed-gui-") as tmp_dir:
@@ -956,7 +980,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 evidence_directory=evidence_dir,
                 forbidden_root=args.forbid_import_root,
                 timeout_seconds=args.timeout_seconds,
-                app_argv=tuple(args.app_args),
+                app_spec=args.application,
+                app_argv=effective_app_argv,
             )
             payload = result.payload(working_directory=work_dir)
         finally:

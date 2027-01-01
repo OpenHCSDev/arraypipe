@@ -8,7 +8,7 @@
       {
         "path": "src/arraypipe/__init__.py",
         "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
-        "sha256": "43136575cd8ddb463ad1f99125d29b12a930adcb45bb2e8439a9f4b40a734c7e"
+        "sha256": "e2ed2b35350ab6540842a734ac4dff70c0da3f113e986a6edd158a5c2a3478e2"
       },
       {
         "path": "pyproject.toml",
@@ -102,7 +102,7 @@
       {
         "path": "src/arraypipe/qt/installed_smoke.py",
         "role": "Implements the painted ArrayPipeQtApp + UiBridge + McpDevClient Studio smoke harness.",
-        "sha256": "e67994b4dadd320027fb278978f94e795a7f7da70aa94a59d89da90f10ae3389",
+        "sha256": "2d53b30781168added92b8819a414931ab3d07c2478d4d14c68e82cfbfeeb9cf",
         "symbols": [
           "run_installed_gui_smoke",
           "resolve_qt_app_class"

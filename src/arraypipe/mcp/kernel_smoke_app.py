@@ -62,4 +62,5 @@ def activate_default_kernel_smoke() -> type[Application]:
     return ArrayPipeKernelSmokeApp
 
 
-activate_default_kernel_smoke()
+if not Application.active_or_none():
+    activate_default_kernel_smoke()

@@ -10,7 +10,7 @@ from functools import singledispatch
 from typing import Self, TypeVar, cast, get_args
 
 from arraypipe.agent.capabilities import get_agent_capability
-from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
+from arraypipe.agent.capability_declarations import AgentCapability
 from arraypipe.agent.dto.mcp import McpBoundaryFailure, McpFailurePayload, McpServerHealthResult
 from arraypipe.util.import_authority import RuntimeImportAuthority
 from arraypipe.mcp.dev_client_wire_models import (
@@ -211,7 +211,7 @@ class McpDevToolBatchResponse(McpDevResponse):
             results=tuple(result.decoded_for_rendering() for result in framed.results),
         )
 
-    def payload_for(self, capability: type[AgentCapabilityDeclaration]):
+    def payload_for(self, capability: type[AgentCapability]):
         result = next(
             (result for result in self.results if result.tool == capability.name), None
         )
@@ -219,7 +219,7 @@ class McpDevToolBatchResponse(McpDevResponse):
 
     def require_payload_for(
         self,
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
         output_contract: type[DeclaredPayloadT],
     ) -> DeclaredPayloadT:
         """Return the decoded nominal output contract for one capability in the batch."""

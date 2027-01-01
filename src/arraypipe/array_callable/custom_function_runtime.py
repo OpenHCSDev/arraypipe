@@ -187,10 +187,10 @@ class CustomFunctionLifetime(ABC):
     def apply_persisted_reload(
         cls,
         name: str,
-        declaration: CustomFunctionRuntimeDeclaration,
+        declaration: CustomFunctionRuntime,
         incoming_names: Mapping[str, FunctionMetadata],
         *,
-        retained_declarations: dict[str, CustomFunctionRuntimeDeclaration],
+        retained_declarations: dict[str, CustomFunctionRuntime],
         removed_persisted_names: set[str],
     ) -> None:
         """Retain or retire one existing declaration during a persisted reload."""
@@ -216,10 +216,10 @@ class PersistedLifetime(CustomFunctionLifetime):
     def apply_persisted_reload(
         cls,
         name: str,
-        declaration: CustomFunctionRuntimeDeclaration,
+        declaration: CustomFunctionRuntime,
         incoming_names: Mapping[str, FunctionMetadata],
         *,
-        retained_declarations: dict[str, CustomFunctionRuntimeDeclaration],
+        retained_declarations: dict[str, CustomFunctionRuntime],
         removed_persisted_names: set[str],
     ) -> None:
         del declaration, retained_declarations
@@ -234,10 +234,10 @@ class EphemeralLifetime(CustomFunctionLifetime):
     def apply_persisted_reload(
         cls,
         name: str,
-        declaration: CustomFunctionRuntimeDeclaration,
+        declaration: CustomFunctionRuntime,
         incoming_names: Mapping[str, FunctionMetadata],
         *,
-        retained_declarations: dict[str, CustomFunctionRuntimeDeclaration],
+        retained_declarations: dict[str, CustomFunctionRuntime],
         removed_persisted_names: set[str],
     ) -> None:
         del removed_persisted_names
@@ -246,7 +246,7 @@ class EphemeralLifetime(CustomFunctionLifetime):
 
 
 @dataclass(frozen=True, slots=True)
-class CustomFunctionRuntimeDeclaration:
+class CustomFunctionRuntime:
     """One projected custom function together with its source lifetime."""
 
     metadata: FunctionMetadata
@@ -273,7 +273,7 @@ class CustomFunctionRuntimeRegistry:
     the old projection or the complete replacement, never a partially updated view.
     """
 
-    _declarations_by_name: ClassVar[dict[str, CustomFunctionRuntimeDeclaration]] = {}
+    _declarations_by_name: ClassVar[dict[str, CustomFunctionRuntime]] = {}
     _published_exports: ClassVar[dict[str, Callable]] = {}
     _preparation_outcomes: ClassVar[dict[CustomFunctionSource, Future[FunctionMetadata]]] = {}
     _preparation_threads: ClassVar[dict[CustomFunctionSource, int]] = {}
@@ -349,7 +349,7 @@ class CustomFunctionRuntimeRegistry:
     def declaration_for_source(
         cls,
         source: CustomFunctionSource,
-    ) -> CustomFunctionRuntimeDeclaration | None:
+    ) -> CustomFunctionRuntime | None:
         """Return the canonical declaration for this exact source, if published."""
         with cls._lock:
             declaration = cls._declarations_by_name.get(source.function_name)
@@ -493,7 +493,7 @@ class CustomFunctionRuntimeRegistry:
                 name: publication.metadata
                 for name, publication in publications_by_name.items()
             }
-            ephemeral_declarations: dict[str, CustomFunctionRuntimeDeclaration] = {}
+            ephemeral_declarations: dict[str, CustomFunctionRuntime] = {}
             removed_persisted_names: set[str] = set()
             for name, declaration in cls._declarations_by_name.items():
                 declaration.lifetime.apply_persisted_reload(
@@ -511,7 +511,7 @@ class CustomFunctionRuntimeRegistry:
             cls._declarations_by_name = {
                 **ephemeral_declarations,
                 **{
-                    name: CustomFunctionRuntimeDeclaration(
+                    name: CustomFunctionRuntime(
                         metadata=metadata,
                         lifetime=PersistedLifetime,
                     )
@@ -744,7 +744,7 @@ class CustomFunctionPublication:
         slot.ensure_declaration_available_locked(replacing_name=replacing_name)
         slot.ensure_export_available_locked()
         CustomFunctionRuntimeRegistry._declarations_by_name[function_name] = (
-            CustomFunctionRuntimeDeclaration(
+            CustomFunctionRuntime(
                 metadata=self.metadata,
                 lifetime=lifetime,
             )

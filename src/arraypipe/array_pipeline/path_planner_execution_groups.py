@@ -13,7 +13,7 @@ from arraypipe.artifacts.plans import (
 from arraypipe.axes.axis_declarations import (
     Axis,
     AxisFamily,
-    GroupingDeclaration,
+    Grouping,
     Ungrouped,
 )
 from arraypipe.axes.component_group_scope import (
@@ -32,7 +32,7 @@ from arraypipe.array_pipeline.artifact_declarations import ArtifactProducer
 from arraypipe.array_pipeline.artifact_planning import ArtifactGraph
 from arraypipe.array_pipeline.funcstep_contract_validator import normalized_group_by
 from arraypipe.dataset_sources.source_binding_declarations import (
-    SourceBindingDeclarationsMixin,
+    SourceBindingMixin,
     source_binding_group_keys_for_group_by,
 )
 from arraypipe.dataset_sources.source_binding_plans import (
@@ -63,7 +63,7 @@ class PathPlannerComponentScopes:
 
     def scope_for_group_by(
         self,
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
     ) -> ComponentGroupScope | None:
         group_by_component = self.component_from_group_by(group_by)
         if group_by_component is None:
@@ -105,7 +105,7 @@ class PathPlannerComponentScopes:
 
     @staticmethod
     def component_from_group_by(
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
     ) -> type[Axis] | None:
         grouping_axes = group_by.grouping_axes()
         return grouping_axes[0] if grouping_axes else None
@@ -113,7 +113,7 @@ class PathPlannerComponentScopes:
     @classmethod
     def resolve_grouping_component(
         cls,
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
         *,
         base_component: type[Axis] | None = None,
     ) -> type[Axis] | None:
@@ -195,7 +195,7 @@ class PathPlannerExecutionGroups:
         step: AbstractStep,
         input_component_scopes: PathPlannerComponentScopes | None = None,
         *,
-        source_bindings: SourceBindingDeclarationsMixin | None = None,
+        source_bindings: SourceBindingMixin | None = None,
         contracts: Sequence[CallableContract] = (),
     ) -> ComponentGroupScope:
         """Determine which component groups this step will execute for."""
@@ -212,7 +212,7 @@ class PathPlannerExecutionGroups:
         step: FunctionStep,
         input_component_scopes: PathPlannerComponentScopes | None = None,
         *,
-        source_bindings: SourceBindingDeclarationsMixin | None = None,
+        source_bindings: SourceBindingMixin | None = None,
         contracts: Sequence[CallableContract] = (),
     ) -> ComponentGroupScope:
         func_pattern = normalize_function_pattern(step.func)
@@ -389,7 +389,7 @@ class PathPlannerExecutionGroups:
 
     @staticmethod
     def _resolve_group_by_axis(
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
     ) -> type[Axis] | None:
         group_by_component = PathPlannerComponentScopes.component_from_group_by(group_by)
         if group_by_component is None:
@@ -418,7 +418,7 @@ class PathPlannerExecutionGroups:
     def dynamic_execution_scope_for_group_by(
         self,
         step: AbstractStep,
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
     ) -> ComponentGroupScope:
         """Return a typed runtime-discovered scope for a concrete group axis."""
         component = self._resolve_group_by_axis(group_by)
@@ -432,9 +432,9 @@ class PathPlannerExecutionGroups:
     def source_binding_scope_for_group_by(
         self,
         step: AbstractStep,
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
         *,
-        source_bindings: SourceBindingDeclarationsMixin | None = None,
+        source_bindings: SourceBindingMixin | None = None,
     ) -> ComponentGroupScope:
         """Derive execution groups declared by source-binding component identity."""
         component = self._resolve_group_by_axis(group_by)
@@ -456,7 +456,7 @@ class PathPlannerExecutionGroups:
 
     @staticmethod
     def execution_component_for_dict_pattern(
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
         step_name: str | None,
     ) -> type[Axis]:
         """Return the declared component for dict-pattern runtime dispatch."""
@@ -471,7 +471,7 @@ class PathPlannerExecutionGroups:
 
 
     @staticmethod
-    def normalized_group_by(step: AbstractStep) -> type[GroupingDeclaration]:
+    def normalized_group_by(step: AbstractStep) -> type[Grouping]:
         """Use the same group_by normalization as compiled execution plans."""
 
         return step.normalized_group_by(normalized_group_by)

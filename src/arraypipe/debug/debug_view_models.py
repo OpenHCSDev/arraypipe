@@ -34,7 +34,7 @@ class DebugViewTable:
         """Whether this table's registered projection exposes artifact actions."""
         if self.projection is None:
             return False
-        table_declaration = DebugViewTableProjectionDeclarationBase.__registry__[
+        table_declaration = DebugViewTableProjectionBase.__registry__[
             self.projection
         ]
         return table_declaration.supports_artifact_actions
@@ -76,7 +76,7 @@ class DebugViewSection(ABC):
         """Dispatch to ``renderer`` according to this section's concrete subtype."""
 
     def for_snapshot_declaration(
-        self, declaration: type[DebugViewSectionDeclarationBase]
+        self, declaration: type[DebugViewSectionBase]
     ) -> DebugViewSection | None:
         if self.is_empty():
             return declaration.answer_show_empty_snapshot_section(self)
@@ -125,7 +125,7 @@ class TextDebugViewSection(DebugViewSection):
         return renderer.render_text_section(self)
 
 
-class DebugViewSectionDeclarationBase(KeyedAutoRegistry, registry_key="name"):
+class DebugViewSectionBase(KeyedAutoRegistry, registry_key="name"):
     """One debug inspector section kind; ``name`` is its wire spelling.
 
     Sections render in registration order.
@@ -172,7 +172,7 @@ class DebugViewSectionDeclarationBase(KeyedAutoRegistry, registry_key="name"):
         return None
 
 
-class TableDebugViewSectionDeclaration(DebugViewSectionDeclarationBase):
+class TableDebugViewSectionDeclaration(DebugViewSectionBase):
     """Debug section declaration whose payload is a table."""
 
     section_type = TableDebugViewSection
@@ -187,7 +187,7 @@ class TableDebugViewSectionDeclaration(DebugViewSectionDeclarationBase):
         return cls.table_for_snapshot(snapshot)
 
 
-class TextDebugViewSectionDeclaration(DebugViewSectionDeclarationBase):
+class TextDebugViewSectionDeclaration(DebugViewSectionBase):
     """Debug section declaration whose payload is plain text."""
 
     section_type = TextDebugViewSection
@@ -210,7 +210,7 @@ class DataclassRecord(Protocol):
     __dataclass_fields__: ClassVar[dict[str, Field[object]]]
 
 
-class DebugViewTableProjectionDeclarationBase(KeyedAutoRegistry, registry_key="name"):
+class DebugViewTableProjectionBase(KeyedAutoRegistry, registry_key="name"):
     """One debug table over a record type; ``name`` is its wire spelling."""
 
     name: ClassVar[str | None] = None

@@ -28,7 +28,7 @@ class FunctionCatalogModule(ModuleType, ABC):
         """Return processing functions owned by this module's catalog."""
 
 
-class _CatalogDeclarationSourceSelection(ast.NodeVisitor):
+class _CatalogSourceSelection(ast.NodeVisitor):
     """Read declaration eligibility through Python's native AST traversal owner."""
 
     def __init__(
@@ -77,7 +77,7 @@ class _CatalogDeclarationSourceSelection(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-class FunctionCatalogDeclaration(ABC):
+class FunctionCatalog(ABC):
     """Nominal declaration that assigns local callables to one catalog module."""
 
     registry_catalog_module: ClassVar[str | None] = None
@@ -119,7 +119,7 @@ class FunctionCatalogDeclaration(ABC):
             if source is None:
                 return True
             module_ast = _parsed_source(source, spec.origin or module_name)
-            selection = _CatalogDeclarationSourceSelection(
+            selection = _CatalogSourceSelection(
                 missing, attributes, normalize
             )
             selection.visit(module_ast)
@@ -179,7 +179,7 @@ class FunctionCatalogDeclaration(ABC):
 
 def _catalog_declaration_for_callable(
     func: Callable[..., Any],
-) -> type[FunctionCatalogDeclaration] | None:
+) -> type[FunctionCatalog] | None:
     """Return the local nominal declaration that owns one callable, if any."""
 
     declared = inspect.unwrap(func)
@@ -188,8 +188,8 @@ def _catalog_declaration_for_callable(
         candidate
         for candidate in vars(implementation_module).values()
         if isinstance(candidate, type)
-        and candidate is not FunctionCatalogDeclaration
-        and issubclass(candidate, FunctionCatalogDeclaration)
+        and candidate is not FunctionCatalog
+        and issubclass(candidate, FunctionCatalog)
         and candidate.__module__ == declared.__module__
         and declared.__name__ in candidate.declared_function_names()
     )
@@ -225,7 +225,7 @@ def module_matches_catalog_declaration(
     if module_source is None:
         return True
     source, origin = module_source
-    selection = _CatalogDeclarationSourceSelection(keys, attributes, normalize)
+    selection = _CatalogSourceSelection(keys, attributes, normalize)
     selection.visit(_parsed_source(source, origin))
     return selection.selected
 

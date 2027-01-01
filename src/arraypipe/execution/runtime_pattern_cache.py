@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Hashable
 
-from arraypipe.axes.axis_declarations import Axis, GroupingDeclaration
+from arraypipe.axes.axis_declarations import Axis, Grouping
 from arraypipe.components.parser_metaprogramming import FilenameParseResult
 from arraypipe.dataset_sources.filename_parser import FilenameParser
 
@@ -25,7 +25,7 @@ class RuntimePatternDiscoveryCacheKey:
 
     axis_id: str
     source_files: tuple[str, ...]
-    group_by: type[GroupingDeclaration] | None
+    group_by: type[Grouping] | None
     variable_components: tuple[type[Axis], ...]
 
     @classmethod
@@ -34,7 +34,7 @@ class RuntimePatternDiscoveryCacheKey:
         *,
         axis_id: str,
         source_files: Sequence[str],
-        group_by: type[GroupingDeclaration] | None,
+        group_by: type[Grouping] | None,
         variable_components: Sequence[type[Axis]],
     ) -> RuntimePatternDiscoveryCacheKey:
         if not axis_id:

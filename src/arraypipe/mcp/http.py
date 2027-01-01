@@ -11,7 +11,7 @@ from typing import cast, Any
 
 from arraypipe.agent.capabilities import get_capability_registry
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentCapabilityRegistry,
     CapabilityTransport,
 )
@@ -31,11 +31,11 @@ def _audit_logger() -> logging.Logger:
 
 def create_hosted_invocation_observer(
     settings: McpHttpResourceServerSettings,
-) -> Callable[[type[AgentCapabilityDeclaration], McpInvocationOutcome], None]:
+) -> Callable[[type[AgentCapability], McpInvocationOutcome], None]:
     """Create a token-free structured audit observer for one hosted instance."""
 
     def observe(
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
         outcome: McpInvocationOutcome,
     ) -> None:
         event = {

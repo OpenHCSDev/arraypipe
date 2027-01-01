@@ -7,7 +7,7 @@ from inspect import signature as inspect_signature
 from typing import get_type_hints
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentCapabilityInvocation,
     AgentOutputFileWritingCapability,
     AgentServiceInvocation,
@@ -85,7 +85,7 @@ class AgentViewerWindowConnectionMixin(AgentCapabilityInvocation):
 
     @staticmethod
     def request_type(
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
     ) -> type[ViewerWindowControlRequest]:
         contract = require_agent_type_contract(declaration.input_contract)
         if not issubclass(contract, ViewerWindowControlRequest):
@@ -174,7 +174,7 @@ class AgentViewerWindowRequestServiceInvocation(
         )
 
 
-class ViewerWindowCapability(AgentCapabilityDeclaration):
+class ViewerWindowCapability(AgentCapability):
     """Capability that targets a running viewer window endpoint."""
 
     exposition = AgentCapabilityExposition(

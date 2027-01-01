@@ -10,7 +10,7 @@ from dataclasses import fields as dataclass_fields, is_dataclass
 from typing import cast, Annotated, Any
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     agent_capability_declarations,
 )
 from arraypipe.agent.capability_transport import require_agent_type_contract
@@ -83,7 +83,7 @@ def _request_parameter_annotation(
     return Annotated[annotation, PydanticField(description=description)]
 
 
-def _mcp_tool_annotations(capability: type[AgentCapabilityDeclaration]):
+def _mcp_tool_annotations(capability: type[AgentCapability]):
     """Project standard MCP hints from the authoritative capability metadata."""
     from mcp.types import ToolAnnotations
 
@@ -102,14 +102,14 @@ def _mcp_tool_annotations(capability: type[AgentCapabilityDeclaration]):
     )
 
 
-def _mcp_tool_meta(capability: type[AgentCapabilityDeclaration]) -> dict[str, str]:
+def _mcp_tool_meta(capability: type[AgentCapability]) -> dict[str, str]:
     """Advertise the nominal result owner alongside the JSON object schema."""
     output_contract = require_agent_type_contract(capability.output_contract)
     return {f"{_active_app().name}/outputContract": output_contract.__name__}
 
 
 async def _await_with_declared_progress(
-    capability: type[AgentCapabilityDeclaration],
+    capability: type[AgentCapability],
     mcp_context,
     operation: Awaitable[object],
 ) -> object:
@@ -193,7 +193,7 @@ async def _report_progress_if_available(
 
 
 @contextmanager
-def _verbose_blocking_operation_diagnostics(capability: type[AgentCapabilityDeclaration]):
+def _verbose_blocking_operation_diagnostics(capability: type[AgentCapability]):
     """Dump a blocked invocation without affecting normal MCP output."""
 
     heartbeat_seconds = capability.progress_heartbeat_seconds
@@ -212,7 +212,7 @@ def _verbose_blocking_operation_diagnostics(capability: type[AgentCapabilityDecl
         faulthandler.cancel_dump_traceback_later()
 
 
-def _mcp_tool_result_contract(capability: type[AgentCapabilityDeclaration]):
+def _mcp_tool_result_contract(capability: type[AgentCapability]):
     """Return the JSON-object wire contract for one nominal capability result."""
     require_agent_type_contract(capability.output_contract)
     return dict[str, Any]

@@ -574,7 +574,7 @@ class PayloadLabelScope(ObjectLabelDomainScope):
         source: ObjectLabelValue,
     ) -> ObjectLabelDomainDeclaration:
         del source
-        return PresentObjectLabelIdsDomainDeclaration()
+        return PresentObjectLabelIdsDomain()
 
     def present_domain(self) -> ObjectLabelDomain:
         object_ids = ObjectLabelIdDomainStrategy.for_value(self.labels).present_ids()
@@ -704,7 +704,7 @@ class PlaneLabelScope(ObjectLabelDomainScope):
         cls,
         source: ObjectLabelValue,
     ) -> ObjectLabelDomainDeclaration:
-        return PresentPlaneObjectLabelIdsDomainDeclaration(
+        return PresentPlaneObjectLabelIdsDomain(
             plane_projection=cls(source).value_projection(),
         )
 
@@ -788,8 +788,19 @@ class DeclaredObjectLabelIdentityFields:
     declared_object_ids: tuple[int, ...] = ()
 
 
+class ObjectLabelDomainDeclaration(ABC, metaclass=AutoRegisterMeta):
+    """Nominal declaration for transformed object-label identity domains."""
+
+    __registry_key__ = "__name__"
+    __skip_if_no_key__ = True
+
+    @abstractmethod
+    def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
+        """Return the object-label identity domain for transformed labels."""
+
+
 @dataclass(frozen=True, slots=True)
-class ObjectLabelDomain(DeclaredObjectLabelIdentityFields):
+class ObjectLabelDomain(DeclaredObjectLabelIdentityFields, ObjectLabelDomainDeclaration):
     """Declared object-label identity domain metadata."""
 
     declared_object_id_domains: tuple[tuple[int, ...], ...] = ()
@@ -951,6 +962,10 @@ class ObjectLabelDomain(DeclaredObjectLabelIdentityFields):
             raise ValueError(f'Plane-scoped object-label domains must match the declared label plane count: {len(self.declared_object_id_domains)} domains for {plane_count} planes.')
         return self.declared_object_id_domains
 
+    def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
+        del source, labels
+        return self
+
 
 class ObjectLabelDomainMetadata(ABC):
     """Nominal provider for object-label ID domain metadata."""
@@ -1035,30 +1050,8 @@ def dense_object_label_measurement_row_domain(
     return declared_domain
 
 
-class ObjectLabelDomainDeclaration(ABC, metaclass=AutoRegisterMeta):
-    """Nominal declaration for transformed object-label identity domains."""
-
-    __registry_key__ = "__name__"
-    __skip_if_no_key__ = True
-
-    @abstractmethod
-    def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
-        """Return the object-label identity domain for transformed labels."""
-
-
 @dataclass(frozen=True, slots=True)
-class ExplicitObjectLabelDomainDeclaration(ObjectLabelDomainDeclaration):
-    """Use an explicitly supplied object-label domain."""
-
-    domain: ObjectLabelDomain
-
-    def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
-        del source, labels
-        return self.domain
-
-
-@dataclass(frozen=True, slots=True)
-class PreserveSourceObjectLabelDomainDeclaration(ObjectLabelDomainDeclaration):
+class PreserveSourceObjectLabelDomain(ObjectLabelDomainDeclaration):
     """Preserve source object-label declarations across shape-preserving transforms."""
 
     def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
@@ -1067,7 +1060,7 @@ class PreserveSourceObjectLabelDomainDeclaration(ObjectLabelDomainDeclaration):
 
 
 @dataclass(frozen=True, slots=True)
-class PresentObjectLabelIdsDomainDeclaration(ObjectLabelDomainDeclaration):
+class PresentObjectLabelIdsDomain(ObjectLabelDomainDeclaration):
     """Declare payload-scoped object IDs materially present in transformed labels."""
 
     def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:
@@ -1076,7 +1069,7 @@ class PresentObjectLabelIdsDomainDeclaration(ObjectLabelDomainDeclaration):
 
 
 @dataclass(frozen=True, slots=True)
-class PresentPlaneObjectLabelIdsDomainDeclaration(ObjectLabelDomainDeclaration):
+class PresentPlaneObjectLabelIdsDomain(ObjectLabelDomainDeclaration):
     """Declare plane-scoped object IDs materially present in transformed labels."""
 
     plane_projection: RuntimePlaneAxisValueProjection
@@ -1089,7 +1082,7 @@ class PresentPlaneObjectLabelIdsDomainDeclaration(ObjectLabelDomainDeclaration):
 
 
 @dataclass(frozen=True, slots=True)
-class DenseObjectLabelExtentDomainDeclaration(ObjectLabelDomainDeclaration):
+class DenseObjectLabelExtentDomain(ObjectLabelDomainDeclaration):
     """Declare the dense positive extent represented by transformed labels."""
 
     def declared_domain(self, source: Any, labels: Any) -> ObjectLabelDomain:

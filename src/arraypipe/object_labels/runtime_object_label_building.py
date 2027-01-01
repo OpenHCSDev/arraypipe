@@ -8,8 +8,8 @@ from arraypipe.object_labels.runtime_object_label_domains import (
     DeclaredObjectLabelIdentityFields,
     ObjectLabelDomain,
     ObjectLabelDomainScope,
-    PresentObjectLabelIdsDomainDeclaration,
-    PresentPlaneObjectLabelIdsDomainDeclaration,
+    PresentObjectLabelIdsDomain,
+    PresentPlaneObjectLabelIdsDomain,
 )
 from arraypipe.object_labels.runtime_object_labels import (
     ObjectLabelPayload,
@@ -77,7 +77,7 @@ class SourceImageObjectLabelBuildRequest(DeclaredObjectLabelIdentityFields):
                     declared_object_ids=self.declared_object_ids,
                 )
             else:
-                label_domain = PresentObjectLabelIdsDomainDeclaration().declared_domain(
+                label_domain = PresentObjectLabelIdsDomain().declared_domain(
                     self.image,
                     self.labels,
                 )
@@ -88,7 +88,7 @@ class SourceImageObjectLabelBuildRequest(DeclaredObjectLabelIdentityFields):
                     "Plane-scoped source-image object labels require per-plane "
                     "domains; payload-wide object counts or IDs are invalid."
                 )
-            label_domain = PresentPlaneObjectLabelIdsDomainDeclaration(
+            label_domain = PresentPlaneObjectLabelIdsDomain(
                 plane_projection=semantics,
             ).declared_domain(self.image, self.labels)
             plane_axis = semantics.axis

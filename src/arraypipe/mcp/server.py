@@ -27,7 +27,7 @@ from pathlib import Path
 
 from arraypipe.agent.capabilities import get_capability_registry
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentCapabilityInvocation,
     AgentCapabilityRegistry,
     AgentCapabilitySurfaceSelection,
@@ -257,7 +257,7 @@ class McpInvocationOutcome(str, Enum):
 
 
 McpInvocationObserver = Callable[
-    [type[AgentCapabilityDeclaration], McpInvocationOutcome],
+    [type[AgentCapability], McpInvocationOutcome],
     None,
 ]
 _LOGGER = logging.getLogger(__name__)
@@ -386,7 +386,7 @@ def _mcp_server_missing_packaged_resource_paths() -> tuple[Path, ...]:
 
 
 def _mcp_transport_projected_result(
-    capability: type[AgentCapabilityDeclaration],
+    capability: type[AgentCapability],
     result,
     selection: AgentCapabilitySurfaceSelection,
 ):
@@ -470,7 +470,7 @@ class McpCapabilityBinder(CapabilityMcpBinder):
 
     def register_tool(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         invocation: AgentCapabilityInvocation,
     ) -> None:
         tool_signature = Signature(
@@ -495,7 +495,7 @@ class McpCapabilityBinder(CapabilityMcpBinder):
 
     def register_resource(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         invocation: AgentCapabilityInvocation,
     ) -> None:
         def resource() -> dict:
@@ -655,7 +655,7 @@ def build_server(
     )
 
     def observe_invocation(
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
         outcome: McpInvocationOutcome,
     ) -> None:
         if invocation_observer is None:
@@ -671,7 +671,7 @@ def build_server(
 
     def mcp_tool(
         *,
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
         allow_stale_server: bool = False,
     ):
         def decorator(fn):

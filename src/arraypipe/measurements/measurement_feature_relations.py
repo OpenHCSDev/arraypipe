@@ -58,7 +58,7 @@ class RuntimeMeasurementFeatureRelationDeclaration:
 
 
 @dataclass(frozen=True)
-class RuntimeMeasurementFeatureRelationDeclarationCollection:
+class RuntimeMeasurementFeatureRelationCollection:
     """Blind query surface over producer-declared feature relations."""
 
     declarations: tuple[RuntimeMeasurementFeatureRelationDeclaration, ...]

@@ -7,7 +7,7 @@ from typing import ClassVar
 
 from formbridge.bridge.contracts import (
     UiActionProviderIdentity,
-    UiOwnedStateSurfaceDeclaration,
+    UiOwnedStateSurface,
     UiStateSurfaceProviderIdentity,
     state_surface_declaration_for_identity,
     state_surface_ids_for_action,
@@ -85,7 +85,7 @@ from arraypipe.session.live_measurements import UiLiveMeasurementEntryState
 
 def live_measurements_state_declaration(
     widget_class: type[ArrayPipeDatasetManagerWidget],
-) -> UiOwnedStateSurfaceDeclaration:
+) -> UiOwnedStateSurface:
     return state_surface_declaration_for_identity(
         widget_class.UI_STATE_SURFACE_DECLARATIONS,
         DatasetLiveMeasurementsStateSurfaceIdentity,
@@ -112,7 +112,7 @@ class LiveMeasurementsStateSurfaceProvider(SelectionScopedUiStateSurfaceProvider
     )
 
     @classmethod
-    def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration:
+    def _state_declaration(cls) -> UiOwnedStateSurface:
         return live_measurements_state_declaration(cls.widget_class)
 
     def _summary_counts(self) -> tuple[int, int]:
@@ -495,7 +495,7 @@ class DatasetManagerOrchestratorCodeDocumentProvider(
 
 def dataset_manager_state_declaration(
     widget_class: type[ArrayPipeDatasetManagerWidget],
-) -> UiOwnedStateSurfaceDeclaration:
+) -> UiOwnedStateSurface:
     return state_surface_declaration_for_identity(
         widget_class.UI_STATE_SURFACE_DECLARATIONS,
         DatasetListStateSurfaceIdentity,
@@ -535,7 +535,7 @@ class DatasetManagerStateSurfaceProvider(SelectionScopedUiStateSurfaceProvider):
     )
 
     @classmethod
-    def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration:
+    def _state_declaration(cls) -> UiOwnedStateSurface:
         return dataset_manager_state_declaration(cls.widget_class)
 
     def _summary_counts(self) -> tuple[int, int]:

@@ -53,7 +53,7 @@ from arraypipe.payload.runtime_slice_projection import RuntimeSliceProjection
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
 from arraypipe.callable.callable_declarations import CallableContractRuntimeCache
 from arraypipe.callable.callable_request_binding import CallableSignature
-from arraypipe.util.vfs_protocol import DatasetPathDeclaration
+from arraypipe.util.vfs_protocol import DatasetPath
 from arraypipe.context.runtime_values import ExecutionScopedValue
 from arraypipe.payload.aligned_image_payload import ImagePayloadConsumption
 from collections.abc import Iterable
@@ -559,7 +559,7 @@ class CallableContract(
         return frozenset(names)
 
     @property
-    def declared_path_parameters(self) -> Mapping[str, DatasetPathDeclaration]:
+    def declared_path_parameters(self) -> Mapping[str, DatasetPath]:
         """Plate-relative path declarations owned by the semantic ABI."""
         return CallableSignature.from_signature(
             self.canonical_signature
@@ -568,10 +568,10 @@ class CallableContract(
     def declared_path_values(
         self,
         kwargs: Mapping[str, object],
-    ) -> Mapping[str, tuple[DatasetPathDeclaration, object]]:
+    ) -> Mapping[str, tuple[DatasetPath, object]]:
         """Return authored or signature-default values for declared paths."""
         signature = self.canonical_signature
-        values: dict[str, tuple[DatasetPathDeclaration, object]] = {}
+        values: dict[str, tuple[DatasetPath, object]] = {}
         for parameter_name, declaration in self.declared_path_parameters.items():
             value = kwargs.get(parameter_name, signature.parameters[parameter_name].default)
             if parameter_name not in kwargs and value is inspect.Parameter.empty:

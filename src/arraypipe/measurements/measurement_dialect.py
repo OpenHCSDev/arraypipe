@@ -31,7 +31,7 @@ from python_introspect import declared_public_names
 
 from arraypipe.measurements.measurement_feature_relations import (
     RuntimeMeasurementFeatureRelationDeclaration,
-    RuntimeMeasurementFeatureRelationDeclarationCollection,
+    RuntimeMeasurementFeatureRelationCollection,
     RuntimeMeasurementRowIdentityContract,
 )
 from arraypipe.measurements.measurement_row_qualifiers import (
@@ -429,9 +429,9 @@ class MeasurementDialect(ABC, metaclass=AutoRegisterMeta):
 
     def measurement_feature_relation_declarations(
         self,
-    ) -> RuntimeMeasurementFeatureRelationDeclarationCollection:
+    ) -> RuntimeMeasurementFeatureRelationCollection:
         """Producer-declared measurement-feature relations."""
-        return RuntimeMeasurementFeatureRelationDeclarationCollection(
+        return RuntimeMeasurementFeatureRelationCollection(
             tuple(self.feature_relation_declarations())
         )
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
+from formbridge.bridge.identities import UiStableWindowIdentity
 from pyqt_reactive.widgets.shared.dock_layout import DockPanes
 from PySide6.QtWidgets import QWidget
 
@@ -24,7 +24,7 @@ from arraypipe.qt.services.window_config import (
 class MainWindowSpecDefinition(WindowClassInitializeOnStartupMixin):
     """Declarative record for one WindowManager-managed window."""
 
-    identity: type[UiStableWindowIdentityDeclaration]
+    identity: type[UiStableWindowIdentity]
 
     def build(self) -> WindowSpec:
         return WindowSpec(

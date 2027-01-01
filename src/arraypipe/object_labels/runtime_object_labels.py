@@ -22,7 +22,7 @@ from arraypipe.object_labels.runtime_object_label_domains import (
     ObjectLabelDomainDeclaration,
     ObjectLabelDomainMetadata,
     PlaneLabelScope,
-    PreserveSourceObjectLabelDomainDeclaration,
+    PreserveSourceObjectLabelDomain,
 )
 from arraypipe.payload.runtime_plane_projection import (
     NoPlaneAxis,
@@ -57,7 +57,7 @@ from arraypipe.util.debug_protocols import DebugValueProjector
 from arraypipe.artifacts.payloads import PayloadShape
 from arraypipe.payload.runtime_plane_projection import RuntimePlaneOutputProjection
 from arraypipe.payload.runtime_plane_projection import RuntimeSliceIdentityProjectableValue
-from arraypipe.payload.runtime_plane_projection import RuntimeSliceProjectionDeclarationError
+from arraypipe.payload.runtime_plane_projection import RuntimeSliceProjectionError
 from arraypipe.source.source_provenance_requirements import SourceImageProvenanceAddressRequirement
 from arraypipe.source.source_image_provenance import SourceImageProvenanceFields
 from arraypipe.source.source_provenance_requirements import SourceImageProvenancePlaneCountRequirement
@@ -703,7 +703,7 @@ class ObjectLabelValue(
     def _declared_runtime_slice_count(self) -> int:
         plane_count = self.declared_plane_count()
         if plane_count is None:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 "Runtime-slice object labels have no nominal plane-stack contract."
             )
         return plane_count
@@ -715,7 +715,7 @@ class ObjectLabelValue(
             return self
         plane_count = self.declared_plane_count()
         if plane_count is None:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 "Object labels have no nominal plane-stack contract for their "
                 f"declared {context.axis.name!r} axis."
             )
@@ -1049,7 +1049,7 @@ def object_label_value_with_dense_labels(
 ) -> ObjectLabelValue:
     """Build transformed object labels preserving the source value category."""
     if domain_declaration is None:
-        domain_declaration = PreserveSourceObjectLabelDomainDeclaration()
+        domain_declaration = PreserveSourceObjectLabelDomain()
     declared_domain = domain_declaration.declared_domain(source, labels)
 
     def _build_default_payload() -> ObjectLabelPayload:

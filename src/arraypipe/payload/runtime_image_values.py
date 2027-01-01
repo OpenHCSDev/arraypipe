@@ -39,7 +39,7 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneOutputProjection,
     RuntimeSlicePlaneAxis,
     RuntimeSliceProjectableValue,
-    RuntimeSliceProjectionDeclarationError,
+    RuntimeSliceProjectionError,
 )
 from arraypipe.payload.runtime_slice_memory import (
     stack_runtime_slices,
@@ -1677,7 +1677,7 @@ class ImagePayload(RuntimeArrayPayload, RuntimeSliceProjectableValue, SpatiallyP
     def _leading_plane_count(self) -> int:
         geometry = self.geometry
         if geometry.ndim <= AxisFamily.active().payload_spatial_rank:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 "Runtime-slice image payload must expose its declared plane axis "
                 f"as the leading dimension, got shape {geometry.shape!r}."
             )
@@ -1951,7 +1951,7 @@ class ImagePayload(RuntimeArrayPayload, RuntimeSliceProjectableValue, SpatiallyP
     ) -> tuple[Any, ...] | None:
         """Extract canonical return output slices, or None if already contextualized."""
         if plane_projection is None:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 f"{function_name} declares {len(canonical_specs)} canonical "
                 "outputs but returned a non-aligned payload without a "
                 "compiled plane projection."
@@ -1964,7 +1964,7 @@ class ImagePayload(RuntimeArrayPayload, RuntimeSliceProjectableValue, SpatiallyP
                 "outputs after the compiled plane projection already selected "
                 "plane {plane_index}."
             ),
-            error=RuntimeSliceProjectionDeclarationError,
+            error=RuntimeSliceProjectionError,
         )
         if resolved_projection.axis_size != len(canonical_specs):
             raise ValueError(
@@ -1974,7 +1974,7 @@ class ImagePayload(RuntimeArrayPayload, RuntimeSliceProjectableValue, SpatiallyP
             )
         output_axis = self.metadata.plane_axis
         if output_axis is not resolved_projection.axis:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 f"{function_name} declares {len(canonical_specs)} canonical "
                 "outputs but its returned payload does not declare the "
                 f"compiled {resolved_projection.axis.name!r} plane axis; got "

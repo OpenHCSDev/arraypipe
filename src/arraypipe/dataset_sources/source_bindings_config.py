@@ -29,7 +29,7 @@ from arraypipe.axes.component_set import ComponentSet
 from arraypipe.dataset_sources.source_binding_roles import ImagePlaneSource
 from arraypipe.dataset_sources.imported_metadata_table import ImportedMetadataTable
 from collections.abc import Mapping
-from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingMixin
 from arraypipe.dataset_sources.source_metadata_filters import SourceFilterClause
 from arraypipe.dataset_sources.source_metadata import SourceMetadataValue
 from arraypipe.dataset_sources.source_voxel_spacing import SourceVoxelSpacing
@@ -42,7 +42,7 @@ from python_introspect import project_dataclass, to_jsonable
 
 
 @dataclass(frozen=True)
-class SourceBindingsConfig(SourceBindingDeclarationsMixin, _SourceBindingPlanBase, SourceConfigSection):
+class SourceBindingsConfig(SourceBindingMixin, _SourceBindingPlanBase, SourceConfigSection):
     """Canonical pipeline declaration for selecting and naming dataset sources.
 
     Normal dataset initialization resolves these bindings over exact planes emitted

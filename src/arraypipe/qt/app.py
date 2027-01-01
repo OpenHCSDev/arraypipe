@@ -30,7 +30,7 @@ from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from abc import abstractmethod
 from dataclasses import dataclass, field, replace
 from typing import Any, TypeVar
-from arraypipe.axes.axis_declarations import Axis, GroupingDeclaration
+from arraypipe.axes.axis_declarations import Axis, Grouping
 from formbridge.core.log_utils import LogFileInfo
 from formbridge.protocols.codegen_provider import (
     CodegenProviderABC,
@@ -402,33 +402,33 @@ class ArrayPipeComponentSelectionProvider(ComponentSelectionProviderABC):
             return None
         return orchestrator.state.initialized_orchestrator(orchestrator)
 
-    def is_grouped(self, group_by: type[GroupingDeclaration]) -> bool:
+    def is_grouped(self, group_by: type[Grouping]) -> bool:
         return bool(group_by.grouping_axes())
 
-    def grouping_label(self, group_by: type[GroupingDeclaration]) -> str:
+    def grouping_label(self, group_by: type[Grouping]) -> str:
         return group_by.name.replace("_", " ").title()
 
     def grouping_overlaps_variable_components(
         self,
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
         variable_components: Iterable[type[Axis]],
     ) -> bool:
         variable = tuple(variable_components)
         return any(axis in variable for axis in group_by.grouping_axes())
 
     @staticmethod
-    def _grouping_axis(group_by: type[GroupingDeclaration]) -> type[Axis]:
+    def _grouping_axis(group_by: type[Grouping]) -> type[Axis]:
         (axis,) = group_by.grouping_axes()
         return axis
 
-    def has_components_available(self, group_by: type[GroupingDeclaration]) -> bool:
+    def has_components_available(self, group_by: type[Grouping]) -> bool:
         """Check if components are available without fetching them all."""
         orchestrator = self._get_current_orchestrator()
         if orchestrator is None:
             return False
         return bool(orchestrator.get_component_keys(self._grouping_axis(group_by)))
 
-    def get_component_keys(self, group_by: type[GroupingDeclaration]) -> list[str]:
+    def get_component_keys(self, group_by: type[Grouping]) -> list[str]:
         orchestrator = self._get_current_orchestrator()
         if orchestrator is None:
             raise RuntimeError(
@@ -437,7 +437,7 @@ class ArrayPipeComponentSelectionProvider(ComponentSelectionProviderABC):
         return orchestrator.get_component_keys(self._grouping_axis(group_by))
 
     def get_component_display_name(
-        self, group_by: type[GroupingDeclaration], component_key: str
+        self, group_by: type[Grouping], component_key: str
     ) -> str | None:
         orchestrator = self._get_current_orchestrator()
         if orchestrator is None:

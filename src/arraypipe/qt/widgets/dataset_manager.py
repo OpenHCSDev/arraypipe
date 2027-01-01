@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from arraypipe.session.code_document import DatasetManagerOrchestratorCodePayload
-from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
+from formbridge.bridge.contracts import UiOwnedStateSurface
 from formbridge.core.path_cache import PathCacheKey
 from formbridge.managers.item_hooks import AttributeItemIdProjection, ManagerItemHooks
 from formbridge.managers.selection_controller import ItemIdSelectionPayloadProjection
@@ -129,8 +129,8 @@ class ArrayPipeDatasetManagerWidget(
 
     SESSION_VIEW = DatasetListView
     TITLE = DatasetListWidgetIdentity.require_title()
-    UI_STATE_SURFACE_DECLARATIONS: ClassVar[tuple[UiOwnedStateSurfaceDeclaration, ...]] = (
-        UiOwnedStateSurfaceDeclaration(
+    UI_STATE_SURFACE_DECLARATIONS: ClassVar[tuple[UiOwnedStateSurface, ...]] = (
+        UiOwnedStateSurface(
             identity=DatasetListStateSurfaceIdentity,
             title="Dataset manager state",
             payload_schema="arraypipe.ui.dataset_manager_state.v1",
@@ -138,7 +138,7 @@ class ArrayPipeDatasetManagerWidget(
                 operation.operation_id for operation in DatasetListView.operations
             ),
         ),
-        UiOwnedStateSurfaceDeclaration(
+        UiOwnedStateSurface(
             identity=DatasetLiveMeasurementsStateSurfaceIdentity,
             title="Live measurement results",
             payload_schema="arraypipe.ui.live_measurements_state.v1",

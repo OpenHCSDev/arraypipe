@@ -23,7 +23,7 @@ from arraypipe.agent import (
     viewer_capabilities,
 )
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentCapabilityRegistry,
     AgentCapabilitySearchRequest,
     AgentCapabilitySearchResult,
@@ -80,7 +80,7 @@ from arraypipe.agent.dto.dataset_inspection import (
 from arraypipe.agent.ui_connection import AgentConnectionRequestServiceInvocation
 
 
-class DatasetPathCapability(AgentCapabilityDeclaration):
+class DatasetPathCapability(AgentCapability):
     """Capability that works from an explicit local dataset path."""
 
     service = "dataset_inspection"
@@ -218,7 +218,7 @@ class WorkflowGroupCapabilitySurfaceMixin(LocalCapabilitySurfaceProfile):
 
     workflow_groups: ClassVar[frozenset[CapabilityWorkflowGroup]]
 
-    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
+    def includes(self, capability: type[AgentCapability]) -> bool:
         return (
             capability.exposition.workflow_group in self.workflow_groups
             and capability.exposition.visibility is not CapabilityVisibility.EXPERT
@@ -272,11 +272,11 @@ class CoreLocalCapabilitySurfaceProfile(WorkflowGroupCapabilitySurfaceMixin):
         )
     )
 
-    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
+    def includes(self, capability: type[AgentCapability]) -> bool:
         return not capability.runtime_requirements and super().includes(capability)
 
 
-class DiscoveryCapability(AgentCapabilityDeclaration):
+class DiscoveryCapability(AgentCapability):
     """Capability exposed in the initial server/capability discovery lane."""
 
     service = "capability_registry"
@@ -376,7 +376,7 @@ class SearchCapabilitiesCapability(
     )
 
 
-class SessionCapability(AgentCapabilityDeclaration):
+class SessionCapability(AgentCapability):
     """Capability served by the agent context's session."""
 
     service: ClassVar[str] = "session"
@@ -514,7 +514,7 @@ class SweepViewerEndpointsCapability(DiscoveryCapability):
 
 
 def _capability_groups(
-    capabilities: tuple[type[AgentCapabilityDeclaration], ...],
+    capabilities: tuple[type[AgentCapability], ...],
 ) -> tuple[AgentCapabilityGroup, ...]:
     groups: list[AgentCapabilityGroup] = []
     for workflow_group in CapabilityWorkflowGroup:
@@ -571,11 +571,11 @@ def get_capability_registry(
     )
 
 
-def get_agent_capability(name: str) -> type[AgentCapabilityDeclaration]:
+def get_agent_capability(name: str) -> type[AgentCapability]:
     """Return the declaration that owns one final MCP/resource ABI name."""
     AgentProfile.active()
     _load_capability_extensions()
-    for declaration in AgentCapabilityDeclaration.__registry__.values():
+    for declaration in AgentCapability.__registry__.values():
         if declaration.name == name:
             return declaration
     raise KeyError(

@@ -34,7 +34,7 @@ from typing import Mapping
 from arraypipe.array_pipeline.artifact_declarations import MissingArtifactInputError
 from typing import Optional
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerStepDisplayName
-from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingMixin
 from arraypipe.axes.component_group_scope import UngroupedScope
 from collections import defaultdict
 from arraypipe.artifacts.input_projection import ArtifactInputProjectionPlan
@@ -53,7 +53,7 @@ from arraypipe.array_callable.compiled_function_pattern import compile_function_
 from objectstate import get_base_type_for_lazy
 from dataclasses import replace
 from arraypipe.axes.axis_declarations import AxisFamily
-from arraypipe.axes.axis_declarations import GroupingDeclaration
+from arraypipe.axes.axis_declarations import Grouping
 from collections.abc import Iterable
 from arraypipe.array_pipeline.path_planner_execution_groups import PathPlannerComponentScopes
 from typing import Any
@@ -170,7 +170,7 @@ class PathPlannerArtifactStage:
             ]
             | None
         ) = None,
-        source_bindings: SourceBindingDeclarationsMixin,
+        source_bindings: SourceBindingMixin,
         variable_components: ComponentSet,
         step_name: Optional[str] = None,
     ) -> dict[ArtifactSpecRef, ArtifactOutputPlan]:
@@ -376,7 +376,7 @@ class PathPlannerArtifactStage:
         declarations: ArtifactGraph,
         sid: int,
         consumer_scope: ComponentGroupScope,
-        source_bindings: SourceBindingDeclarationsMixin,
+        source_bindings: SourceBindingMixin,
         variable_components: ComponentSet,
         step_name: Optional[str] = None,
         *,
@@ -705,7 +705,7 @@ class PathPlannerArtifactStage:
             ComponentGroupScope,
         ],
         consumer_variable_components: ComponentSet,
-        source_bindings: SourceBindingDeclarationsMixin,
+        source_bindings: SourceBindingMixin,
         available_artifacts: ArtifactSpecCollection,
         main_flow_projection: MainFlowInputProjection | None,
     ) -> InvocationArtifactInputEdgePlan:
@@ -846,7 +846,7 @@ class PathPlannerArtifactStage:
     def source_binding_component_domains(
         self,
         specs: Iterable[ArtifactSpec],
-        source_bindings: SourceBindingDeclarationsMixin,
+        source_bindings: SourceBindingMixin,
         available_artifacts: ArtifactSpecCollection,
     ) -> tuple[ComponentGroupScope, ...]:
         """Compile every declared component domain owned by source bindings."""
@@ -998,8 +998,8 @@ class PathPlannerArtifactStage:
         artifact_inputs: Mapping[ArtifactSpecRef, ArtifactInputPlan],
         *,
         group_scope: ComponentGroupScope,
-        source_bindings: SourceBindingDeclarationsMixin,
-        group_by: type[GroupingDeclaration],
+        source_bindings: SourceBindingMixin,
+        group_by: type[Grouping],
     ) -> dict[ArtifactSpecRef, ComponentGroupScope]:
         """Return exact group scopes for every declared relation source."""
 

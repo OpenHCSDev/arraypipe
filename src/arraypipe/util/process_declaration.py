@@ -10,10 +10,10 @@ from typing import ClassVar, Generic, TypeVar
 
 
 DeclaredType = TypeVar("DeclaredType")
-_ACTIVATION_LISTENERS: dict[type[ProcessDeclaration], list[Callable[[], object]]] = {}
+_ACTIVATION_LISTENERS: dict[type[Process], list[Callable[[], object]]] = {}
 
 
-class ProcessDeclaration(Generic[DeclaredType]):
+class Process(Generic[DeclaredType]):
     """A declaration exactly one member of which is active in a process.
 
     A declaring base names the environment variable that carries the active
@@ -33,7 +33,7 @@ class ProcessDeclaration(Generic[DeclaredType]):
     """Modules that register members of kernel families on first registry access."""
 
     @classmethod
-    def declaring_base(cls) -> type[ProcessDeclaration]:
+    def declaring_base(cls) -> type[Process]:
         """The base that declares :attr:`activation_variable` for this member."""
 
         for klass in cls.__mro__:
@@ -76,7 +76,7 @@ class ProcessDeclaration(Generic[DeclaredType]):
         (cls if inherited is None else cls.from_declaration_name(inherited)).activate()
 
     @classmethod
-    def from_declaration_name(cls, declaration_name: str) -> type[ProcessDeclaration]:
+    def from_declaration_name(cls, declaration_name: str) -> type[Process]:
         """The member ``declaration_name`` spells, importing its declaring module."""
 
         return resolve_subclass_declaration(cls.declaring_base(), declaration_name)

@@ -17,7 +17,7 @@ from zmqruntime.messages import EndpointApplication
 from arraypipe.agent.knowledge_layout import KnowledgeLayoutBase, NoKnowledgeLayout
 from arraypipe.config.zmq_config import CheckoutZMQConfig
 from arraypipe.util.import_authority import RuntimeImportAuthority
-from arraypipe.util.process_declaration import ProcessDeclaration
+from arraypipe.util.process_declaration import Process
 from arraypipe.util.xdg_paths import XdgAppPaths
 
 T = TypeVar("T")
@@ -65,7 +65,7 @@ class SourceCheckout(ApplicationDistribution):
         )
 
 
-class Application(ProcessDeclaration["Application"]):
+class Application(Process["Application"]):
     """One program built on the kernel (OpenHCS, personal-model, ...).
 
     The kernel never names an application: it asks the active one for its user

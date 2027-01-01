@@ -66,7 +66,7 @@ class AgentConfigDeclaration(ABC, metaclass=AutoRegisterMeta):
         return ()
 
 
-class DraftableAgentConfigDeclaration(AgentConfigDeclaration):
+class DraftableAgentConfig(AgentConfigDeclaration):
     """Schema declaration from which MCP agents can create and mutate config drafts."""
 
     @classmethod
@@ -74,19 +74,19 @@ class DraftableAgentConfigDeclaration(AgentConfigDeclaration):
         return (cls,)
 
 
-class GlobalPipelineAgentConfigDeclaration(DraftableAgentConfigDeclaration):
+class GlobalPipelineAgentConfig(DraftableAgentConfig):
     config_name = GlobalPipelineConfig.__name__
     config_type = GlobalPipelineConfig
     aliases = ("global",)
 
 
-class PipelineAgentConfigDeclaration(DraftableAgentConfigDeclaration):
+class PipelineAgentConfig(DraftableAgentConfig):
     config_name = PipelineConfig.__name__
     config_type = PipelineConfig
     aliases = ("pipeline",)
 
 
-class FunctionStepAgentConfigDeclaration(AgentConfigDeclaration):
+class FunctionStepAgentConfig(AgentConfigDeclaration):
     """Project step config keys directly from the FunctionStep base signature."""
 
     config_name = FunctionStep.__name__

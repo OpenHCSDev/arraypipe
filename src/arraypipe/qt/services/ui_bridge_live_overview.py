@@ -15,9 +15,9 @@ from formbridge.bridge.contracts import (
     UiLiveOverviewContributorABC,
     UiLiveOverviewContributorIdentity,
 )
-from formbridge.bridge.identities import UiLiveOverviewStateSurfaceIdentityDeclaration
+from formbridge.bridge.identities import UiLiveOverviewStateSurfaceIdentity
 from formbridge.bridge.contracts import (
-    UiOwnedStateSurfaceDeclaration,
+    UiOwnedStateSurface,
     UiStateSurfaceProviderIdentity,
     state_surface_declaration_for_identity,
 )
@@ -106,11 +106,11 @@ class ViewerSessionLiveOverviewContributor(UiLiveOverviewContributorABC):
 class LiveOverviewBridgeProviderSet(UiBridgeProviderSetABC):
     """Register the live overview surface after its source providers exist."""
 
-    registry_key = UiLiveOverviewStateSurfaceIdentityDeclaration.require_value()
+    registry_key = UiLiveOverviewStateSurfaceIdentity.require_value()
 
     def __init__(
         self,
-        declaration: UiOwnedStateSurfaceDeclaration,
+        declaration: UiOwnedStateSurface,
         *,
         widget_declaration,
     ) -> None:
@@ -125,7 +125,7 @@ class LiveOverviewBridgeProviderSet(UiBridgeProviderSetABC):
         return cls(
             state_surface_declaration_for_identity(
                 main_window.UI_STATE_SURFACE_DECLARATIONS,
-                UiLiveOverviewStateSurfaceIdentityDeclaration,
+                UiLiveOverviewStateSurfaceIdentity,
             ),
             widget_declaration=main_window.UI_BRIDGE_WIDGET_IDENTITY,
         )

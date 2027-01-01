@@ -9,7 +9,7 @@ from typing import Any, ClassVar
 
 from formbridge.bridge.contracts import (
     UiBridgeSnapshotProviderABC,
-    UiOwnedStateSurfaceDeclaration,
+    UiOwnedStateSurface,
     UiStateSurfaceProviderABC,
 )
 from formbridge.bridge.dto import (
@@ -59,7 +59,7 @@ class ArrayPipeUiStateSurfaceProvider(UiStateSurfaceProviderABC):
 
     @classmethod
     @abstractmethod
-    def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration: ...
+    def _state_declaration(cls) -> UiOwnedStateSurface: ...
 
     @abstractmethod
     def _summary_counts(self) -> tuple[int, int]: ...

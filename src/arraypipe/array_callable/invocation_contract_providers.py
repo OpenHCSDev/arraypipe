@@ -11,7 +11,7 @@ from arraypipe.artifacts.plans import ArtifactInputPlan
 from arraypipe.artifacts.specs import ArtifactSpecCollection
 from arraypipe.array_callable.callable_contract import CallableContract
 from arraypipe.array_callable.invocation_artifacts import (
-    ArtifactDeclarationStepContext,
+    ArtifactStepContext,
     InvocationContractPlan,
 )
 from arraypipe.util.artifact_key_selection import ArtifactPlanKeySelector
@@ -23,7 +23,7 @@ _ClaimValue = TypeVar("_ClaimValue")
 
 def callable_contract_artifact_declarations(
     invocation: NormalizedFunctionItem,
-    step_context: ArtifactDeclarationStepContext,
+    step_context: ArtifactStepContext,
 ) -> ArtifactPlanKeySelector:
     """Return the nominal artifact-plan selector for one invocation contract."""
     del step_context
@@ -31,7 +31,7 @@ def callable_contract_artifact_declarations(
 
 
 InvocationArtifactDeclarationProviderLike = Callable[
-    ["NormalizedFunctionItem", ArtifactDeclarationStepContext],
+    ["NormalizedFunctionItem", ArtifactStepContext],
     ArtifactPlanKeySelector,
 ]
 
@@ -43,7 +43,7 @@ class InvocationContractProvider(ABC):
     def __call__(
         self,
         invocation: NormalizedFunctionItem,
-        step_context: ArtifactDeclarationStepContext,
+        step_context: ArtifactStepContext,
     ) -> InvocationContractPlan | None:
         """Return a compile-only callable contract plan for this invocation."""
 
@@ -82,7 +82,7 @@ class MainFlowArtifactContractProvider(
     def __call__(
         self,
         invocation: NormalizedFunctionItem,
-        step_context: ArtifactDeclarationStepContext,
+        step_context: ArtifactStepContext,
     ) -> InvocationContractPlan | None:
         contract = invocation.contract
         sources = step_context.main_flow_artifacts.for_plan_type(ArtifactInputPlan)
@@ -154,7 +154,7 @@ class CompositeInvocationContractProvider:
     def __call__(
         self,
         invocation: NormalizedFunctionItem,
-        step_context: ArtifactDeclarationStepContext,
+        step_context: ArtifactStepContext,
     ) -> InvocationContractPlan | None:
         claims = tuple(
             (type(provider).__name__, plan)

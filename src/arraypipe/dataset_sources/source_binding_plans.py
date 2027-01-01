@@ -8,7 +8,7 @@ from typing import ClassVar
 from arraypipe.axes.axis_declarations import Axis
 from arraypipe.axes.component_set import ComponentSet
 from arraypipe.util.field_spec import FieldSpec
-from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingMixin
 from arraypipe.dataset_sources.source_bindings import NamedSourceBinding
 from arraypipe.dataset_sources.source_metadata_filters import (
     MetadataExtractionRule,
@@ -221,7 +221,7 @@ class _SourceBindingPlanBase(ABC):
 
 
 @dataclass(frozen=True)
-class CompiledSourceBindingPlan(SourceBindingDeclarationsMixin, _SourceBindingPlanBase):
+class CompiledSourceBindingPlan(SourceBindingMixin, _SourceBindingPlanBase):
     """Immutable compile-time source binding plan for one step."""
 
     def __post_init__(self) -> None:

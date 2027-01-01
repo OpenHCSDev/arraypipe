@@ -26,7 +26,7 @@ from typing import Any, ClassVar, cast
 from typing import Self
 
 
-class RuntimeSliceProjectionDeclarationError(ValueError):
+class RuntimeSliceProjectionError(ValueError):
     """Raised when runtime-slice behavior has no complete nominal declaration."""
 
 

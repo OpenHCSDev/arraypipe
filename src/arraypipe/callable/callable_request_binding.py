@@ -10,7 +10,7 @@ from types import MappingProxyType
 from typing import Any, ClassVar, Mapping, get_type_hints
 
 from arraypipe.axes.axis_declarations import AxisRole
-from arraypipe.util.vfs_protocol import DatasetPathDeclaration
+from arraypipe.util.vfs_protocol import DatasetPath
 
 
 
@@ -124,7 +124,7 @@ class CallableSignature(inspect.Signature):
                 name: declaration
                 for name, parameter in self.parameters.items()
                 for declaration in (
-                    DatasetPathDeclaration.from_annotation(parameter.annotation),
+                    DatasetPath.from_annotation(parameter.annotation),
                 )
                 if declaration is not None
             }
@@ -143,7 +143,7 @@ class CallableSignature(inspect.Signature):
         )
 
     @property
-    def declared_path_parameters(self) -> Mapping[str, DatasetPathDeclaration]:
+    def declared_path_parameters(self) -> Mapping[str, DatasetPath]:
         return self._declared_path_parameters
 
 

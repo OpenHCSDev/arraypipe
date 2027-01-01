@@ -7,7 +7,7 @@ from inspect import Parameter
 from typing import ClassVar
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentCapabilityInvocation,
     AgentDataclassInputMixin,
     AgentServiceInvocation,
@@ -58,7 +58,7 @@ class AgentResourceInvocationMixin(AgentCapabilityInvocation):
 
     def bind_mcp(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         binder: CapabilityMcpBinder,
     ) -> None:
         binder.register_resource(declaration, self)
@@ -85,7 +85,7 @@ class AgentScalarServiceInvocation(AgentServiceInvocation):
 
     @staticmethod
     def scalar_contract(
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
     ) -> AgentScalarInputContract:
         contract = declaration.input_contract
         if not isinstance(contract, AgentScalarInputContract):

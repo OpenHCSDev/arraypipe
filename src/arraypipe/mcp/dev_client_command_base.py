@@ -9,7 +9,7 @@ from contextlib import AbstractContextManager, nullcontext
 from typing import ClassVar, cast
 
 from arraypipe.agent.capabilities import get_agent_capability, get_capability_registry
-from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
+from arraypipe.agent.capability_declarations import AgentCapability
 from arraypipe.agent.capability_transport import require_agent_type_contract
 from arraypipe.mcp.dev_client_call_models import McpDevCliUsageError, McpDevToolCall
 from arraypipe.mcp.dev_client_cli_models import mcp_dev_command_key
@@ -387,9 +387,9 @@ class McpDevCommandSpec(OwnDeclarations, ABC, metaclass=AutoRegisterMeta):
 class CapabilityBackedCommandSpec(McpDevCommandSpec):
     """Command whose primary MCP tool capability is declared on the command."""
 
-    capability: type[AgentCapabilityDeclaration] | None = None
+    capability: type[AgentCapability] | None = None
     __capability_registry__: ClassVar[
-        dict[type[AgentCapabilityDeclaration], type[CapabilityBackedCommandSpec]]
+        dict[type[AgentCapability], type[CapabilityBackedCommandSpec]]
     ] = {}
 
     def __init_subclass__(cls, **kwargs: JsonValue) -> None:
@@ -404,7 +404,7 @@ class CapabilityBackedCommandSpec(McpDevCommandSpec):
             registry_name="capability command spec",
         )
 
-    def _require_capability(self) -> type[AgentCapabilityDeclaration]:
+    def _require_capability(self) -> type[AgentCapability]:
         capability = self.capability
         if capability is None:
             raise TypeError(
@@ -430,7 +430,7 @@ class CapabilityBackedCommandSpec(McpDevCommandSpec):
     @classmethod
     def require_command_for_capability(
         cls,
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
     ) -> str:
         if spec := cls.for_capability_name(capability.name or ""):
             return spec.command
@@ -511,9 +511,9 @@ class SingleToolCommandSpec(CapabilityBackedCommandSpec):
 class GeneratedCapabilityCommandSpec(SingleToolCommandSpec):
     """Command projected from a capability declaration through its invocation."""
 
-    capability: type[AgentCapabilityDeclaration]
+    capability: type[AgentCapability]
 
-    def __init__(self, capability: type[AgentCapabilityDeclaration]) -> None:
+    def __init__(self, capability: type[AgentCapability]) -> None:
         cli_command = capability.cli_command
         if cli_command is None:
             raise ValueError(
@@ -561,7 +561,7 @@ def generated_mcp_dev_command_spec_for_name(
 
 
 def generated_mcp_dev_command_spec_for_capability(
-    capability: type[AgentCapabilityDeclaration],
+    capability: type[AgentCapability],
 ) -> CapabilityBackedCommandSpec | None:
     if (
         not capability.has_cli_command()

@@ -59,7 +59,7 @@ class CapabilityMcpBinder(ABC):
         ...
 
     @abstractmethod
-    def register_tool(self, declaration: type[AgentCapabilityDeclaration], invocation: AgentCapabilityInvocation) -> None:
+    def register_tool(self, declaration: type[AgentCapability], invocation: AgentCapabilityInvocation) -> None:
         ...
 
     @abstractmethod
@@ -67,7 +67,7 @@ class CapabilityMcpBinder(ABC):
         ...
 
     @abstractmethod
-    def register_resource(self, declaration: type[AgentCapabilityDeclaration], invocation: AgentCapabilityInvocation) -> None:
+    def register_resource(self, declaration: type[AgentCapability], invocation: AgentCapabilityInvocation) -> None:
         ...
 
     @staticmethod
@@ -180,7 +180,7 @@ class LocalCapabilitySurfaceProfile(KeyedAutoRegistry, registry_key="name"):
     @classmethod
     def names_including(
         cls,
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
     ) -> tuple[str, ...]:
         """Return registered surface names that include one capability."""
 
@@ -190,7 +190,7 @@ class LocalCapabilitySurfaceProfile(KeyedAutoRegistry, registry_key="name"):
             if capability.supports_surface_profile(cls.for_name(name))
         )
 
-    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
+    def includes(self, capability: type[AgentCapability]) -> bool:
         """Return whether this profile includes one nominal capability."""
         del capability
         return True
@@ -224,14 +224,14 @@ class AgentCapabilityInvocation(ABC):
 
     def tool_parameters(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         binder: CapabilityMcpBinder,
     ) -> tuple[Parameter, ...]:
         return ()
 
     def call_arguments(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         binder: CapabilityMcpBinder,
         arguments: Mapping[str, object],
     ) -> tuple[object, ...]:
@@ -243,7 +243,7 @@ class AgentCapabilityInvocation(ABC):
 
     def invoke(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         binder: CapabilityMcpBinder,
         arguments: Mapping[str, object],
     ) -> object:
@@ -254,14 +254,14 @@ class AgentCapabilityInvocation(ABC):
 
     def bind_mcp(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         binder: CapabilityMcpBinder,
     ) -> None:
         binder.register_tool(declaration, self)
 
     def configure_cli(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         parser: ArgumentParser,
         cli: CapabilityCliProjection | type[CapabilityCliProjection],
     ) -> None:
@@ -269,7 +269,7 @@ class AgentCapabilityInvocation(ABC):
 
     def cli_tool_arguments(
         self,
-        declaration: type[AgentCapabilityDeclaration],
+        declaration: type[AgentCapability],
         args: Namespace,
         cli: CapabilityCliProjection | type[CapabilityCliProjection],
     ) -> dict[str, Any]:
@@ -301,7 +301,7 @@ class AgentRequestInputMixin(AgentCapabilityInvocation):
     __slots__ = ()
 
     @staticmethod
-    def request_type(declaration: type[AgentCapabilityDeclaration]) -> type:
+    def request_type(declaration: type[AgentCapability]) -> type:
         return require_agent_type_contract(declaration.input_contract)
 
     def configure_cli(self, declaration, parser, cli):
@@ -469,7 +469,7 @@ class AgentCapabilitySearchRequest:
                 f"Capability search limit must be between 1 and {self.MAXIMUM_LIMIT}."
             )
 
-    def matches(self, capability: type[AgentCapabilityDeclaration]) -> bool:
+    def matches(self, capability: type[AgentCapability]) -> bool:
         """Return whether one canonical capability matches every query facet."""
 
         exposition = capability.exposition
@@ -513,7 +513,7 @@ class AgentCapabilitySearchRequest:
 
     @staticmethod
     def _searchable_metadata(
-        capability: type[AgentCapabilityDeclaration],
+        capability: type[AgentCapability],
     ) -> tuple[str, ...]:
         """Project text search input directly from one canonical capability."""
 
@@ -567,13 +567,13 @@ class AgentCapabilitySurfaceSelection:
             local_profile=local_profile or FullLocalCapabilitySurfaceProfile(),
         )
 
-    def includes(self, capability: type[AgentCapabilityDeclaration]) -> bool:
+    def includes(self, capability: type[AgentCapability]) -> bool:
         return (
             self.transport is None or capability.supports_transport(self.transport)
         ) and capability.supports_surface_profile(self.local_profile)
 
 
-class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
+class AgentCapabilityMeta(JsonableTypeMeta):
     """Facets every capability derives from its own declared attributes."""
 
     def to_jsonable(cls) -> dict[str, object]:
@@ -656,11 +656,11 @@ class AgentCapabilityDeclarationMeta(JsonableTypeMeta):
         return AgentResultFamilyContract.contract_result_types(cls.output_contract)
 
 
-class AgentCapabilityDeclaration(
+class AgentCapability(
     DescribedSideEffectsMixin,
     KeyedAutoRegistry,
     registry_key="wire_name",
-    metaclass=AgentCapabilityDeclarationMeta,
+    metaclass=AgentCapabilityMeta,
 ):
     """Registered declaration for one agent-facing capability.
 
@@ -671,7 +671,7 @@ class AgentCapabilityDeclaration(
     wire_name: ClassVar[CapabilityWireName | None]
     title: ClassVar[str]
 
-    __registry__: ClassVar[dict[CapabilityWireName, type[AgentCapabilityDeclaration]]] = {}
+    __registry__: ClassVar[dict[CapabilityWireName, type[AgentCapability]]] = {}
     service: ClassVar[str]
     cli_command: ClassVar[str | None] = None
     cli_aliases: ClassVar[tuple[str, ...]] = ()
@@ -797,14 +797,14 @@ class AgentCapabilityDeclaration(
             yield cls.name
 
 
-class AgentOutputFileWritingCapability(AgentCapabilityDeclaration):
+class AgentOutputFileWritingCapability(AgentCapability):
     """Mutating capability that writes an agent output file (e.g., window snapshot)."""
 
     mutating = True
     side_effects = ("writes_agent_output_file",)
 
 
-class ProgressAcknowledgedCapability(AgentCapabilityDeclaration):
+class ProgressAcknowledgedCapability(AgentCapability):
     """Operations acknowledge activity before the client idle limit."""
 
     progress_heartbeat_seconds = 1.0
@@ -824,7 +824,7 @@ class MainThreadProgressCapability(ProgressAcknowledgedCapability):
 @dataclass(frozen=True, slots=True)
 class AgentCapabilityRegistry(Jsonable):
     schema_version: str
-    capabilities: tuple[type[AgentCapabilityDeclaration], ...]
+    capabilities: tuple[type[AgentCapability], ...]
     groups: tuple[AgentCapabilityGroup, ...] = ()
     surface_profile: str = FullLocalCapabilitySurfaceProfile.name
 
@@ -844,7 +844,7 @@ class AgentCapabilityRegistry(Jsonable):
         }
 
     @property
-    def non_read_only_tools(self) -> tuple[type[AgentCapabilityDeclaration], ...]:
+    def non_read_only_tools(self) -> tuple[type[AgentCapability], ...]:
         """Return tools whose declarations permit mutation or side effects."""
         return tuple(
             capability
@@ -879,7 +879,7 @@ class AgentCapabilityRegistry(Jsonable):
 class AgentCapabilityNamespace:
     """Attribute namespace generated from declared capability ABI names."""
 
-    def __getattr__(self, name: str) -> type[AgentCapabilityDeclaration]:
+    def __getattr__(self, name: str) -> type[AgentCapability]:
         """Resolve one generated attribute name to its declaration."""
         for declaration in agent_capability_declarations():
             if declaration.matches_attribute(name):
@@ -892,9 +892,9 @@ class AgentCapabilityNamespace:
         raise AttributeError(f"{type(self).__name__} is immutable.")
 
 
-def agent_capability_declarations() -> tuple[type[AgentCapabilityDeclaration], ...]:
+def agent_capability_declarations() -> tuple[type[AgentCapability], ...]:
     _load_capability_extensions()
-    return tuple(AgentCapabilityDeclaration.__registry__.values())
+    return tuple(AgentCapability.__registry__.values())
 
 
 agent_capabilities = AgentCapabilityNamespace()

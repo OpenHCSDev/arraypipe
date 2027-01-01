@@ -29,7 +29,7 @@ from arraypipe.array_callable.function_pattern_syntax import (
     FunctionInvocationKey,
 )
 from arraypipe.array_callable.invocation_artifacts import (
-    ArtifactDeclarationStepContext,
+    ArtifactStepContext,
     InvocationContractPlan,
     unnamed_main_flow_artifact_name,
 )
@@ -169,7 +169,7 @@ class ArtifactGraph:
         *,
         execution_scope: FunctionStepExecutionScope,
         source_bindings: StepSourceBindingsConfig,
-        context: ArtifactDeclarationStepContext,
+        context: ArtifactStepContext,
         declared: Mapping[ArtifactSpecRef, ArtifactOutputPlan],
         step_scope_ids: Mapping[int, str],
         previous_dependency: StepInputDependency | None,
@@ -205,7 +205,7 @@ class ArtifactGraph:
         self,
         config: StepSourceBindingsConfig,
         dependency: StepInputDependency,
-        context: ArtifactDeclarationStepContext,
+        context: ArtifactStepContext,
     ) -> ArtifactGraph:
         """Capture fixed source routing once per graph."""
         binding_plan = config.compiled_plan_for_contracts(
@@ -278,8 +278,8 @@ class ArtifactGraph:
 
     def advance_declaration_context(
         self,
-        context: ArtifactDeclarationStepContext,
-    ) -> ArtifactDeclarationStepContext:
+        context: ArtifactStepContext,
+    ) -> ArtifactStepContext:
         """Advance dataset-fixed named and anonymous flow before axis specialization."""
         producers = tuple(
             replace(producer, producer_step_index=context.step_index)
@@ -454,8 +454,8 @@ def extract_artifact_declarations(
     invocation_contract_provider: InvocationContractProvider = (
         CompositeInvocationContractProvider(())
     ),
-    step_context: ArtifactDeclarationStepContext = (
-        ArtifactDeclarationStepContext.empty()
+    step_context: ArtifactStepContext = (
+        ArtifactStepContext.empty()
     ),
 ) -> ArtifactGraph:
     """Extract artifact metadata and per-group ownership from a function pattern."""

@@ -117,9 +117,9 @@ from arraypipe.qt.services.window_config import StartupWindowPresentation
 from pyqt_reactive.services.time_travel_navigation import TimeTravelNavigator
 from formbridge.bridge.server import UiBridgeControlServer
 from pyqt_reactive.bridge.host import UiBridgeHostWindow
-from formbridge.bridge.identities import UiLiveOverviewStateSurfaceIdentityDeclaration
-from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
-from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
+from formbridge.bridge.identities import UiLiveOverviewStateSurfaceIdentity
+from formbridge.bridge.contracts import UiOwnedStateSurface
+from formbridge.bridge.identities import UiStableWindowIdentity
 from pyqt_reactive.services.scope_window_factory import WindowFactory
 from arraypipe.qt.services.window_config import WindowSpec
 from arraypipe.qt.windows.managed_windows import ZMQServerManagerWindow
@@ -201,7 +201,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
     dataset_manager_class: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
     dataset_manager_window_class: ClassVar[type[QDialog]] = DatasetManagerWindow
     zmq_server_manager_window_class: ClassVar[type[QDialog]] = ZMQServerManagerWindow
-    about_window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]] = (
+    about_window_identity: ClassVar[type[UiStableWindowIdentity]] = (
         AboutApplicationWindowIdentity
     )
     about_window_class: ClassVar[type[QDialog]] = AboutApplicationWindow
@@ -213,8 +213,8 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
         type[ArrayPipeUiBridgeCompositionRoot]
     ] = ArrayPipeUiBridgeCompositionRoot
     UI_STATE_SURFACE_DECLARATIONS = (
-        UiOwnedStateSurfaceDeclaration(
-            identity=UiLiveOverviewStateSurfaceIdentityDeclaration,
+        UiOwnedStateSurface(
+            identity=UiLiveOverviewStateSurfaceIdentity,
             title="UI live overview",
             payload_schema="arraypipe.ui.live_overview_state.v1",
         ),

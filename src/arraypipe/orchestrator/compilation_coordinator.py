@@ -11,7 +11,7 @@ from typing import List, Optional, Union
 
 from objectstate import ScopeKey
 
-from arraypipe.axes.axis_declarations import AxisFamily, GroupingDeclaration
+from arraypipe.axes.axis_declarations import AxisFamily, Grouping
 from arraypipe.axes.axis_filter import (
     StepAxisFilterMap,
     StepAxisFilterResolution,
@@ -158,7 +158,7 @@ class CompilationOrchestratorPort(ABC):
     @abstractmethod
     def get_component_keys(
         self,
-        component: type[GroupingDeclaration],
+        component: type[Grouping],
         component_filter: Optional[List[Union[str, int]]] = None,
         *,
         resolved_config: GlobalPipelineConfig | None = None,

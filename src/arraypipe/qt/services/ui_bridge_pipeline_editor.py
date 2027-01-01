@@ -8,7 +8,7 @@ from python_introspect import project_dataclass
 
 from formbridge.bridge.contracts import (
     UiActionProviderIdentity,
-    UiOwnedStateSurfaceDeclaration,
+    UiOwnedStateSurface,
     UiStateSurfaceProviderIdentity,
     state_surface_declaration_for_identity,
     state_surface_ids_for_action,
@@ -22,7 +22,7 @@ from formbridge.selection import SelectionScope
 from arraypipe.agent.dto.ui_bridge import UiPipelineEditorState
 from arraypipe.authoring.session.views import PipelineStepsView
 from arraypipe.authoring.ui_identities import (
-    PipelineEditorStateSurfaceIdentityDeclaration,
+    PipelineEditorStateSurfaceIdentity,
     PipelineEditorWidgetIdentity,
 )
 from arraypipe.qt.services.ui_bridge_session_actions import (
@@ -64,7 +64,7 @@ from arraypipe.agent.dto.ui_bridge import (
     UiProgressIdentityState,
 )
 from arraypipe.authoring.ui_identities import (
-    PipelineDebugSessionStateSurfaceIdentityDeclaration,
+    PipelineDebugSessionStateSurfaceIdentity,
 )
 from arraypipe.progress.debug_projection import DebugRuntimeFrame
 from formbridge.bridge.dto import (
@@ -78,7 +78,7 @@ from formbridge.selection import AllItems
 
 PIPELINE_DEBUG_SESSION_STATE_DECLARATION = state_surface_declaration_for_identity(
     DebugToolbarWidget.UI_STATE_SURFACE_DECLARATIONS,
-    PipelineDebugSessionStateSurfaceIdentityDeclaration,
+    PipelineDebugSessionStateSurfaceIdentity,
 )
 
 
@@ -99,7 +99,7 @@ class PipelineDebugSessionStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
     identity = PIPELINE_DEBUG_SESSION_STATE_IDENTITY
 
     @classmethod
-    def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration:
+    def _state_declaration(cls) -> UiOwnedStateSurface:
         return PIPELINE_DEBUG_SESSION_STATE_DECLARATION
 
     def _summary_counts(self) -> tuple[int, int]:
@@ -334,7 +334,7 @@ PIPELINE_EDITOR_ACTIONS_TITLE = "Pipeline editor actions"
 PIPELINE_EDITOR_WIDGET_ID = PipelineEditorWidgetIdentity.require_value()
 PIPELINE_EDITOR_STATE_DECLARATION = state_surface_declaration_for_identity(
     PipelineEditorWidget.UI_STATE_SURFACE_DECLARATIONS,
-    PipelineEditorStateSurfaceIdentityDeclaration,
+    PipelineEditorStateSurfaceIdentity,
 )
 PIPELINE_EDITOR_STATE_IDENTITY = UiStateSurfaceProviderIdentity.from_owner(
     PIPELINE_EDITOR_STATE_DECLARATION,
@@ -350,7 +350,7 @@ class PipelineEditorStateSurfaceProvider(ArrayPipeUiStateSurfaceProvider):
     identity = PIPELINE_EDITOR_STATE_IDENTITY
 
     @classmethod
-    def _state_declaration(cls) -> UiOwnedStateSurfaceDeclaration:
+    def _state_declaration(cls) -> UiOwnedStateSurface:
         return PIPELINE_EDITOR_STATE_DECLARATION
 
     def _summary_counts(self) -> tuple[int, int]:

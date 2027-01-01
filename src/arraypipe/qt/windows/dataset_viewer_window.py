@@ -6,7 +6,7 @@ import logging
 from enum import Enum
 from typing import ClassVar, Self
 
-from formbridge.services.tab_identity import TabLabelDeclarationMixin
+from formbridge.services.tab_identity import TabLabelMixin
 from objectstate import ScopeKey
 from pyqt_reactive.forms.object_form_document_renderer import (
     ObjectFormDocumentRenderer,
@@ -43,7 +43,7 @@ from arraypipe.qt.widgets.dataset_browser_model import OrchestratorDataset
 logger = logging.getLogger(__name__)
 
 
-class DatasetViewerTab(TabLabelDeclarationMixin, str, Enum):
+class DatasetViewerTab(TabLabelMixin, str, Enum):
     """Dataset-viewer tabs with declaration-owned public labels."""
 
     def __new__(cls, value: str, label: str) -> Self:

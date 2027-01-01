@@ -8,7 +8,7 @@
       {
         "path": "src/arraypipe/__init__.py",
         "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
-        "sha256": "582037d6845eed9c973000784359cfefa30dac04196345d132ba1333c3a60222"
+        "sha256": "28939047b9fa5f87b9d9964adc784f4f4af7285853abd14e707436ca09886bec"
       },
       {
         "path": "pyproject.toml",

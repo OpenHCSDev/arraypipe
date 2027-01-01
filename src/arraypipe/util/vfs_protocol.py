@@ -95,7 +95,7 @@ class FileManagerBackendFields:
     backend: str
 
 
-class DatasetPathDeclaration(ABC):
+class DatasetPath(ABC):
     """Nominal declaration for a path resolved against one compilation dataset."""
 
     @abstractmethod
@@ -109,7 +109,7 @@ class DatasetPathDeclaration(ABC):
         """Validate the resolved target without creating it."""
 
     @classmethod
-    def from_annotation(cls, annotation: Any) -> DatasetPathDeclaration | None:
+    def from_annotation(cls, annotation: Any) -> DatasetPath | None:
         """Return the sole declaration carried by one structured annotation."""
 
         declarations = cls._from_annotation(annotation)
@@ -122,7 +122,7 @@ class DatasetPathDeclaration(ABC):
         return unique[0] if unique else None
 
     @classmethod
-    def _from_annotation(cls, annotation: Any) -> tuple[DatasetPathDeclaration, ...]:
+    def _from_annotation(cls, annotation: Any) -> tuple[DatasetPath, ...]:
         args = get_args(annotation)
         if get_origin(annotation) is Annotated:
             base, *metadata = args
@@ -138,7 +138,7 @@ class DatasetPathDeclaration(ABC):
 
 
 @dataclass(frozen=True, slots=True)
-class DatasetInputFileDeclaration(DatasetPathDeclaration):
+class DatasetInputFile(DatasetPath):
     """Existing dataset-relative input file."""
 
     def validate_target(
@@ -155,7 +155,7 @@ class DatasetInputFileDeclaration(DatasetPathDeclaration):
 
 
 @dataclass(frozen=True, slots=True)
-class DatasetInputDirectoryDeclaration(DatasetPathDeclaration):
+class DatasetInputDirectory(DatasetPath):
     """Existing dataset-relative input directory."""
 
     def validate_target(
@@ -175,7 +175,7 @@ class DatasetInputDirectoryDeclaration(DatasetPathDeclaration):
             )
 
 
-class ValidateTargetDatasetPathDeclaration(DatasetPathDeclaration):
+class ValidateTargetDatasetPath(DatasetPath):
     """Shared validate_target override beneath DatasetPathDeclaration."""
 
     def validate_target(
@@ -189,16 +189,16 @@ class ValidateTargetDatasetPathDeclaration(DatasetPathDeclaration):
 
 
 @dataclass(frozen=True, slots=True)
-class DatasetOutputFileDeclaration(ValidateTargetDatasetPathDeclaration):
+class DatasetOutputFile(ValidateTargetDatasetPath):
     """Dataset-relative output file whose writer owns creation."""
 
 
 @dataclass(frozen=True, slots=True)
-class DatasetOutputDirectoryDeclaration(ValidateTargetDatasetPathDeclaration):
+class DatasetOutputDirectory(ValidateTargetDatasetPath):
     """Dataset-relative output directory whose writer owns creation."""
 
 
-DatasetInputFile = Annotated[Path, DatasetInputFileDeclaration()]
-DatasetInputDirectory = Annotated[Path, DatasetInputDirectoryDeclaration()]
-DatasetOutputFile = Annotated[Path, DatasetOutputFileDeclaration()]
-DatasetOutputDirectory = Annotated[Path, DatasetOutputDirectoryDeclaration()]
+DatasetInputFile = Annotated[Path, DatasetInputFile()]
+DatasetInputDirectory = Annotated[Path, DatasetInputDirectory()]
+DatasetOutputFile = Annotated[Path, DatasetOutputFile()]
+DatasetOutputDirectory = Annotated[Path, DatasetOutputDirectory()]

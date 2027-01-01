@@ -44,7 +44,7 @@ from arraypipe.agent.capabilities import (
     DesktopLocalCapabilitySurfaceProfile,
     HealthCheckCapability,
 )
-from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
+from arraypipe.agent.capability_declarations import AgentCapability
 from arraypipe.agent.dto.mcp import McpServerHealthResult
 from arraypipe.agent.dto.runtime_bootstrap_dto import RuntimeServerInfo
 from arraypipe.agent.services.endpoint_function_catalog_service import (
@@ -424,7 +424,7 @@ def with_isolated_runtime_topology(
 def _typed_tool_payload(
     execution: McpDevCommandExecution,
     *,
-    capability: type[AgentCapabilityDeclaration],
+    capability: type[AgentCapability],
     payload_type: type[AgentDtoT],
 ) -> AgentDtoT:
     if execution.returncode != 0:

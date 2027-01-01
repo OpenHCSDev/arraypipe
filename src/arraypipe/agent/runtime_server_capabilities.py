@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentFromFieldsServiceInvocation,
 )
 from arraypipe.agent.capability_exposition import (
@@ -38,7 +38,7 @@ from arraypipe.agent.dto.runtime_execution_status_dto import RuntimeExecutionSta
 from arraypipe.application import FromActiveApplication
 
 
-class RuntimeServerCapability(AgentCapabilityDeclaration):
+class RuntimeServerCapability(AgentCapability):
     """Capability that targets a running runtime server."""
 
     service = "runtime_server"

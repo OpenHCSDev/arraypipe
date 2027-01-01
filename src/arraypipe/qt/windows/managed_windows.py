@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import ClassVar
 
-from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
+from formbridge.bridge.identities import UiStableWindowIdentity
 from pyqt_reactive.services.window_manager import WindowManager
 from pyqt_reactive.widgets.log_viewer import LogViewerWindow
 from PySide6.QtWidgets import QDialog, QVBoxLayout, QWidget
@@ -28,7 +28,7 @@ from arraypipe.qt.widgets.shared.zmq_server_manager import ZMQServerManagerWidge
 class ManagedFloatingWindow(QDialog):
     """Non-modal floating window wrapping one composed child widget."""
 
-    window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]]
+    window_identity: ClassVar[type[UiStableWindowIdentity]]
     default_size: ClassVar[tuple[int, int]] = (600, 400)
     widget: QWidget
 
@@ -159,7 +159,7 @@ class ZMQServerManagerWindow(UiConfigListeningWindow):
 class DatasetBrowserWindow(UiConfigListeningWindow):
     """Floating dataset file browser synchronized with the dataset manager."""
 
-    window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]] = (
+    window_identity: ClassVar[type[UiStableWindowIdentity]] = (
         DatasetBrowserWindowIdentity
     )
     default_size = (900, 600)

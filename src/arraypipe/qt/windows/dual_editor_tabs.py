@@ -6,7 +6,7 @@ from enum import Enum
 from functools import cache
 from typing import Self
 
-from formbridge.services.tab_identity import TabLabelDeclarationMixin
+from formbridge.services.tab_identity import TabLabelMixin
 from objectstate.context_manager import config_context
 from objectstate.object_state import ObjectStateRegistry
 from pyqt_reactive.widgets.function_list_editor import FunctionListEditorWidget
@@ -362,7 +362,7 @@ class ArtifactPlanViewWidget(QWidget):
 
 
 
-class DualEditorTab(TabLabelDeclarationMixin, str, Enum):
+class DualEditorTab(TabLabelMixin, str, Enum):
     """Step-editor tab labels, importable without Qt (gallery catalog, agent UI bridge).
 
     The tabs themselves are the ``StepEditorTab`` classes in

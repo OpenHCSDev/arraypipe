@@ -30,7 +30,7 @@ from arraypipe.payload.aligned_image_stacks import (
 )
 from arraypipe.payload.runtime_array_values import RuntimeArrayPayload
 from arraypipe.payload.runtime_plane_projection import (
-    RuntimeSliceProjectionDeclarationError,
+    RuntimeSliceProjectionError,
     as_runtime_value,
     owned_runtime_value,
 )
@@ -281,24 +281,24 @@ class ProcessingContract(ProcessingContractBase, KeyedAutoRegistry, registry_key
             )
         projection = call.plane_projection
         if projection is None:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 f"{owner} requires a compiled runtime-slice projection for "
                 "aligned multi-image stack execution."
             )
         projection.axis.require_runtime_slices(
             f"{owner} aligned image execution requires "
             f"RuntimeSlicePlaneAxis, got {projection.axis!r}.",
-            error=RuntimeSliceProjectionDeclarationError,
+            error=RuntimeSliceProjectionError,
         )
         projection.require_complete_axis(
             message=(
                 f"{owner} received an AlignedImageStack after the compiled "
                 "runtime-slice projection already selected plane {plane_index}."
             ),
-            error=RuntimeSliceProjectionDeclarationError,
+            error=RuntimeSliceProjectionError,
         )
         if projection.axis_size != len(image.slices):
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 f"{owner} aligned image cardinality conflicts with its compiled "
                 f"runtime-slice projection: {len(image.slices)} != "
                 f"{projection.axis_size}."

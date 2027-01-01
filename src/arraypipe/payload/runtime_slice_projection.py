@@ -9,7 +9,7 @@ from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneOutputProjection,
     RuntimeSlicePlaneAxis,
     RuntimeSliceProjectableValue,
-    RuntimeSliceProjectionDeclarationError,
+    RuntimeSliceProjectionError,
     as_runtime_value,
 )
 
@@ -150,7 +150,7 @@ class RuntimeSliceProjection:
         """Reject an owned-looking value that declares no slice behaviour."""
         if isinstance(value, cls.FOREIGN_VALUE_TYPES) or is_array_payload(value):
             return
-        raise RuntimeSliceProjectionDeclarationError(
+        raise RuntimeSliceProjectionError(
             "Runtime-slice projection has no declaration for "
             f"{type(value).__name__}; owned runtime values must implement "
             "RuntimeSliceProjectableValue."
@@ -293,7 +293,7 @@ class RuntimeSliceProjection:
 
         projection = cls.preserved_context_for_value(value)
         if projection is None:
-            raise RuntimeSliceProjectionDeclarationError(
+            raise RuntimeSliceProjectionError(
                 f"{source_description} has no declared runtime-slice axis."
             )
         if projection.axis_size != 1:

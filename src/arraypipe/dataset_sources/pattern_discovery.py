@@ -13,7 +13,7 @@ from pathlib import Path
 from collections.abc import Sequence
 from typing import Any, Dict, List, Optional, Union
 
-from arraypipe.axes.axis_declarations import Axis, AxisFamily, GroupingDeclaration
+from arraypipe.axes.axis_declarations import Axis, AxisFamily, Grouping
 from arraypipe.components.parser_metaprogramming import FilenameParseResult
 from arraypipe.dataset_sources.filename_parser import FilenameParser
 from arraypipe.execution.runtime_pattern_cache import RuntimePatternDiscoveryCache
@@ -198,7 +198,7 @@ class PatternDiscoveryEngine:
         variable_components: Sequence[type[Axis]],
         backend: str,
         extensions: List[str] = None,
-        group_by: type[GroupingDeclaration] | None = None,
+        group_by: type[Grouping] | None = None,
         recursive: bool = False,
         partition_values: Sequence[str] | None = None,
     ) -> Dict[str, Any]:
@@ -223,7 +223,7 @@ class PatternDiscoveryEngine:
         *,
         axis_id: str,
         variable_components: Sequence[type[Axis]],
-        group_by: type[GroupingDeclaration] | None = None,
+        group_by: type[Grouping] | None = None,
     ) -> Dict[str, Any]:
         """Detect patterns from files already selected for one runtime axis."""
         if not axis_id:
@@ -240,7 +240,7 @@ class PatternDiscoveryEngine:
         self,
         files_by_axis: Dict[str, List[Any]],
         variable_components: Sequence[type[Axis]],
-        group_by: type[GroupingDeclaration] | None = None,
+        group_by: type[Grouping] | None = None,
     ) -> Dict[str, Any]:
         result = {}
         for axis_value, files in files_by_axis.items():

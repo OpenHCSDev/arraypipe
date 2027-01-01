@@ -8,7 +8,7 @@ from arraypipe.artifact_store.runtime_artifact_batch import RuntimeArtifactAddre
 from arraypipe.artifact_store.runtime_artifact_records import StoredRuntimeValue
 from arraypipe.debug.debug_artifacts import DebugArtifactRef, DebugSnapshot
 from arraypipe.debug.debug_types import DebugInvocationParameter
-from arraypipe.debug.debug_view_models import AvailableEmptyTable, DebugViewModel, DebugViewSectionDeclarationBase, DebugViewTableProjectionDeclarationBase, TableDebugViewSectionDeclaration, TextDebugViewSectionDeclaration
+from arraypipe.debug.debug_view_models import AvailableEmptyTable, DebugViewModel, DebugViewSectionBase, DebugViewTableProjectionBase, TableDebugViewSectionDeclaration, TextDebugViewSectionDeclaration
 
 
 
@@ -183,7 +183,7 @@ class ErrorDebugViewSection(TextDebugViewSectionDeclaration):
 
 class ArtifactRefsDebugViewTable(
     AvailableEmptyTable,
-    DebugViewTableProjectionDeclarationBase,
+    DebugViewTableProjectionBase,
 ):
     supports_artifact_actions: ClassVar[bool] = True
     name = "artifact_refs"
@@ -194,14 +194,14 @@ class ArtifactRefsDebugViewTable(
 class InvocationParametersDebugViewTable(
     InvocationParametersDebugViewIdentity,
     AvailableEmptyTable,
-    DebugViewTableProjectionDeclarationBase,
+    DebugViewTableProjectionBase,
 ):
     value_type = DebugInvocationParameter
 
 
 class RuntimeValueRecordsDebugViewTable(
     AvailableEmptyTable,
-    DebugViewTableProjectionDeclarationBase,
+    DebugViewTableProjectionBase,
 ):
     name = "runtime_value_records"
     value_type = StoredRuntimeValue
@@ -225,7 +225,7 @@ def snapshot_view_model(
         title=title or snapshot.callable_name or snapshot.step_name,
         sections=tuple(
             section
-            for declaration in DebugViewSectionDeclarationBase.__registry__.values()
+            for declaration in DebugViewSectionBase.__registry__.values()
             for section in (declaration.section_for_snapshot(snapshot),)
             if section is not None
         ),

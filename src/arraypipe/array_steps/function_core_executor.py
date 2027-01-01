@@ -49,7 +49,7 @@ from arraypipe.payload.runtime_output_matching import split_runtime_output
 from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneAxisProjector,
     RuntimePlaneProjection,
-    RuntimeSliceProjectionDeclarationError,
+    RuntimeSliceProjectionError,
     owned_runtime_value,
 )
 from arraypipe.payload.runtime_profile import RuntimeProfileLogger
@@ -698,7 +698,7 @@ class FunctionCoreExecutor(FunctionRuntimeProjectionFields):
                     main_data_arg,
                     **final_kwargs,
                 )
-        except RuntimeSliceProjectionDeclarationError as exc:
+        except RuntimeSliceProjectionError as exc:
             bound_parameters = dict(final_kwargs)
             if primary_parameter is not None:
                 bound_parameters[primary_parameter] = main_data_arg

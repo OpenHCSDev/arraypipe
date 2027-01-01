@@ -15,7 +15,7 @@ from arraypipe.agent.services.config_schema_types import (
     _unwrap_annotated,
     _unwrap_registered_nominal_type,
 )
-from arraypipe.axes.axis_declarations import AxisFamily, GroupingDeclaration
+from arraypipe.axes.axis_declarations import AxisFamily, Grouping
 from arraypipe.dataset_sources.source import DatasetSourceChoices
 from arraypipe.util.stated_types import is_auto_register_family
 from metaclass_registry import AutoRegisterMeta
@@ -229,7 +229,7 @@ def _is_grouping_declaration_type(field_type) -> bool:
     if get_origin(field_type) is not type:
         return False
     (bound,) = get_args(field_type)
-    return isinstance(bound, type) and issubclass(bound, GroupingDeclaration)
+    return isinstance(bound, type) and issubclass(bound, Grouping)
 
 
 def _coerce_collection_patch_value(field_type, value: JsonValue) -> tuple[bool, object]:

@@ -14,7 +14,7 @@ from arraypipe.config.pipeline_config import GlobalPipelineConfig
 from arraypipe.context.processing_context import CompilingContext
 from arraypipe.array_pipeline.compiled_step_plan import CompiledStepPlan
 from arraypipe.util.vfs_protocol import (
-    DatasetPathDeclaration,
+    DatasetPath,
     FileManagerBackendFields,
     FileManagerLike,
 )
@@ -91,7 +91,7 @@ class CompilationPathResolver(FileManagerBackendFields, DeclaredPathResolver):
     def resolve(
         self,
         value: str | Path,
-        declaration: DatasetPathDeclaration,
+        declaration: DatasetPath,
         *,
         owner: str,
     ) -> Path:
@@ -129,7 +129,7 @@ def resolve_declared_dataclass_paths(
     replacements: dict[str, object] = {}
     for dataclass_field in fields(value):
         field_value = DataclassFieldAccess.raw_value(value, dataclass_field.name)
-        declaration = DatasetPathDeclaration.from_annotation(
+        declaration = DatasetPath.from_annotation(
             annotations.get(dataclass_field.name)
         )
         if declaration is not None and field_value is not None:

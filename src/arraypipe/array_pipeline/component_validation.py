@@ -11,7 +11,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Self, Sequence
 
-from arraypipe.axes.axis_declarations import Axis, AxisFamily, GroupingDeclaration
+from arraypipe.axes.axis_declarations import Axis, AxisFamily, Grouping
 from arraypipe.array_callable.function_pattern_normalization import NormalizedFunctionPattern
 
 
@@ -39,7 +39,7 @@ class ValidationResult:
         cls,
         family: type[AxisFamily],
         variable_components: Sequence[type[Axis]],
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
         is_grouped: bool,
         step_name: str,
     ) -> Self:

@@ -22,7 +22,7 @@ from arraypipe.measurements.measurement_feature_relations import (
 from arraypipe.measurements.measurement_dialect import MeasurementDialect
 from arraypipe.payload.runtime_identifier import normalize_runtime_identifier
 from arraypipe.payload.runtime_plane_projection import (
-    RuntimeSliceProjectionDeclarationError,
+    RuntimeSliceProjectionError,
 )
 from arraypipe.util.field_spec import FieldSpec
 from arraypipe.payload.runtime_tabular_values import (
@@ -106,7 +106,7 @@ class MeasurementTable(
             return self.source_provenance.source_plane_count
         if self.source_provenance.source_identity.addressable:
             return None
-        raise RuntimeSliceProjectionDeclarationError(
+        raise RuntimeSliceProjectionError(
             "Runtime-slice measurement table requires declared source-plane "
             "provenance; row fields and row ordering cannot declare its axis."
         )
@@ -439,7 +439,7 @@ class RuntimeMeasurementFeatureDeclaration(ABC, metaclass=AutoRegisterMeta):
         return None
 
 
-class RuntimeMeasurementIndexedDescriptorDeclaration(RuntimeMeasurementFeatureDeclaration):
+class RuntimeMeasurementIndexedDescriptor(RuntimeMeasurementFeatureDeclaration):
     """Dynamic feature declaration whose identity contains an indexed descriptor."""
 
     @classmethod
@@ -454,7 +454,7 @@ class RuntimeMeasurementIndexedDescriptorDeclaration(RuntimeMeasurementFeatureDe
     def require_registered(
         cls,
         declaration_type: type[RuntimeMeasurementFeatureDeclaration],
-    ) -> type[RuntimeMeasurementIndexedDescriptorDeclaration]:
+    ) -> type[RuntimeMeasurementIndexedDescriptor]:
         """Return a registered indexed-descriptor declaration type."""
         registered = super().require_registered(declaration_type)
         if not cls.is_declaration_type(registered):
@@ -469,7 +469,7 @@ class RuntimeMeasurementIndexedDescriptorDeclaration(RuntimeMeasurementFeatureDe
         cls,
         feature_name: str,
     ) -> tuple[
-        tuple[type[RuntimeMeasurementIndexedDescriptorDeclaration], object], ...
+        tuple[type[RuntimeMeasurementIndexedDescriptor], object], ...
     ]:
         """Return indexed declarations that parse ``feature_name`` exactly."""
         return tuple(
@@ -498,12 +498,12 @@ class RuntimeMeasurementFeature(str, Enum):
         relations: Iterable[RuntimeMeasurementFeatureRelation] = (),
         semantic_markers: Iterable[type[RuntimeMeasurementFeatureSemanticMarker]] = (),
         indexed_descriptor_declarations: Iterable[
-            type[RuntimeMeasurementIndexedDescriptorDeclaration]
+            type[RuntimeMeasurementIndexedDescriptor]
         ] = (),
         measurement_row_field_name: str | None = None,
     ):
         descriptor_declarations = tuple(
-            RuntimeMeasurementIndexedDescriptorDeclaration.require_registered(
+            RuntimeMeasurementIndexedDescriptor.require_registered(
                 declaration_type
             )
             for declaration_type in indexed_descriptor_declarations
@@ -528,7 +528,7 @@ class RuntimeMeasurementFeature(str, Enum):
         tuple[type[RuntimeMeasurementFeatureSemanticMarker], ...]
     ]("_semantic_markers")
     _indexed_descriptor_declaration_types = AliasProperty[
-        tuple[type[RuntimeMeasurementIndexedDescriptorDeclaration], ...]
+        tuple[type[RuntimeMeasurementIndexedDescriptor], ...]
     ]("_indexed_descriptor_declarations")
     measurement_row_field_name = AliasProperty[str]("_measurement_row_field_name")
 
@@ -549,7 +549,7 @@ class RuntimeMeasurementFeature(str, Enum):
 
     def indexed_descriptor_declarations(
         self,
-    ) -> tuple[type[RuntimeMeasurementIndexedDescriptorDeclaration], ...]:
+    ) -> tuple[type[RuntimeMeasurementIndexedDescriptor], ...]:
         """Return parser/render declarations owned by this feature member."""
         return self._indexed_descriptor_declaration_types
 

@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from arraypipe.axes.axis_declarations import (
-    AxisDeclarationMeta,
+    AxisMeta,
     AxisFamily,
-    GroupingDeclaration,
+    Grouping,
 )
 from metaclass_registry import AutoRegisterMeta
 from python_introspect import AnnotationChoices, registered_class_from_key, to_jsonable
@@ -21,23 +21,23 @@ from python_introspect.choices import type_annotation_choices
 
 
 @dataclass(frozen=True)
-class _AxisDeclarationChoices(AnnotationChoices):
+class _AxisChoices(AnnotationChoices):
     def label(self, choice: object) -> str:
         return str(to_jsonable(choice))
 
 
 @dataclass(frozen=True)
-class _TargetAxisDeclarationChoices(_AxisDeclarationChoices):
+class _TargetAxisChoices(_AxisChoices):
     """Choices derived polymorphically from a ``type[GroupingDeclaration]`` target."""
 
-    target: type[GroupingDeclaration]
+    target: type[Grouping]
 
     def choices(self) -> tuple[object, ...]:
         return self.target.active_family_choices()
 
 
 @dataclass(frozen=True)
-class AxisChoices(_AxisDeclarationChoices):
+class AxisChoices(_AxisChoices):
     """A field holding any axis of the active family."""
 
     def choices(self) -> tuple[object, ...]:
@@ -45,7 +45,7 @@ class AxisChoices(_AxisDeclarationChoices):
 
 
 @dataclass(frozen=True)
-class VariableAxisChoices(_AxisDeclarationChoices):
+class VariableAxisChoices(_AxisChoices):
     """A field holding variable axes of the active family."""
 
     def choices(self) -> tuple[object, ...]:
@@ -53,21 +53,21 @@ class VariableAxisChoices(_AxisDeclarationChoices):
 
 
 @dataclass(frozen=True)
-class GroupingChoices(_AxisDeclarationChoices):
+class GroupingChoices(_AxisChoices):
     """A field holding a grouping declaration of the active family."""
 
     def choices(self) -> tuple[object, ...]:
         return AxisFamily.active().grouping_choices()
 
 
-@type_annotation_choices.register(AxisDeclarationMeta)
-def _choices_for_axis_declaration(target: AxisDeclarationMeta) -> AnnotationChoices | None:
+@type_annotation_choices.register(AxisMeta)
+def _choices_for_axis_declaration(target: AxisMeta) -> AnnotationChoices | None:
     """Resolve active-family choices for ``type[Axis]`` and ``type[GroupingDeclaration]``."""
-    return target.resolve_annotation_choices(_TargetAxisDeclarationChoices)
+    return target.resolve_annotation_choices(_TargetAxisChoices)
 
 
-@registered_class_from_key.register(AxisDeclarationMeta)
-def _declaration_from_boundary_name(family: AxisDeclarationMeta, key: object) -> type:
+@registered_class_from_key.register(AxisMeta)
+def _declaration_from_boundary_name(family: AxisMeta, key: object) -> type:
     """Decode a grouping declaration through the active family."""
 
     return family.decode_boundary_name(

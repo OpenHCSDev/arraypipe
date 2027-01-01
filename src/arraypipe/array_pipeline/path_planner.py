@@ -26,7 +26,7 @@ from arraypipe.axes.component_group_scope import (
 )
 from arraypipe.callable.callable_declarations import FunctionStepExecutionScope
 from arraypipe.array_callable.compiled_function_pattern import CompiledFunctionPattern
-from arraypipe.array_callable.invocation_artifacts import ArtifactDeclarationStepContext
+from arraypipe.array_callable.invocation_artifacts import ArtifactStepContext
 from arraypipe.config.pipeline_config import PathPlanningConfig
 from arraypipe.dataset_sources.dataset_roots import DatasetRootRule
 from arraypipe.array_pipeline.step_plan_components import (
@@ -37,7 +37,7 @@ from arraypipe.array_pipeline.compilation_session import (
     CompilationSession,
 )
 from arraypipe.array_pipeline.path_planner_artifact_stage import PathPlannerArtifactStage
-from arraypipe.dataset_sources.source_binding_declarations import SourceBindingDeclarationsMixin
+from arraypipe.dataset_sources.source_binding_declarations import SourceBindingMixin
 from arraypipe.array_pipeline.path_planner_execution_groups import (
     ArtifactPlanMaps,
     PathPlannerComponentScopes,
@@ -187,7 +187,7 @@ class PathPlanner:
         self.declared: dict[ArtifactSpecRef, ArtifactOutputPlan] = {}
         self.orchestrator = session.orchestrator
         self.future_artifact_inputs = session.pipeline.future_artifact_inputs
-        self.artifact_context = ArtifactDeclarationStepContext.empty()
+        self.artifact_context = ArtifactStepContext.empty()
         self.main_flow_component_scopes: dict[int, PathPlannerComponentScopes] = {}
         self.execution_groups = PathPlannerExecutionGroups(self)
         self.paths = PathPlannerPathAuthority(self)
@@ -225,7 +225,7 @@ class PathPlanner:
     def has_bound_or_main_flow_source(
         self,
         ref: ArtifactSpecRef,
-        source_bindings: SourceBindingDeclarationsMixin,
+        source_bindings: SourceBindingMixin,
     ) -> bool:
         return (
             source_bindings.binding_for_artifact_ref(ref) is not None

@@ -14,7 +14,7 @@ from arraypipe.debug.pipeline_debug_actions import (
     ActionIdLabelMixin,
     DebugActionDisabledReason,
     DebugToolbarPlacement,
-    PipelineDebugActionDeclarationBase,
+    PipelineDebugActionBase,
 )
 
 
@@ -22,7 +22,7 @@ from arraypipe.debug.pipeline_debug_actions import (
 class DebugActionRenderModel(ActionIdLabelMixin):
     """Projected render and invocation model for one declared debug action."""
 
-    declaration: type[PipelineDebugActionDeclarationBase]
+    declaration: type[PipelineDebugActionBase]
     tooltip: str
     placement: type[DebugToolbarPlacement]
     disabled_reason: DebugActionDisabledReason | None
@@ -44,8 +44,8 @@ class DebugActionRenderModel(ActionIdLabelMixin):
         return None if self.disabled_reason is None else self.disabled_reason.code
 
 
-def declarations() -> tuple[type[PipelineDebugActionDeclarationBase], ...]:
-    return PipelineDebugActionDeclarationBase.toolbar_actions()
+def declarations() -> tuple[type[PipelineDebugActionBase], ...]:
+    return PipelineDebugActionBase.toolbar_actions()
 
 def render_models(
     context: DebugSessionProjectionContext,
@@ -55,7 +55,7 @@ def render_models(
     )
 
 def render_model(
-    declaration: type[PipelineDebugActionDeclarationBase],
+    declaration: type[PipelineDebugActionBase],
     context: DebugSessionProjectionContext,
 ) -> DebugActionRenderModel:
     bound = declaration(context)

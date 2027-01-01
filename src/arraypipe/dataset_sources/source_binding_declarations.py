@@ -26,7 +26,7 @@ from arraypipe.dataset_sources.source_spatial_domain import SourceSpatialDomain
 
 
 
-class SourceBindingDeclarationsMixin:
+class SourceBindingMixin:
     """Shared named-binding view for editable and compiled source plans."""
 
     bindings: tuple[NamedSourceBinding, ...] | None
@@ -480,14 +480,14 @@ class SourceBindingDeclarationsMixin:
 
 
 def source_binding_group_keys_for_group_by(
-    source_bindings: SourceBindingDeclarationsMixin,
+    source_bindings: SourceBindingMixin,
     group_by: type[GroupingDeclaration],
     *,
     realized_source_metadata: Iterable[SourceMetadataMapping] | None = None,
 ) -> tuple[str, ...]:
     """Return ordered binding component values for the grouping component."""
 
-    if not isinstance(source_bindings, SourceBindingDeclarationsMixin):
+    if not isinstance(source_bindings, SourceBindingMixin):
         raise TypeError(
             "source_binding_group_keys_for_group_by requires "
             f"SourceBindingDeclarationsMixin, got {type(source_bindings).__name__}."

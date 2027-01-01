@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentFromFieldsServiceInvocation,
     AgentServiceInvocation,
     MainThreadProgressCapability,
@@ -41,7 +41,7 @@ from arraypipe.agent.dto.knowledge import (
 from arraypipe.application import FromActiveApplication
 
 
-class KnowledgeCapability(AgentCapabilityDeclaration):
+class KnowledgeCapability(AgentCapability):
     """Capability that exposes bounded documentation or authoring context."""
 
     service = "knowledge_base"

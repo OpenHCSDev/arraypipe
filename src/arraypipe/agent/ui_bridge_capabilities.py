@@ -43,7 +43,7 @@ from formbridge.bridge.service import (
 from formbridge.contracts import AgentDataclassCliRequest
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentCapabilityInvocation,
     AgentDataclassInputMixin,
     AgentFromFieldsInputMixin,
@@ -125,7 +125,7 @@ class UiBridgeWidgetTreeInvocation(
     """Widget-tree operation whose result is compacted for MCP."""
 
 
-class UiBridgeCapability(AgentCapabilityDeclaration):
+class UiBridgeCapability(AgentCapability):
     """Capability that targets a running Qt UI bridge.
 
     A subclass naming an ``operation`` takes its input, output, invocation and

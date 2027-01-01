@@ -79,7 +79,7 @@ from arraypipe.steps.abstract import AbstractStep
 from arraypipe.util.metadata_cache import MetadataCache
 from arraypipe.axes.alias_property import AliasProperty
 from arraypipe.context.processing_context import CompilingContext
-from arraypipe.axes.axis_declarations import GroupingDeclaration
+from arraypipe.axes.axis_declarations import Grouping
 from arraypipe.util.post_execute import PostExecuteHook
 from arraypipe.config.streaming_config_base import StreamingConfig
 from arraypipe.execution.viewer_contract_types import StreamingVisualizerProvider
@@ -874,7 +874,7 @@ class PipelineOrchestrator(CompilationOrchestratorPort):
 
     def get_component_keys(
         self,
-        component: type[GroupingDeclaration],
+        component: type[Grouping],
         component_filter: Optional[List[Union[str, int]]] = None,
         *,
         resolved_config: GlobalPipelineConfig | None = None,

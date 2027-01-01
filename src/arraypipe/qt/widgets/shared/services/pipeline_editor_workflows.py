@@ -22,7 +22,7 @@ from formbridge.managers.workflows import ManagerCodeExecutionWorkflow
 
 from arraypipe.debug.pipeline_debug_actions import (
     DebugActionWorkflow,
-    PipelineDebugActionDeclarationBase,
+    PipelineDebugActionBase,
 )
 from collections.abc import Callable
 from enum import Enum
@@ -49,7 +49,7 @@ from arraypipe.debug.debug_artifacts import (
 from arraypipe.debug.debug_snapshot_stores import LocalDebugSnapshotStore
 from arraypipe.debug.debug_view_models import (
     DebugViewSection,
-    DebugViewSectionDeclarationBase,
+    DebugViewSectionBase,
     DebugViewSectionRenderer,
     DebugViewTable,
     TableDebugViewSection,
@@ -83,7 +83,7 @@ class _QtDebugSectionWidgetRenderer(DebugViewSectionRenderer[QWidget]):
     def render_table_section(self, section: TableDebugViewSection) -> QWidget:
         widget = QWidget()
         layout = QVBoxLayout(widget)
-        section_declaration = DebugViewSectionDeclarationBase.__registry__[section.kind]
+        section_declaration = DebugViewSectionBase.__registry__[section.kind]
         if not section.table.rows:
             layout.addWidget(
                 QLabel(
@@ -467,7 +467,7 @@ class PipelineEditorDebugWorkflow(DebugActionWorkflow):
     editor: Any
 
     def handle_command(self, command) -> None:
-        declaration = PipelineDebugActionDeclarationBase.for_command_type(
+        declaration = PipelineDebugActionBase.for_command_type(
             command.command_type
         )
         declaration.invoke(self)

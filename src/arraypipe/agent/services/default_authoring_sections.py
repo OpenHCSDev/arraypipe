@@ -25,7 +25,7 @@ from arraypipe.authoring.session.operations.datasets import DatasetWorkflowOpera
 from arraypipe.authoring.ui_identities import (
     DatasetListCodeDocumentIdentity,
     DatasetListStateSurfaceIdentity,
-    PipelineDebugSessionStateSurfaceIdentityDeclaration,
+    PipelineDebugSessionStateSurfaceIdentity,
 )
 from arraypipe.session.code_document import DatasetManagerDocumentAssignments
 from arraypipe.agent.authoring_context_declarations import (
@@ -407,7 +407,7 @@ class DebuggingWorkflowSection(
     def render(cls, service: AgentAuthoringContextService) -> str:
         del service
         debug_surface_id = (
-            PipelineDebugSessionStateSurfaceIdentityDeclaration.require_value()
+            PipelineDebugSessionStateSurfaceIdentity.require_value()
         )
         return f"""=== DEBUGGING WORKFLOW ===
 - Diagnose the first failing boundary. A declaration/config problem, compiled-plan problem, paused runtime-value problem, and persisted-output problem require different evidence; do not reconstruct one from another's filenames or logs.

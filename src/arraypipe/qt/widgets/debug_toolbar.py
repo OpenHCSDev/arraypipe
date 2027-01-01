@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 from arraypipe.authoring.ui_identities import (
-    PipelineDebugSessionStateSurfaceIdentityDeclaration,
+    PipelineDebugSessionStateSurfaceIdentity,
     PipelineDebugToolbarWidgetIdentity,
 )
 from arraypipe.debug.debug_runtime import DebugCommand, DebugCommandType
@@ -19,12 +19,12 @@ from arraypipe.qt.widgets.shared.services.debug_session_projection import (
 )
 from pyqt_reactive.protocols.widget_adapters import PyQtWidgetMeta
 
-from formbridge.bridge.contracts import UiOwnedStateSurfaceDeclaration
+from formbridge.bridge.contracts import UiOwnedStateSurface
 from arraypipe.debug.pipeline_debug_actions import (
     DebugActionSignals,
     DebugToolbarPlacement,
     InspectRuntimeValuesAction,
-    PipelineDebugActionDeclarationBase,
+    PipelineDebugActionBase,
     PrimaryPanel,
 )
 from pyqt_reactive.widgets.shared.button_panel import ButtonPanel
@@ -35,8 +35,8 @@ class DebugToolbarWidget(QWidget, DebugActionSignals, metaclass=PyQtWidgetMeta):
     """Compact command surface for bounded debug/test-mode runs."""
 
     UI_STATE_SURFACE_DECLARATIONS = (
-        UiOwnedStateSurfaceDeclaration(
-            identity=PipelineDebugSessionStateSurfaceIdentityDeclaration,
+        UiOwnedStateSurface(
+            identity=PipelineDebugSessionStateSurfaceIdentity,
             title="Pipeline debug session state",
             payload_schema="arraypipe.ui.pipeline_debug_session_state.v1",
             related_action_ids=tuple(
@@ -128,7 +128,7 @@ class DebugToolbarWidget(QWidget, DebugActionSignals, metaclass=PyQtWidgetMeta):
         return self._buttons_by_id.get(InspectRuntimeValuesAction.action_id())
 
     def emit_debug_command(self, action_id: str) -> None:
-        PipelineDebugActionDeclarationBase.for_action_id(action_id).emit_from(self)
+        PipelineDebugActionBase.for_action_id(action_id).emit_from(self)
 
     def set_debug_session_context(self, context: DebugSessionProjectionContext) -> None:
         """Project toolbar controls from the current PipelineEditor debug context."""

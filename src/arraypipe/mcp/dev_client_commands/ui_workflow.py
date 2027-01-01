@@ -68,8 +68,8 @@ from arraypipe.agent.dto.ui_bridge import (
     UiPipelineEditorState,
 )
 from arraypipe.authoring.ui_identities import (
-    PipelineDebugSessionStateSurfaceIdentityDeclaration,
-    PipelineEditorStateSurfaceIdentityDeclaration,
+    PipelineDebugSessionStateSurfaceIdentity,
+    PipelineEditorStateSurfaceIdentity,
 )
 from arraypipe.mcp.dev_client_render_options import (
     CatalogRenderOptions,
@@ -83,8 +83,8 @@ from formbridge.bridge.dto import (
     UiStateSurfaceSummary,
 )
 from formbridge.bridge.identities import (
-    UiLiveOverviewStateSurfaceIdentityDeclaration,
-    UiStateSurfaceIdentityDeclarationBase,
+    UiLiveOverviewStateSurfaceIdentity,
+    UiStateSurfaceIdentityBase,
 )
 
 
@@ -129,7 +129,7 @@ class UiStateSurfaceStateRenderer(McpDevOutputRenderer):
     ``output_contract``, the state DTO that surface's document carries.
     """
 
-    surface_identity: ClassVar[type[UiStateSurfaceIdentityDeclarationBase]]
+    surface_identity: ClassVar[type[UiStateSurfaceIdentityBase]]
 
     @classmethod
     def for_surface_id(cls, surface_id: str) -> type[UiStateSurfaceStateRenderer] | None:
@@ -212,7 +212,7 @@ class DatasetListStateSurfaceRenderer(UiStateSurfaceStateRenderer):
 class PipelineEditorStateSurfaceRenderer(UiStateSurfaceStateRenderer):
     """Compact renderer for PipelineEditor state-surface step rows."""
 
-    surface_identity = PipelineEditorStateSurfaceIdentityDeclaration
+    surface_identity = PipelineEditorStateSurfaceIdentity
     output_contract = UiPipelineEditorState
 
     @classmethod
@@ -258,7 +258,7 @@ class PipelineEditorStateSurfaceRenderer(UiStateSurfaceStateRenderer):
 class PipelineDebugSessionStateSurfaceRenderer(UiStateSurfaceStateRenderer):
     """Compact renderer for PipelineEditor debug-session state."""
 
-    surface_identity = PipelineDebugSessionStateSurfaceIdentityDeclaration
+    surface_identity = PipelineDebugSessionStateSurfaceIdentity
     output_contract = UiPipelineDebugSessionState
 
     @classmethod
@@ -357,7 +357,7 @@ class UiStateSurfaceRenderer(McpDevOutputRenderer):
 class UiLiveOverviewStateSurfaceRenderer(UiStateSurfaceStateRenderer):
     """Compact renderer for the live UI overview surface."""
 
-    surface_identity = UiLiveOverviewStateSurfaceIdentityDeclaration
+    surface_identity = UiLiveOverviewStateSurfaceIdentity
     output_contract = UiLiveOverviewState
 
     @classmethod

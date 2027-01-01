@@ -3,7 +3,7 @@ from __future__ import annotations
 from inspect import getdoc
 
 from arraypipe.agent.capability_declarations import (
-    AgentCapabilityDeclaration,
+    AgentCapability,
     AgentFromFieldsServiceInvocation,
     MainThreadProgressCapability,
 )
@@ -46,7 +46,7 @@ from arraypipe.agent.dto.pipeline import (
 from arraypipe.application import FromActiveApplication
 
 
-class ConfigDraftCapability(AgentCapabilityDeclaration):
+class ConfigDraftCapability(AgentCapability):
     """Capability that works with typed configuration draft state."""
 
     exposition = AgentCapabilityExposition(
@@ -58,7 +58,7 @@ class ConfigDraftCapability(AgentCapabilityDeclaration):
     service = "config"
 
 
-class PipelineDraftCapability(AgentCapabilityDeclaration):
+class PipelineDraftCapability(AgentCapability):
     """Capability that works with pipeline draft or source planning state."""
 
     exposition = AgentCapabilityExposition(
@@ -70,7 +70,7 @@ class PipelineDraftCapability(AgentCapabilityDeclaration):
     service = "pipeline_authoring"
 
 
-class HeadlessExecutionCapability(AgentCapabilityDeclaration):
+class HeadlessExecutionCapability(AgentCapability):
     """Capability that works with headless execution sessions or jobs."""
 
     exposition = AgentCapabilityExposition(

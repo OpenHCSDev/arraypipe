@@ -189,7 +189,7 @@ class DebugActionSignals(ABC):
 
 
 @dataclass(frozen=True)
-class PipelineDebugActionDeclarationBase(
+class PipelineDebugActionBase(
     SkipIfNoKeyLabelMixin,
     ABC,
     metaclass=AutoRegisterMeta,
@@ -199,7 +199,7 @@ class PipelineDebugActionDeclarationBase(
     __registry__: ClassVar[
         dict[
             type[DebugCommandType] | str,
-            type[PipelineDebugActionDeclarationBase],
+            type[PipelineDebugActionBase],
         ]
     ] = {}
     __registry_key__ = "identity"
@@ -232,7 +232,7 @@ class PipelineDebugActionDeclarationBase(
         return cls.toolbar_placement.shown
 
     @classmethod
-    def toolbar_actions(cls) -> tuple[type[PipelineDebugActionDeclarationBase], ...]:
+    def toolbar_actions(cls) -> tuple[type[PipelineDebugActionBase], ...]:
         return tuple(
             sorted(
                 (
@@ -251,7 +251,7 @@ class PipelineDebugActionDeclarationBase(
     @classmethod
     def for_action_id(
         cls, action_id: str
-    ) -> type[PipelineDebugActionDeclarationBase]:
+    ) -> type[PipelineDebugActionBase]:
         for declaration in cls.__registry__.values():
             if declaration.action_id() == action_id:
                 return declaration
@@ -261,11 +261,11 @@ class PipelineDebugActionDeclarationBase(
     def for_command_type(
         cls,
         command_type: type[DebugCommandType],
-    ) -> type[PipelineDebugCommandActionDeclaration]:
+    ) -> type[PipelineDebugCommandAction]:
         declaration = cls.__registry__.get(command_type)
         if declaration is None:
             raise ValueError(f"Unhandled debug command route: {command_type.name}")
-        if not issubclass(declaration, PipelineDebugCommandActionDeclaration):
+        if not issubclass(declaration, PipelineDebugCommandAction):
             raise TypeError(
                 f"Debug action {command_type.name!r} is not a command declaration."
             )
@@ -302,7 +302,7 @@ class PipelineDebugActionDeclarationBase(
         return DebugActionDisabledReason.for_pending_execution()
 
 
-class PipelineDebugCommandActionDeclaration(PipelineDebugActionDeclarationBase):
+class PipelineDebugCommandAction(PipelineDebugActionBase):
     """Debug action backed by a core DebugCommandType."""
 
     identity: ClassVar[type[DebugCommandType] | None] = None
@@ -322,7 +322,7 @@ class PipelineDebugCommandActionDeclaration(PipelineDebugActionDeclarationBase):
 
 
 
-class ToggleDebugModeAction(PipelineDebugCommandActionDeclaration):
+class ToggleDebugModeAction(PipelineDebugCommandAction):
     identity = ToggleDebugCommand
     label = "Debug"
     tooltip = "Debug toolbar active. Use Debug, Step, Pause, Restart, or Inspect."
@@ -332,7 +332,7 @@ class ToggleDebugModeAction(PipelineDebugCommandActionDeclaration):
         workflow.show_status(cls.tooltip)
 
 
-class StartOrContinueDebugAction(PipelineDebugCommandActionDeclaration):
+class StartOrContinueDebugAction(PipelineDebugCommandAction):
     identity = RunDebugCommand
     toolbar_placement = PrimaryPanel
     toolbar_order = 10
@@ -343,7 +343,7 @@ class StartOrContinueDebugAction(PipelineDebugCommandActionDeclaration):
         return self.context.for_context_label_for(type(self))
 
 
-class StepDebugAction(PipelineDebugCommandActionDeclaration):
+class StepDebugAction(PipelineDebugCommandAction):
     identity = StepDebugCommand
     toolbar_placement = PrimaryPanel
     toolbar_order = 20
@@ -351,7 +351,7 @@ class StepDebugAction(PipelineDebugCommandActionDeclaration):
     tooltip = "Run one debug step"
 
 
-class RunToPauseDebugAction(PipelineDebugCommandActionDeclaration):
+class RunToPauseDebugAction(PipelineDebugCommandAction):
     identity = RunToPauseDebugCommand
     toolbar_placement = PrimaryPanel
     toolbar_order = 30
@@ -364,7 +364,7 @@ class RunToPauseDebugAction(PipelineDebugCommandActionDeclaration):
         return None
 
 
-class ActiveDebugSessionRequiredMixin(PipelineDebugActionDeclarationBase):
+class ActiveDebugSessionRequiredMixin(PipelineDebugActionBase):
     """Mixin for debug actions that require an active debug session."""
 
     requires_active_debug_session = True
@@ -379,7 +379,7 @@ class ActiveDebugSessionRequiredMixin(PipelineDebugActionDeclarationBase):
 
 
 class RestartDebugAction(
-    ActiveDebugSessionRequiredMixin, PipelineDebugCommandActionDeclaration
+    ActiveDebugSessionRequiredMixin, PipelineDebugCommandAction
 ):
     identity = RestartDebugCommand
     toolbar_placement = SessionPanel
@@ -406,7 +406,7 @@ class InspectRuntimeValuesAction(ActiveDebugSessionRequiredMixin):
         signals.request_runtime_inspection()
 
 
-class ChooseSourceGroupDebugAction(PipelineDebugCommandActionDeclaration):
+class ChooseSourceGroupDebugAction(PipelineDebugCommandAction):
     identity = ChooseSourceGroupDebugCommand
     toolbar_placement = SessionPanel
     toolbar_order = 10
@@ -415,7 +415,7 @@ class ChooseSourceGroupDebugAction(PipelineDebugCommandActionDeclaration):
 
 
 class StopDebugSessionAction(
-    ActiveDebugSessionRequiredMixin, PipelineDebugCommandActionDeclaration
+    ActiveDebugSessionRequiredMixin, PipelineDebugCommandAction
 ):
     identity = StopDebugCommand
     toolbar_placement = SessionPanel
@@ -436,7 +436,7 @@ class StopDebugSessionAction(
         return None
 
 
-class RandomSourceGroupDebugAction(PipelineDebugCommandActionDeclaration):
+class RandomSourceGroupDebugAction(PipelineDebugCommandAction):
     identity = RandomSourceGroupDebugCommand
     label = "Random source group"
     tooltip = "Choose a random source group for debug execution"
@@ -447,8 +447,8 @@ __all__ = (
     "DebugActionDisabledReason",
     "DebugToolbarPlacement",
     "InspectRuntimeValuesAction",
-    "PipelineDebugActionDeclarationBase",
-    "PipelineDebugCommandActionDeclaration",
+    "PipelineDebugActionBase",
+    "PipelineDebugCommandAction",
     "RandomSourceGroupDebugAction",
     "RestartDebugAction",
     "RunToPauseDebugAction",

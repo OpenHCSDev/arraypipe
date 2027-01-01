@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from typing import Mapping, Sequence
 
 from arraypipe.artifacts.plans import ArtifactSpecRef
-from arraypipe.array_callable.invocation_artifacts import ArtifactDeclarationStepContext
+from arraypipe.array_callable.invocation_artifacts import ArtifactStepContext
 from arraypipe.array_callable.invocation_contract_providers import (
     InvocationArtifactDeclarationProviderLike,
     InvocationContractProvider,
@@ -45,7 +45,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
     _artifact_graphs: tuple[ArtifactGraph, ...] | None = field(
         default=None, init=False, repr=False, compare=False
     )
-    _artifact_contexts: tuple[ArtifactDeclarationStepContext, ...] = field(
+    _artifact_contexts: tuple[ArtifactStepContext, ...] = field(
         default=(), init=False, repr=False, compare=False
     )
     _future_artifact_inputs: tuple[frozenset[ArtifactSpecRef], ...] = field(
@@ -61,8 +61,8 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
             self
         )
         graphs: list[ArtifactGraph] = []
-        contexts: list[ArtifactDeclarationStepContext] = []
-        context = ArtifactDeclarationStepContext.empty()
+        contexts: list[ArtifactStepContext] = []
+        context = ArtifactStepContext.empty()
         for index, step in enumerate(self.steps):
             group_by = (
                 step.handle_admit_artifact_graphs(normalized_group_by)
@@ -133,7 +133,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
         return self._artifact_graphs
 
     @property
-    def artifact_contexts(self) -> tuple[ArtifactDeclarationStepContext, ...]:
+    def artifact_contexts(self) -> tuple[ArtifactStepContext, ...]:
         self._admit_artifact_graphs()
         return self._artifact_contexts
 
@@ -171,7 +171,7 @@ class ResolvedPipelineDefinition(InvocationContractProvider):
     def __call__(
         self,
         invocation: NormalizedFunctionItem,
-        step_context: ArtifactDeclarationStepContext,
+        step_context: ArtifactStepContext,
     ) -> InvocationContractPlan | None:
         self._admit_artifact_graphs()
         return self._artifact_graphs[step_context.step_index].invocation_contract_plans[

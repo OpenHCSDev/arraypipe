@@ -13,7 +13,7 @@ import inspect
 from dataclasses import is_dataclass
 from typing import get_type_hints
 
-from arraypipe.axes.axis_declarations import GroupingDeclaration, Ungrouped
+from arraypipe.axes.axis_declarations import Grouping, Ungrouped
 from arraypipe.config.pipeline_config import (
     LazyProcessingConfig,
     LazyStepMaterializationConfig,
@@ -248,7 +248,7 @@ class AbstractStep(abc.ABC):
         del normalize_group_by
         return Ungrouped
 
-    def normalized_group_by(self, normalize_group_by) -> type[GroupingDeclaration]:
+    def normalized_group_by(self, normalize_group_by) -> type[Grouping]:
         """Return pattern-aware grouping semantics for compiled execution."""
         del normalize_group_by
         return self.processing_config.group_by

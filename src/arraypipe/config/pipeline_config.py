@@ -20,7 +20,7 @@ from enum import Enum
 from arraypipe.axes.axis_declarations import (
     Axis,
     AxisFamily,
-    GroupingDeclaration,
+    Grouping,
 )
 from arraypipe.config.config_sections import (
     CallableConfigSection, ConfigSection, GlobalConfigSection, SourceConfigSection,
@@ -446,7 +446,7 @@ class ProcessingConfig(AnnotatedDataclassValidationMixin):
     """
 
     group_by: Annotated[
-        Optional[type[GroupingDeclaration]], abbreviation("group"), GroupingChoices()
+        Optional[type[Grouping]], abbreviation("group"), GroupingChoices()
     ] = field(default_factory=lambda: AxisFamily.active().default_group_by())
     """Component used to partition already assembled values.
 

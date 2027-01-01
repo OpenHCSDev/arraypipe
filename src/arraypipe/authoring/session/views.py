@@ -19,7 +19,7 @@ from arraypipe.session.pipeline_scope import PipelineScopeIdentity
 from arraypipe.session.session import Session
 from arraypipe.session.session_policies import FinishedExecution
 from metaclass_registry import AutoRegisterMeta
-from formbridge.bridge.identities import UiStableWidgetIdentityDeclaration
+from formbridge.bridge.identities import UiStableWidgetIdentity
 from objectstate.object_state import ObjectStateRegistry
 
 from arraypipe.agent.dto.session import (
@@ -57,7 +57,7 @@ class SessionView(ABC, metaclass=AutoRegisterMeta):
     __skip_if_no_key__ = True
 
     view_id: ClassVar[str | None] = None
-    window: ClassVar[type[UiStableWidgetIdentityDeclaration]]
+    window: ClassVar[type[UiStableWidgetIdentity]]
     """The stable UI window that renders this view."""
     state: ClassVar[type]
     operations: ClassVar[tuple[type[SessionOperation], ...]]

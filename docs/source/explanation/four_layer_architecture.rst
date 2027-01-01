@@ -13,4 +13,4 @@ Layer Responsibilities
 Subprocess Application Inheritance
 ----------------------------------
 
-A kernel module never hardcodes the name of a downstream application. Instead, :class:`~arraypipe.application.Application` subclasses :class:`~arraypipe.util.process_declaration.ProcessDeclaration`. Calling ``MyApp.activate()`` records ``module:ClassName`` in ``ARRAYPIPE_APPLICATION``, and ``src/arraypipe/__init__.py`` calls ``Application.inherit()`` before any submodule loads. Every spawned ZMQ worker, viewer, and ``python -m arraypipe.mcp`` server inherits the exact active application automatically.
+A kernel module never hardcodes the name of a downstream application. Instead, :class:`~arraypipe.application.Application` subclasses :class:`~arraypipe.util.process_declaration.Process`. Calling ``MyApp.activate()`` records ``module:ClassName`` in ``ARRAYPIPE_APPLICATION``, and ``src/arraypipe/__init__.py`` calls ``Application.inherit()`` before any submodule loads. Every spawned ZMQ worker, viewer, and ``python -m arraypipe.mcp`` server inherits the exact active application automatically.

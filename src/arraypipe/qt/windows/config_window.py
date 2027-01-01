@@ -7,7 +7,7 @@ from typing import ClassVar
 from arraypipe.config.config_document import parse_config_document, render_config_document
 from pyqt_reactive.windows.config_window import ConfigDocumentFormat, ConfigWindow
 
-from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
+from formbridge.bridge.identities import UiStableWindowIdentity
 
 
 class ArrayPipeConfigDocument(ConfigDocumentFormat):
@@ -35,4 +35,4 @@ class ArrayPipeConfigWindow(ConfigWindow):
     def window_manager_scope_id(self) -> str | None:
         if self.scope_id is None:
             return None
-        return UiStableWindowIdentityDeclaration.window_id_for_manager_scope(self.scope_id)
+        return UiStableWindowIdentity.window_id_for_manager_scope(self.scope_id)

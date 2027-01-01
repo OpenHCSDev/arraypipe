@@ -14,7 +14,7 @@ from typing import Any
 
 
 from formbridge.bridge.contracts import (
-    UiOwnedStateSurfaceDeclaration,
+    UiOwnedStateSurface,
     state_surface_declaration_for_identity,
 )
 from formbridge.forms.ui_utils import FieldDisplayText
@@ -54,8 +54,8 @@ from arraypipe.authoring.session.operations.pipelines import (
 )
 from arraypipe.authoring.session.views import PipelineStepsView
 from arraypipe.authoring.ui_identities import (
-    PipelineDebugSessionStateSurfaceIdentityDeclaration,
-    PipelineEditorStateSurfaceIdentityDeclaration,
+    PipelineDebugSessionStateSurfaceIdentity,
+    PipelineEditorStateSurfaceIdentity,
     PipelineEditorWidgetIdentity,
 )
 from arraypipe.config.pipeline_config import PipelineConfig
@@ -305,15 +305,15 @@ class PipelineEditorWidget(
     SESSION_VIEW = PipelineStepsView
     TITLE = PipelineEditorWidgetIdentity.require_title()
     UI_STATE_SURFACE_DECLARATIONS = (
-        UiOwnedStateSurfaceDeclaration(
-            identity=PipelineEditorStateSurfaceIdentityDeclaration,
+        UiOwnedStateSurface(
+            identity=PipelineEditorStateSurfaceIdentity,
             title="Pipeline editor state",
             payload_schema="arraypipe.ui.pipeline_editor_state.v1",
             related_action_ids=(
                 *(operation.operation_id for operation in PipelineStepsView.operations),
                 *state_surface_declaration_for_identity(
                     DebugToolbarWidget.UI_STATE_SURFACE_DECLARATIONS,
-                    PipelineDebugSessionStateSurfaceIdentityDeclaration,
+                    PipelineDebugSessionStateSurfaceIdentity,
                 ).related_action_ids,
             ),
         ),

@@ -3,85 +3,84 @@
 from __future__ import annotations
 
 from formbridge.bridge.identities import (
-    UiCodeDocumentIdentityDeclaration,
-    UiStableWidgetIdentityDeclaration,
-    UiStableWindowIdentityDeclaration,
-    UiStateSurfaceIdentityDeclarationBase,
-    UiWidgetIdentityDeclaration,
+    UiBridgeIdentity,
+    UiStableWidgetIdentity,
+    UiStableWindowIdentity,
+    UiStateSurfaceIdentityBase,
 )
 
 from arraypipe.application import Application
 
 
-class PipelineDebugToolbarWidgetIdentity(UiWidgetIdentityDeclaration):
+class PipelineDebugToolbarWidgetIdentity(UiBridgeIdentity):
     value = "pipeline_debug_toolbar"
 
 
-class KnowledgeBaseWindowIdentity(UiStableWindowIdentityDeclaration):
+class KnowledgeBaseWindowIdentity(UiStableWindowIdentity):
     value = "knowledge_base"
     title = "Knowledge Base"
 
 
-class PipelineDebugSessionStateSurfaceIdentityDeclaration(
-    UiStateSurfaceIdentityDeclarationBase
+class PipelineDebugSessionStateSurfaceIdentity(
+    UiStateSurfaceIdentityBase
 ):
     value = "pipeline_debug_toolbar.session"
 
 
-class DatasetListWidgetIdentity(UiStableWidgetIdentityDeclaration):
+class DatasetListWidgetIdentity(UiStableWidgetIdentity):
     value = "datasets"
     title = "Datasets"
 
 
-class SystemMonitorWindowIdentity(UiStableWindowIdentityDeclaration):
+class SystemMonitorWindowIdentity(UiStableWindowIdentity):
     value = "system_monitor"
     title = "System Monitor"
 
 
-class ZmqServerManagerWindowIdentity(UiStableWindowIdentityDeclaration):
+class ZmqServerManagerWindowIdentity(UiStableWindowIdentity):
     value = "zmq_server_manager"
     title = "ZMQ Server Manager"
 
 
-class LogViewerWindowIdentity(UiStableWindowIdentityDeclaration):
+class LogViewerWindowIdentity(UiStableWindowIdentity):
     value = "log_viewer"
     title = "Log Viewer"
 
 
-class DatasetBrowserWindowIdentity(UiStableWindowIdentityDeclaration):
+class DatasetBrowserWindowIdentity(UiStableWindowIdentity):
     value = "dataset_browser"
     title = "Dataset Browser"
 
 
-class DatasetListCodeDocumentIdentity(UiCodeDocumentIdentityDeclaration):
+class DatasetListCodeDocumentIdentity(UiBridgeIdentity):
     value = "datasets.orchestrator_config"
     widget_identity = DatasetListWidgetIdentity
 
 
 class DatasetListStateSurfaceIdentity(
-    UiStateSurfaceIdentityDeclarationBase
+    UiStateSurfaceIdentityBase
 ):
     value = "datasets.state"
 
 
 class DatasetLiveMeasurementsStateSurfaceIdentity(
-    UiStateSurfaceIdentityDeclarationBase
+    UiStateSurfaceIdentityBase
 ):
     value = "datasets.live_measurements"
 
 
-class PipelineEditorStateSurfaceIdentityDeclaration(
-    UiStateSurfaceIdentityDeclarationBase
+class PipelineEditorStateSurfaceIdentity(
+    UiStateSurfaceIdentityBase
 ):
     value = "pipeline_editor.state"
 
 
-class PipelineEditorWidgetIdentity(UiStableWidgetIdentityDeclaration):
+class PipelineEditorWidgetIdentity(UiStableWidgetIdentity):
     value = "pipeline_editor"
     title = "Pipeline Editor"
 
 
-class MainWindowWidgetIdentity(UiStableWidgetIdentityDeclaration):
+class MainWindowWidgetIdentity(UiStableWidgetIdentity):
     """Stable identity for the active ArrayPipe application's main window."""
 
     value = "main_window"
@@ -95,7 +94,7 @@ class MainWindowWidgetIdentity(UiStableWidgetIdentityDeclaration):
         return Application.active().display_name
 
 
-class GlobalConfigWindowIdentity(UiStableWindowIdentityDeclaration):
+class GlobalConfigWindowIdentity(UiStableWindowIdentity):
     """Stable identity for the active ArrayPipe application's global config window."""
 
     value = "global_config"
@@ -110,7 +109,7 @@ class GlobalConfigWindowIdentity(UiStableWindowIdentityDeclaration):
         return f"Configure {Application.active().display_name}"
 
 
-class AboutApplicationWindowIdentity(UiStableWindowIdentityDeclaration):
+class AboutApplicationWindowIdentity(UiStableWindowIdentity):
     """Stable identity for the active ArrayPipe application's About window."""
 
     value = "about_application"

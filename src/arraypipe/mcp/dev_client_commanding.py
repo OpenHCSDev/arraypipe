@@ -33,7 +33,7 @@ from arraypipe.mcp.dev_client_wire_models import (
     McpDevClientPhase,
     McpDevServerSpec,
 )
-from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
+from arraypipe.agent.capability_declarations import AgentCapability
 from typing import Any
 from arraypipe.agent.capability_exposition import CapabilityWorkflowGroup
 from arraypipe.mcp.dev_client_render_options import CatalogRenderOptions
@@ -338,7 +338,7 @@ def _tool_list_renderer_grouped_tool_lines(tools) -> list[str]:
     return lines
 
 
-def _tool_list_renderer_capability_for_tool(tool_name: str) -> type[AgentCapabilityDeclaration] | None:
+def _tool_list_renderer_capability_for_tool(tool_name: str) -> type[AgentCapability] | None:
     try:
         return get_agent_capability(tool_name)
     except KeyError:

@@ -18,10 +18,10 @@ from dataclasses import dataclass
 from typing import ClassVar, TypeGuard
 
 from arraypipe.util.jsonable import JsonableTypeMeta
-from arraypipe.util.process_declaration import ProcessDeclaration
+from arraypipe.util.process_declaration import Process
 
 
-class AxisDeclarationMeta(JsonableTypeMeta):
+class AxisMeta(JsonableTypeMeta):
     """Metaclass for axis declarations: classes that are values.
 
     Axis classes travel through configs, logs and placeholders as values, so
@@ -389,7 +389,7 @@ class ConstantValue(AxisValueFallback):
 # ---------------------------------------------------------------------------
 
 
-class GroupingDeclaration(ABC, metaclass=AxisDeclarationMeta):
+class Grouping(ABC, metaclass=AxisMeta):
     """What a step's ``group_by`` holds: one axis, or :class:`Ungrouped`.
 
     A declaration's boundary ``name`` is its JSON spelling. Names are unique
@@ -426,7 +426,7 @@ class GroupingDeclaration(ABC, metaclass=AxisDeclarationMeta):
         """Return active-family grouping declarations admissible for ``type[cls]``."""
         return tuple(choice for choice in AxisFamily.active().grouping_choices() if issubclass(choice, cls))
 
-class Axis(GroupingDeclaration):
+class Axis(Grouping):
     """One declared axis. Subclasses are nested in an :class:`AxisFamily`."""
 
     name: ClassVar[str]
@@ -576,7 +576,7 @@ def _trailing_digits_int(value: str) -> int:
 
 
 
-class Ungrouped(GroupingDeclaration):
+class Ungrouped(Grouping):
     """Explicit absent-grouping declaration: the step does not partition its value."""
 
     name = "none"
@@ -592,7 +592,7 @@ def is_axis(value: object) -> TypeGuard[type[Axis]]:
     return isinstance(value, type) and issubclass(value, Axis) and value is not Axis
 
 
-def is_grouping_declaration(value: object) -> TypeGuard[type[GroupingDeclaration]]:
+def is_grouping_declaration(value: object) -> TypeGuard[type[Grouping]]:
     """Return whether ``value`` is an axis or :class:`Ungrouped`."""
 
     return is_axis(value) or value is Ungrouped
@@ -611,7 +611,7 @@ class AxisFamilyNotActive(RuntimeError):
     """The kernel was used before a domain activated its axis family."""
 
 
-class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
+class AxisFamily(Process, metaclass=AxisMeta):
     """A domain's declared axes, in declaration order.
 
     Subclasses declare their axes as nested :class:`Axis` subclasses. Role
@@ -715,12 +715,12 @@ class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
         return cls.with_role(DefaultVariable)
 
     @classmethod
-    def default_group_by(cls) -> type[GroupingDeclaration]:
+    def default_group_by(cls) -> type[Grouping]:
         grouping = cls.with_role(DefaultGroupBy)
         return grouping[0] if grouping else Ungrouped
 
     @classmethod
-    def grouping_choices(cls) -> tuple[type[GroupingDeclaration], ...]:
+    def grouping_choices(cls) -> tuple[type[Grouping], ...]:
         """Every value a step's ``group_by`` may hold."""
 
         return (*cls.variable_axes(), Ungrouped)
@@ -732,7 +732,7 @@ class AxisFamily(ProcessDeclaration, metaclass=AxisDeclarationMeta):
         return tuple(axis.name for axis in cls.axes)
 
     @classmethod
-    def grouping_named(cls, name: str) -> type[GroupingDeclaration]:
+    def grouping_named(cls, name: str) -> type[Grouping]:
         """Decode one boundary ``group_by`` spelling (an axis name or ``"none"``)."""
 
         if name == Ungrouped.name:
@@ -796,7 +796,7 @@ __all__ = [
     "ImageSetOrdinalUnlessIndexedBy",
     "MetadataLookup",
     "Axis",
-    "AxisDeclarationMeta",
+    "AxisMeta",
     "AxisFamily",
     "AxisFamilyNotActive",
     "AxisRole",
@@ -807,7 +807,7 @@ __all__ = [
     "DefaultVariable",
     "ExactlyOne",
     "GridAddressed",
-    "GroupingDeclaration",
+    "Grouping",
     "LabelValued",
     "Many",
     "OrdinalValued",

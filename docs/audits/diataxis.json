@@ -13,7 +13,7 @@
       {
         "path": "pyproject.toml",
         "role": "Declares package metadata, dependencies, and optional mcp, qt, dev, and docs extras.",
-        "sha256": "0c364bdb9dd4bb86178cd1bb786cb503522e7c8a5b8ba3be24a65a31a0f9382d"
+        "sha256": "c67cc80ed528679caef1fcf32d3488da06376ff148df3849b04be3645e23d030"
       }
     ],
     "diataxis": "explanation",
@@ -35,7 +35,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Declares the Application process declaration shared across downstream applications.",
-        "sha256": "620b39e10286866cc275b3728262d0647988fbcf0dfbf4baddf26e98c5a7f9dd",
+        "sha256": "5ab24b9824ccc3fb3d0ea762a3427733aa4cd1fdf234a5123fb3abe25c9628c0",
         "symbols": [
           "Application"
         ]
@@ -59,7 +59,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Owns Application activation and qualified_name exercised in Step 1.",
-        "sha256": "8225d40ccc934e752d594f1fa69e1bd530f70f52a3d0f7caf8f689dfac55a91f",
+        "sha256": "8ddada24c62f0f012e52b8b2613cde1791c993d8ddb086f62837c747ace0e1d4",
         "symbols": [
           "Application",
           "SourceCheckout"
@@ -137,9 +137,9 @@
       {
         "path": "src/arraypipe/util/process_declaration.py",
         "role": "Implements environment-inherited ProcessDeclaration activation across child processes.",
-        "sha256": "708169b4867d6ca618e651c7617f636aa7717fbc1d08a9fa572340f49016b82b",
+        "sha256": "2087b95f682115268b54e973ac91c99a8ef4457677d923e6215e02470e687be0",
         "symbols": [
-          "ProcessDeclaration"
+          "Process"
         ]
       }
     ],
@@ -147,7 +147,7 @@
     "disposition": "keep",
     "findings": [],
     "path": "docs/source/explanation/four_layer_architecture.rst",
-    "source_sha256": "178816300e0516017fe3767c79c2df85730259c8f7ceba1bf3450dc147b3f2d7",
+    "source_sha256": "a73d7216a9870e665acac30980d81ead44abb9b5896d423e0cc6332eeb313c9b",
     "user_need": "Understand why ArrayPipe enforces three import layers and inherits Application across subprocesses.",
     "validation": [
       "pytest tests/test_layer_boundaries.py"

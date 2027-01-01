@@ -9,7 +9,7 @@ from functools import cache
 from arraypipe.artifacts.plans import ArtifactInputPlan
 from arraypipe.artifacts.specs import ArtifactSpec, ArtifactSpecCollection
 from arraypipe.axes.axis_declarations import (
-    GroupingDeclaration,
+    Grouping,
     Ungrouped,
     is_grouping_declaration,
 )
@@ -66,11 +66,11 @@ def unnamed_main_flow_artifact_name(
 
 
 @dataclass(frozen=True)
-class ArtifactDeclarationStepContext(OptionalStepIdentityFields):
+class ArtifactStepContext(OptionalStepIdentityFields):
     """Compile-time step context available to artifact declaration providers."""
 
     source_bindings: StepSourceBindingsConfig = EMPTY_SOURCE_BINDINGS
-    group_by: type[GroupingDeclaration] = Ungrouped
+    group_by: type[Grouping] = Ungrouped
     input_source: type[InputSource] = ReadPreviousStep
     available_artifacts: ArtifactSpecCollection = field(
         default_factory=lambda: ArtifactSpecCollection(())
@@ -81,7 +81,7 @@ class ArtifactDeclarationStepContext(OptionalStepIdentityFields):
     available_artifact_producers: tuple[ArtifactProducer, ...] = ()
 
     @classmethod
-    def empty(cls) -> ArtifactDeclarationStepContext:
+    def empty(cls) -> ArtifactStepContext:
         """Return a context for provider paths that are not step-aware."""
         return cls()
 
@@ -131,7 +131,7 @@ class ArtifactDeclarationStepContext(OptionalStepIdentityFields):
         source_specs: Iterable[ArtifactSpec],
         *,
         source_groups: tuple[str | None, ...] = (),
-    ) -> ArtifactDeclarationStepContext:
+    ) -> ArtifactStepContext:
         """Return this context after adding source declarations for the step."""
 
         declared_sources = ArtifactSpecCollection(source_specs)
@@ -215,10 +215,10 @@ class ArtifactDeclarationStepContext(OptionalStepIdentityFields):
         self,
         *,
         source_bindings: StepSourceBindingsConfig,
-        group_by: type[GroupingDeclaration],
+        group_by: type[Grouping],
         input_source: type[InputSource],
         source_groups: tuple[str | None, ...] = (),
-    ) -> ArtifactDeclarationStepContext:
+    ) -> ArtifactStepContext:
         """Apply one resolved step's source scope and declared source artifacts."""
 
         scoped = replace(
@@ -237,7 +237,7 @@ class ArtifactDeclarationStepContext(OptionalStepIdentityFields):
         graph: ArtifactGraph,
         *,
         main_flow_artifacts: ArtifactSpecCollection,
-    ) -> ArtifactDeclarationStepContext:
+    ) -> ArtifactStepContext:
         """Return the forward declaration context after one artifact graph."""
         if not isinstance(main_flow_artifacts, ArtifactSpecCollection):
             raise TypeError(
@@ -293,7 +293,7 @@ class InvocationContractPlan:
     def consume_authored_kwargs(
         self,
         invocation: NormalizedFunctionItem,
-        step_context: ArtifactDeclarationStepContext,
+        step_context: ArtifactStepContext,
     ) -> tuple[tuple[object, object], ...]:
         """Remove compile-only kwargs after proving the user authored them."""
 

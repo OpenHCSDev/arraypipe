@@ -41,12 +41,12 @@ class RuntimeTreeNodeIdentity(OptionalStepIdentityFields):
 
 
 
-class RuntimeTreeNodeDeclarationBase(ABC, metaclass=AutoRegisterMeta):
+class RuntimeTreeNodeBase(ABC, metaclass=AutoRegisterMeta):
     """Semantic declaration for one runtime/progress tree node kind."""
 
     __registry_key__ = "node_kind"
     __skip_if_no_key__ = True
-    __registry__: ClassVar[dict[str, type[RuntimeTreeNodeDeclarationBase]]] = {}
+    __registry__: ClassVar[dict[str, type[RuntimeTreeNodeBase]]] = {}
 
     node_kind: ClassVar[str | None] = None
     sort_order: ClassVar[int] = 0
@@ -58,7 +58,7 @@ class RuntimeTreeNodeDeclarationBase(ABC, metaclass=AutoRegisterMeta):
         return cls.node_kind
 
     @classmethod
-    def for_node_kind(cls, node_kind: str) -> type[RuntimeTreeNodeDeclarationBase]:
+    def for_node_kind(cls, node_kind: str) -> type[RuntimeTreeNodeBase]:
         return cls.__registry__[node_kind]
 
     @classmethod
@@ -98,7 +98,7 @@ class MeanPercentRuntimeTreeNode:
         return sum(child_percents) / len(child_percents)
 
 
-class SubjectProgressTreeNode(MeanPercentRuntimeTreeNode, RuntimeTreeNodeDeclarationBase):
+class SubjectProgressTreeNode(MeanPercentRuntimeTreeNode, RuntimeTreeNodeBase):
     node_kind = "subject"
     sort_order = 0
 
@@ -108,7 +108,7 @@ class SubjectProgressTreeNode(MeanPercentRuntimeTreeNode, RuntimeTreeNodeDeclara
 
 
 class WorkerProgressTreeNode(
-    MeanPercentRuntimeTreeNode, RuntimeTreeNodeDeclarationBase
+    MeanPercentRuntimeTreeNode, RuntimeTreeNodeBase
 ):
     node_kind = "worker"
     sort_order = 10
@@ -118,7 +118,7 @@ class WorkerProgressTreeNode(
         return f"Worker {identity.worker_slot or identity.node_id}"
 
 
-class LabelForRuntimeTreeNodeDeclarationBase(RuntimeTreeNodeDeclarationBase):
+class LabelForRuntimeTreeNodeBase(RuntimeTreeNodeBase):
     """Shared label_for override beneath RuntimeTreeNodeDeclarationBase."""
 
     @classmethod
@@ -126,12 +126,12 @@ class LabelForRuntimeTreeNodeDeclarationBase(RuntimeTreeNodeDeclarationBase):
         return f"[{identity.axis_id or identity.node_id}]"
 
 
-class PartitionProgressTreeNode(LabelForRuntimeTreeNodeDeclarationBase):
+class PartitionProgressTreeNode(LabelForRuntimeTreeNodeBase):
     node_kind = "partition"
     sort_order = 20
 
 
-class StepProgressTreeNode(RuntimeTreeNodeDeclarationBase):
+class StepProgressTreeNode(RuntimeTreeNodeBase):
     node_kind = "step"
     sort_order = 30
 
@@ -144,7 +144,7 @@ class StepProgressTreeNode(RuntimeTreeNodeDeclarationBase):
         return identity.for_identity_label_for()
 
 
-class CompilationProgressTreeNode(LabelForRuntimeTreeNodeDeclarationBase):
+class CompilationProgressTreeNode(LabelForRuntimeTreeNodeBase):
     node_kind = "compilation"
     sort_order = 40
 
@@ -162,14 +162,14 @@ class RuntimeTreeNode:
     runtime_state: type[SubjectRuntimeState] | None = None
     percent: float = 0.0
     children: List[RuntimeTreeNode] = field(default_factory=list)
-    declaration: type[RuntimeTreeNodeDeclarationBase] | None = field(
+    declaration: type[RuntimeTreeNodeBase] | None = field(
         default=None,
         repr=False,
     )
 
     def __post_init__(self) -> None:
         if self.declaration is None:
-            self.declaration = RuntimeTreeNodeDeclarationBase.for_node_kind(
+            self.declaration = RuntimeTreeNodeBase.for_node_kind(
                 self.node_type
             )
         elif self.node_type != self.declaration.require_node_kind():
@@ -182,7 +182,7 @@ class RuntimeTreeNode:
     def from_declaration(
         cls,
         *,
-        declaration: type[RuntimeTreeNodeDeclarationBase],
+        declaration: type[RuntimeTreeNodeBase],
         identity: RuntimeTreeNodeIdentity,
         status: str,
         info: str,
@@ -205,7 +205,7 @@ class RuntimeTreeNode:
         )
 
     @property
-    def require_declaration(self) -> type[RuntimeTreeNodeDeclarationBase]:
+    def require_declaration(self) -> type[RuntimeTreeNodeBase]:
         if self.declaration is None:
             raise ValueError(f"Runtime node {self.node_id!r} has no declaration.")
         return self.declaration
@@ -263,7 +263,7 @@ class RuntimeTreeNodeFactory:
     def make_runtime_node(
         self,
         *,
-        declaration: type[RuntimeTreeNodeDeclarationBase],
+        declaration: type[RuntimeTreeNodeBase],
         identity: RuntimeTreeNodeIdentity,
         status: str,
         info: str,

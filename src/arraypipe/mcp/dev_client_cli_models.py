@@ -10,7 +10,7 @@ from typing import ClassVar, Generic, TypeVar
 from python_introspect import JsonValue
 from zmqruntime.config import TransportMode
 
-from arraypipe.agent.capability_declarations import AgentCapabilityDeclaration
+from arraypipe.agent.capability_declarations import AgentCapability
 from arraypipe.agent.dto.execution_connection import ExecutionConnectionSpec
 from arraypipe.agent.dto.viewer import VIEWER_WINDOW_CONTROL_TIMEOUT_MS_DEFAULT
 from arraypipe.mcp.control_timeout import (
@@ -288,7 +288,7 @@ def mcp_dev_command_key(
         None,
     )
     if isinstance(declared_capability, type) and issubclass(
-        declared_capability, AgentCapabilityDeclaration
+        declared_capability, AgentCapability
     ):
         return declared_capability.cli_command
     return None

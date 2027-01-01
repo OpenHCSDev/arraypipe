@@ -6,7 +6,7 @@ import logging
 import re
 from typing import ClassVar
 
-from formbridge.bridge.identities import UiStableWindowIdentityDeclaration
+from formbridge.bridge.identities import UiStableWindowIdentity
 from formbridge.services.service_registry import ServiceRegistry
 from objectstate import ObjectStateRegistry, ScopeKey, set_global_config
 from objectstate.object_state import ObjectState
@@ -66,7 +66,7 @@ class ArrayPipeWindowCreationAuthority:
 
     dataset_manager_type: ClassVar[type[QWidget]] = ArrayPipeDatasetManagerWidget
     ui_config_type: ClassVar[type[BaseUIConfig]] = BaseUIConfig
-    global_config_window_identity: ClassVar[type[UiStableWindowIdentityDeclaration]] = (
+    global_config_window_identity: ClassVar[type[UiStableWindowIdentity]] = (
         GlobalConfigWindowIdentity
     )
 
@@ -169,7 +169,7 @@ class ArrayPipeWindowCreationAuthority:
                     ),
                 ),
             ),
-            scope_id=UiStableWindowIdentityDeclaration.manager_scope_for_window_id(
+            scope_id=UiStableWindowIdentity.manager_scope_for_window_id(
                 global_config_window_scope_id(request.scope_id)
             ),
             title_text=self.global_config_window_identity.require_title(),

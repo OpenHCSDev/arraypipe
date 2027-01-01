@@ -9,7 +9,7 @@ from arraypipe.axes.axis_declarations import Axis
 from arraypipe.payload.runtime_plane_projection import (
     RuntimePlaneAxisValueProjection,
     RuntimeSlicePlaneAxis,
-    RuntimeSliceProjectionDeclarationError,
+    RuntimeSliceProjectionError,
     as_runtime_value,
 )
 from arraypipe.payload.runtime_slice_projection import (
@@ -73,7 +73,7 @@ class RuntimeProjectionSourceIdentityRequest(RuntimeProjectionSourceValueFields)
             return declared_count
         if not self.variable_components:
             return None
-        raise RuntimeSliceProjectionDeclarationError(
+        raise RuntimeSliceProjectionError(
             "Variable-component runtime projection requires a nominal payload "
             "with RuntimeSlicePlaneAxis; source provenance and ndarray "
             "shape cannot declare the runtime axis."

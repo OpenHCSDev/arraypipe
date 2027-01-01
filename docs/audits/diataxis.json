@@ -139,7 +139,7 @@
         "role": "Implements environment-inherited ProcessDeclaration activation across child processes.",
         "sha256": "7486460956339258515c3cf1502b8a1ef97398413d4349380e086bf494004761",
         "symbols": [
-          "ProcessDeclaration"
+          "Process"
         ]
       }
     ],

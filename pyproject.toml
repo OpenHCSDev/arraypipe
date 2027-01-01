@@ -66,6 +66,8 @@ packages = ["src/arraypipe"]
 public-modules = [
     "arraypipe.agent.sphinx_ext",
     "arraypipe.array_callable.runtime_testing_registry",
+    "arraypipe.callable.dataset_stage",
+    "arraypipe.dataset_sources.in_place_directory",
     "arraypipe.mcp.installed_smoke",
     "arraypipe.mcp.kernel_smoke_app",
     "arraypipe.qt.installed_smoke",

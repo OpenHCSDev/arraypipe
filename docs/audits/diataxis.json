@@ -8,7 +8,7 @@
       {
         "path": "src/arraypipe/__init__.py",
         "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
-        "sha256": "e2ed2b35350ab6540842a734ac4dff70c0da3f113e986a6edd158a5c2a3478e2"
+        "sha256": "f35b0c5c1ada673c7d488e58b438719915f7884cf47aad482c469d5c6f1f9ccd"
       },
       {
         "path": "pyproject.toml",
@@ -35,7 +35,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Declares the Application process declaration shared across downstream applications.",
-        "sha256": "5ab24b9824ccc3fb3d0ea762a3427733aa4cd1fdf234a5123fb3abe25c9628c0",
+        "sha256": "885d9bd73283aa5c8647d8e98799fffe5125e9d757a84fae94ba63b7bcb57acd",
         "symbols": [
           "Application"
         ]
@@ -59,7 +59,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Owns Application activation and qualified_name exercised in Step 1.",
-        "sha256": "8ddada24c62f0f012e52b8b2613cde1791c993d8ddb086f62837c747ace0e1d4",
+        "sha256": "ed2c451a2f6c5b00a5a1afe9d6606c59ba2bb80de5d425284da8c91214881671",
         "symbols": [
           "Application",
           "SourceCheckout"

@@ -285,10 +285,6 @@ class PipelineEditorEmbeddedCodeDocumentRegistration(
     def window_for_main_window(cls, main_window):
         return main_window.pipeline_editor_widget
 
-    @classmethod
-    def code_document_driver_for_window(cls, window):
-        return window.code_document_driver()
-
 
 class PipelineEditorWidget(
     SingleRowActionManagerMixin,

@@ -24,6 +24,7 @@ from arraypipe.debug.debug_runtime import DebugExecutionConfig
 from arraypipe.io.pipeline_document import PipelineDocumentCodec
 from arraypipe.execution.cancellation import ExecutionCancelledError
 from arraypipe.orchestrator.fork_worker_lane_runners import PreparedForkWorkerLaneRunner
+from arraypipe.orchestrator.compiled_invocation import CompiledBundleInvocation, CompiledInvocation
 from arraypipe.orchestrator.orchestrator import PipelineOrchestrator
 from arraypipe.progress.types import ProgressEvent, ProgressExecutionContext
 from arraypipe.runtime.environment_provenance import RuntimeEnvironmentSnapshot
@@ -750,22 +751,47 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
     ) -> ExecutionConfigBundle:
         return request_payload.for_request_payload_resolve_request_config(pipeline_config)
 
+    def admit_execution_request(
+        self,
+        request_context: ZMQExecutionContext,
+    ) -> object:
+        """Validate and admit an incoming execution request once before workspace preparation."""
+        del request_context
+        return ()
+
+    def resolve_execution_global_config(
+        self,
+        request_context: ZMQExecutionContext,
+        admitted: object,
+    ) -> GlobalPipelineConfig:
+        """Resolve the authoritative ``GlobalPipelineConfig`` for a fresh execution."""
+        del admitted
+        resolved_config, _ = ObjectState.resolve_saved_object(
+            request_context.pipeline_config,
+            ancestor_objects_with_scopes=(
+                ObjectStateRegistry.get_ancestor_objects_with_scopes(
+                    None, use_saved=True
+                )
+            ),
+        )
+        return resolved_config
+
+    def compile_admitted_invocation(
+        self,
+        compilation: ZMQCompilationRequest,
+        *,
+        request_context: ZMQExecutionContext,
+        admitted: object,
+    ) -> CompiledInvocation:
+        """Compile ``compilation`` into a ``CompiledInvocation`` for the admitted request."""
+        del request_context, admitted
+        return CompiledBundleInvocation(compilation.compile_bundle())
+
     def _execute_with_orchestrator(
         self,
         request_context: ZMQExecutionContext,
     ) -> Mapping[str, object]:
         auxiliary_params = request_context.auxiliary_params
-        environment = ZMQOrchestratorEnvironmentRequest(
-            execution_id=request_context.execution_id,
-            subject_id=request_context.subject_id,
-            execution_subject_id=request_context.request_payload.execution_subject_id,
-            selected_pipeline_path=request_context.request_payload.selected_pipeline_path,
-            debug_execution_config=auxiliary_params.debug_execution_config,
-        ).prepare()
-        debug_execution_policy = environment.debug_execution_policy
-        debug_execution_config = environment.debug_execution_config
-        dataset_root = environment.dataset_root
-
         progress_context = request_context.progress_context()
         progress_emitter = ZMQProgressEmitter(
             enqueue=self._enqueue_progress,
@@ -774,24 +800,37 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
         )
 
         partition_values: list[str] | None = None
+        debug_execution_config = None
         compilation_resolved = False
         try:
             compile_artifact_id = request_context.request_payload.compile_artifact_id
             if compile_artifact_id is None:
                 progress_emitter.compile_started(len(request_context.pipeline_steps))
+            admitted = self.admit_execution_request(request_context)
+            if request_context.execution_id in self.active_executions:
+                self.active_executions[request_context.execution_id].set_extra(
+                    "admitted_execution",
+                    admitted,
+                )
+            environment = ZMQOrchestratorEnvironmentRequest(
+                execution_id=request_context.execution_id,
+                subject_id=request_context.subject_id,
+                execution_subject_id=request_context.request_payload.execution_subject_id,
+                selected_pipeline_path=request_context.request_payload.selected_pipeline_path,
+                debug_execution_config=auxiliary_params.debug_execution_config,
+            ).prepare()
+            debug_execution_policy = environment.debug_execution_policy
+            debug_execution_config = environment.debug_execution_config
+            dataset_root = environment.dataset_root
             self._ensure_request_global_config_context(request_context)
             execution_bundle = (
                 request_context.for_request_context_execute_with_orchestrator(self)
             )
             resolved_config = None
             if execution_bundle is None:
-                resolved_config, _ = ObjectState.resolve_saved_object(
-                    request_context.pipeline_config,
-                    ancestor_objects_with_scopes=(
-                        ObjectStateRegistry.get_ancestor_objects_with_scopes(
-                            None, use_saved=True
-                        )
-                    ),
+                resolved_config = self.resolve_execution_global_config(
+                    request_context,
+                    admitted,
                 )
                 orchestrator = self._initialize_fresh_orchestrator(
                     request_context.execution_id,
@@ -832,6 +871,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
                 debug_execution_policy=debug_execution_policy,
                 progress_emitter=progress_emitter,
                 resolved_config=resolved_config,
+                admitted=admitted,
             )
             compilation_resolved = True
             self._record_compilation_outputs(request_context.execution_id, compilation)
@@ -951,6 +991,7 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
         debug_execution_policy,
         progress_emitter: ZMQProgressEmitter,
         resolved_config: GlobalPipelineConfig | None,
+        admitted: object = (),
     ):
         request_context.for_request_context_resolve_compilation(self)
         return request_context.create_compilation_request(ZMQCompilationRequest(
@@ -973,6 +1014,11 @@ class ZMQExecutionServer(ApplicationImportRootEndpoint, ExecutionServer):
                 subject_id=request_context.subject_id,
             ),
             debug_execution_policy=debug_execution_policy,
+            invocation_compiler=partial(
+                self.compile_admitted_invocation,
+                request_context=request_context,
+                admitted=admitted,
+            ),
         )).resolve()
 
     @staticmethod

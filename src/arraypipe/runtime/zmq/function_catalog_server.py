@@ -51,6 +51,7 @@ from arraypipe.runtime.zmq.zmq_control import (
     ZMQControlRequestContext,
 )
 from arraypipe.runtime.zmq.zmq_execution_server import ZMQExecutionServer
+from arraypipe.runtime.zmq.zmq_execution_server_launcher import main as launch_execution_server
 import signal
 import threading
 import time
@@ -834,3 +835,12 @@ class FunctionCatalogExecutionServer(ZMQExecutionServer):
             function_catalog=self._function_catalog,
             function_catalog_preparation=self._function_catalog_preparation,
         )
+
+
+def main() -> None:
+    """Run ``FunctionCatalogExecutionServer`` as the default application worker."""
+    launch_execution_server(execution_server_type=FunctionCatalogExecutionServer)
+
+
+if __name__ == "__main__":
+    main()

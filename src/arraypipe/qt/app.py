@@ -29,7 +29,7 @@ from arraypipe.qt.main_window import ArrayPipeMainWindow
 from arraypipe.qt.widgets.dataset_manager import ArrayPipeDatasetManagerWidget
 from abc import abstractmethod
 from dataclasses import dataclass, field, replace
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar
 from arraypipe.axes.axis_declarations import Axis, Grouping
 from formbridge.core.log_utils import LogFileInfo
 from formbridge.protocols.codegen_provider import (
@@ -56,7 +56,7 @@ from formbridge.utils.preview_formatters import (
 )
 from formbridge.services.service_registry import ServiceRegistry
 from formbridge.services.zmq_server_scan_service import ZMQServerScanService
-from pycodify import Assignment, generate_python_source
+from pycodify import Assignment, SourceDocument, generate_python_source
 from pyqt_reactive.dialogs.group_by_selector_dialog import GroupBySelectorDialog
 from zmqruntime.execution.logs import ExecutionWorkerLogObservation
 from arraypipe.config.pipeline_config import get_all_streaming_ports
@@ -93,6 +93,7 @@ DeclarationT = TypeVar("DeclarationT")
 class CodeDocumentNormalizationStrategy(
     NominalTypeStrategyFamilyMixin,
     ABC,
+    Generic[DeclarationT],
     metaclass=AutoRegisterMeta,
 ):
     """Normalize source through the authority owned by its declaration type."""
@@ -101,7 +102,7 @@ class CodeDocumentNormalizationStrategy(
     def for_declaration_type(
         cls,
         declaration_type: type[DeclarationT],
-    ) -> CodeDocumentNormalizationStrategy:
+    ) -> CodeDocumentNormalizationStrategy[DeclarationT]:
         strategy_types = cls.strategy_types_for_nominal_type(declaration_type)
         if not strategy_types:
             raise TypeError(
@@ -121,14 +122,14 @@ class CodeDocumentNormalizationStrategy(
         """Render source through the declaration authority being edited."""
         raise NotImplementedError
 
-class PipelineDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+class PipelineDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy[PipelineDocument]):
     value_type = PipelineDocument
 
     def normalize_source(
         self,
         source: str,
         *,
-        declaration_type: type[DeclarationT],
+        declaration_type: type[PipelineDocument],
         clean_mode: bool,
     ) -> str:
         del declaration_type
@@ -137,14 +138,14 @@ class PipelineDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
             clean_mode=clean_mode,
         )
 
-class StepDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+class StepDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy[FunctionStep | FunctionStepDocument]):
     value_type = (FunctionStep, FunctionStepDocument)
 
     def normalize_source(
         self,
         source: str,
         *,
-        declaration_type: type[DeclarationT],
+        declaration_type: type[FunctionStep | FunctionStepDocument],
         clean_mode: bool,
     ) -> str:
         del declaration_type
@@ -152,14 +153,14 @@ class StepDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
             clean_mode=clean_mode,
         )
 
-class ConfigDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+class ConfigDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy[AnnotatedDataclassValidationMixin]):
     value_type = AnnotatedDataclassValidationMixin
 
     def normalize_source(
         self,
         source: str,
         *,
-        declaration_type: type[DeclarationT],
+        declaration_type: type[AnnotatedDataclassValidationMixin],
         clean_mode: bool,
     ) -> str:
         config = parse_config_document(
@@ -172,14 +173,27 @@ class ConfigDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
             clean_mode=clean_mode,
         )
 
-class CustomFunctionDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+class SourceDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy[SourceDocument]):
+    value_type = SourceDocument
+
+    def normalize_source(
+        self,
+        source: str,
+        *,
+        declaration_type: type[SourceDocument],
+        clean_mode: bool,
+    ) -> str:
+        return declaration_type.from_source(source).to_source(clean_mode=clean_mode)
+
+
+class CustomFunctionDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy[object]):
     value_type = FunctionType
 
     def normalize_source(
         self,
         source: str,
         *,
-        declaration_type: type[DeclarationT],
+        declaration_type: type[object],
         clean_mode: bool,
     ) -> str:
         del declaration_type, clean_mode
@@ -195,7 +209,7 @@ class FunctionPatternDocumentNormalizationStrategy(
         self,
         source: str,
         *,
-        declaration_type: type[DeclarationT],
+        declaration_type: type[object],
         clean_mode: bool,
     ) -> str:
         del declaration_type
@@ -205,14 +219,14 @@ class FunctionPatternDocumentNormalizationStrategy(
             clean_mode=clean_mode,
         )
 
-class DatasetManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy):
+class DatasetManagerDocumentNormalizationStrategy(CodeDocumentNormalizationStrategy[DatasetManagerOrchestratorCodePayload]):
     value_type = DatasetManagerOrchestratorCodePayload
 
     def normalize_source(
         self,
         source: str,
         *,
-        declaration_type: type[DeclarationT],
+        declaration_type: type[DatasetManagerOrchestratorCodePayload],
         clean_mode: bool,
     ) -> str:
         del declaration_type

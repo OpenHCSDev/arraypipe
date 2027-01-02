@@ -96,7 +96,9 @@ class Application(Process["Application"]):
     """Package whose modules declare the application's own callables, cataloged under :attr:`name`."""
     function_registry_module: ClassVar[str] = "arraypipe.array_callable.registry_service"
     """Module exporting ``get_function``, through which rendered sources look up registry callables."""
-    execution_launcher_module: ClassVar[str]
+    execution_launcher_module: ClassVar[str] = (
+        "arraypipe.runtime.zmq.function_catalog_server"
+    )
     """Module a child process runs to launch the execution server or prepare its capabilities."""
 
     gui_module_name: ClassVar[str | None] = None

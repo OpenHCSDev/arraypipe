@@ -31,7 +31,7 @@ logger = logging.getLogger(__name__)
 
 def main(
     *,
-    execution_server_type: type[ZMQExecutionServer],
+    execution_server_type: type[ZMQExecutionServer] = ZMQExecutionServer,
     server_runner=serve_forever,
 ):
     """Main entry point for server launcher."""
@@ -226,3 +226,6 @@ def main(
         )
         raise
 
+
+if __name__ == "__main__":
+    main()

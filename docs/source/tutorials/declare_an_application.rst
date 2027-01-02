@@ -38,7 +38,7 @@ Every child worker, execution server, and MCP subprocess verifies that it import
        mcp_module_name = "arraypipe.mcp"
        function_library_package = "arraypipe.mcp"
        native_function_package = "arraypipe.mcp"
-       execution_launcher_module = "arraypipe.mcp"
+       # execution_launcher_module defaults to "arraypipe.runtime.zmq.function_catalog_server"
 
    DemoApp.activate()
    ArrayPipeSmokeAxisFamily.activate()

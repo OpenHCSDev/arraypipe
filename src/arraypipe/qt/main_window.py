@@ -320,7 +320,7 @@ class ArrayPipeMainWindow(QMainWindow, UiBridgeHostWindow, SessionEventObserver)
 
     def _populate_tools_menu_extras(self, tools_menu: QMenu) -> None:
         """Optional hook to append domain-specific Tools menu actions."""
-        del tools_menu
+        EmbeddedCodeDocumentRegistrationABC.populate_tools_menu_for_all(self, tools_menu)
 
     def _populate_help_menu_extras(self, help_menu: QMenu) -> None:
         """Optional hook to append domain-specific Help menu actions."""

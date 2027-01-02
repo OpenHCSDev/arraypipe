@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import os
+import sys
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from typing import ClassVar, Generic, TypeVar
 
 from formbridge.core.log_utils import LogFileInfo
 from packaging.requirements import Requirement
+from zmqruntime.config import NonBlankString
 from zmqruntime.messages import EndpointApplication
 
 from arraypipe.agent.knowledge_layout import KnowledgeLayoutBase, NoKnowledgeLayout
@@ -78,6 +80,8 @@ class Application(Process["Application"]):
 
     name: ClassVar[str]
     """Directory and namespace name under the XDG roots."""
+    package_name: ClassVar[str | None] = None
+    """Top-level Python package imported by child processes; defaults to :attr:`name`."""
     display_name: ClassVar[str]
     """The name people read, e.g. in catalog messages."""
     version: ClassVar[str]
@@ -111,6 +115,52 @@ class Application(Process["Application"]):
         profile_module = cls.__dict__.get("agent_profile_module")
         if profile_module:
             cls.agent_profile_modules = (profile_module,)
+        if (
+            "name" in cls.__dict__
+            and not any("zmq_config" in base.__dict__ for base in cls.__mro__)
+        ):
+            pkg = cls.package_name or cls.name
+            module = sys.modules.get(cls.__module__)
+            authority_name = f"_{cls.__name__}ImportAuthority"
+            authority_cls = dataclass(frozen=True, slots=True)(
+                type(
+                    authority_name,
+                    (RuntimeImportAuthority,),
+                    {
+                        "__module__": cls.__module__,
+                        "__qualname__": authority_name,
+                        "__annotations__": {"package_name": ClassVar[str]},
+                        "package_name": pkg,
+                    },
+                )
+            )
+            config_name = f"_{cls.__name__}ZMQConfig"
+            config_cls = dataclass(frozen=True, slots=True)(
+                type(
+                    config_name,
+                    (CheckoutZMQConfig,),
+                    {
+                        "__module__": cls.__module__,
+                        "__qualname__": config_name,
+                        "__annotations__": {
+                            "ipc_socket_prefix": NonBlankString,
+                            "app_name": NonBlankString,
+                            "socket_root_env": ClassVar[str],
+                            "socket_root_dir_name": ClassVar[str],
+                            "import_authority": ClassVar[type[RuntimeImportAuthority]],
+                        },
+                        "ipc_socket_prefix": f"{cls.uri_scheme()}-zmq",
+                        "app_name": cls.name,
+                        "socket_root_env": cls.environment_variable("SOCKET_ROOT"),
+                        "socket_root_dir_name": f".{cls.name}",
+                        "import_authority": authority_cls,
+                    },
+                )
+            )
+            if module is not None:
+                setattr(module, authority_name, authority_cls)
+                setattr(module, config_name, config_cls)
+            cls.zmq_config = config_cls()
 
     knowledge_layout: ClassVar[KnowledgeLayoutBase] = NoKnowledgeLayout()
     """Where the application keeps the documents its agents read; defaults to empty."""

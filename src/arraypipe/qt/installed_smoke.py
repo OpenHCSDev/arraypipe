@@ -912,7 +912,7 @@ def run_installed_gui_smoke(
 def build_parser(
     *,
     default_app_spec: str = "",
-    default_qt_app_spec: str = "",
+    default_qt_app_spec: str = "arraypipe.qt.app:ArrayPipeQtApp",
 ) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -958,7 +958,7 @@ def main(
     argv: Sequence[str] | None = None,
     *,
     default_app_spec: str = "",
-    default_qt_app_spec: str = "",
+    default_qt_app_spec: str = "arraypipe.qt.app:ArrayPipeQtApp",
     default_app_argv: Sequence[str] = (),
 ) -> int:
     faulthandler.enable()

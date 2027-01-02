@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import time
 from abc import ABC, abstractmethod
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -98,6 +98,12 @@ class ExecutionIdSubjectIdMixin(ExecutionSubjectIdentityMixin):
     debug_replay_signature: str
 
 
+def _compile_default_bundle_invocation(
+    compilation: ZMQCompilationRequest,
+) -> CompiledInvocation:
+    return CompiledBundleInvocation(compilation.compile_bundle())
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ZMQCompilationRequest(ExecutionIdSubjectIdMixin, PipelineCompilation):
     """Compile or reuse a compile artifact for one ZMQ execution."""
@@ -112,6 +118,7 @@ class ZMQCompilationRequest(ExecutionIdSubjectIdMixin, PipelineCompilation):
     compiler_progress_queue: Any
     debug_execution_policy: Any
     compile_heartbeat_interval_seconds: float = 2.0
+    invocation_compiler: Callable[[ZMQCompilationRequest], CompiledInvocation] = _compile_default_bundle_invocation
 
     def resolve(self) -> ZMQCompilationResult:
         if self.compile_artifact_id is not None:
@@ -119,12 +126,13 @@ class ZMQCompilationRequest(ExecutionIdSubjectIdMixin, PipelineCompilation):
         return self.compile_fresh()
 
     def reuse_artifact(self) -> ZMQCompilationResult:
-        artifact = self.compiled_artifacts.get(self.compile_artifact_id)
-        if artifact is None:
+        artifact_id = self.compile_artifact_id or ""
+        if artifact_id not in self.compiled_artifacts:
             raise ValueError(
                 f"Missing compile artifact '{self.compile_artifact_id}'. "
                 "Re-run compilation before execution."
             )
+        artifact = self.compiled_artifacts[artifact_id]
         expected_signature = (
             self.debug_replay_signature
             if self.retain_compile_artifact
@@ -164,7 +172,7 @@ class ZMQCompilationRequest(ExecutionIdSubjectIdMixin, PipelineCompilation):
         )
 
     def compile_invocation(self) -> CompiledInvocation:
-        return CompiledBundleInvocation(self.compile_bundle())
+        return self.invocation_compiler(self)
 
     def compile_fresh(self) -> ZMQCompilationResult:
 

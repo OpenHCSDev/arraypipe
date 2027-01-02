@@ -24,7 +24,7 @@ from arraypipe.desktop.restart_session import (
     DesktopRestartSession,
 )
 from arraypipe.qt.app import ArrayPipeQtApp
-from arraypipe.qt.config import BaseUIConfig, GuiLogLevel, QtGuiRuntimeContext
+from arraypipe.qt.config import BaseUIConfig, GuiLogLevel, QtGuiRuntimeContext, load_cached_ui_config_sync_for
 from arraypipe.qt.services.logging_config import configure_gui_logging
 
 DEFAULT_OPTIONAL_GUI_DEPS: dict[str, str] = {
@@ -216,10 +216,14 @@ def check_dependencies(
     return True
 
 
+def _load_default_ui_config() -> BaseUIConfig:
+    return load_cached_ui_config_sync_for(BaseUIConfig)
+
+
 def launch_arraypipe_gui(
     *,
-    app_class: type[ArrayPipeQtApp],
-    load_ui_config: Callable[[], BaseUIConfig],
+    app_class: type[ArrayPipeQtApp] = ArrayPipeQtApp,
+    load_ui_config: Callable[[], BaseUIConfig] = _load_default_ui_config,
     arguments: argparse.Namespace | None = None,
     description: str | None = None,
     extra_arguments: Callable[[argparse.ArgumentParser], None] | None = None,

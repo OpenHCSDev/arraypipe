@@ -8,7 +8,7 @@
       {
         "path": "src/arraypipe/__init__.py",
         "role": "Owns package version authority and top-level Application.inherit() bootstrap.",
-        "sha256": "f35b0c5c1ada673c7d488e58b438719915f7884cf47aad482c469d5c6f1f9ccd"
+        "sha256": "388d42409da456ba4458b5230a648bb408d56e811ac927a2abb487a2e50c309b"
       },
       {
         "path": "pyproject.toml",
@@ -35,7 +35,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Declares the Application process declaration shared across downstream applications.",
-        "sha256": "885d9bd73283aa5c8647d8e98799fffe5125e9d757a84fae94ba63b7bcb57acd",
+        "sha256": "c0d7bb6296b84426d46b71a9853bf30589cc8e5d4dc2f3e5eacdc01eb7ffeb0a",
         "symbols": [
           "Application"
         ]
@@ -59,7 +59,7 @@
       {
         "path": "src/arraypipe/application.py",
         "role": "Owns Application activation and qualified_name exercised in Step 1.",
-        "sha256": "ed2c451a2f6c5b00a5a1afe9d6606c59ba2bb80de5d425284da8c91214881671",
+        "sha256": "33d5776a1dee37c55d7ad9bf50d62eb73cb23875fd1ff89babf9f3fee9e49824",
         "symbols": [
           "Application",
           "SourceCheckout"
@@ -78,7 +78,7 @@
     "disposition": "keep",
     "findings": [],
     "path": "docs/source/tutorials/declare_an_application.rst",
-    "source_sha256": "3114f1a59ec3d01eca8ec3a24f4ab3119d87916582ed5ce270aee5f17c3190e9",
+    "source_sha256": "bb2ea64e0b6b42f37b77ab52bbc52cc7bef013bd337e107c88d36c8825fa4c24",
     "user_need": "Declare and activate a working Application and AxisFamily with RuntimeImportAuthority and CheckoutZMQConfig.",
     "validation": [
       "release-ops validate-docs --require-audit --require-quadrants"

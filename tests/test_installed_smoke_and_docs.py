@@ -75,11 +75,10 @@ def test_importing_smoke_modules_preserves_preactivated_application() -> None:
         display_name = "Downstream Smoke Test"
         version = "0.1.0"
         distribution = InstalledDistribution("arraypipe")
-        zmq_config = kernel_smoke_mod.ArrayPipeSmokeZMQConfig()
+        package_name = "arraypipe"
         mcp_module_name = "arraypipe.mcp"
         function_library_package = "arraypipe.mcp"
         native_function_package = "arraypipe.mcp"
-        execution_launcher_module = "arraypipe.mcp"
 
     class DownstreamSmokeRegistry(ApplicationFunctionRegistry):
         pass
